@@ -1,0 +1,33 @@
+// Carrega .env.test explicitamente: dotenv/config por padrão só lê .env,
+// e este harness depende de DATABASE_URL_TEST (definida em .env.test).
+import { config } from 'dotenv';
+config({ path: '.env.test' });
+
+import { drizzle } from 'drizzle-orm/postgres-js';
+import { migrate } from 'drizzle-orm/postgres-js/migrator';
+import postgres from 'postgres';
+import { sql } from 'drizzle-orm';
+import * as schema from '@/src/db/schema';
+
+const url = process.env.DATABASE_URL_TEST;
+if (!url) throw new Error('DATABASE_URL_TEST not set');
+
+export const testSql = postgres(url, { max: 1 });
+export const testDb = drizzle(testSql, { schema });
+
+let migrated = false;
+export async function ensureMigrated() {
+  if (migrated) return;
+  await migrate(testDb, { migrationsFolder: './migrations' });
+  migrated = true;
+}
+
+/** Limpa todas as tabelas entre testes (ordem segura com CASCADE). */
+export async function truncateAll() {
+  await testDb.execute(sql`
+    TRUNCATE TABLE
+      audit_log, webhook_eventos, ledger_entries, transacoes,
+      security_keys, contas, users
+    RESTART IDENTITY CASCADE;
+  `);
+}
