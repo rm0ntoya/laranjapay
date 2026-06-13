@@ -4,6 +4,7 @@ import type { DiditClient } from '@/src/lib/didit/client';
 import { kycSessions, users, webhookEventos } from '@/src/db/schema';
 import { mapDiditStatus } from '@/src/lib/didit/status';
 import { NotFoundError } from '@/src/lib/errors';
+import { criarNotificacao } from '@/src/services/notificacoes';
 
 export interface StartKycInput {
   userId: string;
@@ -62,6 +63,20 @@ export async function processKycWebhook(db: DB, ev: KycWebhookEvent): Promise<{ 
       .set({ diditStatus: ev.status, decisionSummary: ev.decision ?? null, updatedAt: new Date() })
       .where(eq(kycSessions.userId, ev.vendorData));
     await tx.update(users).set({ kycStatus: internal }).where(eq(users.id, ev.vendorData));
+
+    if (internal === 'approved') {
+      await criarNotificacao(tx, ev.vendorData, {
+        tipo: 'kyc_aprovado',
+        titulo: 'Verificação aprovada',
+        mensagem: 'Sua verificação de identidade foi aprovada. Agora você pode enviar PIX.',
+      });
+    } else if (internal === 'rejected') {
+      await criarNotificacao(tx, ev.vendorData, {
+        tipo: 'kyc_rejeitado',
+        titulo: 'Verificação não aprovada',
+        mensagem: 'Sua verificação de identidade não foi aprovada. Você pode tentar novamente em Configurações.',
+      });
+    }
 
     return { processed: true };
   });

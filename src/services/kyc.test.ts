@@ -4,6 +4,7 @@ import { ensureMigrated, truncateAll, testDb } from '@/src/test/db';
 import { createUser } from '@/src/test/factories';
 import { kycSessions, users } from '@/src/db/schema';
 import { startKyc, processKycWebhook } from './kyc';
+import { listarNotificacoes } from '@/src/services/notificacoes';
 import type { DiditClient } from '@/src/lib/didit/client';
 
 const fakeDidit: DiditClient = {
@@ -82,6 +83,52 @@ describe('processKycWebhook', () => {
 
     const [u] = await testDb.select().from(users).where(eq(users.id, user.id));
     expect(u.kycStatus).toBe('rejected');
+  });
+
+  it('creates a "kyc_aprovado" notification when KYC is approved', async () => {
+    const { user } = await createUser({ kycStatus: 'pending' });
+    await startKyc(testDb, fakeDidit, { userId: user.id, appUrl: 'https://app.example' });
+
+    await processKycWebhook(testDb, {
+      eventId: 'evt-notif-1',
+      vendorData: user.id,
+      status: 'Approved',
+      sessionId: 'sess-xyz',
+      decision: { ok: true },
+    });
+
+    const notifs = await listarNotificacoes(testDb, user.id);
+    expect(notifs.some((n) => n.tipo === 'kyc_aprovado')).toBe(true);
+  });
+
+  it('creates a "kyc_rejeitado" notification when KYC is rejected', async () => {
+    const { user } = await createUser({ kycStatus: 'pending' });
+    await startKyc(testDb, fakeDidit, { userId: user.id, appUrl: 'https://app.example' });
+
+    await processKycWebhook(testDb, {
+      eventId: 'evt-notif-2',
+      vendorData: user.id,
+      status: 'Declined',
+      sessionId: 'sess-xyz',
+    });
+
+    const notifs = await listarNotificacoes(testDb, user.id);
+    expect(notifs.some((n) => n.tipo === 'kyc_rejeitado')).toBe(true);
+  });
+
+  it('does not create a notification for intermediate KYC statuses', async () => {
+    const { user } = await createUser({ kycStatus: 'pending' });
+    await startKyc(testDb, fakeDidit, { userId: user.id, appUrl: 'https://app.example' });
+
+    await processKycWebhook(testDb, {
+      eventId: 'evt-notif-3',
+      vendorData: user.id,
+      status: 'In Review',
+      sessionId: 'sess-xyz',
+    });
+
+    const notifs = await listarNotificacoes(testDb, user.id);
+    expect(notifs).toHaveLength(0);
   });
 
   it('dedupes repeated eventId', async () => {
