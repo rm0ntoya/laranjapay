@@ -22,7 +22,7 @@ export interface CreditCashInArgs {
 }
 
 /** Credita líquido (bruto - taxa) no saldo disponível. Idempotente via unique(idempotencyKey). */
-export async function creditCashIn(db: DB, args: CreditCashInArgs): Promise<{ created: boolean }> {
+export async function creditCashIn(db: AnyDb, args: CreditCashInArgs): Promise<{ created: boolean }> {
   const liquido = args.valorBaseCents - args.taxaCents;
   return db.transaction(async (tx) => {
     const inserted = await tx.insert(transacoes).values({
@@ -120,7 +120,7 @@ export async function debitCashOut(
 
 /** Estorna um cash-out em 'processing': devolve valor+taxa ao saldo e marca 'failed'.
  *  Idempotente: só age se a transação ainda estiver 'processing'. */
-export async function reverseCashOut(db: DB, transacaoId: string): Promise<{ reversed: boolean }> {
+export async function reverseCashOut(db: AnyDb, transacaoId: string): Promise<{ reversed: boolean }> {
   return db.transaction(async (tx) => {
     const moved = await tx.update(transacoes)
       .set({ estado: 'failed' })
@@ -144,7 +144,7 @@ export async function reverseCashOut(db: DB, transacaoId: string): Promise<{ rev
 }
 
 /** Confirma um cash-out: 'processing' -> 'completed'. Não altera saldo (já foi debitado). */
-export async function completeCashOut(db: DB, transacaoId: string, bspayRef: string): Promise<{ completed: boolean }> {
+export async function completeCashOut(db: AnyDb, transacaoId: string, bspayRef: string): Promise<{ completed: boolean }> {
   const moved = await db.update(transacoes)
     .set({ estado: 'completed', bspayRef })
     .where(and(eq(transacoes.id, transacaoId), eq(transacoes.estado, 'processing')))
