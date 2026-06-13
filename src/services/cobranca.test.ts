@@ -24,7 +24,7 @@ describe('criarCobranca', () => {
     expect(cob.taxaCents).toBe(250); // 2% + 50 centavos (DEFAULT_FEE_CONFIG.cashIn)
     expect(cob.liquidoCents).toBe(9750);
     expect(cob.status).toBe('pending');
-    expect(cob.qrCode).toMatch(/^QR\(10000\)$/);
+    expect(cob.qrCode).toBe(`000201...${cob.id}`);
     expect(cob.bspayRef).toMatch(/^mock-qr-/);
     expect(cob.expiresAt.getTime()).toBeGreaterThan(Date.now());
   });

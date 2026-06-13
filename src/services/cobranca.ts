@@ -41,7 +41,7 @@ export async function criarCobranca(db: DB, bspay: BspayClient, input: CriarCobr
   });
 
   const [updated] = await db.update(cobrancas)
-    .set({ bspayRef: qr.bspayRef, qrCode: qr.qrCode })
+    .set({ bspayRef: qr.bspayRef, qrCode: qr.copyPaste })
     .where(eq(cobrancas.id, cob.id))
     .returning();
 
@@ -66,7 +66,7 @@ export async function retryCobrancaQrCode(db: DB, bspay: BspayClient, args: { id
   });
 
   const [updated] = await db.update(cobrancas)
-    .set({ bspayRef: qr.bspayRef, qrCode: qr.qrCode })
+    .set({ bspayRef: qr.bspayRef, qrCode: qr.copyPaste })
     .where(eq(cobrancas.id, cob.id))
     .returning();
 
