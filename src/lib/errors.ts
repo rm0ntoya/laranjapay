@@ -1,0 +1,27 @@
+export class DomainError extends Error {
+  constructor(message: string, public code: string) {
+    super(message);
+    this.name = 'DomainError';
+  }
+}
+export class InsufficientFundsError extends DomainError {
+  constructor() { super('saldo insuficiente', 'INSUFFICIENT_FUNDS'); }
+}
+export class DailyLimitExceededError extends DomainError {
+  constructor() { super('limite diário excedido', 'DAILY_LIMIT_EXCEEDED'); }
+}
+export class NotVerifiedError extends DomainError {
+  constructor() { super('conta não verificada', 'NOT_VERIFIED'); }
+}
+export class SecurityKeyError extends DomainError {
+  constructor(message = 'chave de segurança inválida') { super(message, 'SECURITY_KEY_INVALID'); }
+}
+export class SecurityKeyLockedError extends DomainError {
+  constructor() { super('chave de segurança bloqueada temporariamente', 'SECURITY_KEY_LOCKED'); }
+}
+export class ForbiddenError extends DomainError {
+  constructor() { super('acesso negado', 'FORBIDDEN'); }
+}
+export class ConflictError extends DomainError {
+  constructor(message: string) { super(message, 'CONFLICT'); }
+}
