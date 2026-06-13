@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { fee, cashInFace, cashInNet, MIN_CASH_IN_INVALID } from '@/src/domain/fee/fee-engine';
+import { fee, cashInFace, cashInNet, cashOut, aMax, MIN_CASH_IN_INVALID } from '@/src/domain/fee/fee-engine';
 import type { FeeSchedule } from '@/src/domain/fee/fee-config';
 
 const schedule: FeeSchedule = { percentBps: 200, fixedCents: 50 }; // 2% + R$0,50
@@ -48,5 +48,27 @@ describe('cashInNet() gross-up', () => {
       const r = cashInNet(net, schedule);
       expect(r.payerPaysCents - r.feeCents).toBe(net);
     }
+  });
+});
+
+describe('cashOut()', () => {
+  it('debits amount + fee from balance', () => {
+    const r = cashOut(50000, schedule); // R$500 + (2% + 0,50)
+    expect(r.amountCents).toBe(50000);
+    expect(r.feeCents).toBe(1050);
+    expect(r.totalDebitCents).toBe(51050);
+  });
+});
+
+describe('aMax()', () => {
+  it('returns the largest A such that A + fee(A) <= balance', () => {
+    const balance = 51050;
+    const a = aMax(balance, schedule);
+    expect(a).toBe(50000);
+    expect(a + fee(a, schedule)).toBeLessThanOrEqual(balance);
+    expect((a + 1) + fee(a + 1, schedule)).toBeGreaterThan(balance);
+  });
+  it('returns 0 when balance cannot cover even the fixed fee', () => {
+    expect(aMax(40, schedule)).toBe(0); // fixed 50 > 40
   });
 });

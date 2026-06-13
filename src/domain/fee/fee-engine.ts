@@ -42,3 +42,27 @@ export function cashInNet(desiredNetCents: number, s: FeeSchedule): CashInResult
   const feeCents = fee(face, s);
   return { payerPaysCents: face, feeCents, netCreditCents: face - feeCents };
 }
+
+export interface CashOutResult {
+  amountCents: number;
+  feeCents: number;
+  totalDebitCents: number;
+}
+
+/** Usuário informa A (o recebedor recebe A). Debita A + fee(A). */
+export function cashOut(amountCents: number, s: FeeSchedule): CashOutResult {
+  assertCents(amountCents);
+  if (amountCents <= 0) throw new Error('amount must be > 0');
+  const feeCents = fee(amountCents, s);
+  return { amountCents, feeCents, totalDebitCents: amountCents + feeCents };
+}
+
+/** Maior A tal que A + fee(A) <= balance. Fórmula fechada + ajuste fino do ceil. */
+export function aMax(balanceCents: number, s: FeeSchedule): number {
+  assertCents(balanceCents);
+  const raw = Math.floor(((balanceCents - s.fixedCents) * 10000) / (10000 + s.percentBps));
+  let a = Math.max(0, raw);
+  while (a > 0 && a + fee(a, s) > balanceCents) a -= 1;
+  while (a + 1 + fee(a + 1, s) <= balanceCents) a += 1;
+  return a;
+}
