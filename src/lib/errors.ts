@@ -25,3 +25,6 @@ export class ForbiddenError extends DomainError {
 export class ConflictError extends DomainError {
   constructor(message: string) { super(message, 'CONFLICT'); }
 }
+export class NotFoundError extends DomainError {
+  constructor(message = 'recurso não encontrado') { super(message, 'NOT_FOUND'); }
+}

@@ -3,6 +3,7 @@ import type { DB } from '@/src/db/client';
 import type { DiditClient } from '@/src/lib/didit/client';
 import { kycSessions, users, webhookEventos } from '@/src/db/schema';
 import { mapDiditStatus } from '@/src/lib/didit/status';
+import { NotFoundError } from '@/src/lib/errors';
 
 export interface StartKycInput {
   userId: string;
@@ -17,7 +18,7 @@ export interface StartKycResult {
 
 export async function startKyc(db: DB, didit: DiditClient, input: StartKycInput): Promise<StartKycResult> {
   const [u] = await db.select().from(users).where(eq(users.id, input.userId));
-  if (!u) throw new Error('user not found');
+  if (!u) throw new NotFoundError('usuário não encontrado');
   if (u.kycStatus === 'approved') return { url: null, alreadyApproved: true };
 
   const session = await didit.createSession({
