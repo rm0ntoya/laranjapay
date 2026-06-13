@@ -33,11 +33,19 @@ export async function signup(db: DB, input: z.infer<typeof signupSchema>): Promi
   if (existing.length > 0) throw new ConflictError('email ou CPF já cadastrado');
 
   const passwordHash = await hashPassword(parsed.password);
-  return db.transaction(async (tx) => {
-    const [u] = await tx.insert(users).values({ email, cpf, passwordHash }).returning();
-    await tx.insert(contas).values({ userId: u.id });
-    return u;
-  });
+  try {
+    return await db.transaction(async (tx) => {
+      const [u] = await tx.insert(users).values({ email, cpf, passwordHash }).returning();
+      await tx.insert(contas).values({ userId: u.id });
+      return u;
+    });
+  } catch (err) {
+    // race com outro signup concorrente: unique constraint do banco pega o que o SELECT acima perdeu
+    if (err instanceof Error && 'code' in err && err.code === '23505') {
+      throw new ConflictError('email ou CPF já cadastrado');
+    }
+    throw err;
+  }
 }
 
 /** Retorna o usuário se as credenciais conferem; senão null. Não revela qual parte falhou. */
