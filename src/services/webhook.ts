@@ -1,0 +1,41 @@
+import type { DB } from '@/src/db/client';
+import { webhookEventos } from '@/src/db/schema';
+import { creditCashIn, completeCashOut, reverseCashOut } from '@/src/services/ledger';
+
+export interface PaymentEvent {
+  providerEventId: string; idempotencyKey: string; userId: string;
+  valorBaseCents: number; taxaCents: number; custoBspayCents: number; contraparte?: string; bspayRef?: string;
+}
+
+/** Cash-in confirmado pelo PSP. Idempotente em dois níveis: dedupe do evento + unique da transação. */
+export async function processPaymentEvent(db: DB, ev: PaymentEvent): Promise<{ processed: boolean }> {
+  const dedupe = await db.insert(webhookEventos)
+    .values({ providerEventId: ev.providerEventId })
+    .onConflictDoNothing({ target: webhookEventos.providerEventId })
+    .returning();
+  if (dedupe.length === 0) return { processed: false }; // evento já visto
+
+  await creditCashIn(db, {
+    userId: ev.userId, idempotencyKey: ev.idempotencyKey,
+    valorBaseCents: ev.valorBaseCents, taxaCents: ev.taxaCents,
+    custoBspayCents: ev.custoBspayCents, contraparte: ev.contraparte, bspayRef: ev.bspayRef,
+  });
+  return { processed: true };
+}
+
+export interface TransferEvent {
+  providerEventId: string; transacaoId: string; status: 'success' | 'failed'; bspayRef?: string;
+}
+
+/** Confirmação de cash-out. Idempotente via dedupe do evento. */
+export async function processTransferEvent(db: DB, ev: TransferEvent): Promise<{ processed: boolean }> {
+  const dedupe = await db.insert(webhookEventos)
+    .values({ providerEventId: ev.providerEventId, transacaoId: ev.transacaoId })
+    .onConflictDoNothing({ target: webhookEventos.providerEventId })
+    .returning();
+  if (dedupe.length === 0) return { processed: false };
+
+  if (ev.status === 'success') await completeCashOut(db, ev.transacaoId, ev.bspayRef ?? '');
+  else await reverseCashOut(db, ev.transacaoId);
+  return { processed: true };
+}
