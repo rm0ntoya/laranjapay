@@ -7,6 +7,37 @@ import { Label } from '@/components/ui/label';
 
 export default function SegurancaPage() {
   const router = useRouter();
+
+  // --- Trocar senha ---
+  const [senhaAtual, setSenhaAtual] = useState('');
+  const [novaSenha, setNovaSenha] = useState('');
+  const [confirmSenha, setConfirmSenha] = useState('');
+  const [senhaError, setSenhaError] = useState<string | null>(null);
+  const [senhaSuccess, setSenhaSuccess] = useState(false);
+  const [senhaPending, setSenhaPending] = useState(false);
+
+  async function onSubmitSenha(e: React.FormEvent) {
+    e.preventDefault();
+    setSenhaError(null);
+    setSenhaSuccess(false);
+
+    if (novaSenha.length < 8) { setSenhaError('A nova senha deve ter ao menos 8 caracteres.'); return; }
+    if (novaSenha !== confirmSenha) { setSenhaError('As senhas não coincidem.'); return; }
+    if (novaSenha === senhaAtual) { setSenhaError('A nova senha deve ser diferente da atual.'); return; }
+
+    setSenhaPending(true);
+    const res = await fetch('/api/seguranca/senha', {
+      method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ senhaAtual, novaSenha }),
+    });
+    setSenhaPending(false);
+
+    if (!res.ok) { const j = await res.json().catch(() => ({})); setSenhaError(j.error ?? 'erro ao trocar senha'); return; }
+    setSenhaSuccess(true);
+    setSenhaAtual(''); setNovaSenha(''); setConfirmSenha('');
+  }
+
+  // --- Chave de segurança ---
   const [password, setPassword] = useState('');
   const [key, setKey] = useState('');
   const [confirm, setConfirm] = useState('');
@@ -36,11 +67,34 @@ export default function SegurancaPage() {
 
   return (
     <main className="mx-auto flex min-h-dvh max-w-md flex-col items-center justify-center gap-6 p-6">
-      <h1 className="text-2xl font-bold">Chave de segurança</h1>
+      <h1 className="text-2xl font-bold">Segurança</h1>
+
+      <form onSubmit={onSubmitSenha} className="w-full space-y-4 rounded-lg border bg-card p-6 shadow-sm">
+        <h2 className="text-lg font-semibold">Trocar senha</h2>
+        <div className="space-y-1.5">
+          <Label htmlFor="senha-atual">Senha atual</Label>
+          <Input id="senha-atual" type="password" required value={senhaAtual} onChange={(e) => setSenhaAtual(e.target.value)} />
+        </div>
+        <div className="space-y-1.5">
+          <Label htmlFor="nova-senha">Nova senha</Label>
+          <Input id="nova-senha" type="password" required minLength={8} value={novaSenha} onChange={(e) => setNovaSenha(e.target.value)} />
+        </div>
+        <div className="space-y-1.5">
+          <Label htmlFor="confirm-senha">Confirmar nova senha</Label>
+          <Input id="confirm-senha" type="password" required minLength={8} value={confirmSenha} onChange={(e) => setConfirmSenha(e.target.value)} />
+        </div>
+        {senhaError && <p role="alert" className="text-sm text-destructive">{senhaError}</p>}
+        {senhaSuccess && <p className="text-sm text-success">Senha alterada com sucesso.</p>}
+        <Button type="submit" disabled={senhaPending} className="w-full" size="lg">
+          {senhaPending ? 'Salvando…' : 'Trocar senha'}
+        </Button>
+      </form>
+
       <p className="text-center text-sm text-muted-foreground">
         PIN de 6 dígitos exigido para confirmar envios PIX. Diferente da sua senha de login.
       </p>
       <form onSubmit={onSubmit} className="w-full space-y-4 rounded-lg border bg-card p-6 shadow-sm">
+        <h2 className="text-lg font-semibold">Chave de segurança</h2>
         <div className="space-y-1.5">
           <Label htmlFor="password">Senha atual</Label>
           <Input id="password" type="password" required value={password} onChange={(e) => setPassword(e.target.value)} />
