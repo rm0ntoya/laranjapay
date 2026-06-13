@@ -3,6 +3,7 @@ import type { DB } from '@/src/db/client';
 import { webhookEventos, transacoes } from '@/src/db/schema';
 import { creditCashIn, completeCashOut, reverseCashOut } from '@/src/services/ledger';
 import { criarNotificacao } from '@/src/services/notificacoes';
+import { DomainError } from '@/src/lib/errors';
 import { formatBRL } from '@/src/domain/money';
 
 export interface PaymentEvent {
@@ -48,6 +49,7 @@ export async function processTransferEvent(db: DB, ev: TransferEvent): Promise<{
     if (dedupe.length === 0) return { processed: false };
 
     const [transacao] = await tx.select({ userId: transacoes.userId }).from(transacoes).where(eq(transacoes.id, ev.transacaoId));
+    if (!transacao) throw new DomainError('transação não encontrada', 'TRANSACAO_NOT_FOUND');
 
     if (ev.status === 'success') {
       await completeCashOut(tx, ev.transacaoId, ev.bspayRef ?? '');

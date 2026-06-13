@@ -44,7 +44,8 @@ export default function NotificacoesBell() {
     setItems((prev) => prev.map((n) => (n.id === id ? { ...n, lida: true } : n)));
     setNaoLidas((prev) => Math.max(0, prev - 1));
     try {
-      await fetch(`/api/notificacoes/${id}/ler`, { method: 'POST' });
+      const res = await fetch(`/api/notificacoes/${id}/ler`, { method: 'POST' });
+      if (!res.ok) await fetchItems();
     } catch {
       await fetchItems();
     }
