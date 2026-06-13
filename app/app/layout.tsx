@@ -3,6 +3,7 @@ import { eq } from 'drizzle-orm';
 import { db } from '@/src/db/client';
 import { users } from '@/src/db/schema';
 import { getSession } from '@/src/lib/session';
+import NotificacoesBell from '@/components/notificacoes-bell';
 
 export default async function AppLayout({
   children,
@@ -20,5 +21,12 @@ export default async function AppLayout({
   if (!u) redirect('/entrar');
   if (u.k !== 'approved') redirect('/onboarding');
 
-  return <>{children}</>;
+  return (
+    <>
+      <header className="sticky top-0 z-30 flex items-center justify-end border-b bg-background p-2">
+        <NotificacoesBell />
+      </header>
+      {children}
+    </>
+  );
 }
