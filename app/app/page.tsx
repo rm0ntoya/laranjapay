@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { ArrowDownLeft } from 'lucide-react';
+import { ArrowDownLeft, ArrowUpRight } from 'lucide-react';
 
 export default function AppHome() {
   return (
@@ -15,6 +15,17 @@ export default function AppHome() {
         <div>
           <p className="font-medium">Receber via PIX</p>
           <p className="text-sm text-muted-foreground">Gere uma cobrança com QR code</p>
+        </div>
+      </Link>
+
+      <Link
+        href="/app/enviar"
+        className="mt-3 flex items-center gap-3 rounded-lg border bg-card p-4 transition-colors hover:bg-accent"
+      >
+        <ArrowUpRight className="size-6 text-destructive" />
+        <div>
+          <p className="font-medium">Enviar via PIX</p>
+          <p className="text-sm text-muted-foreground">Transferência com chave de segurança</p>
         </div>
       </Link>
     </main>
