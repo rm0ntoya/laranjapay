@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { ArrowDownLeft, ArrowUpRight, Receipt, BarChart3 } from 'lucide-react';
+import { ArrowDownLeft, ArrowUpRight, Receipt, BarChart3, Shield } from 'lucide-react';
 
 export default function AppHome() {
   return (
@@ -48,6 +48,16 @@ export default function AppHome() {
         <div>
           <p className="font-medium">Relatórios</p>
           <p className="text-sm text-muted-foreground">Entradas, saídas e saldo no tempo</p>
+        </div>
+      </Link>
+      <Link
+        href="/app/config/seguranca"
+        className="mt-3 flex items-center gap-3 rounded-lg border bg-card p-4 transition-colors hover:bg-accent"
+      >
+        <Shield className="size-6 text-muted-foreground" />
+        <div>
+          <p className="font-medium">Segurança</p>
+          <p className="text-sm text-muted-foreground">Trocar senha e chave de segurança</p>
         </div>
       </Link>
     </main>
