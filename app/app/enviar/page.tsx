@@ -44,7 +44,7 @@ export default function EnviarPage() {
       const j = await r.json();
       setSaldo(j.saldoDisponivelCents);
       setAMaxCents(j.aMaxCents);
-    });
+    }).catch(() => {});
   }, []);
 
   const amountCents = parseBRLToCents(valor);
@@ -66,10 +66,17 @@ export default function EnviarPage() {
     if (!/^\d{6}$/.test(securityKey)) { setError('Informe sua chave de segurança (6 dígitos).'); return; }
 
     setPending(true);
-    const res = await fetch('/api/enviar', {
-      method: 'POST', headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ amountCents, pixKey, pixKeyType, recipientName, securityKey, idempotencyKey }),
-    });
+    let res: Response;
+    try {
+      res = await fetch('/api/enviar', {
+        method: 'POST', headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ amountCents, pixKey, pixKeyType, recipientName, securityKey, idempotencyKey }),
+      });
+    } catch {
+      setPending(false);
+      setError('Falha de conexão. Verifique sua internet e tente novamente.');
+      return;
+    }
     setPending(false);
 
     if (!res.ok) {
@@ -95,7 +102,7 @@ export default function EnviarPage() {
           <p><span className="text-muted-foreground">Valor enviado:</span> {formatBRL(result.amountCents)}</p>
           <p><span className="text-muted-foreground">Taxa:</span> {formatBRL(result.feeCents)}</p>
           <p><span className="text-muted-foreground">Total debitado:</span> {formatBRL(result.totalDebitCents)}</p>
-          <p><span className="text-muted-foreground">Referência:</span> {result.bspayRef}</p>
+          {result.bspayRef && <p><span className="text-muted-foreground">Referência:</span> {result.bspayRef}</p>}
         </div>
         <Button onClick={() => setResult(null)} className="w-full" size="lg">Fazer novo envio</Button>
       </main>
@@ -128,7 +135,7 @@ export default function EnviarPage() {
             <Label htmlFor="valor">Valor (R$)</Label>
             {aMaxCents != null && (
               <button type="button" onClick={useFullBalance} className="text-xs text-primary underline">
-                usar saldo total ({formatBRL(aMaxCents)})
+                enviar valor máximo ({formatBRL(aMaxCents)})
               </button>
             )}
           </div>
