@@ -3,7 +3,7 @@ import { eq } from 'drizzle-orm';
 import { db } from '@/src/db/client';
 import { users } from '@/src/db/schema';
 import { requireUserId } from '@/src/lib/session';
-import { verifyPassword } from '@/src/services/auth';
+import { hashPassword, verifyPassword } from '@/src/services/auth';
 import { setSecurityKey } from '@/src/services/security-key';
 import { DomainError } from '@/src/lib/errors';
 
@@ -17,7 +17,11 @@ export async function POST(req: Request) {
   const key = typeof payload?.key === 'string' ? payload.key : '';
 
   const [user] = await db.select().from(users).where(eq(users.id, userId));
-  if (!user || !(await verifyPassword(user.passwordHash, password))) {
+  if (!user) {
+    await hashPassword('dummy-to-equalize-timing'); // mitiga timing side-channel (sessão de usuário inexistente)
+    return NextResponse.json({ error: 'senha incorreta' }, { status: 401 });
+  }
+  if (!(await verifyPassword(user.passwordHash, password))) {
     return NextResponse.json({ error: 'senha incorreta' }, { status: 401 });
   }
 
