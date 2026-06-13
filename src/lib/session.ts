@@ -5,6 +5,7 @@ export interface SessionData {
   userId?: string;
 }
 
+// SESSION_SECRET must be >= 32 chars (iron-session requirement for the encryption key).
 const options: SessionOptions = {
   password: process.env.SESSION_SECRET!,
   cookieName: 'ultrapay_session',
