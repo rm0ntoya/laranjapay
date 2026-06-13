@@ -1,8 +1,22 @@
+import Link from 'next/link';
+import { ArrowDownLeft } from 'lucide-react';
+
 export default function AppHome() {
   return (
     <main className="p-6">
       <h1 className="text-2xl font-bold">Início</h1>
       <p className="text-muted-foreground">Dashboard (Plano 3+).</p>
+
+      <Link
+        href="/app/receber"
+        className="mt-6 flex items-center gap-3 rounded-lg border bg-card p-4 transition-colors hover:bg-accent"
+      >
+        <ArrowDownLeft className="size-6 text-success" />
+        <div>
+          <p className="font-medium">Receber via PIX</p>
+          <p className="text-sm text-muted-foreground">Gere uma cobrança com QR code</p>
+        </div>
+      </Link>
     </main>
   );
 }
