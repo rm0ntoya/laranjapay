@@ -144,7 +144,8 @@ export default function ExtratoPage() {
           </div>
         </div>
         <form onSubmit={onSubmitBusca} className="flex gap-2">
-          <input value={buscaInput} onChange={(e) => setBuscaInput(e.target.value)}
+          <label htmlFor="filtro-busca" className="sr-only">Buscar por contraparte</label>
+          <input id="filtro-busca" value={buscaInput} onChange={(e) => setBuscaInput(e.target.value)}
                  placeholder="Buscar por contraparte"
                  className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm" />
           <button type="submit" className="rounded-md border bg-secondary px-4 text-sm">Buscar</button>
