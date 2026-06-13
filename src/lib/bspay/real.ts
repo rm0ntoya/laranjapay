@@ -67,7 +67,6 @@ export function createRealBspay(cfg: RealBspayConfig): BspayClient {
       const body = await authedFetch('/pix/payment', {
         amount: (input.amountCents / 100).toFixed(2),
         external_id: input.externalId,
-        description: input.description,
         creditParty: {
           key: input.creditParty.pixKey,
           keyType: input.creditParty.pixKeyType,
