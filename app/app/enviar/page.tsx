@@ -25,6 +25,14 @@ interface Result {
   bspayRef?: string;
 }
 
+interface Contato {
+  id: string;
+  nome: string;
+  pixKey: string;
+  pixKeyType: 'cpf' | 'cnpj' | 'email' | 'phone' | 'random';
+  banco: string | null;
+}
+
 export default function EnviarPage() {
   const [pixKey, setPixKey] = useState('');
   const [pixKeyType, setPixKeyType] = useState<typeof PIX_KEY_TYPES[number]['value']>('cpf');
@@ -37,6 +45,8 @@ export default function EnviarPage() {
   const [result, setResult] = useState<Result | null>(null);
   const [pending, setPending] = useState(false);
   const [idempotencyKey, setIdempotencyKey] = useState(() => crypto.randomUUID());
+  const [contatos, setContatos] = useState<Contato[]>([]);
+  const [salvarContato, setSalvarContato] = useState(false);
 
   useEffect(() => {
     fetch('/api/conta').then(async (r) => {
@@ -44,6 +54,10 @@ export default function EnviarPage() {
       const j = await r.json();
       setSaldo(j.saldoDisponivelCents);
       setAMaxCents(j.aMaxCents);
+    }).catch(() => {});
+    fetch('/api/contatos').then(async (r) => {
+      if (!r.ok) return;
+      setContatos(await r.json());
     }).catch(() => {});
   }, []);
 
@@ -97,6 +111,12 @@ export default function EnviarPage() {
 
     const j = (await res.json()) as Result;
     setResult(j);
+    if (salvarContato) {
+      fetch('/api/contatos', {
+        method: 'POST', headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ nome: recipientName, pixKey, pixKeyType, banco: null }),
+      }).catch(() => {});
+    }
     setIdempotencyKey(crypto.randomUUID());
   }
 
@@ -110,7 +130,7 @@ export default function EnviarPage() {
           <p><span className="text-muted-foreground">Total debitado:</span> {formatBRL(result.totalDebitCents)}</p>
           {result.bspayRef && <p><span className="text-muted-foreground">Referência:</span> {result.bspayRef}</p>}
         </div>
-        <Button onClick={() => setResult(null)} className="w-full" size="lg">Fazer novo envio</Button>
+        <Button onClick={() => { setResult(null); setSalvarContato(false); }} className="w-full" size="lg">Fazer novo envio</Button>
       </main>
     );
   }
@@ -119,6 +139,23 @@ export default function EnviarPage() {
     <main className="mx-auto flex min-h-dvh max-w-md flex-col items-center justify-center gap-6 p-6">
       <h1 className="text-2xl font-bold">Enviar via PIX</h1>
       <form onSubmit={onSubmit} className="w-full space-y-4 rounded-lg border bg-card p-6 shadow-sm">
+        {contatos.length > 0 && (
+          <div className="space-y-1.5">
+            <Label htmlFor="contato">Usar contato salvo</Label>
+            <select id="contato" defaultValue=""
+                    onChange={(e) => {
+                      const c = contatos.find((x) => x.id === e.target.value);
+                      if (!c) return;
+                      setPixKey(c.pixKey);
+                      setPixKeyType(c.pixKeyType);
+                      setRecipientName(c.nome);
+                    }}
+                    className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-base focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:text-sm">
+              <option value="">Selecione um contato (opcional)</option>
+              {contatos.map((c) => <option key={c.id} value={c.id}>{c.nome}</option>)}
+            </select>
+          </div>
+        )}
         <div className="space-y-1.5">
           <Label htmlFor="pixKeyType">Tipo de chave</Label>
           <select id="pixKeyType" value={pixKeyType}
@@ -162,6 +199,11 @@ export default function EnviarPage() {
           <Link href="/app/config/seguranca" className="text-xs text-primary underline">
             ainda não tenho uma chave de segurança
           </Link>
+        </div>
+        <div className="flex items-center gap-2">
+          <input id="salvarContato" type="checkbox" checked={salvarContato} onChange={(e) => setSalvarContato(e.target.checked)}
+                 className="h-4 w-4 rounded border-input" />
+          <Label htmlFor="salvarContato" className="text-sm font-normal">Salvar como contato</Label>
         </div>
         {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
         <p className="text-xs text-warning">Atenção: pagamentos via PIX são irreversíveis.</p>
