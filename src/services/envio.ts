@@ -62,17 +62,26 @@ export async function criarEnvio(db: DB, bspay: BspayClient, input: CriarEnvioIn
     };
   }
 
-  const payment = await bspay.makePayment({
-    amountCents: input.amountCents,
-    externalId: transacaoId,
-    creditParty: { pixKey: input.pixKey, pixKeyType: input.pixKeyType, name: input.recipientName },
-  });
+  let payment;
+  try {
+    payment = await bspay.makePayment({
+      amountCents: input.amountCents,
+      externalId: transacaoId,
+      creditParty: { pixKey: input.pixKey, pixKeyType: input.pixKeyType, name: input.recipientName },
+    });
+  } catch {
+    await reverseCashOut(db, transacaoId);
+    throw new DomainError('falha ao comunicar com o provedor de pagamento — valor devolvido ao saldo', 'PAYMENT_PROVIDER_ERROR');
+  }
 
   if (payment.status === 'accepted') {
     await completeCashOut(db, transacaoId, payment.bspayRef);
     return { transacaoId, amountCents: input.amountCents, feeCents, totalDebitCents, status: 'completed', bspayRef: payment.bspayRef };
+  } else if (payment.status === 'rejected') {
+    await reverseCashOut(db, transacaoId);
+    throw new DomainError('pagamento recusado pela bspay — valor devolvido ao saldo', 'PAYMENT_REJECTED');
   }
 
-  await reverseCashOut(db, transacaoId);
-  throw new DomainError('pagamento recusado pela bspay — valor devolvido ao saldo', 'PAYMENT_REJECTED');
+  // status desconhecido retornado pelo provedor — não assumir sucesso nem reverter automaticamente
+  throw new DomainError('status de pagamento desconhecido retornado pelo provedor', 'PAYMENT_UNKNOWN_STATUS');
 }

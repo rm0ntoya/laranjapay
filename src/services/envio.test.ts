@@ -141,4 +141,24 @@ describe('criarEnvio', () => {
     expect(calls).toBe(1);
     expect(await getSaldo(testDb, user.id)).toBe(100000 - 51050);
   });
+
+  it('reverses the debit and throws PAYMENT_PROVIDER_ERROR when bspay throws', async () => {
+    const { user } = await createUser({ saldo: 100000 });
+    await setSecurityKey(testDb, user.id, '246810');
+    const bspay: BspayClient = {
+      ...createMockBspay(),
+      async makePayment() { throw new Error('network timeout'); },
+    };
+
+    await expect(criarEnvio(testDb, bspay, {
+      userId: user.id, amountCents: 50000, securityKey: '246810',
+      idempotencyKey: 'env-9', ...RECIPIENT,
+    })).rejects.toMatchObject({ code: 'PAYMENT_PROVIDER_ERROR' });
+
+    expect(await getSaldo(testDb, user.id)).toBe(100000);
+
+    const txs = await testDb.select().from(transacoes).where(eq(transacoes.userId, user.id));
+    expect(txs).toHaveLength(1);
+    expect(txs[0].estado).toBe('failed');
+  });
 });
