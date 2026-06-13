@@ -58,3 +58,22 @@ export async function login(db: DB, email: string, password: string): Promise<Us
   const ok = await verifyPassword(u.passwordHash, password);
   return ok ? u : null;
 }
+
+/** Troca a senha do usuário. Exige a senha atual correta; nova senha deve ter >= 8 caracteres e ser diferente da atual. */
+export async function changePassword(db: DB, userId: string, currentPassword: string, newPassword: string): Promise<void> {
+  const [u] = await db.select().from(users).where(eq(users.id, userId));
+  if (!u) throw new DomainError('senha atual incorreta', 'INVALID_CURRENT_PASSWORD');
+
+  if (!(await verifyPassword(u.passwordHash, currentPassword))) {
+    throw new DomainError('senha atual incorreta', 'INVALID_CURRENT_PASSWORD');
+  }
+  if (newPassword.length < 8) {
+    throw new DomainError('a nova senha deve ter ao menos 8 caracteres', 'WEAK_PASSWORD');
+  }
+  if (newPassword === currentPassword) {
+    throw new DomainError('a nova senha deve ser diferente da atual', 'SAME_PASSWORD');
+  }
+
+  const passwordHash = await hashPassword(newPassword);
+  await db.update(users).set({ passwordHash }).where(eq(users.id, userId));
+}
