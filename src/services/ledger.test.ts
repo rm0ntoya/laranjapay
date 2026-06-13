@@ -1,9 +1,9 @@
 import { describe, it, expect, beforeAll, beforeEach } from 'vitest';
 import { ensureMigrated, truncateAll, testDb } from '@/src/test/db';
 import { createUser } from '@/src/test/factories';
-import { creditCashIn, getSaldo, debitCashOut } from '@/src/services/ledger';
-import { transacoes, ledgerEntries } from '@/src/db/schema';
-import { eq } from 'drizzle-orm';
+import { creditCashIn, getSaldo, debitCashOut, reverseCashOut, completeCashOut } from '@/src/services/ledger';
+import { transacoes, ledgerEntries, transacoes as txTable } from '@/src/db/schema';
+import { eq, eq as eqx } from 'drizzle-orm';
 import { InsufficientFundsError, DailyLimitExceededError } from '@/src/lib/errors';
 
 describe('creditCashIn', () => {
@@ -84,5 +84,37 @@ describe('debitCashOut', () => {
     expect(await getSaldo(testDb, user.id)).toBe(1000000);
     const txs = await testDb.select().from(transacoes).where(eq(transacoes.userId, user.id));
     expect(txs).toHaveLength(0);
+  });
+});
+
+describe('reverseCashOut / completeCashOut', () => {
+  beforeAll(async () => { await ensureMigrated(); });
+  beforeEach(async () => { await truncateAll(); });
+
+  it('reversal restores balance and marks tx failed', async () => {
+    const { user } = await createUser({ saldo: 100000 });
+    const { transacaoId } = await debitCashOut(testDb, { userId: user.id, idempotencyKey: 'rev-1', amountCents: 50000, taxaCents: 1050, custoBspayCents: 0 });
+    await reverseCashOut(testDb, transacaoId);
+    expect(await getSaldo(testDb, user.id)).toBe(100000);
+    const [t] = await testDb.select().from(txTable).where(eqx(txTable.id, transacaoId));
+    expect(t.estado).toBe('failed');
+  });
+
+  it('complete marks tx completed without changing balance again', async () => {
+    const { user } = await createUser({ saldo: 100000 });
+    const { transacaoId } = await debitCashOut(testDb, { userId: user.id, idempotencyKey: 'cmp-1', amountCents: 50000, taxaCents: 1050, custoBspayCents: 0 });
+    await completeCashOut(testDb, transacaoId, 'bspay-xyz');
+    expect(await getSaldo(testDb, user.id)).toBe(100000 - 51050);
+    const [t] = await testDb.select().from(txTable).where(eqx(txTable.id, transacaoId));
+    expect(t.estado).toBe('completed');
+    expect(t.bspayRef).toBe('bspay-xyz');
+  });
+
+  it('reversal is idempotent (does not double-credit on second call)', async () => {
+    const { user } = await createUser({ saldo: 100000 });
+    const { transacaoId } = await debitCashOut(testDb, { userId: user.id, idempotencyKey: 'rev-2', amountCents: 50000, taxaCents: 1050, custoBspayCents: 0 });
+    await reverseCashOut(testDb, transacaoId);
+    await reverseCashOut(testDb, transacaoId);
+    expect(await getSaldo(testDb, user.id)).toBe(100000);
   });
 });

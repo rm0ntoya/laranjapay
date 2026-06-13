@@ -117,3 +117,37 @@ export async function debitCashOut(
     return { transacaoId: txRow.id, duplicate: false };
   });
 }
+
+/** Estorna um cash-out em 'processing': devolve valor+taxa ao saldo e marca 'failed'.
+ *  Idempotente: só age se a transação ainda estiver 'processing'. */
+export async function reverseCashOut(db: DB, transacaoId: string): Promise<{ reversed: boolean }> {
+  return db.transaction(async (tx) => {
+    const moved = await tx.update(transacoes)
+      .set({ estado: 'failed' })
+      .where(and(eq(transacoes.id, transacaoId), eq(transacoes.estado, 'processing')))
+      .returning();
+    if (moved.length === 0) return { reversed: false };
+
+    const t = moved[0];
+    const total = t.valorBaseCents + t.taxaCents;
+    const [conta] = await tx.select().from(contas).where(eq(contas.userId, t.userId));
+
+    await tx.insert(ledgerEntries).values({
+      contaId: conta.id, transacaoId: t.id, categoria: 'estorno', valorCents: total,
+    });
+    await tx.update(contas)
+      .set({ saldoDisponivelCents: dsql`${contas.saldoDisponivelCents} + ${total}`, updatedAt: new Date() })
+      .where(eq(contas.userId, t.userId));
+
+    return { reversed: true };
+  });
+}
+
+/** Confirma um cash-out: 'processing' -> 'completed'. Não altera saldo (já foi debitado). */
+export async function completeCashOut(db: DB, transacaoId: string, bspayRef: string): Promise<{ completed: boolean }> {
+  const moved = await db.update(transacoes)
+    .set({ estado: 'completed', bspayRef })
+    .where(and(eq(transacoes.id, transacaoId), eq(transacoes.estado, 'processing')))
+    .returning();
+  return { completed: moved.length > 0 };
+}
