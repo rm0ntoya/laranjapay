@@ -3,7 +3,7 @@ import type { DB } from '@/src/db/client';
 import { contas, transacoes, ledgerEntries } from '@/src/db/schema';
 import { InsufficientFundsError, DailyLimitExceededError, DomainError } from '@/src/lib/errors';
 
-type AnyDb = DB | Parameters<Parameters<DB['transaction']>[0]>[0];
+export type AnyDb = DB | Parameters<Parameters<DB['transaction']>[0]>[0];
 
 export async function getSaldo(db: AnyDb, userId: string): Promise<number> {
   const [c] = await db.select({ s: contas.saldoDisponivelCents })
