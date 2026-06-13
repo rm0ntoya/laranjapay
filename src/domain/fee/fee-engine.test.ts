@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { fee, cashInFace, MIN_CASH_IN_INVALID } from '@/src/domain/fee/fee-engine';
+import { fee, cashInFace, cashInNet, MIN_CASH_IN_INVALID } from '@/src/domain/fee/fee-engine';
 import type { FeeSchedule } from '@/src/domain/fee/fee-config';
 
 const schedule: FeeSchedule = { percentBps: 200, fixedCents: 50 }; // 2% + R$0,50
@@ -31,5 +31,22 @@ describe('cashInFace()', () => {
   });
   it('rejects when fee >= value (net would be <= 0)', () => {
     expect(() => cashInFace(50, schedule)).toThrow(MIN_CASH_IN_INVALID);
+  });
+});
+
+describe('cashInNet() gross-up', () => {
+  it('grosses up so user nets exactly N', () => {
+    const r = cashInNet(100000, schedule); // 2% + R$0,50
+    // espera face ~102092, fee 2092, net 100000
+    expect(r.netCreditCents).toBe(100000);
+    expect(r.payerPaysCents - r.feeCents).toBe(100000);
+    expect(r.payerPaysCents).toBe(102092);
+    expect(r.feeCents).toBe(2092);
+  });
+  it('exact invariant: face - fee(face) === desired net', () => {
+    for (const net of [1, 99, 12345, 500000]) {
+      const r = cashInNet(net, schedule);
+      expect(r.payerPaysCents - r.feeCents).toBe(net);
+    }
   });
 });

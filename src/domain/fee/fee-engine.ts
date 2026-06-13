@@ -26,3 +26,19 @@ export function cashInFace(valueCents: number, s: FeeSchedule): CashInResult {
   if (netCreditCents <= 0) throw new Error(MIN_CASH_IN_INVALID);
   return { payerPaysCents: valueCents, feeCents, netCreditCents };
 }
+
+/** Modo "líquido desejado": usuário quer receber N; calcula face G tal que G - fee(G) = N.
+ *  Estimativa fechada + correção do arredondamento (ceil) por incremento. */
+export function cashInNet(desiredNetCents: number, s: FeeSchedule): CashInResult {
+  assertCents(desiredNetCents);
+  if (desiredNetCents <= 0) throw new Error('desired net must be > 0');
+  const denom = 1 - s.percentBps / 10000;
+  if (denom <= 0) throw new Error('percentBps >= 100% is not invertible');
+  let face = Math.ceil((desiredNetCents + s.fixedCents) / denom);
+  // corrige para garantir net >= desejado (ajuste de no máx alguns centavos)
+  while (face - fee(face, s) < desiredNetCents) face += 1;
+  // garante que não pagamos a mais do que o necessário (mínimo face)
+  while (face - 1 - fee(face - 1, s) >= desiredNetCents) face -= 1;
+  const feeCents = fee(face, s);
+  return { payerPaysCents: face, feeCents, netCreditCents: face - feeCents };
+}
