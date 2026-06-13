@@ -1,9 +1,10 @@
 import { describe, it, expect, beforeAll, beforeEach } from 'vitest';
 import { ensureMigrated, truncateAll, testDb } from '@/src/test/db';
 import { createUser } from '@/src/test/factories';
-import { creditCashIn, getSaldo } from '@/src/services/ledger';
+import { creditCashIn, getSaldo, debitCashOut } from '@/src/services/ledger';
 import { transacoes, ledgerEntries } from '@/src/db/schema';
 import { eq } from 'drizzle-orm';
+import { InsufficientFundsError, DailyLimitExceededError } from '@/src/lib/errors';
 
 describe('creditCashIn', () => {
   beforeAll(async () => { await ensureMigrated(); });
@@ -30,5 +31,58 @@ describe('creditCashIn', () => {
     await creditCashIn(testDb, args);
     await creditCashIn(testDb, args); // segunda vez: no-op
     expect(await getSaldo(testDb, user.id)).toBe(97950);
+  });
+});
+
+describe('debitCashOut', () => {
+  beforeAll(async () => { await ensureMigrated(); });
+  beforeEach(async () => { await truncateAll(); });
+
+  it('debits amount + fee atomically', async () => {
+    const { user } = await createUser({ saldo: 100000 });
+    await debitCashOut(testDb, { userId: user.id, idempotencyKey: 'send-1', amountCents: 50000, taxaCents: 1050, custoBspayCents: 500, contraparte: 'Maria' });
+    expect(await getSaldo(testDb, user.id)).toBe(100000 - 51050);
+  });
+
+  it('rejects overdraft (total > balance) and does not change balance', async () => {
+    const { user } = await createUser({ saldo: 10000 });
+    await expect(debitCashOut(testDb, { userId: user.id, idempotencyKey: 'send-2', amountCents: 50000, taxaCents: 1050, custoBspayCents: 0 }))
+      .rejects.toBeInstanceOf(InsufficientFundsError);
+    expect(await getSaldo(testDb, user.id)).toBe(10000);
+  });
+
+  it('prevents two concurrent debits from both succeeding on tight balance', async () => {
+    const { user } = await createUser({ saldo: 51050 });
+    const op = () => debitCashOut(testDb, { userId: user.id, idempotencyKey: `c-${Math.random()}`, amountCents: 50000, taxaCents: 1050, custoBspayCents: 0 });
+    const results = await Promise.allSettled([op(), op()]);
+    const ok = results.filter(r => r.status === 'fulfilled').length;
+    expect(ok).toBe(1);
+    expect(await getSaldo(testDb, user.id)).toBe(0);
+  });
+
+  it('enforces daily limit', async () => {
+    const { user } = await createUser({ saldo: 1000000, dailyLimit: 60000 });
+    await debitCashOut(testDb, { userId: user.id, idempotencyKey: 'd-1', amountCents: 50000, taxaCents: 1050, custoBspayCents: 0 });
+    await expect(debitCashOut(testDb, { userId: user.id, idempotencyKey: 'd-2', amountCents: 50000, taxaCents: 1050, custoBspayCents: 0 }))
+      .rejects.toBeInstanceOf(DailyLimitExceededError);
+  });
+
+  it('is idempotent on repeated idempotencyKey: no double debit, returns same tx, duplicate flag', async () => {
+    const { user } = await createUser({ saldo: 100000 });
+    const args = { userId: user.id, idempotencyKey: 'send-dup', amountCents: 50000, taxaCents: 1050, custoBspayCents: 0 };
+    const first = await debitCashOut(testDb, args);
+    const second = await debitCashOut(testDb, args);
+    expect(second.transacaoId).toBe(first.transacaoId);
+    expect(second.duplicate).toBe(true);
+    expect(await getSaldo(testDb, user.id)).toBe(100000 - 51050);
+  });
+
+  it('does not leave an orphan debit when daily limit fails (full rollback)', async () => {
+    const { user } = await createUser({ saldo: 1000000, dailyLimit: 40000 });
+    await expect(debitCashOut(testDb, { userId: user.id, idempotencyKey: 'orphan-1', amountCents: 50000, taxaCents: 1050, custoBspayCents: 0 }))
+      .rejects.toBeInstanceOf(DailyLimitExceededError);
+    expect(await getSaldo(testDb, user.id)).toBe(1000000);
+    const txs = await testDb.select().from(transacoes).where(eq(transacoes.userId, user.id));
+    expect(txs).toHaveLength(0);
   });
 });

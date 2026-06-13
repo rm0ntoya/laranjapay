@@ -1,6 +1,7 @@
-import { sql, eq } from 'drizzle-orm';
+import { sql, eq, and, gte, sql as dsql } from 'drizzle-orm';
 import type { DB } from '@/src/db/client';
 import { contas, transacoes, ledgerEntries } from '@/src/db/schema';
+import { InsufficientFundsError, DailyLimitExceededError } from '@/src/lib/errors';
 
 type AnyDb = DB | Parameters<Parameters<DB['transaction']>[0]>[0];
 
@@ -47,5 +48,72 @@ export async function creditCashIn(db: DB, args: CreditCashInArgs): Promise<{ cr
       .where(eq(contas.userId, args.userId));
 
     return { created: true };
+  });
+}
+
+export interface DebitCashOutArgs {
+  userId: string;
+  idempotencyKey: string;
+  amountCents: number;
+  taxaCents: number;
+  custoBspayCents: number;
+  contraparte?: string;
+}
+
+/** Débito atômico de cash-out. ORDEM CRÍTICA (idempotência explícita antes de mutar saldo):
+ *  1. INSERT da transação com onConflictDoNothing(idempotencyKey) — se já existe, retorna a
+ *     transação existente SEM debitar (no-op gracioso para retry/duplo-submit).
+ *  2. Checa limite diário (excluindo a própria linha recém-inserida).
+ *  3. UPDATE condicional `saldo >= total` (atômico: sem overdraft, serializa concorrentes).
+ *  4. Insere as linhas de ledger.
+ *  Qualquer throw (limite/saldo) faz ROLLBACK de TODA a transação — incluindo a linha
+ *  inserida no passo 1 — então nunca há débito órfão nem transação órfã.
+ *
+ *  Por que inserir primeiro: torna a idempotência uma garantia explícita (não um efeito
+ *  colateral do rollback-on-throw) e detecta duplicata ANTES de qualquer mutação de saldo. */
+export async function debitCashOut(
+  db: DB, args: DebitCashOutArgs,
+): Promise<{ transacaoId: string; duplicate: boolean }> {
+  const total = args.amountCents + args.taxaCents;
+  return db.transaction(async (tx) => {
+    const inserted = await tx.insert(transacoes).values({
+      userId: args.userId, direcao: 'cash_out', estado: 'processing',
+      valorBaseCents: args.amountCents, taxaCents: args.taxaCents,
+      custoBspayCents: args.custoBspayCents, liquidoCents: -total,
+      contraparte: args.contraparte, idempotencyKey: args.idempotencyKey,
+    }).onConflictDoNothing({ target: transacoes.idempotencyKey }).returning();
+
+    if (inserted.length === 0) {
+      const [existing] = await tx.select({ id: transacoes.id })
+        .from(transacoes).where(eq(transacoes.idempotencyKey, args.idempotencyKey));
+      return { transacaoId: existing.id, duplicate: true };
+    }
+    const txRow = inserted[0];
+
+    const [conta] = await tx.select().from(contas).where(eq(contas.userId, args.userId));
+
+    const sumRows = await tx.execute<{ sum: number }>(dsql`
+      SELECT COALESCE(SUM(valor_base_cents + taxa_cents), 0)::bigint AS sum
+      FROM transacoes
+      WHERE user_id = ${args.userId} AND direcao = 'cash_out'
+        AND estado IN ('processing','completed')
+        AND id <> ${txRow.id}
+        AND (created_at AT TIME ZONE 'America/Sao_Paulo')::date = (now() AT TIME ZONE 'America/Sao_Paulo')::date
+    `) as unknown as Array<{ sum: number }>;
+    const dayTotal = Number(sumRows[0]?.sum ?? 0);
+    if (dayTotal + total > conta.dailyLimitCents) throw new DailyLimitExceededError();
+
+    const updated = await tx.update(contas)
+      .set({ saldoDisponivelCents: dsql`${contas.saldoDisponivelCents} - ${total}`, updatedAt: new Date() })
+      .where(and(eq(contas.userId, args.userId), gte(contas.saldoDisponivelCents, total)))
+      .returning({ id: contas.id });
+    if (updated.length === 0) throw new InsufficientFundsError();
+
+    await tx.insert(ledgerEntries).values([
+      { contaId: conta.id, transacaoId: txRow.id, categoria: 'bruto', valorCents: -args.amountCents },
+      { contaId: conta.id, transacaoId: txRow.id, categoria: 'taxa', valorCents: -args.taxaCents },
+    ]);
+
+    return { transacaoId: txRow.id, duplicate: false };
   });
 }
