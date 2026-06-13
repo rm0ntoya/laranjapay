@@ -29,6 +29,13 @@
       "when": 1781373346073,
       "tag": "0003_lowly_silver_samurai",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1781374431494,
+      "tag": "0004_third_forgotten_one",
+      "breakpoints": true
     }
   ]
 }
