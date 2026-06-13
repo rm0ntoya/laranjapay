@@ -83,7 +83,13 @@ export default function EnviarPage() {
       const j = await res.json().catch(() => ({}));
       if (j.code === 'KEY_NOT_SET') { setError('Você ainda não configurou uma chave de segurança.'); }
       else if (j.code === 'SECURITY_KEY_LOCKED') { setError('Chave de segurança bloqueada temporariamente após várias tentativas erradas.'); }
-      else { setError(j.error ?? 'erro ao enviar PIX'); }
+      else if (j.code === 'PAYMENT_UNKNOWN_STATUS') {
+        // valor pode ainda estar em processamento no provedor — não gerar nova idempotencyKey
+        // para que uma nova tentativa reutilize a mesma transação em vez de debitar de novo.
+        setError('Não foi possível confirmar o status do envio com o provedor de pagamento. Antes de tentar novamente, verifique seu saldo e extrato — o valor pode já ter sido debitado.');
+        setSecurityKey('');
+        return;
+      } else { setError(j.error ?? 'erro ao enviar PIX'); }
       setSecurityKey('');
       setIdempotencyKey(crypto.randomUUID());
       return;
