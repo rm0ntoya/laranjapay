@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { createHmac } from 'node:crypto';
-import { verifyWebhookSignature } from './client';
+import { verifyWebhookSignature, createDiditClient } from './client';
 
 const SECRET = 'test-webhook-secret';
 
@@ -35,5 +35,32 @@ describe('verifyWebhookSignature', () => {
     const now = Math.floor(Date.now() / 1000);
     const sig = sign(body, 'wrong-secret');
     expect(verifyWebhookSignature({ rawBody: body, signature: sig, timestamp: now, secret: SECRET })).toBe(false);
+  });
+});
+
+describe('createDiditClient.createSession', () => {
+  it('posts to {baseUrl}/session/ with x-api-key header and workflow_id/vendor_data in body', async () => {
+    let capturedUrl = '';
+    let capturedInit: RequestInit | undefined;
+    const fetchImpl = async (url: string | URL | Request, init?: RequestInit) => {
+      capturedUrl = String(url);
+      capturedInit = init;
+      return new Response(JSON.stringify({ session_id: 'sess-123', url: 'https://verify.didit.me/sess-123', status: 'Not Started' }), { status: 200 });
+    };
+    const client = createDiditClient({ baseUrl: 'https://verification.didit.me/v3', apiKey: 'key-abc', workflowId: 'wf-1', fetchImpl: fetchImpl as unknown as typeof fetch });
+    const result = await client.createSession({ vendorData: 'user-1', callback: 'https://app.example/onboarding/retorno' });
+
+    expect(capturedUrl).toBe('https://verification.didit.me/v3/session/');
+    expect((capturedInit?.headers as Record<string, string>)['x-api-key']).toBe('key-abc');
+    const body = JSON.parse(capturedInit?.body as string);
+    expect(body.workflow_id).toBe('wf-1');
+    expect(body.vendor_data).toBe('user-1');
+    expect(result).toEqual({ sessionId: 'sess-123', url: 'https://verify.didit.me/sess-123', status: 'Not Started' });
+  });
+
+  it('throws on non-2xx response', async () => {
+    const fetchImpl = async () => new Response('error', { status: 500 });
+    const client = createDiditClient({ baseUrl: 'https://verification.didit.me/v3', apiKey: 'key-abc', workflowId: 'wf-1', fetchImpl: fetchImpl as unknown as typeof fetch });
+    await expect(client.createSession({ vendorData: 'user-1', callback: 'https://app.example/onboarding/retorno' })).rejects.toThrow();
   });
 });
