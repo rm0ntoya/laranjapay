@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { ArrowDownLeft, ArrowUpRight, Receipt, BarChart3, Shield, Users } from 'lucide-react';
+import { ArrowDownLeft, ArrowUpRight, Receipt, BarChart3, Shield, Users, HelpCircle } from 'lucide-react';
 
 export default function AppHome() {
   return (
@@ -68,6 +68,17 @@ export default function AppHome() {
         <div>
           <p className="font-medium">Contatos</p>
           <p className="text-sm text-muted-foreground">Favoritos para enviar PIX mais rápido</p>
+        </div>
+      </Link>
+
+      <Link
+        href="/app/ajuda"
+        className="mt-3 flex items-center gap-3 rounded-lg border bg-card p-4 transition-colors hover:bg-accent"
+      >
+        <HelpCircle className="size-6 text-muted-foreground" />
+        <div>
+          <p className="font-medium">Ajuda</p>
+          <p className="text-sm text-muted-foreground">Perguntas frequentes e abertura de chamados</p>
         </div>
       </Link>
     </main>
