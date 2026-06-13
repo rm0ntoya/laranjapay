@@ -8,7 +8,7 @@ export default defineConfig({
     include: ['src/**/*.test.ts'],
     setupFiles: [],
     pool: 'forks', // isolamento por arquivo (importante para testes de DB)
-    poolOptions: { forks: { singleFork: false } },
+    fileParallelism: false, // arquivos compartilham o mesmo banco de teste; truncateAll() de um arquivo não pode correr durante o teste de outro
   },
   resolve: { alias: { '@': resolve(__dirname, '.') } },
 });
