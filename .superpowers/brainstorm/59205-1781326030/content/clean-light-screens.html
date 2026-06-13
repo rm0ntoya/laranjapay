@@ -1,0 +1,121 @@
+<h2>UltraPay · Clean Light — telas-chave</h2>
+<p class="subtitle">Dashboard (desktop) + confirmação de Envio com taxa. Confere o visual e o breakdown. Clique se aprovar.</p>
+
+<style>
+  .up { --blue:#0b3d91; --blue2:#1857c4; --bg:#f5f8fc; --ink:#0f172a; --mut:#64748b; --line:#e6 ebf2; --green:#0a9a5a; font-family:-apple-system,system-ui,sans-serif; }
+  .up * { box-sizing:border-box; }
+  .up-app { display:flex; background:#eef2f7; border-radius:16px; overflow:hidden; border:1px solid #e6ebf2; min-height:430px; }
+  .up-side { width:184px; background:#fff; border-right:1px solid #eef2f7; padding:18px 12px; display:flex; flex-direction:column; gap:4px; }
+  .up-logo { font-weight:800; color:#0b3d91; font-size:18px; padding:6px 10px 16px; letter-spacing:-.5px; }
+  .up-nav { font-size:13px; color:#475569; padding:9px 12px; border-radius:9px; display:flex; gap:9px; align-items:center; }
+  .up-nav.act { background:#eaf1fd; color:#0b3d91; font-weight:600; }
+  .up-nav .ic { width:15px; height:15px; border-radius:4px; background:#cdd9ee; display:inline-block; }
+  .up-nav.act .ic { background:#0b3d91; }
+  .up-main { flex:1; padding:22px; background:#f5f8fc; }
+  .up-top { display:flex; justify-content:space-between; align-items:center; margin-bottom:18px; }
+  .up-hi { font-size:13px; color:#64748b; }
+  .up-hi b { color:#0f172a; }
+  .up-bell { width:34px; height:34px; border-radius:50%; background:#fff; border:1px solid #e6ebf2; }
+  .up-bal { background:linear-gradient(135deg,#0b3d91,#1857c4); color:#fff; border-radius:16px; padding:20px 22px; }
+  .up-bal .l { font-size:11px; text-transform:uppercase; letter-spacing:.6px; opacity:.8; }
+  .up-bal .v { font-size:34px; font-weight:800; margin:4px 0 2px; letter-spacing:-1px; }
+  .up-bal .p { font-size:12px; opacity:.85; }
+  .up-acts { display:flex; gap:10px; margin-top:16px; }
+  .up-btn { flex:1; background:#fff; color:#0b3d91; border:1px solid rgba(255,255,255,.5); border-radius:11px; padding:10px; text-align:center; font-weight:700; font-size:13px; }
+  .up-grid { display:grid; grid-template-columns:1fr 1fr; gap:14px; margin-top:18px; }
+  .up-card { background:#fff; border:1px solid #eef2f7; border-radius:14px; padding:16px; }
+  .up-card h4 { margin:0 0 10px; font-size:13px; color:#0f172a; }
+  .up-tx { display:flex; justify-content:space-between; align-items:center; font-size:12px; padding:8px 0; border-bottom:1px solid #f1f5f9; }
+  .up-tx:last-child { border:0; }
+  .up-tx .who { color:#334155; }
+  .up-tx .sub { color:#94a3b8; font-size:10px; }
+  .up-in { color:#0a9a5a; font-weight:700; }
+  .up-out { color:#0f172a; font-weight:700; }
+
+  /* Enviar confirm */
+  .up-confirm { background:#fff; border:1px solid #eef2f7; border-radius:16px; padding:18px; max-width:330px; margin:18px auto 0; }
+  .up-confirm h3 { margin:0 0 2px; font-size:15px; color:#0f172a; }
+  .up-to { display:flex; align-items:center; gap:10px; padding:12px 0; border-bottom:1px solid #f1f5f9; }
+  .up-av { width:34px; height:34px; border-radius:50%; background:#eaf1fd; color:#0b3d91; display:flex; align-items:center; justify-content:center; font-weight:700; font-size:13px; }
+  .up-line { display:flex; justify-content:space-between; font-size:13px; padding:7px 0; color:#475569; }
+  .up-line.tot { border-top:1px solid #e6ebf2; margin-top:4px; padding-top:11px; font-weight:800; color:#0f172a; font-size:15px; }
+  .up-key { display:flex; gap:7px; justify-content:center; margin:14px 0 6px; }
+  .up-dot { width:34px; height:42px; border:1px solid #cdd9ee; border-radius:9px; display:flex; align-items:center; justify-content:center; font-size:18px; color:#0b3d91; background:#f8fbff; }
+  .up-cta { background:#0b3d91; color:#fff; border-radius:11px; padding:12px; text-align:center; font-weight:700; font-size:14px; margin-top:8px; }
+  .up-note { font-size:10.5px; color:#94a3b8; text-align:center; margin-top:8px; }
+</style>
+
+<div class="cards">
+  <div class="card" data-choice="dash" onclick="toggleSelect(this)" style="grid-column:1/-1">
+    <div class="card-image" style="padding:14px; background:#e8eef7">
+      <div class="up">
+        <div class="up-app">
+          <div class="up-side">
+            <div class="up-logo">UltraPay</div>
+            <div class="up-nav act"><span class="ic"></span>Início</div>
+            <div class="up-nav"><span class="ic"></span>Receber</div>
+            <div class="up-nav"><span class="ic"></span>Enviar</div>
+            <div class="up-nav"><span class="ic"></span>Extrato</div>
+            <div class="up-nav"><span class="ic"></span>Relatórios</div>
+            <div class="up-nav"><span class="ic"></span>Configurações</div>
+          </div>
+          <div class="up-main">
+            <div class="up-top">
+              <div class="up-hi">Olá, <b>Ruan</b> · conta verificada ✓</div>
+              <div class="up-bell"></div>
+            </div>
+            <div class="up-bal">
+              <div class="l">Saldo disponível</div>
+              <div class="v">R$ 4.820,15</div>
+              <div class="p">R$ 120,00 a liberar</div>
+              <div class="up-acts">
+                <div class="up-btn">Receber</div>
+                <div class="up-btn">Enviar</div>
+              </div>
+            </div>
+            <div class="up-grid">
+              <div class="up-card">
+                <h4>Últimas transações</h4>
+                <div class="up-tx"><div class="who">PIX recebido<div class="sub">João S. · hoje 14:20</div></div><div class="up-in">+R$ 117,60</div></div>
+                <div class="up-tx"><div class="who">Envio PIX<div class="sub">Maria L. · hoje 11:05</div></div><div class="up-out">−R$ 510,00</div></div>
+                <div class="up-tx"><div class="who">PIX recebido<div class="sub">Loja X · ontem</div></div><div class="up-in">+R$ 980,00</div></div>
+              </div>
+              <div class="up-card">
+                <h4>Este mês</h4>
+                <div class="up-tx"><div class="who">Entradas</div><div class="up-in">+R$ 12.400</div></div>
+                <div class="up-tx"><div class="who">Saídas</div><div class="up-out">−R$ 7.110</div></div>
+                <div class="up-tx"><div class="who">Taxas pagas</div><div class="up-out">R$ 318,40</div></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="card-body"><h3>Dashboard · Clean Light</h3><p>Sidebar, saldo em destaque azul, ações rápidas, últimas transações, resumo do mês com taxas.</p></div>
+  </div>
+
+  <div class="card" data-choice="send" onclick="toggleSelect(this)" style="grid-column:1/-1">
+    <div class="card-image" style="padding:14px; background:#e8eef7">
+      <div class="up">
+        <div class="up-confirm">
+          <h3>Confirmar envio</h3>
+          <div class="up-to">
+            <div class="up-av">ML</div>
+            <div><div style="font-size:13px;font-weight:600;color:#0f172a">Maria L. Souza</div><div style="font-size:11px;color:#94a3b8">CPF •••.456.789-•• · nome digitado</div></div>
+          </div>
+          <div class="up-line"><span>Valor</span><span>R$ 500,00</span></div>
+          <div class="up-line"><span>Taxa (2% + R$ 0,50)</span><span>R$ 10,50</span></div>
+          <div class="up-line tot"><span>Total debitado</span><span>R$ 510,50</span></div>
+          <div style="text-align:center;font-size:11px;color:#64748b;margin-top:12px">Digite sua chave de segurança</div>
+          <div class="up-key">
+            <div class="up-dot">•</div><div class="up-dot">•</div><div class="up-dot">•</div>
+            <div class="up-dot">•</div><div class="up-dot">•</div><div class="up-dot"></div>
+          </div>
+          <div class="up-cta">Confirmar e enviar</div>
+          <div class="up-note">⚠ Transferência PIX é irreversível. Confira os dados.</div>
+        </div>
+      </div>
+    </div>
+    <div class="card-body"><h3>Enviar · confirmação + chave de segurança</h3><p>Recebedor (nome digitado), valor, taxa percentual+fixa transparente, total debitado, chave de 6 dígitos, aviso de irreversibilidade.</p></div>
+  </div>
+</div>
