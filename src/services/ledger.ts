@@ -1,7 +1,7 @@
 import { sql, eq, and, gte, sql as dsql } from 'drizzle-orm';
 import type { DB } from '@/src/db/client';
 import { contas, transacoes, ledgerEntries } from '@/src/db/schema';
-import { InsufficientFundsError, DailyLimitExceededError } from '@/src/lib/errors';
+import { InsufficientFundsError, DailyLimitExceededError, DomainError } from '@/src/lib/errors';
 
 type AnyDb = DB | Parameters<Parameters<DB['transaction']>[0]>[0];
 
@@ -23,7 +23,11 @@ export interface CreditCashInArgs {
 
 /** Credita líquido (bruto - taxa) no saldo disponível. Idempotente via unique(idempotencyKey). */
 export async function creditCashIn(db: AnyDb, args: CreditCashInArgs): Promise<{ created: boolean }> {
+  if (args.valorBaseCents < 0 || args.taxaCents < 0 || args.custoBspayCents < 0) {
+    throw new DomainError('valores de cash-in não podem ser negativos', 'INVALID_AMOUNT');
+  }
   const liquido = args.valorBaseCents - args.taxaCents;
+  if (liquido < 0) throw new DomainError('taxa não pode exceder o valor base', 'INVALID_AMOUNT');
   return db.transaction(async (tx) => {
     const inserted = await tx.insert(transacoes).values({
       userId: args.userId, direcao: 'cash_in', estado: 'completed',
