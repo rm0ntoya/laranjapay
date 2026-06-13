@@ -95,4 +95,9 @@ describe('changePassword', () => {
     await expect(changePassword(testDb, u.id, 'SenhaAtual1!', 'SenhaAtual1!'))
       .rejects.toBeInstanceOf(DomainError);
   });
+
+  it('rejects with DomainError when the user does not exist', async () => {
+    await expect(changePassword(testDb, '00000000-0000-0000-0000-000000000000', 'qualquer', 'SenhaNova2!'))
+      .rejects.toBeInstanceOf(DomainError);
+  });
 });
