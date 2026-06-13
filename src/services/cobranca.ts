@@ -1,0 +1,117 @@
+import { eq, and } from 'drizzle-orm';
+import type { DB } from '@/src/db/client';
+import type { BspayClient } from '@/src/lib/bspay/types';
+import { cobrancas, transacoes, webhookEventos, type Cobranca } from '@/src/db/schema';
+import { cashInFace } from '@/src/domain/fee/fee-engine';
+import { DEFAULT_FEE_CONFIG } from '@/src/domain/fee/fee-config';
+import { creditCashIn } from '@/src/services/ledger';
+import { NotFoundError, DomainError } from '@/src/lib/errors';
+
+const COBRANCA_TTL_MS = 30 * 60 * 1000;
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export interface CriarCobrancaInput {
+  userId: string;
+  valorCents: number;
+  descricao?: string;
+  postbackUrl: string;
+}
+
+export async function criarCobranca(db: DB, bspay: BspayClient, input: CriarCobrancaInput): Promise<Cobranca> {
+  if (!Number.isInteger(input.valorCents) || input.valorCents <= 0) {
+    throw new DomainError('valor da cobrança deve ser positivo', 'INVALID_AMOUNT');
+  }
+  const { feeCents, netCreditCents } = cashInFace(input.valorCents, DEFAULT_FEE_CONFIG.cashIn);
+
+  const [cob] = await db.insert(cobrancas).values({
+    userId: input.userId,
+    valorBaseCents: input.valorCents,
+    taxaCents: feeCents,
+    liquidoCents: netCreditCents,
+    descricao: input.descricao,
+    status: 'pending',
+    expiresAt: new Date(Date.now() + COBRANCA_TTL_MS),
+  }).returning();
+
+  const qr = await bspay.createQrCode({
+    amountCents: input.valorCents,
+    externalId: cob.id,
+    description: input.descricao,
+  });
+
+  const [updated] = await db.update(cobrancas)
+    .set({ bspayRef: qr.bspayRef, qrCode: qr.qrCode })
+    .where(eq(cobrancas.id, cob.id))
+    .returning();
+
+  return updated;
+}
+
+export async function getCobranca(db: DB, args: { id: string; userId: string }): Promise<Cobranca | null> {
+  const [row] = await db.select().from(cobrancas)
+    .where(and(eq(cobrancas.id, args.id), eq(cobrancas.userId, args.userId)));
+  return row ?? null;
+}
+
+export async function retryCobrancaQrCode(db: DB, bspay: BspayClient, args: { id: string; userId: string }): Promise<Cobranca> {
+  const cob = await getCobranca(db, args);
+  if (!cob) throw new NotFoundError('cobrança não encontrada');
+  if (cob.status !== 'pending') throw new DomainError('cobrança não está pendente', 'INVALID_STATE');
+
+  const qr = await bspay.createQrCode({
+    amountCents: cob.valorBaseCents,
+    externalId: cob.id,
+    description: cob.descricao ?? undefined,
+  });
+
+  const [updated] = await db.update(cobrancas)
+    .set({ bspayRef: qr.bspayRef, qrCode: qr.qrCode })
+    .where(eq(cobrancas.id, cob.id))
+    .returning();
+
+  return updated;
+}
+
+export interface CobrancaWebhookEvent {
+  providerEventId: string;
+  externalId: string;
+  status: string;
+  contraparte?: string;
+}
+
+export async function processCobrancaWebhook(db: DB, ev: CobrancaWebhookEvent): Promise<{ processed: boolean }> {
+  return db.transaction(async (tx) => {
+    const dedupe = await tx.insert(webhookEventos)
+      .values({ providerEventId: ev.providerEventId })
+      .onConflictDoNothing({ target: webhookEventos.providerEventId })
+      .returning();
+    if (dedupe.length === 0) return { processed: false };
+
+    if (ev.status !== 'PAID') return { processed: true };
+
+    if (!UUID_RE.test(ev.externalId)) throw new NotFoundError('cobrança não encontrada');
+    const [cob] = await tx.select().from(cobrancas).where(eq(cobrancas.id, ev.externalId));
+    if (!cob) throw new NotFoundError('cobrança não encontrada');
+    if (cob.status === 'paid') return { processed: true };
+
+    await creditCashIn(tx, {
+      userId: cob.userId,
+      idempotencyKey: cob.id,
+      valorBaseCents: cob.valorBaseCents,
+      taxaCents: cob.taxaCents,
+      custoBspayCents: cob.custoBspayCents,
+      contraparte: ev.contraparte,
+      bspayRef: ev.providerEventId,
+    });
+
+    const [createdTx] = await tx.select({ id: transacoes.id }).from(transacoes)
+      .where(eq(transacoes.idempotencyKey, cob.id));
+
+    await tx.update(cobrancas)
+      .set({ status: 'paid', paidAt: new Date(), transacaoId: createdTx.id })
+      .where(eq(cobrancas.id, cob.id));
+
+    return { processed: true };
+  });
+}
