@@ -1,4 +1,10 @@
 import { hash, verify } from '@node-rs/argon2';
+import { z } from 'zod';
+import { eq, or } from 'drizzle-orm';
+import type { DB } from '@/src/db/client';
+import { users, contas, type User } from '@/src/db/schema';
+import { isValidCPF, normalizeCPF } from '@/src/domain/cpf';
+import { ConflictError, DomainError } from '@/src/lib/errors';
 
 // Parâmetros Argon2id recomendados (OWASP): memória 19MiB, 2 iterações, paralelismo 1.
 const ARGON_OPTS = { memoryCost: 19456, timeCost: 2, parallelism: 1 } as const;
@@ -8,4 +14,28 @@ export async function hashPassword(plain: string): Promise<string> {
 }
 export async function verifyPassword(hashStr: string, plain: string): Promise<boolean> {
   try { return await verify(hashStr, plain); } catch { return false; }
+}
+
+const signupSchema = z.object({
+  email: z.string().email(),
+  cpf: z.string(),
+  password: z.string().min(8),
+});
+
+export async function signup(db: DB, input: z.infer<typeof signupSchema>): Promise<User> {
+  const parsed = signupSchema.parse(input);
+  if (!isValidCPF(parsed.cpf)) throw new DomainError('CPF inválido', 'INVALID_CPF');
+  const cpf = normalizeCPF(parsed.cpf);
+  const email = parsed.email.toLowerCase();
+
+  const existing = await db.select({ id: users.id }).from(users)
+    .where(or(eq(users.email, email), eq(users.cpf, cpf)));
+  if (existing.length > 0) throw new ConflictError('email ou CPF já cadastrado');
+
+  const passwordHash = await hashPassword(parsed.password);
+  return db.transaction(async (tx) => {
+    const [u] = await tx.insert(users).values({ email, cpf, passwordHash }).returning();
+    await tx.insert(contas).values({ userId: u.id });
+    return u;
+  });
 }

@@ -1,5 +1,9 @@
-import { describe, it, expect } from 'vitest';
-import { hashPassword, verifyPassword } from '@/src/services/auth';
+import { describe, it, expect, describe as d2, it as i2, expect as e2, beforeAll, beforeEach } from 'vitest';
+import { hashPassword, verifyPassword, signup } from '@/src/services/auth';
+import { ensureMigrated, truncateAll, testDb } from '@/src/test/db';
+import { ConflictError, DomainError } from '@/src/lib/errors';
+import { contas } from '@/src/db/schema';
+import { eq } from 'drizzle-orm';
 
 describe('password hashing', () => {
   it('hashes and verifies a correct password', async () => {
@@ -10,5 +14,28 @@ describe('password hashing', () => {
   it('rejects a wrong password', async () => {
     const hash = await hashPassword('s3nh4-Forte!');
     expect(await verifyPassword(hash, 'errada')).toBe(false);
+  });
+});
+
+d2('signup', () => {
+  beforeAll(async () => { await ensureMigrated(); });
+  beforeEach(async () => { await truncateAll(); });
+
+  i2('creates user (kyc=pending) and a zero-balance conta', async () => {
+    const u = await signup(testDb, { email: 'a@b.com', cpf: '529.982.247-25', password: 'Forte!123' });
+    e2(u.kycStatus).toBe('pending');
+    const [c] = await testDb.select().from(contas).where(eq(contas.userId, u.id));
+    e2(c.saldoDisponivelCents).toBe(0);
+  });
+
+  i2('rejects invalid CPF', async () => {
+    await e2(signup(testDb, { email: 'x@y.com', cpf: '111.111.111-11', password: 'Forte!123' }))
+      .rejects.toBeInstanceOf(DomainError);
+  });
+
+  i2('rejects duplicate email or cpf', async () => {
+    await signup(testDb, { email: 'a@b.com', cpf: '529.982.247-25', password: 'Forte!123' });
+    await e2(signup(testDb, { email: 'a@b.com', cpf: '390.533.447-05', password: 'Forte!123' }))
+      .rejects.toBeInstanceOf(ConflictError);
   });
 });
