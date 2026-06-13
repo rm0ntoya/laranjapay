@@ -1,5 +1,5 @@
 import { describe, it, expect, describe as d2, it as i2, expect as e2, beforeAll, beforeEach } from 'vitest';
-import { hashPassword, verifyPassword, signup } from '@/src/services/auth';
+import { hashPassword, verifyPassword, signup, login } from '@/src/services/auth';
 import { ensureMigrated, truncateAll, testDb } from '@/src/test/db';
 import { ConflictError, DomainError } from '@/src/lib/errors';
 import { contas } from '@/src/db/schema';
@@ -37,5 +37,21 @@ d2('signup', () => {
     await signup(testDb, { email: 'a@b.com', cpf: '529.982.247-25', password: 'Forte!123' });
     await e2(signup(testDb, { email: 'a@b.com', cpf: '390.533.447-05', password: 'Forte!123' }))
       .rejects.toBeInstanceOf(ConflictError);
+  });
+});
+
+d2('login', () => {
+  beforeAll(async () => { await ensureMigrated(); });
+  beforeEach(async () => { await truncateAll(); });
+
+  i2('returns the user on correct credentials', async () => {
+    await signup(testDb, { email: 'a@b.com', cpf: '529.982.247-25', password: 'Forte!123' });
+    const u = await login(testDb, 'a@b.com', 'Forte!123');
+    e2(u?.email).toBe('a@b.com');
+  });
+  i2('returns null on wrong password or unknown email', async () => {
+    await signup(testDb, { email: 'a@b.com', cpf: '529.982.247-25', password: 'Forte!123' });
+    e2(await login(testDb, 'a@b.com', 'errada')).toBeNull();
+    e2(await login(testDb, 'nao@existe.com', 'qualquer')).toBeNull();
   });
 });

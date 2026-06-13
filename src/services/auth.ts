@@ -39,3 +39,14 @@ export async function signup(db: DB, input: z.infer<typeof signupSchema>): Promi
     return u;
   });
 }
+
+/** Retorna o usuário se as credenciais conferem; senão null. Não revela qual parte falhou. */
+export async function login(db: DB, email: string, password: string): Promise<User | null> {
+  const [u] = await db.select().from(users).where(eq(users.email, email.toLowerCase()));
+  if (!u) {
+    await hashPassword('dummy-to-equalize-timing'); // mitiga user-enumeration por timing
+    return null;
+  }
+  const ok = await verifyPassword(u.passwordHash, password);
+  return ok ? u : null;
+}
