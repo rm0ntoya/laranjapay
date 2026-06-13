@@ -2,9 +2,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { formatBRL } from '@/src/domain/money';
-
-type Direcao = 'cash_in' | 'cash_out';
-type Estado = 'pending_payment' | 'processing' | 'confirmed' | 'completed' | 'failed' | 'rejected' | 'expired';
+import { DIRECAO_LABELS, ESTADO_LABELS, ESTADO_BADGE_CLASS, formatDateTime, type Direcao, type Estado } from '@/src/domain/transacao';
 
 interface TransacaoItem {
   id: string;
@@ -17,36 +15,7 @@ interface TransacaoItem {
   createdAt: string;
 }
 
-const DIRECAO_LABELS: Record<Direcao, string> = {
-  cash_in: 'Entrada',
-  cash_out: 'Saída',
-};
-
-const ESTADO_LABELS: Record<Estado, string> = {
-  pending_payment: 'Pendente',
-  processing: 'Processando',
-  confirmed: 'Confirmado',
-  completed: 'Concluído',
-  failed: 'Falhou',
-  rejected: 'Rejeitado',
-  expired: 'Expirado',
-};
-
-const ESTADO_BADGE_CLASS: Record<Estado, string> = {
-  pending_payment: 'bg-warning/20 text-warning',
-  processing: 'bg-warning/20 text-warning',
-  confirmed: 'bg-success/20 text-success',
-  completed: 'bg-success/20 text-success',
-  failed: 'bg-destructive/20 text-destructive',
-  rejected: 'bg-destructive/20 text-destructive',
-  expired: 'bg-muted text-muted-foreground',
-};
-
 const LIMIT = 20;
-
-function formatDateTime(iso: string): string {
-  return new Date(iso).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo' });
-}
 
 export default function ExtratoPage() {
   const [items, setItems] = useState<TransacaoItem[]>([]);
