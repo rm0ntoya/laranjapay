@@ -22,21 +22,35 @@ d2('signup', () => {
   beforeEach(async () => { await truncateAll(); });
 
   i2('creates user (kyc=pending) and a zero-balance conta', async () => {
-    const u = await signup(testDb, { email: 'a@b.com', cpf: '529.982.247-25', password: 'Forte!123' });
+    const u = await signup(testDb, { email: 'a@b.com', cpf: '529.982.247-25', password: 'Forte!123', username: 'kyc_user' });
     e2(u.kycStatus).toBe('pending');
     const [c] = await testDb.select().from(contas).where(eq(contas.userId, u.id));
     e2(c.saldoDisponivelCents).toBe(0);
   });
 
   i2('rejects invalid CPF', async () => {
-    await e2(signup(testDb, { email: 'x@y.com', cpf: '111.111.111-11', password: 'Forte!123' }))
+    await e2(signup(testDb, { email: 'x@y.com', cpf: '111.111.111-11', password: 'Forte!123', username: 'invalid_cpf_user' }))
       .rejects.toBeInstanceOf(DomainError);
   });
 
   i2('rejects duplicate email or cpf', async () => {
-    await signup(testDb, { email: 'a@b.com', cpf: '529.982.247-25', password: 'Forte!123' });
-    await e2(signup(testDb, { email: 'a@b.com', cpf: '390.533.447-05', password: 'Forte!123' }))
+    await signup(testDb, { email: 'a@b.com', cpf: '529.982.247-25', password: 'Forte!123', username: 'dup_user' });
+    await e2(signup(testDb, { email: 'a@b.com', cpf: '390.533.447-05', password: 'Forte!123', username: 'dup_user2' }))
       .rejects.toBeInstanceOf(ConflictError);
+  });
+
+  i2('cria com username normalizado e bloqueia duplicado', async () => {
+    const u = await signup(testDb, { email: 'a@x.com', cpf: '11144477735', password: 'senha123', username: '@NovoUser' });
+    expect(u.username).toBe('novouser');
+    await expect(
+      signup(testDb, { email: 'b@x.com', cpf: '52998224725', password: 'senha123', username: 'novouser' }),
+    ).rejects.toThrow();
+  });
+
+  i2('rejeita username inválido', async () => {
+    await expect(
+      signup(testDb, { email: 'c@x.com', cpf: '15350946056', password: 'senha123', username: 'ab' }),
+    ).rejects.toThrow();
   });
 });
 
@@ -45,12 +59,12 @@ d2('login', () => {
   beforeEach(async () => { await truncateAll(); });
 
   i2('returns the user on correct credentials', async () => {
-    await signup(testDb, { email: 'a@b.com', cpf: '529.982.247-25', password: 'Forte!123' });
+    await signup(testDb, { email: 'a@b.com', cpf: '529.982.247-25', password: 'Forte!123', username: 'login_user' });
     const u = await login(testDb, 'a@b.com', 'Forte!123');
     e2(u?.email).toBe('a@b.com');
   });
   i2('returns null on wrong password or unknown email', async () => {
-    await signup(testDb, { email: 'a@b.com', cpf: '529.982.247-25', password: 'Forte!123' });
+    await signup(testDb, { email: 'a@b.com', cpf: '529.982.247-25', password: 'Forte!123', username: 'login_user2' });
     e2(await login(testDb, 'a@b.com', 'errada')).toBeNull();
     e2(await login(testDb, 'nao@existe.com', 'qualquer')).toBeNull();
   });
@@ -61,7 +75,7 @@ describe('changePassword', () => {
   beforeEach(async () => { await truncateAll(); });
 
   it('updates the password hash when the current password is correct', async () => {
-    const u = await signup(testDb, { email: 'cp1@b.com', cpf: '529.982.247-25', password: 'SenhaAtual1!' });
+    const u = await signup(testDb, { email: 'cp1@b.com', cpf: '529.982.247-25', password: 'SenhaAtual1!', username: 'cp1_user' });
     await changePassword(testDb, u.id, 'SenhaAtual1!', 'SenhaNova2!');
 
     const [row] = await testDb.select().from(users).where(eq(users.id, u.id));
@@ -70,7 +84,7 @@ describe('changePassword', () => {
   });
 
   it('rejects with DomainError when the current password is wrong', async () => {
-    const u = await signup(testDb, { email: 'cp2@b.com', cpf: '390.533.447-05', password: 'SenhaAtual1!' });
+    const u = await signup(testDb, { email: 'cp2@b.com', cpf: '390.533.447-05', password: 'SenhaAtual1!', username: 'cp2_user' });
 
     await expect(changePassword(testDb, u.id, 'errada', 'SenhaNova2!'))
       .rejects.toBeInstanceOf(DomainError);
@@ -80,7 +94,7 @@ describe('changePassword', () => {
   });
 
   it('rejects with DomainError when the new password is too short', async () => {
-    const u = await signup(testDb, { email: 'cp3@b.com', cpf: '111.444.777-35', password: 'SenhaAtual1!' });
+    const u = await signup(testDb, { email: 'cp3@b.com', cpf: '111.444.777-35', password: 'SenhaAtual1!', username: 'cp3_user' });
 
     await expect(changePassword(testDb, u.id, 'SenhaAtual1!', 'short'))
       .rejects.toBeInstanceOf(DomainError);
@@ -90,7 +104,7 @@ describe('changePassword', () => {
   });
 
   it('rejects with DomainError when the new password equals the current one', async () => {
-    const u = await signup(testDb, { email: 'cp4@b.com', cpf: '676.766.040-01', password: 'SenhaAtual1!' });
+    const u = await signup(testDb, { email: 'cp4@b.com', cpf: '676.766.040-01', password: 'SenhaAtual1!', username: 'cp4_user' });
 
     await expect(changePassword(testDb, u.id, 'SenhaAtual1!', 'SenhaAtual1!'))
       .rejects.toBeInstanceOf(DomainError);

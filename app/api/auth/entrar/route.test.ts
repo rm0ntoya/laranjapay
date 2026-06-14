@@ -25,7 +25,7 @@ describe('/api/auth/entrar', () => {
   });
 
   it('logs in and creates a "novo_login" notification', async () => {
-    await signup(testDb, { email: 'a@b.com', cpf: '529.982.247-25', password: 'Forte!123' });
+    await signup(testDb, { email: 'a@b.com', cpf: '529.982.247-25', password: 'Forte!123', username: 'entrar_user' });
 
     const res = await POST(postReq({ email: 'a@b.com', password: 'Forte!123' }));
     expect(res.status).toBe(200);

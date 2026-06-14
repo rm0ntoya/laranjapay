@@ -4,6 +4,7 @@ import { eq, or } from 'drizzle-orm';
 import type { DB } from '@/src/db/client';
 import { users, contas, type User } from '@/src/db/schema';
 import { isValidCPF, normalizeCPF } from '@/src/domain/cpf';
+import { normalizeUsername, validateUsername } from '@/src/domain/username';
 import { ConflictError, DomainError } from '@/src/lib/errors';
 
 // Parâmetros Argon2id recomendados (OWASP): memória 19MiB, 2 iterações, paralelismo 1.
@@ -20,6 +21,7 @@ const signupSchema = z.object({
   email: z.string().email(),
   cpf: z.string(),
   password: z.string().min(8),
+  username: z.string(),
 });
 
 export async function signup(db: DB, input: z.infer<typeof signupSchema>): Promise<User> {
@@ -27,15 +29,17 @@ export async function signup(db: DB, input: z.infer<typeof signupSchema>): Promi
   if (!isValidCPF(parsed.cpf)) throw new DomainError('CPF inválido', 'INVALID_CPF');
   const cpf = normalizeCPF(parsed.cpf);
   const email = parsed.email.toLowerCase();
+  const username = normalizeUsername(parsed.username);
+  if (!validateUsername(username).ok) throw new DomainError('nome de usuário inválido', 'INVALID_USERNAME');
 
   const existing = await db.select({ id: users.id }).from(users)
-    .where(or(eq(users.email, email), eq(users.cpf, cpf)));
-  if (existing.length > 0) throw new ConflictError('email ou CPF já cadastrado');
+    .where(or(eq(users.email, email), eq(users.cpf, cpf), eq(users.username, username)));
+  if (existing.length > 0) throw new ConflictError('email, CPF ou nome de usuário já cadastrado');
 
   const passwordHash = await hashPassword(parsed.password);
   try {
     return await db.transaction(async (tx) => {
-      const [u] = await tx.insert(users).values({ email, cpf, passwordHash }).returning();
+      const [u] = await tx.insert(users).values({ email, cpf, passwordHash, username }).returning();
       await tx.insert(contas).values({ userId: u.id });
       return u;
     });
