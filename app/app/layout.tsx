@@ -3,7 +3,9 @@ import { eq } from 'drizzle-orm';
 import { db } from '@/src/db/client';
 import { users } from '@/src/db/schema';
 import { getSession } from '@/src/lib/session';
-import NotificacoesBell from '@/components/notificacoes-bell';
+import Sidebar from '@/components/app-shell/sidebar';
+import BottomNav from '@/components/app-shell/bottom-nav';
+import TopBar from '@/components/app-shell/top-bar';
 
 export default async function AppLayout({
   children,
@@ -14,7 +16,7 @@ export default async function AppLayout({
   if (!session.userId) redirect('/entrar');
 
   const [u] = await db
-    .select({ k: users.kycStatus })
+    .select({ k: users.kycStatus, email: users.email, nome: users.fullName })
     .from(users)
     .where(eq(users.id, session.userId));
 
@@ -22,11 +24,13 @@ export default async function AppLayout({
   if (u.k !== 'approved') redirect('/onboarding');
 
   return (
-    <>
-      <header className="sticky top-0 z-30 flex items-center justify-end border-b bg-background p-2">
-        <NotificacoesBell />
-      </header>
-      {children}
-    </>
+    <div className="min-h-dvh bg-background">
+      <Sidebar nome={u.nome} email={u.email} />
+      <div className="flex min-h-dvh flex-col lg:pl-[var(--sidebar-w)]">
+        <TopBar />
+        <main className="flex-1 pb-[calc(var(--bottomnav-h)+1rem)] lg:pb-6">{children}</main>
+      </div>
+      <BottomNav />
+    </div>
   );
 }
