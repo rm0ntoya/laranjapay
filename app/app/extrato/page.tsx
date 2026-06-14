@@ -1,8 +1,10 @@
 'use client';
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
+import { ArrowDownLeft, ArrowUpRight } from 'lucide-react';
 import { formatBRL } from '@/src/domain/money';
-import { DIRECAO_LABELS, ESTADO_LABELS, ESTADO_BADGE_CLASS, formatDateTime, type Direcao, type Estado } from '@/src/domain/transacao';
+import { tempoRelativo } from '@/components/format';
+import { DIRECAO_LABELS, ESTADO_LABELS, ESTADO_BADGE_CLASS, type Direcao, type Estado } from '@/src/domain/transacao';
 
 interface TransacaoItem {
   id: string;
@@ -77,10 +79,13 @@ export default function ExtratoPage() {
   }
 
   return (
-    <main className="mx-auto max-w-2xl p-6">
-      <h1 className="text-2xl font-bold">Extrato</h1>
+    <main className="mx-auto w-full max-w-[1100px] p-4 lg:p-8">
+      <header className="anim-up">
+        <h1 className="text-2xl font-bold tracking-tight text-foreground">Extrato</h1>
+        <p className="mt-1 text-sm text-fg-muted">Acompanhe suas entradas e saídas.</p>
+      </header>
 
-      <div className="mt-4 space-y-3 rounded-lg border bg-card p-4">
+      <div className="anim-up-1 mt-6 space-y-3 glass-card rounded-[20px] p-4">
         <div className="flex flex-wrap gap-3">
           <div className="space-y-1">
             <label htmlFor="filtro-tipo" className="text-xs text-muted-foreground">Tipo</label>
@@ -122,11 +127,11 @@ export default function ExtratoPage() {
         {periodoError && <p role="alert" className="text-sm text-destructive">{periodoError}</p>}
       </div>
 
-      <div className="mt-4 space-y-2">
-        {loading && <p className="text-sm text-muted-foreground">Carregando...</p>}
+      <div className="anim-up-2 mt-4">
+        {loading && <p className="text-sm text-fg-muted">Carregando...</p>}
 
         {!loading && error && (
-          <div className="rounded-lg border bg-card p-4 text-center">
+          <div className="glass-card rounded-[20px] p-6 text-center">
             <p className="text-sm text-destructive">{error}</p>
             <button onClick={() => fetchPage(0, false)} className="mt-2 text-sm text-primary underline">
               Tentar novamente
@@ -135,38 +140,49 @@ export default function ExtratoPage() {
         )}
 
         {!loading && !error && items.length === 0 && (
-          <div className="rounded-lg border bg-card p-4 text-center">
-            <p className="text-sm text-muted-foreground">Nenhuma transação encontrada para este filtro.</p>
+          <div className="glass-card rounded-[20px] p-6 text-center">
+            <p className="text-sm text-fg-muted">Nenhuma transação encontrada para este filtro.</p>
           </div>
         )}
 
         {!loading && !error && items.length > 0 && (
           <>
-            <p className="text-xs text-muted-foreground">{total} transaç{total === 1 ? 'ão' : 'ões'}</p>
-            <ul className="space-y-2">
-              {items.map((tx) => (
-                <li key={tx.id}>
-                  <Link href={`/app/extrato/${tx.id}`}
-                        className="flex items-center justify-between gap-3 rounded-lg border bg-card p-4 transition-colors hover:bg-accent">
-                    <div>
-                      <p className="font-medium">{tx.contraparte ?? '—'}</p>
-                      <p className="text-xs text-muted-foreground">
-                        {formatDateTime(tx.createdAt)} · {DIRECAO_LABELS[tx.direcao]}
-                      </p>
-                      <p className="text-xs text-muted-foreground">
-                        Bruto {formatBRL(tx.valorBaseCents)} · Taxa {formatBRL(tx.taxaCents)} · Líquido {formatBRL(tx.liquidoCents)}
-                      </p>
-                    </div>
-                    <span className={`rounded-full px-2 py-1 text-xs font-medium ${ESTADO_BADGE_CLASS[tx.estado]}`}>
-                      {ESTADO_LABELS[tx.estado]}
-                    </span>
-                  </Link>
-                </li>
-              ))}
-            </ul>
+            <p className="mb-2 text-xs text-fg-subtle">{total} transaç{total === 1 ? 'ão' : 'ões'}</p>
+            <div className="glass-card rounded-[20px] p-2">
+              <ul className="divide-y divide-border/60">
+                {items.map((tx) => {
+                  const entrada = tx.direcao === 'cash_in';
+                  const Icon = entrada ? ArrowDownLeft : ArrowUpRight;
+                  return (
+                    <li key={tx.id}>
+                      <Link href={`/app/extrato/${tx.id}`}
+                            className="lift flex items-center gap-3 rounded-xl p-3">
+                        <span className={`flex size-10 shrink-0 items-center justify-center rounded-full glass-inset ${entrada ? 'text-success' : 'text-destructive'}`}>
+                          <Icon className="size-4" />
+                        </span>
+                        <div className="min-w-0 flex-1">
+                          <p className="truncate font-medium text-foreground">{tx.contraparte ?? '—'}</p>
+                          <p className="truncate text-xs text-fg-muted">
+                            {tempoRelativo(tx.createdAt)} · {DIRECAO_LABELS[tx.direcao]}
+                          </p>
+                        </div>
+                        <div className="flex shrink-0 flex-col items-end gap-1">
+                          <span className={`tnum text-sm font-semibold ${entrada ? 'text-success' : 'text-destructive'}`}>
+                            {entrada ? '+' : '−'} {formatBRL(tx.liquidoCents)}
+                          </span>
+                          <span className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${ESTADO_BADGE_CLASS[tx.estado]}`}>
+                            {ESTADO_LABELS[tx.estado]}
+                          </span>
+                        </div>
+                      </Link>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
             {hasMore && (
               <button onClick={() => fetchPage(items.length, true)} disabled={loadingMore}
-                      className="w-full rounded-md border bg-secondary py-2 text-sm">
+                      className="mt-3 w-full rounded-md border bg-secondary py-2 text-sm">
                 {loadingMore ? 'Carregando...' : 'Carregar mais'}
               </button>
             )}

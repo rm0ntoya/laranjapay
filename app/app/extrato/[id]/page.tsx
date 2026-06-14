@@ -2,7 +2,9 @@
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
+import { ArrowDownLeft, ArrowUpRight } from 'lucide-react';
 import { formatBRL } from '@/src/domain/money';
+import { Badge } from '@/components/ui/badge';
 import { DIRECAO_LABELS, ESTADO_LABELS, ESTADO_BADGE_CLASS, formatDateTime, type Direcao, type Estado } from '@/src/domain/transacao';
 
 interface TransacaoDetalhe {
@@ -49,42 +51,75 @@ export default function ExtratoDetalhePage() {
 
   useEffect(() => { fetchTx(); }, [fetchTx]);
 
-  return (
-    <main className="mx-auto max-w-md p-6">
-      <Link href="/app/extrato" className="text-sm text-primary underline">← Voltar ao extrato</Link>
-      <h1 className="mt-2 text-2xl font-bold">Detalhe da transação</h1>
+  const entrada = tx?.direcao === 'cash_in';
+  const Icon = entrada ? ArrowDownLeft : ArrowUpRight;
 
-      {loading && <p className="mt-4 text-sm text-muted-foreground">Carregando...</p>}
+  return (
+    <main className="mx-auto w-full max-w-[560px] p-4 lg:p-8">
+      <Link href="/app/extrato" className="text-sm text-primary underline">← Voltar ao extrato</Link>
+
+      {loading && <p className="mt-4 text-sm text-fg-muted">Carregando...</p>}
 
       {!loading && notFound && (
-        <div className="mt-4 rounded-lg border bg-card p-4 text-center">
-          <p className="text-sm text-muted-foreground">Transação não encontrada.</p>
+        <div className="mt-4 glass-card rounded-[24px] p-6 text-center">
+          <p className="text-sm text-fg-muted">Transação não encontrada.</p>
         </div>
       )}
 
       {!loading && !notFound && error && (
-        <div className="mt-4 rounded-lg border bg-card p-4 text-center">
+        <div className="mt-4 glass-card rounded-[24px] p-6 text-center">
           <p className="text-sm text-destructive">{error}</p>
           <button onClick={fetchTx} className="mt-2 text-sm text-primary underline">Tentar novamente</button>
         </div>
       )}
 
       {!loading && !notFound && !error && tx && (
-        <div className="mt-4 space-y-2 rounded-lg border bg-card p-6">
-          <div className="flex items-center justify-between">
-            <p className="font-medium">{tx.contraparte ?? '—'}</p>
-            <span className={`rounded-full px-2 py-1 text-xs font-medium ${ESTADO_BADGE_CLASS[tx.estado]}`}>
-              {ESTADO_LABELS[tx.estado]}
+        <div className="anim-up mt-4 glass-card rounded-[24px] p-6">
+          <div className="anim-up-1 flex flex-col items-center text-center">
+            <span className={`flex size-14 items-center justify-center rounded-full glass-inset ${entrada ? 'text-success' : 'text-destructive'}`}>
+              <Icon className="size-6" />
             </span>
+            <p className="mt-3 text-xs font-medium text-fg-muted">{DIRECAO_LABELS[tx.direcao]}</p>
+            <p className={`tnum mt-1 text-3xl font-bold ${entrada ? 'text-success' : 'text-destructive'}`}>
+              {entrada ? '+' : '−'} {formatBRL(tx.liquidoCents)}
+            </p>
+            <Badge variant="outline" className={`mt-3 ${ESTADO_BADGE_CLASS[tx.estado]}`}>
+              {ESTADO_LABELS[tx.estado]}
+            </Badge>
           </div>
-          <p className="text-sm text-muted-foreground">{formatDateTime(tx.createdAt)} · {DIRECAO_LABELS[tx.direcao]}</p>
-          <hr className="my-2" />
-          <p><span className="text-muted-foreground">Valor bruto:</span> {formatBRL(tx.valorBaseCents)}</p>
-          <p><span className="text-muted-foreground">Taxa:</span> {formatBRL(tx.taxaCents)}</p>
-          <p><span className="text-muted-foreground">Valor líquido:</span> {formatBRL(tx.liquidoCents)}</p>
-          <hr className="my-2" />
-          <p className="text-xs text-muted-foreground">ID da transação: {tx.id}</p>
-          {tx.bspayRef && <p className="text-xs text-muted-foreground">Referência do provedor: {tx.bspayRef}</p>}
+
+          <dl className="anim-up-2 mt-6 divide-y divide-border/60 text-sm">
+            <div className="flex items-center justify-between gap-3 py-3">
+              <dt className="text-fg-muted">{entrada ? 'De' : 'Para'}</dt>
+              <dd className="min-w-0 truncate text-right text-foreground">{tx.contraparte ?? '—'}</dd>
+            </div>
+            <div className="flex items-center justify-between gap-3 py-3">
+              <dt className="text-fg-muted">Data e hora</dt>
+              <dd className="text-right text-foreground">{formatDateTime(tx.createdAt)}</dd>
+            </div>
+            <div className="flex items-center justify-between gap-3 py-3">
+              <dt className="text-fg-muted">Valor bruto</dt>
+              <dd className="tnum text-right text-foreground">{formatBRL(tx.valorBaseCents)}</dd>
+            </div>
+            <div className="flex items-center justify-between gap-3 py-3">
+              <dt className="text-fg-muted">Taxa</dt>
+              <dd className="tnum text-right text-foreground">{formatBRL(tx.taxaCents)}</dd>
+            </div>
+            <div className="flex items-center justify-between gap-3 py-3">
+              <dt className="text-fg-muted">Valor líquido</dt>
+              <dd className="tnum text-right font-semibold text-foreground">{formatBRL(tx.liquidoCents)}</dd>
+            </div>
+            <div className="flex items-center justify-between gap-3 py-3">
+              <dt className="text-fg-muted">ID da transação</dt>
+              <dd className="min-w-0 truncate text-right text-foreground">{tx.id}</dd>
+            </div>
+            {tx.bspayRef && (
+              <div className="flex items-center justify-between gap-3 py-3">
+                <dt className="text-fg-muted">Referência do provedor</dt>
+                <dd className="min-w-0 truncate text-right text-foreground">{tx.bspayRef}</dd>
+              </div>
+            )}
+          </dl>
         </div>
       )}
     </main>

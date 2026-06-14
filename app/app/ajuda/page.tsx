@@ -98,21 +98,28 @@ export default function AjudaPage() {
   }
 
   return (
-    <main className="mx-auto max-w-md p-6">
-      <h1 className="text-2xl font-bold">Ajuda</h1>
+    <main className="mx-auto w-full max-w-[760px] p-4 lg:p-8">
+      <div className="anim-up">
+        <h1 className="text-2xl font-bold tracking-tight text-foreground">Ajuda</h1>
+        <p className="mt-1 text-sm text-fg-muted">
+          Tire suas dúvidas nas perguntas frequentes ou abra um chamado para nossa equipe.
+        </p>
+      </div>
 
-      <section className="mt-4 space-y-2">
-        <h2 className="text-lg font-semibold">Perguntas frequentes</h2>
-        {FAQ.map((item) => (
-          <details key={item.pergunta} className="rounded-lg border bg-card p-4">
-            <summary className="cursor-pointer font-medium">{item.pergunta}</summary>
-            <p className="mt-2 text-sm text-muted-foreground">{item.resposta}</p>
-          </details>
-        ))}
+      <section className="anim-up-1 mt-6 glass-card rounded-[20px] p-6">
+        <h2 className="text-lg font-semibold text-foreground">Perguntas frequentes</h2>
+        <div className="mt-4 space-y-2">
+          {FAQ.map((item) => (
+            <details key={item.pergunta} className="glass-inset rounded-xl p-4">
+              <summary className="cursor-pointer font-medium text-foreground">{item.pergunta}</summary>
+              <p className="mt-2 text-sm text-fg-muted">{item.resposta}</p>
+            </details>
+          ))}
+        </div>
       </section>
 
-      <form onSubmit={onSubmit} className="mt-6 space-y-4 rounded-lg border bg-card p-6 shadow-sm">
-        <h2 className="text-lg font-semibold">Abrir chamado</h2>
+      <form onSubmit={onSubmit} className="anim-up-2 mt-6 space-y-4 glass-card rounded-[20px] p-6">
+        <h2 className="text-lg font-semibold text-foreground">Abrir chamado</h2>
         <div className="space-y-1.5">
           <Label htmlFor="assunto">Assunto</Label>
           <Input id="assunto" required value={assunto} onChange={(e) => setAssunto(e.target.value)} />
@@ -129,35 +136,39 @@ export default function AjudaPage() {
         </Button>
       </form>
 
-      <section className="mt-4 space-y-2">
-        <h2 className="text-lg font-semibold">Meus chamados</h2>
+      <section className="anim-up-3 mt-6 glass-card rounded-[20px] p-6">
+        <h2 className="text-lg font-semibold text-foreground">Meus chamados</h2>
 
-        {loading && <p className="text-sm text-muted-foreground">Carregando...</p>}
+        {loading && <p className="mt-4 text-sm text-fg-muted">Carregando...</p>}
 
         {!loading && error && (
-          <div className="rounded-lg border bg-card p-4 text-center">
+          <div className="mt-4 glass-inset rounded-xl p-4 text-center">
             <p className="text-sm text-destructive">{error}</p>
             <button onClick={fetchItems} className="mt-2 text-sm text-primary underline">Tentar novamente</button>
           </div>
         )}
 
         {!loading && !error && items.length === 0 && (
-          <div className="rounded-lg border bg-card p-4 text-center">
-            <p className="text-sm text-muted-foreground">Nenhum chamado aberto ainda.</p>
+          <div className="mt-4 glass-inset rounded-xl p-4 text-center">
+            <p className="text-sm text-fg-muted">Nenhum chamado aberto ainda.</p>
           </div>
         )}
 
-        {!loading && !error && items.map((t) => (
-          <div key={t.id} className="rounded-lg border bg-card p-4">
-            <div className="flex items-center justify-between gap-3">
-              <p className="font-medium">{t.assunto}</p>
-              <span className={`rounded-full px-2 py-1 text-xs font-medium ${STATUS_BADGE_CLASS[t.status] ?? ''}`}>
-                {STATUS_LABELS[t.status] ?? t.status}
-              </span>
-            </div>
-            <p className="mt-1 text-sm text-muted-foreground">{t.descricao}</p>
+        {!loading && !error && items.length > 0 && (
+          <div className="mt-4 divide-y divide-border/60">
+            {items.map((t) => (
+              <div key={t.id} className="py-4 first:pt-0 last:pb-0">
+                <div className="flex items-center justify-between gap-3">
+                  <p className="font-medium text-foreground">{t.assunto}</p>
+                  <span className={`rounded-full px-2 py-1 text-xs font-medium ${STATUS_BADGE_CLASS[t.status] ?? ''}`}>
+                    {STATUS_LABELS[t.status] ?? t.status}
+                  </span>
+                </div>
+                <p className="mt-1 text-sm text-fg-muted">{t.descricao}</p>
+              </div>
+            ))}
           </div>
-        ))}
+        )}
       </section>
     </main>
   );

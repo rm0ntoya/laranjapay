@@ -122,13 +122,13 @@ export default function EnviarPage() {
 
   if (result) {
     return (
-      <main className="mx-auto flex min-h-dvh max-w-md flex-col items-center justify-center gap-4 p-6 text-center">
-        <h1 className="text-2xl font-bold text-success">PIX enviado!</h1>
-        <div className="w-full space-y-2 rounded-lg border bg-card p-6 text-left shadow-sm">
-          <p><span className="text-muted-foreground">Valor enviado:</span> {formatBRL(result.amountCents)}</p>
-          <p><span className="text-muted-foreground">Taxa:</span> {formatBRL(result.feeCents)}</p>
-          <p><span className="text-muted-foreground">Total debitado:</span> {formatBRL(result.totalDebitCents)}</p>
-          {result.bspayRef && <p><span className="text-muted-foreground">Referência:</span> {result.bspayRef}</p>}
+      <main className="mx-auto flex min-h-dvh w-full max-w-[640px] flex-col items-center justify-center gap-4 p-4 text-center lg:p-8">
+        <h1 className="anim-up text-2xl font-bold tracking-tight text-success">PIX enviado!</h1>
+        <div className="glass-card anim-up-1 w-full space-y-2 rounded-[20px] p-6 text-left">
+          <p><span className="text-fg-muted">Valor enviado:</span> <span className="tnum">{formatBRL(result.amountCents)}</span></p>
+          <p><span className="text-fg-muted">Taxa:</span> <span className="tnum">{formatBRL(result.feeCents)}</span></p>
+          <p><span className="text-fg-muted">Total debitado:</span> <span className="tnum">{formatBRL(result.totalDebitCents)}</span></p>
+          {result.bspayRef && <p><span className="text-fg-muted">Referência:</span> {result.bspayRef}</p>}
         </div>
         <Button onClick={() => { setResult(null); setSalvarContato(false); }} className="w-full" size="lg">Fazer novo envio</Button>
       </main>
@@ -136,9 +136,9 @@ export default function EnviarPage() {
   }
 
   return (
-    <main className="mx-auto flex min-h-dvh max-w-md flex-col items-center justify-center gap-6 p-6">
-      <h1 className="text-2xl font-bold">Enviar via PIX</h1>
-      <form onSubmit={onSubmit} className="w-full space-y-4 rounded-lg border bg-card p-6 shadow-sm">
+    <main className="mx-auto flex min-h-dvh w-full max-w-[640px] flex-col items-center justify-center gap-6 p-4 lg:p-8">
+      <h1 className="anim-up text-2xl font-bold tracking-tight text-foreground">Enviar via PIX</h1>
+      <form onSubmit={onSubmit} className="glass-card anim-up-1 w-full space-y-4 rounded-[20px] p-6">
         {contatos.length > 0 && (
           <div className="space-y-1.5">
             <Label htmlFor="contato">Usar contato salvo</Label>
@@ -171,25 +171,25 @@ export default function EnviarPage() {
         <div className="space-y-1.5">
           <Label htmlFor="recipientName">Nome do destinatário</Label>
           <Input id="recipientName" required value={recipientName} onChange={(e) => setRecipientName(e.target.value)} />
-          <p className="text-xs text-muted-foreground">Confira o nome antes de confirmar — o PIX é irreversível.</p>
+          <p className="text-xs text-fg-muted">Confira o nome antes de confirmar — o PIX é irreversível.</p>
         </div>
         <div className="space-y-1.5">
           <div className="flex items-center justify-between">
             <Label htmlFor="valor">Valor (R$)</Label>
             {aMaxCents != null && (
               <button type="button" onClick={useFullBalance} className="text-xs text-primary underline">
-                enviar valor máximo ({formatBRL(aMaxCents)})
+                enviar valor máximo (<span className="tnum">{formatBRL(aMaxCents)}</span>)
               </button>
             )}
           </div>
           <Input id="valor" inputMode="decimal" placeholder="0,00" required value={valor} onChange={(e) => setValor(e.target.value)} />
-          {saldo != null && <p className="text-xs text-muted-foreground">Saldo disponível: {formatBRL(saldo)}</p>}
+          {saldo != null && <p className="text-xs text-fg-muted">Saldo disponível: <span className="tnum">{formatBRL(saldo)}</span></p>}
         </div>
         {preview && (
-          <div className="rounded-md border bg-background p-3 text-sm">
-            <p>Destinatário recebe: <strong>{formatBRL(amountCents)}</strong></p>
-            <p>Taxa: {formatBRL(preview.feeCents)}</p>
-            <p>Total debitado do seu saldo: <strong>{formatBRL(preview.totalDebitCents)}</strong></p>
+          <div className="glass-inset rounded-xl p-3 text-sm">
+            <p>Destinatário recebe: <strong className="tnum">{formatBRL(amountCents)}</strong></p>
+            <p>Taxa: <span className="tnum">{formatBRL(preview.feeCents)}</span></p>
+            <p>Total debitado do seu saldo: <strong className="tnum">{formatBRL(preview.totalDebitCents)}</strong></p>
           </div>
         )}
         <div className="space-y-1.5">

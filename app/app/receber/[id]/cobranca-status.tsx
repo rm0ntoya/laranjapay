@@ -53,11 +53,11 @@ export function CobrancaStatus({ initial }: { initial: CobrancaInitial }) {
 
   if (cob.status === 'paid') {
     return (
-      <div className="flex flex-col items-center gap-4 text-center">
-        <CheckCircle2 className="size-12 text-success" />
-        <h2 className="text-xl font-bold">Pagamento recebido!</h2>
-        <p className="text-muted-foreground">
-          {formatBRL(cob.liquidoCents)} creditado na sua conta.
+      <div className="glass-card anim-up flex w-full flex-col items-center gap-4 rounded-[20px] p-6 text-center">
+        <CheckCircle2 className="anim-pop size-12 text-success" />
+        <h2 className="text-xl font-bold text-foreground">Pagamento recebido!</h2>
+        <p className="text-fg-muted">
+          <span className="tnum">{formatBRL(cob.liquidoCents)}</span> creditado na sua conta.
         </p>
       </div>
     );
@@ -66,12 +66,16 @@ export function CobrancaStatus({ initial }: { initial: CobrancaInitial }) {
   const expired = new Date(cob.expiresAt).getTime() < Date.now();
 
   return (
-    <div className="flex flex-col items-center gap-4 text-center">
-      <p className="text-3xl font-bold">{formatBRL(cob.valorBaseCents)}</p>
+    <div className="glass-card anim-up flex w-full flex-col items-center gap-4 rounded-[20px] p-6 text-center">
+      <p className="tnum text-3xl font-bold text-foreground">{formatBRL(cob.valorBaseCents)}</p>
 
       {cob.qrCode ? (
         <>
-          {qrDataUrl && <img src={qrDataUrl} alt="QR code PIX" width={240} height={240} />}
+          {qrDataUrl && (
+            <div className="glass-inset flex items-center justify-center rounded-2xl p-5">
+              <img src={qrDataUrl} alt="QR code PIX" width={240} height={240} />
+            </div>
+          )}
           <Button onClick={copy} variant="outline" className="gap-2">
             <Copy className="size-4" /> {copied ? 'Copiado!' : 'Copiar código'}
           </Button>
@@ -85,7 +89,7 @@ export function CobrancaStatus({ initial }: { initial: CobrancaInitial }) {
       {expired ? (
         <p className="text-sm text-warning">Cobrança expirada. Pagamentos recebidos ainda serão creditados.</p>
       ) : (
-        <p className="text-sm text-muted-foreground">Aguardando pagamento…</p>
+        <p className="text-sm text-fg-muted">Aguardando pagamento…</p>
       )}
     </div>
   );

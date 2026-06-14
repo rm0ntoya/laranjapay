@@ -27,19 +27,19 @@ export function EntradasSaidasChart({ serie }: { serie: SeriePonto[] }) {
           const hSaida = (p.saidasCents / max) * usableHeight;
           return (
             <g key={p.periodo}>
-              <rect x={x + 2} y={CHART_HEIGHT - AXIS_PADDING - hEntrada} width={BAR_WIDTH} height={hEntrada} fill="#0a9a5a" />
-              <rect x={x + 2 + BAR_WIDTH + 2} y={CHART_HEIGHT - AXIS_PADDING - hSaida} width={BAR_WIDTH} height={hSaida} fill="#dc2626" />
+              <rect x={x + 2} y={CHART_HEIGHT - AXIS_PADDING - hEntrada} width={BAR_WIDTH} height={hEntrada} fill="var(--success-600)" />
+              <rect x={x + 2 + BAR_WIDTH + 2} y={CHART_HEIGHT - AXIS_PADDING - hSaida} width={BAR_WIDTH} height={hSaida} fill="var(--danger-600)" />
             </g>
           );
         })}
       </svg>
       <div className="mt-2 flex items-center gap-4 text-xs text-muted-foreground">
         <span className="flex items-center gap-1">
-          <span aria-hidden className="inline-block size-2 rounded-full" style={{ backgroundColor: '#0a9a5a' }} />
+          <span aria-hidden className="inline-block size-2 rounded-full" style={{ backgroundColor: 'var(--success-600)' }} />
           Entradas
         </span>
         <span className="flex items-center gap-1">
-          <span aria-hidden className="inline-block size-2 rounded-full" style={{ backgroundColor: '#dc2626' }} />
+          <span aria-hidden className="inline-block size-2 rounded-full" style={{ backgroundColor: 'var(--danger-600)' }} />
           Saídas
         </span>
       </div>
@@ -81,7 +81,7 @@ export function SaldoChart({ serie }: { serie: SeriePonto[] }) {
     <div>
       <svg viewBox={`0 0 ${width} ${height}`} className="h-32 w-full" role="img" aria-labelledby="saldo-title">
         <title id="saldo-title">Saldo ao longo do tempo</title>
-        <polyline points={points} fill="none" stroke="#0b3d91" strokeWidth={2} />
+        <polyline points={points} fill="none" stroke="var(--mint-600)" strokeWidth={2} />
       </svg>
       <table className="sr-only">
         <caption>Saldo ao longo do tempo</caption>

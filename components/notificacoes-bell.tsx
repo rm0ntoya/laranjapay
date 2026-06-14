@@ -57,21 +57,21 @@ export default function NotificacoesBell() {
         type="button"
         onClick={() => setOpen((v) => !v)}
         aria-label="Notificações"
-        className="relative flex size-10 items-center justify-center rounded-full hover:bg-accent"
+        className="relative flex size-11 items-center justify-center rounded-md transition-colors duration-150 hover:bg-accent"
       >
-        <Bell className="size-5" />
+        <Bell className="size-5 text-fg-muted" />
         {naoLidas > 0 && (
-          <span className="absolute right-1 top-1 flex size-4 items-center justify-center rounded-full bg-destructive text-[10px] font-medium text-destructive-foreground">
+          <span className="absolute right-1.5 top-1.5 flex size-4 items-center justify-center rounded-full bg-destructive text-[10px] font-medium text-destructive-foreground">
             {naoLidas > 9 ? '9+' : naoLidas}
           </span>
         )}
       </button>
 
       {open && (
-        <div className="absolute right-0 top-12 z-20 w-80 max-w-[90vw] rounded-lg border bg-card p-2 shadow-lg">
-          <p className="px-2 py-1 text-sm font-semibold">Notificações</p>
+        <div className="anim-up absolute right-0 top-14 z-20 w-80 max-w-[90vw] glass-panel rounded-2xl p-2 shadow-lg">
+          <p className="px-2 py-1.5 text-sm font-semibold text-foreground">Notificações</p>
           {items.length === 0 && (
-            <p className="px-2 py-4 text-center text-sm text-muted-foreground">Nenhuma notificação ainda.</p>
+            <p className="px-2 py-6 text-center text-sm text-fg-muted">Nenhuma notificação ainda.</p>
           )}
           <div className="max-h-96 space-y-1 overflow-y-auto">
             {items.map((n) => (
@@ -79,10 +79,11 @@ export default function NotificacoesBell() {
                 key={n.id}
                 type="button"
                 onClick={() => onMarkRead(n.id)}
-                className={`block w-full rounded-md p-2 text-left text-sm transition-colors hover:bg-accent ${n.lida ? '' : 'bg-primary/5'}`}
+                className={`lift relative block w-full rounded-xl p-2 text-left text-sm ${n.lida ? '' : 'bg-accent'}`}
               >
-                <p className="font-medium">{n.titulo}</p>
-                <p className="text-xs text-muted-foreground">{n.mensagem}</p>
+                {!n.lida && <span className="absolute left-1 top-1/2 size-1.5 -translate-y-1/2 rounded-full bg-primary" />}
+                <p className="pl-3 font-medium text-foreground">{n.titulo}</p>
+                <p className="pl-3 text-xs text-fg-muted">{n.mensagem}</p>
               </button>
             ))}
           </div>

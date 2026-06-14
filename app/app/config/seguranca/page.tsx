@@ -66,11 +66,16 @@ export default function SegurancaPage() {
   }
 
   return (
-    <main className="mx-auto flex min-h-dvh max-w-md flex-col items-center justify-center gap-6 p-6">
-      <h1 className="text-2xl font-bold">Segurança</h1>
+    <main className="mx-auto w-full max-w-[760px] p-4 lg:p-8">
+      <div className="anim-up">
+        <h1 className="text-2xl font-bold tracking-tight text-foreground">Segurança</h1>
+        <p className="mt-1 text-sm text-fg-muted">
+          Gerencie sua senha de acesso e a chave de segurança usada para confirmar envios.
+        </p>
+      </div>
 
-      <form onSubmit={onSubmitSenha} className="w-full space-y-4 rounded-lg border bg-card p-6 shadow-sm">
-        <h2 className="text-lg font-semibold">Trocar senha</h2>
+      <form onSubmit={onSubmitSenha} className="anim-up-1 mt-6 w-full space-y-4 glass-card rounded-[20px] p-6">
+        <h2 className="text-lg font-semibold text-foreground">Trocar senha</h2>
         <div className="space-y-1.5">
           <Label htmlFor="senha-atual">Senha atual</Label>
           <Input id="senha-atual" type="password" required value={senhaAtual} onChange={(e) => setSenhaAtual(e.target.value)} />
@@ -90,11 +95,11 @@ export default function SegurancaPage() {
         </Button>
       </form>
 
-      <p className="text-center text-sm text-muted-foreground">
-        PIN de 6 dígitos exigido para confirmar envios PIX. Diferente da sua senha de login.
-      </p>
-      <form onSubmit={onSubmit} className="w-full space-y-4 rounded-lg border bg-card p-6 shadow-sm">
-        <h2 className="text-lg font-semibold">Chave de segurança</h2>
+      <form onSubmit={onSubmit} className="anim-up-2 mt-6 w-full space-y-4 glass-card rounded-[20px] p-6">
+        <h2 className="text-lg font-semibold text-foreground">Chave de segurança</h2>
+        <p className="text-sm text-fg-muted">
+          PIN de 6 dígitos exigido para confirmar envios PIX. Diferente da sua senha de login.
+        </p>
         <div className="space-y-1.5">
           <Label htmlFor="password">Senha atual</Label>
           <Input id="password" type="password" required value={password} onChange={(e) => setPassword(e.target.value)} />

@@ -14,7 +14,7 @@ export default async function ReceberCobrancaPage({ params }: { params: Promise<
   if (!cob) notFound();
 
   return (
-    <main className="mx-auto flex min-h-dvh max-w-md flex-col items-center justify-center gap-6 p-6">
+    <main className="mx-auto flex min-h-dvh w-full max-w-[560px] flex-col items-center justify-center gap-6 p-4 lg:p-8">
       <CobrancaStatus initial={{
         id: cob.id,
         status: cob.status,

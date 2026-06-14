@@ -31,9 +31,9 @@ export default function ReceberPage() {
   }
 
   return (
-    <main className="mx-auto flex min-h-dvh max-w-md flex-col items-center justify-center gap-6 p-6">
-      <h1 className="text-2xl font-bold">Receber via PIX</h1>
-      <form onSubmit={onSubmit} className="w-full space-y-4 rounded-lg border bg-card p-6 shadow-sm">
+    <main className="mx-auto flex min-h-dvh w-full max-w-[640px] flex-col items-center justify-center gap-6 p-4 lg:p-8">
+      <h1 className="anim-up text-2xl font-bold tracking-tight text-foreground">Receber via PIX</h1>
+      <form onSubmit={onSubmit} className="glass-card anim-up-1 w-full space-y-4 rounded-[20px] p-6">
         <div className="space-y-1.5">
           <Label htmlFor="valor">Valor (R$)</Label>
           <Input id="valor" inputMode="decimal" placeholder="0,00" required
