@@ -83,8 +83,8 @@
   --warning-foreground: #ffffff;
 
   /* ---- Brand gradient — ONLY allowed gradient (balance card) ---- */
-  --gradient-brand: linear-gradient(140deg, #0c7a63 0%, #11a585 100%);
-  --gradient-brand-deep: linear-gradient(140deg, #0a5446 0%, #0b8268 100%);
+  --gradient-brand: linear-gradient(140deg, #1e9e73 0%, #63d0a0 100%);
+  --gradient-brand-deep: linear-gradient(140deg, #0f5b45 0%, #1e9e73 100%);
 
   /* ---- Radius ---- */
   --radius-sm: 8px; /* inputs, chips, badges */
@@ -187,8 +187,8 @@
   --warning: var(--warning-700);
   --warning-foreground: #1f1604;
 
-  --gradient-brand: linear-gradient(140deg, #1e9e73 0%, #63d0a0 100%);
-  --gradient-brand-deep: linear-gradient(140deg, #0f5b45 0%, #1e9e73 100%);
+  --gradient-brand: linear-gradient(140deg, #0b6e59 0%, #14a083 100%);
+  --gradient-brand-deep: linear-gradient(140deg, #073c31 0%, #0c7a63 100%);
 
   --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.4);
   --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.5), 0 1px 2px rgba(0, 0, 0, 0.4);
