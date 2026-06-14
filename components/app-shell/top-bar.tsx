@@ -24,7 +24,7 @@ export default function TopBar({ nome }: { nome: string | null }) {
   }, []);
 
   return (
-    <header className="sticky top-0 z-20 flex h-[var(--header-h)] items-center justify-between border-b border-border bg-card/80 px-4 backdrop-blur-sm lg:px-6">
+    <header className="glass-panel sticky top-0 z-20 flex h-[var(--header-h)] items-center justify-between border-b px-4 lg:px-6">
       <h1 className="text-lg font-semibold text-foreground">
         {isHome && pn ? `Olá, ${pn} 👋` : title}
       </h1>

@@ -18,7 +18,7 @@ export default function SaldoCard({ valor }: { valor: string }) {
   }
 
   return (
-    <Card className="border-0 bg-gradient-brand text-white shadow-brand">
+    <Card className="saldo-card text-white">
       <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
         <CardTitle className="flex items-center gap-2 text-sm font-medium text-white/85">
           <Wallet className="size-4" /> Saldo disponível

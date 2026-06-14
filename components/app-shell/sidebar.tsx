@@ -50,14 +50,14 @@ export default function Sidebar({ nome, email }: { nome: string | null; email: s
   }
 
   return (
-    <aside className="fixed inset-y-0 left-0 z-30 hidden w-[var(--sidebar-w)] flex-col border-r border-border bg-card lg:flex">
+    <aside className="glass-panel fixed inset-y-0 left-0 z-30 hidden w-[var(--sidebar-w)] flex-col border-r lg:flex">
       <div className="flex h-[var(--header-h)] items-center gap-2 px-5">
         {/* TODO: trocar por <Image src="/logo-full.png" .../> quando o PNG existir (DESingv2 §0.3) */}
         <div className="flex size-8 items-center justify-center rounded-md bg-primary text-sm font-bold text-primary-foreground">U</div>
         <span className="text-lg font-bold text-foreground">ultrapay</span>
       </div>
 
-      <div className="mx-3 mb-2 rounded-lg border border-border bg-surface-2 px-3 py-2.5">
+      <div className="glass-inset mx-3 mb-2 rounded-xl px-3 py-2.5">
         <div className="text-[11px] font-medium uppercase tracking-wide text-fg-subtle">Saldo disponível</div>
         <div className="tnum text-base font-bold text-foreground">{saldo === null ? '—' : formatBRL(saldo)}</div>
       </div>

@@ -18,7 +18,7 @@ export default function AcoesRapidas() {
           <Link
             key={href}
             href={href}
-            className="flex min-h-[88px] flex-col items-center justify-center gap-2 rounded-lg border border-border bg-card p-4 text-center transition-all duration-150 hover:-translate-y-0.5 hover:border-border-strong hover:shadow-md"
+            className="glass-inset flex min-h-[88px] flex-col items-center justify-center gap-2 rounded-2xl p-4 text-center transition-all duration-150 hover:-translate-y-0.5 hover:shadow-md"
           >
             <Icon className={`size-6 ${cor}`} />
             <span className="text-sm font-medium text-foreground">{label}</span>

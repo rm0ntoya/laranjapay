@@ -24,7 +24,8 @@ export default async function AppLayout({
   if (u.k !== 'approved') redirect('/onboarding');
 
   return (
-    <div className="min-h-dvh bg-background">
+    <div className="min-h-dvh">
+      <div aria-hidden className="app-aurora pointer-events-none fixed inset-0 -z-10" />
       <Sidebar nome={u.nome} email={u.email} />
       <div className="flex min-h-dvh flex-col lg:pl-[var(--sidebar-w)]">
         <TopBar nome={u.nome} />
