@@ -27,7 +27,7 @@ export default async function AppLayout({
     <div className="min-h-dvh bg-background">
       <Sidebar nome={u.nome} email={u.email} />
       <div className="flex min-h-dvh flex-col lg:pl-[var(--sidebar-w)]">
-        <TopBar />
+        <TopBar nome={u.nome} />
         <main className="flex-1 pb-[calc(var(--bottomnav-h)+1rem)] lg:pb-6">{children}</main>
       </div>
       <BottomNav />
