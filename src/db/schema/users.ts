@@ -1,4 +1,4 @@
-import { pgTable, uuid, text, timestamp, pgEnum } from 'drizzle-orm/pg-core';
+import { pgTable, uuid, text, timestamp, pgEnum, boolean } from 'drizzle-orm/pg-core';
 
 export const kycStatus = pgEnum('kyc_status', ['pending', 'in_review', 'approved', 'rejected']);
 export const userStatus = pgEnum('user_status', ['active', 'suspended']);
@@ -9,6 +9,8 @@ export const users = pgTable('users', {
   cpf: text('cpf').notNull().unique(),          // normalizado (11 dígitos)
   passwordHash: text('password_hash').notNull(),
   fullName: text('full_name'),
+  username: text('username').unique(),
+  usernameChanged: boolean('username_changed').notNull().default(false),
   kycStatus: kycStatus('kyc_status').notNull().default('pending'),
   status: userStatus('status').notNull().default('active'),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
