@@ -1,9 +1,11 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Copy, CheckCircle2, Loader2, QrCode } from "lucide-react";
+import QRCode from "qrcode";
 import { formatBRL } from "@/lib/mock-data";
 import { cn } from "@/lib/utils";
+import { criarCobrancaFn } from "@/lib/api/cobranca.functions";
 
 export const Route = createFileRoute("/app/receber")({
   head: () => ({ meta: [{ title: "Receber via PIX — UltraPay" }] }),
@@ -53,30 +55,53 @@ function Receber() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [paid, setPaid] = useState(false);
+  const [qrCode, setQrCode] = useState("");
+  const [qrImage, setQrImage] = useState("");
 
   const numericValor = Number(valor.replace(/\D/g, "")) / 100;
-  const payload =
-    "00020126580014br.gov.bcb.pix0136a1b2c3d4-e5f6-7890-ultrapay52040000530398654" +
-    String(Math.round(numericValor * 100)).padStart(6, "0") +
-    "5802BR5913ANA BEATRIZ6009SAO PAULO62070503***6304A1B2";
 
   const handleValorChange = (raw: string) => {
     const digits = raw.replace(/\D/g, "").slice(0, 9);
     setValor(digits ? formatBRL(Number(digits) / 100).replace("R$", "").trim() : "");
   };
 
-  const gerar = () => {
+  const gerar = async () => {
     if (numericValor < 0.01) {
       setError("Informe um valor válido.");
       return;
     }
     setError("");
     setLoading(true);
-    setTimeout(() => {
-      setLoading(false);
+    try {
+      const cobranca = await criarCobrancaFn({
+        data: { valorReais: numericValor, descricao: descricao || undefined },
+      });
+      setQrCode(cobranca.qrCode ?? "");
       setStep("charge");
-    }, 900);
+    } catch {
+      setError("Não foi possível gerar a cobrança. Tente novamente.");
+    } finally {
+      setLoading(false);
+    }
   };
+
+  useEffect(() => {
+    if (!qrCode) {
+      setQrImage("");
+      return;
+    }
+    let cancelled = false;
+    QRCode.toDataURL(qrCode, { margin: 1, width: 220 })
+      .then((url) => {
+        if (!cancelled) setQrImage(url);
+      })
+      .catch(() => {
+        if (!cancelled) setQrImage("");
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [qrCode]);
 
   if (step === "charge") {
     return (
@@ -102,17 +127,23 @@ function Receber() {
               <p className="text-3xl font-bold tabular-nums text-foreground">{formatBRL(numericValor)}</p>
               {descricao && <p className="mt-1 text-sm text-muted-foreground">{descricao}</p>}
               <div className="mt-5 flex justify-center">
-                <PseudoQR seed={payload} />
+                {qrImage ? (
+                  <div className="rounded-2xl border border-border bg-white p-4">
+                    <img src={qrImage} alt="QR Code PIX" width={220} height={220} />
+                  </div>
+                ) : (
+                  <PseudoQR seed={qrCode || "ultrapay"} />
+                )}
               </div>
               <div className="mt-5 text-left">
                 <p className="mb-1.5 text-sm font-medium text-foreground">Código copia e cola</p>
                 <div className="flex items-stretch gap-2">
                   <p className="min-w-0 flex-1 truncate rounded-xl border border-border bg-muted/50 px-3 py-2.5 text-xs text-muted-foreground">
-                    {payload}
+                    {qrCode}
                   </p>
                   <button
                     onClick={() => {
-                      navigator.clipboard?.writeText(payload);
+                      navigator.clipboard?.writeText(qrCode);
                       toast.success("Código copiado!");
                     }}
                     className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-3 text-sm font-semibold text-primary-foreground"
