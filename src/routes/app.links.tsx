@@ -13,6 +13,7 @@ import {
   Search,
 } from "lucide-react";
 import { formatBRL, formatDate, paymentLinks as seed, type PaymentLink } from "@/lib/mock-data";
+import { EmBreveOverlay } from "@/components/common/EmBreveOverlay";
 
 export const Route = createFileRoute("/app/links")({
   head: () => ({ meta: [{ title: "Link de pagamento — UltraPay" }] }),
@@ -65,6 +66,7 @@ function LinksPage() {
         <p className="text-sm text-muted-foreground">Crie e gerencie links para receber pagamentos.</p>
       </div>
 
+      <EmBreveOverlay className="space-y-6">
       {/* Stats */}
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         {stats.map((s) => (
@@ -160,6 +162,7 @@ function LinksPage() {
           </ul>
         )}
       </div>
+      </EmBreveOverlay>
 
       {open && <CreateLinkModal onClose={() => setOpen(false)} onCreate={addLink} />}
     </div>
