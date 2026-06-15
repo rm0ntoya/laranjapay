@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from "react";
-import { Link, useRouterState } from "@tanstack/react-router";
+import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   Home,
@@ -23,6 +23,7 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { listarNotificacoesFn, marcarLidaFn } from "@/lib/api/notificacoes.functions";
+import { logoutFn } from "@/lib/api/auth.functions";
 import { useTheme } from "@/hooks/use-theme";
 import { TransferProvider, useTransfer } from "@/components/app/TransferModals";
 import { ManagerDialog } from "@/components/app/ManagerDialog";
@@ -153,8 +154,14 @@ function Shell({ children }: { children: ReactNode }) {
   const [moreOpen, setMoreOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
   const [managerOpen, setManagerOpen] = useState(false);
+  const navigate = useNavigate();
 
   const runAction = (action: NavAction) => (action === "send" ? openSend() : openReceive());
+
+  const handleLogout = async () => {
+    await logoutFn();
+    navigate({ to: "/" });
+  };
 
   const sidebarW = collapsed ? "lg:w-[4.75rem]" : "lg:w-60";
   const contentPad = collapsed ? "lg:pl-[4.75rem]" : "lg:pl-60";
@@ -231,16 +238,16 @@ function Shell({ children }: { children: ReactNode }) {
           >
             <Headset className="h-5 w-5 shrink-0 text-ultra-blue" /> {!collapsed && "Falar com gerente"}
           </button>
-          <Link
-            to="/"
+          <button
+            onClick={handleLogout}
             title={collapsed ? "Sair" : undefined}
             className={cn(
-              "flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-sidebar-foreground/80 transition-colors hover:bg-muted",
+              "flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-sidebar-foreground/80 transition-colors hover:bg-muted",
               collapsed && "justify-center px-0",
             )}
           >
             <LogOut className="h-5 w-5 shrink-0" /> {!collapsed && "Sair"}
-          </Link>
+          </button>
         </div>
       </aside>
 
@@ -360,9 +367,15 @@ function Shell({ children }: { children: ReactNode }) {
               >
                 <Headset className="h-5 w-5 text-ultra-blue" /> Falar com gerente
               </button>
-              <Link to="/" onClick={() => setMoreOpen(false)} className="flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-medium text-destructive hover:bg-muted">
+              <button
+                onClick={() => {
+                  setMoreOpen(false);
+                  handleLogout();
+                }}
+                className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-sm font-medium text-destructive hover:bg-muted"
+              >
                 <LogOut className="h-5 w-5" /> Sair
-              </Link>
+              </button>
             </div>
           </div>
         </div>
