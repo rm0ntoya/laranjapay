@@ -13,6 +13,12 @@ export const criarEnvioFn = createServerFn({ method: 'POST' })
     idempotencyKey: z.string().uuid(),
   }))
   .handler(async ({ context, data }) => {
+    const { checkRateLimit } = await import('@/lib/server/rate-limit');
+    const { DomainError } = await import('@/lib/errors');
+    if (!checkRateLimit(`envio:${context.userId}`, { limit: 20, windowMs: 60_000 })) {
+      throw new DomainError('muitas tentativas, tente novamente em instantes', 'RATE_LIMITED');
+    }
+
     const { getDb } = await import('@/lib/server/db.server');
     const { bspay } = await import('@/lib/bspay/instance');
     const { criarEnvio } = await import('@/services/envio');

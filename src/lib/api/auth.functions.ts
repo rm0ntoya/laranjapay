@@ -12,6 +12,14 @@ export const signupFn = createServerFn({ method: "POST" })
     }),
   )
   .handler(async ({ data }) => {
+    const { getRequestHeaders } = await import("@tanstack/react-start/server");
+    const { checkRateLimit, clientIpFrom } = await import("@/lib/server/rate-limit");
+    const { DomainError } = await import("@/lib/errors");
+    const ip = clientIpFrom(getRequestHeaders());
+    if (!checkRateLimit(`signup:${ip}`, { limit: 5, windowMs: 60_000 })) {
+      throw new DomainError("muitas tentativas, tente novamente em instantes", "RATE_LIMITED");
+    }
+
     const { getDb } = await import("@/lib/server/db.server");
     const { signup } = await import("@/services/auth");
     const { setSession } = await import("@/lib/session");
@@ -29,6 +37,14 @@ export const loginFn = createServerFn({ method: "POST" })
     }),
   )
   .handler(async ({ data }) => {
+    const { getRequestHeaders } = await import("@tanstack/react-start/server");
+    const { checkRateLimit, clientIpFrom } = await import("@/lib/server/rate-limit");
+    const { DomainError } = await import("@/lib/errors");
+    const ip = clientIpFrom(getRequestHeaders());
+    if (!checkRateLimit(`login:${ip}`, { limit: 10, windowMs: 60_000 })) {
+      throw new DomainError("muitas tentativas, tente novamente em instantes", "RATE_LIMITED");
+    }
+
     const { getDb } = await import("@/lib/server/db.server");
     const { login } = await import("@/services/auth");
     const { setSession } = await import("@/lib/session");
