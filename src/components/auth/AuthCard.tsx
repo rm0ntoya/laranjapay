@@ -8,6 +8,7 @@ import { cn } from "@/lib/utils";
 import ultrapayLogo from "@/assets/ultrapay-logo.png";
 import TermsAcceptDialog from "@/components/terms/TermsAcceptDialog";
 import { BrandLoader } from "@/components/ui/brand-loader";
+import { loginFn, signupFn } from "@/lib/api/auth.functions";
 
 type Mode = "login" | "register";
 
@@ -81,6 +82,7 @@ export default function AuthCard() {
   const [senha, setSenha] = useState("");
   const [acceptedTerms, setAcceptedTerms] = useState(false);
   const [termsOpen, setTermsOpen] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   const mouseX = useMotionValue(0);
   const mouseY = useMotionValue(0);
@@ -105,17 +107,43 @@ export default function AuthCard() {
     }
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (mode === "register" && !acceptedTerms) {
       setTermsOpen(true);
       return;
     }
+    setError(null);
     setIsLoading(true);
-    setTimeout(() => {
+
+    try {
+      if (mode === "register") {
+        // NOTE: AuthCard ainda não possui um campo de e-mail dedicado.
+        // O backend exige `email` (único, obrigatório) para signup/login.
+        // Usando `usuario` como e-mail temporariamente até que um campo
+        // de e-mail seja adicionado ao formulário.
+        const res = await signupFn({
+          data: { email: usuario, cpf, password: senha, username: usuario },
+        });
+        if (res.ok) {
+          navigate({ to: "/onboarding" });
+          return;
+        }
+      } else {
+        const res = await loginFn({ data: { email: usuario, password: senha } });
+        if (res.ok) {
+          navigate({ to: "/app" });
+          return;
+        }
+        setError("E-mail ou senha incorretos.");
+      }
+    } catch (err) {
+      const message =
+        err instanceof Error ? err.message : "Não foi possível concluir. Tente novamente.";
+      setError(message);
+    } finally {
       setIsLoading(false);
-      navigate({ to: mode === "register" ? "/onboarding" : "/app" });
-    }, 1200);
+    }
   };
 
 
@@ -177,6 +205,12 @@ export default function AuthCard() {
                 : "Entre para acessar sua conta UltraPay"}
             </p>
           </div>
+
+          {error && (
+            <div className="mb-3.5 rounded-xl border border-destructive/30 bg-destructive/10 px-3.5 py-2.5 text-sm text-destructive">
+              {error}
+            </div>
+          )}
 
           <form onSubmit={handleSubmit} className="space-y-3.5">
             <AnimatePresence initial={false}>
