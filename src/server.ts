@@ -37,18 +37,73 @@ async function normalizeCatastrophicSsrResponse(response: Response): Promise<Res
   });
 }
 
+/**
+ * Security headers applied to every response.
+ *
+ * CSP notes:
+ *  - 'unsafe-inline' for style-src is required by Tailwind / Radix UI inline styles.
+ *  - 'unsafe-inline' for script-src is required because TanStack Start injects
+ *    inline hydration scripts. Tighten this once nonces or a hash-based CSP is
+ *    implemented (remove unsafe-inline, add per-request nonce to script tags).
+ *  - connect-src allows all HTTPS origins so the app can call BsPay / Didit APIs.
+ *    Tighten to explicit origins if the set stabilises.
+ *  - TODO: audit and tighten CSP when moving to production hardening.
+ */
+const SECURITY_HEADERS: Record<string, string> = {
+  "X-Content-Type-Options": "nosniff",
+  "Referrer-Policy": "strict-origin-when-cross-origin",
+  "X-Frame-Options": "DENY",
+  // 2 years; safe to send over HTTP too (browsers ignore it on plain HTTP)
+  "Strict-Transport-Security": "max-age=63072000; includeSubDomains",
+  "Content-Security-Policy": [
+    "default-src 'self'",
+    "img-src 'self' data: blob:",
+    "style-src 'self' 'unsafe-inline'",
+    "script-src 'self' 'unsafe-inline'",
+    "connect-src 'self' https:",
+    "font-src 'self' data:",
+    "frame-ancestors 'none'",
+    "base-uri 'self'",
+    "form-action 'self'",
+  ].join("; "),
+};
+
+function applySecurityHeaders(response: Response): Response {
+  // Mutate headers when possible; otherwise clone into a new Response.
+  try {
+    for (const [key, value] of Object.entries(SECURITY_HEADERS)) {
+      response.headers.set(key, value);
+    }
+    return response;
+  } catch {
+    // Headers are immutable (e.g. opaque responses) — rebuild with merged headers.
+    const merged = new Headers(response.headers);
+    for (const [key, value] of Object.entries(SECURITY_HEADERS)) {
+      merged.set(key, value);
+    }
+    return new Response(response.body, {
+      status: response.status,
+      statusText: response.statusText,
+      headers: merged,
+    });
+  }
+}
+
 export default {
   async fetch(request: Request, env: unknown, ctx: unknown) {
     try {
       const handler = await getServerEntry();
       const response = await handler.fetch(request, env, ctx);
-      return await normalizeCatastrophicSsrResponse(response);
+      const normalized = await normalizeCatastrophicSsrResponse(response);
+      return applySecurityHeaders(normalized);
     } catch (error) {
       console.error(error);
-      return new Response(renderErrorPage(), {
-        status: 500,
-        headers: { "content-type": "text/html; charset=utf-8" },
-      });
+      return applySecurityHeaders(
+        new Response(renderErrorPage(), {
+          status: 500,
+          headers: { "content-type": "text/html; charset=utf-8" },
+        }),
+      );
     }
   },
 };
