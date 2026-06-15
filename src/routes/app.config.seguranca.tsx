@@ -1,11 +1,13 @@
-import { createFileRoute } from "@tanstack/react-router";
-import { useState } from "react";
+import { createFileRoute, useRouter } from "@tanstack/react-router";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
-import { Lock, KeyRound, LogOut, Eye, EyeOff } from "lucide-react";
+import { Lock, KeyRound, LogOut, Eye, EyeOff, FileCheck2, ShieldCheck, ShieldAlert } from "lucide-react";
+import { definirPinFn, statusSegurancaFn } from "@/lib/api/seguranca.functions";
 
 export const Route = createFileRoute("/app/config/seguranca")({
   head: () => ({ meta: [{ title: "Segurança — UltraPay" }] }),
   component: Seguranca,
+  loader: () => statusSegurancaFn(),
 });
 
 function PasswordInput({ label, value, onChange, helper }: { label: string; value: string; onChange: (v: string) => void; helper?: string }) {
@@ -30,6 +32,8 @@ function PasswordInput({ label, value, onChange, helper }: { label: string; valu
 }
 
 function Seguranca() {
+  const status = Route.useLoaderData();
+  const router = useRouter();
   const [p1, setP1] = useState("");
   const [p2, setP2] = useState("");
   const [p3, setP3] = useState("");
@@ -37,9 +41,69 @@ function Seguranca() {
   const [k2, setK2] = useState("");
   const [k3, setK3] = useState("");
   const [logoutOpen, setLogoutOpen] = useState(false);
+  const [savingPin, setSavingPin] = useState(false);
+  const [pinStatus, setPinStatus] = useState(status);
+
+  useEffect(() => { setPinStatus(status); }, [status]);
+
+  const handleSalvarPin = async () => {
+    if (k2.length !== 6) {
+      toast.error("A nova chave deve ter 6 dígitos.");
+      return;
+    }
+    if (k2 !== k3) {
+      toast.error("As chaves não coincidem.");
+      return;
+    }
+    setSavingPin(true);
+    try {
+      await definirPinFn({ data: { pin: k2 } });
+      toast.success("Chave de segurança atualizada.");
+      setK1("");
+      setK2("");
+      setK3("");
+      const novoStatus = await statusSegurancaFn();
+      setPinStatus(novoStatus);
+      router.invalidate();
+    } catch {
+      toast.error("Não foi possível atualizar a chave de segurança.");
+    } finally {
+      setSavingPin(false);
+    }
+  };
 
   return (
     <div className="mx-auto max-w-md space-y-5">
+      {/* Status de segurança */}
+      <section className="rounded-2xl border border-border bg-card p-6">
+        <h2 className="mb-3 text-base font-semibold text-foreground">Status de segurança</h2>
+        <ul className="space-y-2">
+          <li className="flex items-center gap-3 text-sm">
+            {pinStatus.docOk ? (
+              <ShieldCheck className="h-4 w-4 text-ultra-mint" />
+            ) : (
+              <ShieldAlert className="h-4 w-4 text-muted-foreground" />
+            )}
+            <span className="text-foreground">Documentos verificados (KYC)</span>
+            <span className="ml-auto text-xs text-muted-foreground">{pinStatus.docOk ? "Concluído" : "Pendente"}</span>
+          </li>
+          <li className="flex items-center gap-3 text-sm">
+            {pinStatus.pinOk ? (
+              <ShieldCheck className="h-4 w-4 text-ultra-mint" />
+            ) : (
+              <ShieldAlert className="h-4 w-4 text-muted-foreground" />
+            )}
+            <span className="text-foreground">Chave de segurança (PIN)</span>
+            <span className="ml-auto text-xs text-muted-foreground">{pinStatus.pinOk ? "Configurada" : "Pendente"}</span>
+          </li>
+          <li className="flex items-center gap-3 text-sm">
+            <FileCheck2 className="h-4 w-4 text-muted-foreground" />
+            <span className="text-foreground">Autenticação em duas etapas (2FA)</span>
+            <span className="ml-auto text-xs text-muted-foreground">Em breve</span>
+          </li>
+        </ul>
+      </section>
+
       {/* Senha de acesso */}
       <section className="rounded-2xl border border-border bg-card p-6">
         <div className="mb-4 flex items-center gap-3">
@@ -69,8 +133,8 @@ function Seguranca() {
           <PasswordInput label="Chave de segurança atual" value={k1} onChange={(v) => setK1(v.replace(/\D/g, "").slice(0, 6))} />
           <PasswordInput label="Nova chave (6 dígitos)" value={k2} onChange={(v) => setK2(v.replace(/\D/g, "").slice(0, 6))} />
           <PasswordInput label="Confirmar nova chave" value={k3} onChange={(v) => setK3(v.replace(/\D/g, "").slice(0, 6))} />
-          <button onClick={() => toast.success("Chave de segurança atualizada.")} className="h-11 w-full rounded-xl bg-gradient-brand text-sm font-semibold text-primary-foreground">
-            Atualizar chave de segurança
+          <button onClick={handleSalvarPin} disabled={savingPin} className="h-11 w-full rounded-xl bg-gradient-brand text-sm font-semibold text-primary-foreground disabled:opacity-60">
+            {savingPin ? "Salvando..." : "Atualizar chave de segurança"}
           </button>
         </div>
       </section>
