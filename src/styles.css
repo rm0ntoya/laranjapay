@@ -1,0 +1,266 @@
+@import "tailwindcss" source(none);
+@source "../src";
+@import "tw-animate-css";
+
+@custom-variant dark (&:is(.dark *));
+
+/*
+ * UltraPay design system.
+ * Light, professional, spacious. Trust blue + PIX mint accent.
+ * Phone mockup uses dark "ultra-*" screen tokens for contrast.
+ */
+
+@theme inline {
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+  --radius-2xl: calc(var(--radius) + 8px);
+  --radius-3xl: calc(var(--radius) + 12px);
+  --radius-4xl: calc(var(--radius) + 16px);
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-success: var(--success);
+  --color-success-foreground: var(--success-foreground);
+  --color-warning: var(--warning);
+  --color-warning-foreground: var(--warning-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-ring-offset-background: var(--background);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+
+  /* UltraPay brand tokens */
+  --color-ultra-blue: var(--ultra-blue);
+  --color-ultra-blue-deep: var(--ultra-blue-deep);
+  --color-ultra-mint: var(--ultra-mint);
+  --color-ultra-mint-soft: var(--ultra-mint-soft);
+  --color-ultra-surface: var(--ultra-surface);
+  --color-ultra-surface-deep: var(--ultra-surface-deep);
+  --color-ultra-foreground: var(--ultra-foreground);
+  --color-ultra-muted: var(--ultra-muted);
+  --color-ultra-tint: var(--ultra-tint);
+
+  --font-display: "Sora", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
+}
+
+:root {
+  --radius: 0.85rem;
+  --background: oklch(0.995 0.003 240);
+  --foreground: oklch(0.18 0.035 264);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.18 0.035 264);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.18 0.035 264);
+  --primary: oklch(0.6 0.13 164);
+  --primary-foreground: oklch(0.99 0.01 160);
+  --secondary: oklch(0.96 0.015 165);
+  --secondary-foreground: oklch(0.3 0.06 164);
+  --muted: oklch(0.965 0.012 165);
+  --muted-foreground: oklch(0.52 0.025 168);
+  --accent: oklch(0.94 0.05 165);
+  --accent-foreground: oklch(0.4 0.1 164);
+  --destructive: oklch(0.577 0.245 27.325);
+  --destructive-foreground: oklch(0.984 0.003 247.858);
+  --success: oklch(0.62 0.15 150);
+  --success-foreground: oklch(0.99 0.01 160);
+  --warning: oklch(0.76 0.15 75);
+  --warning-foreground: oklch(0.28 0.06 75);
+  --border: oklch(0.92 0.012 168);
+  --input: oklch(0.92 0.012 168);
+  --ring: oklch(0.6 0.13 164);
+  --chart-1: oklch(0.6 0.13 164);
+  --chart-2: oklch(0.78 0.16 165);
+  --chart-3: oklch(0.6 0.118 184.704);
+  --chart-4: oklch(0.828 0.189 84.429);
+  --chart-5: oklch(0.5 0.13 150);
+  --sidebar: oklch(0.984 0.005 165);
+  --sidebar-foreground: oklch(0.2 0.03 164);
+  --sidebar-primary: oklch(0.6 0.13 164);
+  --sidebar-primary-foreground: oklch(0.99 0.01 160);
+  --sidebar-accent: oklch(0.96 0.015 165);
+  --sidebar-accent-foreground: oklch(0.3 0.06 164);
+  --sidebar-border: oklch(0.92 0.012 168);
+  --sidebar-ring: oklch(0.6 0.13 164);
+
+  /* Brand */
+  --ultra-blue: oklch(0.58 0.13 164);
+  --ultra-blue-deep: oklch(0.45 0.12 165);
+  --ultra-mint: oklch(0.78 0.16 165);
+  --ultra-mint-soft: oklch(0.9 0.09 165);
+  --ultra-tint: oklch(0.97 0.025 165);
+  /* Dark surfaces (deep green-tinted) */
+  --ultra-surface-deep: oklch(0.19 0.03 178);
+  --ultra-surface: oklch(0.27 0.035 175);
+  --ultra-foreground: oklch(0.98 0.01 165);
+  --ultra-muted: oklch(0.68 0.03 170);
+
+  /* Gradients & shadows */
+  --gradient-brand: linear-gradient(135deg, var(--ultra-blue-deep) 0%, oklch(0.62 0.14 162) 55%, var(--ultra-mint) 130%);
+  --gradient-hero: radial-gradient(1200px 600px at 80% -10%, color-mix(in oklab, var(--ultra-mint) 24%, transparent), transparent 60%), radial-gradient(900px 500px at 0% 0%, color-mix(in oklab, var(--ultra-blue) 16%, transparent), transparent 55%);
+  --gradient-mint: linear-gradient(135deg, var(--ultra-mint) 0%, oklch(0.7 0.15 175) 100%);
+  --shadow-soft: 0 1px 2px oklch(0.5 0.1 164 / 0.05), 0 8px 24px oklch(0.5 0.1 164 / 0.08);
+  --shadow-elevated: 0 20px 50px -20px oklch(0.5 0.12 164 / 0.3);
+  --shadow-glow-mint: 0 18px 50px -18px color-mix(in oklab, var(--ultra-mint) 55%, transparent);
+}
+
+.dark {
+  --background: oklch(0.16 0.03 264);
+  --foreground: oklch(0.98 0.005 240);
+  --card: oklch(0.21 0.035 264);
+  --card-foreground: oklch(0.98 0.005 240);
+  --popover: oklch(0.21 0.035 264);
+  --popover-foreground: oklch(0.98 0.005 240);
+  --primary: oklch(0.78 0.16 165);
+  --primary-foreground: oklch(0.2 0.05 264);
+  --secondary: oklch(0.27 0.035 264);
+  --secondary-foreground: oklch(0.98 0.005 240);
+  --muted: oklch(0.27 0.035 264);
+  --muted-foreground: oklch(0.7 0.02 260);
+  --accent: oklch(0.27 0.035 264);
+  --accent-foreground: oklch(0.98 0.005 240);
+  --destructive: oklch(0.704 0.191 22.216);
+  --destructive-foreground: oklch(0.984 0.003 247.858);
+  --success: oklch(0.72 0.16 152);
+  --success-foreground: oklch(0.12 0.02 160);
+  --warning: oklch(0.82 0.15 80);
+  --warning-foreground: oklch(0.2 0.04 80);
+  --border: oklch(1 0 0 / 10%);
+  --input: oklch(1 0 0 / 15%);
+  --ring: oklch(0.78 0.16 165);
+  --sidebar: oklch(0.21 0.035 264);
+  --sidebar-foreground: oklch(0.98 0.005 240);
+  --sidebar-primary: oklch(0.78 0.16 165);
+  --sidebar-primary-foreground: oklch(0.2 0.05 264);
+  --sidebar-accent: oklch(0.27 0.035 264);
+  --sidebar-accent-foreground: oklch(0.98 0.005 240);
+  --sidebar-border: oklch(1 0 0 / 10%);
+  --sidebar-ring: oklch(0.78 0.16 165);
+  --ultra-tint: oklch(0.2 0.03 200);
+}
+
+@layer base {
+  * {
+    border-color: var(--color-border);
+  }
+
+  body {
+    background-color: var(--color-background);
+    color: var(--color-foreground);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  h1, h2, h3, h4, h5 {
+    font-family: var(--font-display);
+  }
+}
+
+@utility text-gradient-brand {
+  background-image: var(--gradient-brand);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+@utility bg-gradient-brand {
+  background-image: var(--gradient-brand);
+}
+
+@utility bg-gradient-hero {
+  background-image: var(--gradient-hero);
+}
+
+@utility shadow-elevated {
+  box-shadow: var(--shadow-elevated);
+}
+
+@utility shadow-soft {
+  box-shadow: var(--shadow-soft);
+}
+
+@utility shadow-glow-mint {
+  box-shadow: var(--shadow-glow-mint);
+}
+
+@keyframes ultra-float {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-14px); }
+}
+
+@keyframes ultra-marquee {
+  from { transform: translateX(0); }
+  to { transform: translateX(-50%); }
+}
+
+@utility animate-ultra-float {
+  animation: ultra-float 6s ease-in-out infinite;
+}
+
+@utility animate-marquee {
+  animation: ultra-marquee 28s linear infinite;
+}
+
+@keyframes ultra-ripple {
+  0% {
+    transform: scale(0.4);
+    opacity: 0;
+  }
+  20% {
+    opacity: 0.9;
+  }
+  100% {
+    transform: scale(1.15);
+    opacity: 0;
+  }
+}
+
+@utility animate-ultra-ripple {
+  animation: ultra-ripple 3.5s ease-out infinite;
+}
+
+@keyframes ultra-pop {
+  0% { transform: scale(0.3); opacity: 0; }
+  60% { transform: scale(1.12); opacity: 1; }
+  100% { transform: scale(1); opacity: 1; }
+}
+
+@utility animate-pop {
+  animation: ultra-pop 0.5s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+
+@keyframes ultra-ping-slow {
+  0% { transform: scale(0.9); opacity: 0.7; }
+  80%, 100% { transform: scale(1.7); opacity: 0; }
+}
+
+@utility animate-ping-slow {
+  animation: ultra-ping-slow 1.6s cubic-bezier(0, 0, 0.2, 1) infinite;
+}

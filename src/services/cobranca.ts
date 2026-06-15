@@ -1,7 +1,7 @@
 import { eq, and } from 'drizzle-orm';
 import type { DB } from '@/src/db/client';
 import type { BspayClient } from '@/src/lib/bspay/types';
-import { cobrancas, transacoes, webhookEventos, type Cobranca } from '@/src/db/schema';
+import { cobrancas, transacoes, users, webhookEventos, type Cobranca } from '@/src/db/schema';
 import { cashInFace } from '@/src/domain/fee/fee-engine';
 import { DEFAULT_FEE_CONFIG } from '@/src/domain/fee/fee-config';
 import { creditCashIn } from '@/src/services/ledger';
@@ -18,11 +18,18 @@ export interface CriarCobrancaInput {
   postbackUrl: string;
 }
 
+async function getPayerInfo(db: DB, userId: string): Promise<{ name: string; document: string }> {
+  const [user] = await db.select({ fullName: users.fullName, cpf: users.cpf }).from(users).where(eq(users.id, userId));
+  if (!user) throw new NotFoundError('usuário não encontrado');
+  return { name: user.fullName ?? 'Cliente UltraPay', document: user.cpf };
+}
+
 export async function criarCobranca(db: DB, bspay: BspayClient, input: CriarCobrancaInput): Promise<Cobranca> {
   if (!Number.isInteger(input.valorCents) || input.valorCents <= 0) {
     throw new DomainError('valor da cobrança deve ser positivo', 'INVALID_AMOUNT');
   }
   const { feeCents, netCreditCents } = cashInFace(input.valorCents, DEFAULT_FEE_CONFIG.cashIn);
+  const payer = await getPayerInfo(db, input.userId);
 
   const [cob] = await db.insert(cobrancas).values({
     userId: input.userId,
@@ -38,6 +45,7 @@ export async function criarCobranca(db: DB, bspay: BspayClient, input: CriarCobr
     amountCents: input.valorCents,
     externalId: cob.id,
     description: input.descricao,
+    payer,
   });
 
   const [updated] = await db.update(cobrancas)
@@ -59,10 +67,12 @@ export async function retryCobrancaQrCode(db: DB, bspay: BspayClient, args: { id
   if (!cob) throw new NotFoundError('cobrança não encontrada');
   if (cob.status !== 'pending') throw new DomainError('cobrança não está pendente', 'INVALID_STATE');
 
+  const payer = await getPayerInfo(db, args.userId);
   const qr = await bspay.createQrCode({
     amountCents: cob.valorBaseCents,
     externalId: cob.id,
     description: cob.descricao ?? undefined,
+    payer,
   });
 
   const [updated] = await db.update(cobrancas)

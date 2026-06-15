@@ -1,6 +1,6 @@
 import type { BspayClient } from './types';
 
-export function createMockBspay(opts: { rejectPayment?: boolean } = {}): BspayClient {
+export function createMockBspay(opts: { rejectPayment?: boolean; pendingPayment?: boolean } = {}): BspayClient {
   let seq = 0;
   return {
     async createQrCode(input) {
@@ -9,7 +9,8 @@ export function createMockBspay(opts: { rejectPayment?: boolean } = {}): BspayCl
     },
     async makePayment(input) {
       seq += 1;
-      return { bspayRef: `mock-pay-${seq}`, status: opts.rejectPayment ? 'rejected' : 'accepted' };
+      const status = opts.rejectPayment ? 'rejected' : opts.pendingPayment ? 'pending' : 'accepted';
+      return { bspayRef: `mock-pay-${seq}`, status };
     },
   };
 }

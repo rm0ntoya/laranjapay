@@ -1,0 +1,730 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { Link } from "@tanstack/react-router";
+import { useTheme } from "@/hooks/use-theme";
+import {
+  ArrowRight,
+  QrCode,
+  Send,
+  ReceiptText,
+  BarChart3,
+  Code2,
+  ShieldCheck,
+  Users,
+  Lock,
+  Webhook,
+  KeyRound,
+  Fingerprint,
+  Zap,
+  CheckCircle2,
+  Wallet,
+  Menu,
+  X,
+  LayoutGrid,
+  Workflow,
+  Sun,
+  Moon,
+} from "lucide-react";
+import { Component as Globe } from "@/components/ui/interactive-globe";
+import FeatureSections from "@/components/ui/feature-sections";
+import { NavBar as TubelightNav } from "@/components/ui/tubelight-navbar";
+import GlassCard from "@/components/ui/glass-card";
+import { PaymentPhoneMockup } from "./PaymentPhoneMockup";
+import { Reveal } from "./Reveal";
+import ultrapayLogo from "@/assets/ultrapay-logo.png";
+
+/* ----------------------------- Navbar ----------------------------- */
+
+function Logo() {
+  return (
+    <a href="#top" className="flex items-center gap-2.5">
+      <img
+        src={ultrapayLogo}
+        alt="UltraPay"
+        className="h-12 w-auto"
+        loading="eager"
+      />
+    </a>
+  );
+}
+
+const NAV_LINKS = [
+  { href: "#recursos", label: "Recursos" },
+  { href: "#como-funciona", label: "Como funciona" },
+  { href: "#api", label: "API" },
+  { href: "#seguranca", label: "Segurança" },
+];
+
+const NAV_ITEMS = [
+  { name: "Recursos", url: "#recursos", icon: LayoutGrid },
+  { name: "Fluxo", url: "#como-funciona", icon: Workflow },
+  { name: "API", url: "#api", icon: Code2 },
+  { name: "Segurança", url: "#seguranca", icon: ShieldCheck },
+];
+
+function ThemeToggle() {
+  const { dark, toggle } = useTheme();
+  return (
+    <button
+      onClick={toggle}
+      aria-label="Alternar tema"
+      className="grid h-10 w-10 place-items-center rounded-full border border-border text-foreground/80 transition-colors hover:bg-muted hover:text-foreground"
+    >
+      {dark ? <Sun className="h-5 w-5" /> : <Moon className="h-5 w-5" />}
+    </button>
+  );
+}
+
+function Navbar() {
+  const [scrolled, setScrolled] = useState(false);
+  const [open, setOpen] = useState(false);
+
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 16);
+    onScroll();
+    window.addEventListener("scroll", onScroll);
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
+
+  return (
+    <header
+      className={`fixed inset-x-0 top-0 z-50 transition-all duration-300 ${
+        scrolled ? "border-b border-border/70 bg-background/80 backdrop-blur-xl" : "bg-transparent"
+      }`}
+    >
+      <nav className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-5 py-3.5">
+        <Logo />
+        <div className="hidden md:block">
+          <TubelightNav items={NAV_ITEMS} />
+        </div>
+
+        <div className="hidden items-center gap-3 md:flex">
+          <ThemeToggle />
+          <Link
+            to="/auth"
+            className="text-sm font-medium text-foreground/80 transition-colors hover:text-foreground"
+          >
+            Entrar
+          </Link>
+          <Link
+            to="/auth"
+            className="inline-flex items-center gap-1.5 rounded-full bg-gradient-brand px-5 py-2.5 text-sm font-semibold text-primary-foreground shadow-soft transition-transform hover:scale-[1.03]"
+          >
+            Criar conta <ArrowRight className="h-4 w-4" />
+          </Link>
+        </div>
+        <div className="flex items-center gap-2 md:hidden">
+          <ThemeToggle />
+          <button
+            className="grid h-10 w-10 place-items-center rounded-lg border border-border text-foreground"
+            onClick={() => setOpen((v) => !v)}
+            aria-label="Menu"
+          >
+            {open ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+          </button>
+        </div>
+
+      </nav>
+      {open && (
+        <div className="border-t border-border bg-background/95 px-5 py-4 backdrop-blur-xl md:hidden">
+          <div className="flex flex-col gap-1">
+            {NAV_LINKS.map((l) => (
+              <a
+                key={l.href}
+                href={l.href}
+                onClick={() => setOpen(false)}
+                className="rounded-lg px-3 py-2.5 text-sm font-medium text-foreground hover:bg-muted"
+              >
+                {l.label}
+              </a>
+            ))}
+            <Link
+              to="/auth"
+              onClick={() => setOpen(false)}
+              className="mt-2 inline-flex items-center justify-center gap-1.5 rounded-full bg-gradient-brand px-5 py-2.5 text-sm font-semibold text-primary-foreground"
+            >
+              Criar conta grátis
+            </Link>
+          </div>
+        </div>
+      )}
+    </header>
+  );
+}
+
+/* ----------------------------- Hero ----------------------------- */
+
+function Hero() {
+  return (
+    <section id="top" className="relative overflow-hidden bg-gradient-hero pt-32 pb-20 md:pt-40">
+      <div className="pointer-events-none absolute -right-24 top-24 h-72 w-72 rounded-full bg-ultra-mint/20 blur-3xl" />
+      <div className="mx-auto grid max-w-6xl items-center gap-12 px-5 lg:grid-cols-[1.05fr_0.95fr]">
+        <div>
+          <Reveal>
+            <span className="inline-flex items-center gap-2 rounded-full border border-border bg-card/70 px-3.5 py-1.5 text-xs font-medium text-muted-foreground backdrop-blur">
+              <span className="h-1.5 w-1.5 rounded-full bg-ultra-mint" />
+              Gateway de pagamentos PIX
+            </span>
+          </Reveal>
+          <Reveal delay={80}>
+            <h1 className="mt-5 text-4xl font-bold leading-[1.05] tracking-tight text-foreground sm:text-5xl lg:text-6xl">
+              Receba e envie <span className="text-gradient-brand">PIX</span> com taxa única e
+              liquidação instantânea.
+            </h1>
+          </Reveal>
+          <Reveal delay={160}>
+            <p className="mt-6 max-w-xl text-lg text-muted-foreground">
+              Carteira custodial, cobrança com QR Code, saques protegidos por chave de segurança e
+              uma API de revenda pronta para integrar. Tudo em um painel claro e simples.
+            </p>
+          </Reveal>
+          <Reveal delay={240}>
+            <div className="mt-8 flex flex-col gap-3 sm:flex-row">
+              <a
+                href="#cta"
+                className="inline-flex items-center justify-center gap-2 rounded-full bg-gradient-brand px-7 py-3.5 text-base font-semibold text-primary-foreground shadow-elevated transition-transform hover:scale-[1.03]"
+              >
+                Começar agora <ArrowRight className="h-5 w-5" />
+              </a>
+              <a
+                href="#como-funciona"
+                className="inline-flex items-center justify-center gap-2 rounded-full border border-border bg-card px-7 py-3.5 text-base font-semibold text-foreground transition-colors hover:bg-muted"
+              >
+                Ver como funciona
+              </a>
+            </div>
+          </Reveal>
+          <Reveal delay={320}>
+            <div className="mt-9 flex flex-wrap items-center gap-x-7 gap-y-3 text-sm text-muted-foreground">
+              {["KYC com selfie e liveness", "Sem mensalidade", "Liquidação na hora"].map((t) => (
+                <span key={t} className="inline-flex items-center gap-2">
+                  <CheckCircle2 className="h-4 w-4 text-ultra-mint" /> {t}
+                </span>
+              ))}
+            </div>
+          </Reveal>
+        </div>
+
+        <div className="relative flex justify-center lg:justify-end">
+          <div className="pointer-events-none absolute inset-0 -z-10 rounded-full bg-ultra-mint/10 blur-3xl" />
+          <PaymentPhoneMockup metricValue={99} metricLabel="Aprovação em %" />
+        </div>
+
+
+      </div>
+
+      <Marquee />
+    </section>
+  );
+}
+
+function Marquee() {
+  const items = [
+    "Liquidação D+0",
+    "QR Code dinâmico",
+    "Copia e cola",
+    "Webhooks",
+    "Chaves de API",
+    "Extrato exportável",
+    "Limites diários",
+    "Contatos e favoritos",
+  ];
+  const loop = [...items, ...items];
+  return (
+    <div className="relative mt-16 overflow-hidden border-y border-border/60 bg-card/40 py-4">
+      <div className="flex w-max animate-marquee gap-10 px-5">
+        {loop.map((item, i) => (
+          <span
+            key={i}
+            className="flex shrink-0 items-center gap-2 text-sm font-medium text-muted-foreground"
+          >
+            <span className="h-1.5 w-1.5 rounded-full bg-ultra-mint" />
+            {item}
+          </span>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/* ----------------------------- Stats ----------------------------- */
+
+function Stats() {
+  const stats = [
+    { value: "99,9%", label: "Aprovação de PIX" },
+    { value: "< 5s", label: "Para liquidar" },
+    { value: "2% + R$0,50", label: "Taxa única transparente" },
+    { value: "24/7", label: "Recebimento ininterrupto" },
+  ];
+  return (
+    <section className="mx-auto max-w-6xl px-5 py-16">
+      <div className="grid grid-cols-2 gap-px overflow-hidden rounded-3xl border border-border bg-border shadow-soft md:grid-cols-4">
+        {stats.map((s, i) => (
+          <Reveal key={s.label} delay={i * 80} className="bg-card p-6 text-center md:p-8">
+            <p className="text-3xl font-bold text-gradient-brand md:text-4xl">{s.value}</p>
+            <p className="mt-2 text-sm text-muted-foreground">{s.label}</p>
+          </Reveal>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+/* ----------------------------- Features ----------------------------- */
+
+const FEATURES = [
+  {
+    icon: QrCode,
+    title: "Receber PIX",
+    desc: "Cobrança com QR Code e copia-e-cola. Escolha valor de face ou líquido desejado — o gross-up é calculado para você.",
+  },
+  {
+    icon: Send,
+    title: "Enviar e sacar",
+    desc: "Fluxo único de envio com chave de segurança de 6 dígitos. Sacar é enviar para a sua própria chave.",
+  },
+  {
+    icon: ReceiptText,
+    title: "Extrato completo",
+    desc: "Bruto, taxa e líquido de cada transação, com filtros, comprovante e exportação em poucos cliques.",
+  },
+  {
+    icon: BarChart3,
+    title: "Relatórios visuais",
+    desc: "Gráficos de volume, total de taxas pagas e evolução do saldo para acompanhar o seu negócio.",
+  },
+  {
+    icon: Code2,
+    title: "API de revenda",
+    desc: "Chaves de API e webhooks para integrar pagamentos no seu próprio produto, de forma programática.",
+  },
+  {
+    icon: Users,
+    title: "Contatos e limites",
+    desc: "Favoritos para envios recorrentes e limites diários ajustáveis para mais controle e segurança.",
+  },
+];
+
+function Features() {
+  return (
+    <section id="recursos" className="mx-auto max-w-6xl px-5 py-20">
+      <Reveal className="mx-auto max-w-2xl text-center">
+        <span className="text-sm font-semibold uppercase tracking-wider text-ultra-blue">
+          Recursos
+        </span>
+        <h2 className="mt-3 text-3xl font-bold tracking-tight text-foreground md:text-4xl">
+          Tudo que você precisa para movimentar dinheiro
+        </h2>
+        <p className="mt-4 text-muted-foreground">
+          Uma plataforma completa de PIX com a clareza de um app de banco e o poder de uma API.
+        </p>
+      </Reveal>
+
+      <div className="mt-14 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+        {FEATURES.map((f, i) => (
+          <Reveal key={f.title} delay={(i % 3) * 90}>
+            <article className="group h-full rounded-3xl border border-border bg-card p-7 shadow-soft transition-all duration-300 hover:-translate-y-1.5 hover:border-ultra-mint/40 hover:shadow-elevated">
+              <span className="grid h-12 w-12 place-items-center rounded-2xl bg-gradient-brand text-primary-foreground shadow-soft transition-transform group-hover:scale-110">
+                <f.icon className="h-6 w-6" />
+              </span>
+              <h3 className="mt-5 text-lg font-semibold text-foreground">{f.title}</h3>
+              <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{f.desc}</p>
+            </article>
+          </Reveal>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+/* ----------------------------- How it works ----------------------------- */
+
+const STEPS = [
+  {
+    icon: Fingerprint,
+    title: "Cadastre-se com KYC",
+    desc: "Crie sua conta e valide com documento, selfie e liveness. Aprovação rápida e segura.",
+  },
+  {
+    icon: Wallet,
+    title: "Receba seus PIX",
+    desc: "Gere uma cobrança com QR Code. O valor líquido cai direto no seu saldo custodial.",
+  },
+  {
+    icon: Send,
+    title: "Envie quando quiser",
+    desc: "Saque ou pague com a chave de segurança. Débito atômico garante saldo sempre correto.",
+  },
+];
+
+function HowItWorks() {
+  return (
+    <section
+      id="como-funciona"
+      className="relative isolate overflow-hidden bg-[#02140f] py-24"
+    >
+      {/* Background glows */}
+      <div className="pointer-events-none absolute -left-40 -top-40 h-96 w-96 rounded-full bg-ultra-mint/10 blur-[120px]" />
+      <div className="pointer-events-none absolute -bottom-40 -right-40 h-96 w-96 rounded-full bg-ultra-mint/[0.06] blur-[120px]" />
+
+      <div className="relative mx-auto max-w-6xl px-5">
+        <Reveal className="mx-auto max-w-2xl text-center">
+          <span className="inline-block rounded-full border border-ultra-mint/20 bg-ultra-mint/10 px-4 py-1.5 text-xs font-extrabold uppercase tracking-widest text-ultra-mint">
+            Como funciona
+          </span>
+          <h2 className="mt-4 text-3xl font-extrabold tracking-tight text-white md:text-5xl">
+            Em três passos você já está{" "}
+            <span className="text-ultra-mint">operando</span>
+          </h2>
+        </Reveal>
+
+        <div className="relative mt-16">
+          {/* Connector line */}
+          <div className="absolute left-0 top-8 hidden h-px w-full -translate-y-4 bg-gradient-to-r from-transparent via-ultra-mint/30 to-transparent md:block" />
+
+          <div className="relative z-10 grid gap-8 md:grid-cols-3">
+            {STEPS.map((s, i) => (
+              <Reveal key={s.title} delay={i * 120}>
+                <div className="group relative flex h-full flex-col items-center">
+                  <div className="mb-6 grid h-16 w-16 place-items-center rounded-2xl bg-ultra-mint text-[#02140f] shadow-[0_0_30px_rgba(45,212,168,0.3)] transition-all duration-500 group-hover:-translate-y-1 group-hover:shadow-[0_0_50px_rgba(45,212,168,0.5)]">
+                    <s.icon className="h-8 w-8" />
+                  </div>
+                  <div className="h-full w-full rounded-[2rem] border border-white/10 bg-white/5 p-8 text-center backdrop-blur-xl transition-all duration-500 hover:bg-white/[0.08]">
+                    <span className="mb-4 block text-[10px] font-black uppercase tracking-[0.2em] text-ultra-mint/60">
+                      Passo {i + 1}
+                    </span>
+                    <h3 className="mb-3 text-xl font-bold text-white">{s.title}</h3>
+                    <p className="text-sm leading-relaxed text-slate-400">{s.desc}</p>
+                  </div>
+                </div>
+              </Reveal>
+            ))}
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+/* ----------------------------- Global transfers (globe) ----------------------------- */
+
+function GlobalTransfers() {
+  const highlights = [
+    { value: "< 10s", label: "Para chegar do outro lado do mundo" },
+    { value: "150+", label: "Países alcançados" },
+    { value: "24/7", label: "Disponível dia e noite" },
+  ];
+  return (
+    <section id="global" className="relative isolate overflow-hidden py-20">
+      <div className="absolute inset-0 -z-10 bg-ultra-tint" />
+      <div className="mx-auto grid max-w-6xl items-center gap-12 px-5 lg:grid-cols-[0.95fr_1.05fr]">
+        <Reveal>
+          <span className="text-sm font-semibold uppercase tracking-wider text-ultra-blue">
+            Alcance global
+          </span>
+          <h2 className="mt-3 text-3xl font-bold tracking-tight text-foreground md:text-4xl">
+            Transferências rápidas para qualquer lugar do mundo em{" "}
+            <span className="text-gradient-brand">segundos</span>
+          </h2>
+          <p className="mt-4 max-w-xl text-muted-foreground">
+            Envie e receba dinheiro sem fronteiras. A UltraPay conecta sua conta a uma rede global
+            para liquidar pagamentos quase instantaneamente, onde quer que o destino esteja.
+          </p>
+
+          <div className="mt-8 grid grid-cols-3 gap-4">
+            {highlights.map((h) => (
+              <div key={h.label} className="rounded-2xl border border-border bg-card p-4 shadow-soft">
+                <p className="text-2xl font-bold text-gradient-brand">{h.value}</p>
+                <p className="mt-1 text-xs leading-snug text-muted-foreground">{h.label}</p>
+              </div>
+            ))}
+          </div>
+
+          <div className="mt-8">
+            <a
+              href="#cta"
+              className="inline-flex items-center justify-center gap-2 rounded-full bg-gradient-brand px-7 py-3.5 text-base font-semibold text-primary-foreground shadow-elevated transition-transform hover:scale-[1.03]"
+            >
+              Enviar pelo mundo <ArrowRight className="h-5 w-5" />
+            </a>
+          </div>
+        </Reveal>
+
+        <Reveal delay={120} className="relative flex justify-center">
+          <div className="pointer-events-none absolute inset-0 -z-10 rounded-full bg-ultra-mint/10 blur-3xl" />
+          <div className="relative aspect-square w-full max-w-[480px]">
+            <Globe className="absolute inset-0" />
+            <span className="pointer-events-none absolute bottom-3 left-1/2 -translate-x-1/2 rounded-full border border-border bg-background/70 px-3 py-1 text-xs font-medium text-muted-foreground backdrop-blur">
+              Arraste para girar o globo
+            </span>
+          </div>
+        </Reveal>
+      </div>
+    </section>
+  );
+}
+
+/* ----------------------------- API section ----------------------------- */
+
+
+
+function ApiSection() {
+  return (
+    <section id="api" className="mx-auto max-w-6xl px-5 py-20">
+      <div className="grid items-center gap-12 lg:grid-cols-2">
+        <Reveal>
+          <span className="text-sm font-semibold uppercase tracking-wider text-ultra-blue">
+            Para desenvolvedores
+          </span>
+          <h2 className="mt-3 text-3xl font-bold tracking-tight text-foreground md:text-4xl">
+            Uma API de revenda feita para escalar
+          </h2>
+          <p className="mt-4 text-muted-foreground">
+            Integre pagamentos PIX no seu produto com chaves de API, cobranças e webhooks
+            idempotentes. A complexidade do PSP fica invisível — você só vê a sua marca.
+          </p>
+          <ul className="mt-7 space-y-4">
+            {[
+              { icon: KeyRound, t: "Chaves de API", d: "Crie e revogue credenciais com escopos." },
+              { icon: Webhook, t: "Webhooks confiáveis", d: "Eventos de pagamento entregues com retries." },
+              { icon: Zap, t: "Cobranças instantâneas", d: "Gere QR Codes via endpoint em milissegundos." },
+            ].map((item) => (
+              <li key={item.t} className="flex items-start gap-3">
+                <span className="mt-0.5 grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-accent text-ultra-blue">
+                  <item.icon className="h-5 w-5" />
+                </span>
+                <div>
+                  <p className="font-semibold text-foreground">{item.t}</p>
+                  <p className="text-sm text-muted-foreground">{item.d}</p>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </Reveal>
+
+        <Reveal delay={120}>
+          <div className="overflow-hidden rounded-3xl border border-border bg-ultra-surface-deep shadow-elevated">
+            <div className="flex items-center gap-2 border-b border-white/10 px-5 py-3.5">
+              <span className="h-3 w-3 rounded-full bg-red-400/80" />
+              <span className="h-3 w-3 rounded-full bg-yellow-400/80" />
+              <span className="h-3 w-3 rounded-full bg-ultra-mint" />
+              <span className="ml-3 text-xs text-ultra-muted">criar-cobranca.sh</span>
+            </div>
+            <pre className="overflow-x-auto px-5 py-5 text-[13px] leading-relaxed">
+              <code className="font-mono text-ultra-foreground">
+{`curl -X POST https://api.ultrapay.com/v1/charges \\
+  -H "Authorization: Bearer `}<span className="text-ultra-mint">sk_live_•••</span>{`" \\
+  -H "Content-Type: application/json" \\
+  -d '{
+    `}<span className="text-ultra-mint">"amount_cents"</span>{`: 100000,
+    `}<span className="text-ultra-mint">"mode"</span>{`: "net",
+    `}<span className="text-ultra-mint">"description"</span>{`: "Pedido #1042"
+  }'
+
+`}<span className="text-ultra-muted">{`# 201 Created`}</span>{`
+{
+  `}<span className="text-ultra-mint">"id"</span>{`: "chg_8Kd2",
+  `}<span className="text-ultra-mint">"status"</span>{`: "pending_payment",
+  `}<span className="text-ultra-mint">"qr_code"</span>{`: "00020126..."
+}`}
+              </code>
+            </pre>
+          </div>
+        </Reveal>
+      </div>
+    </section>
+  );
+}
+
+/* ----------------------------- Security ----------------------------- */
+
+const SECURITY = [
+  {
+    icon: Lock,
+    title: "Saldo sempre íntegro",
+    desc: "Débito atômico com trava e constraint de não-negatividade: é impossível sacar mais do que você tem.",
+  },
+  {
+    icon: ShieldCheck,
+    title: "Sem depósito duplicado",
+    desc: "Webhooks processados de forma idempotente — cada pagamento é creditado uma única vez.",
+  },
+  {
+    icon: KeyRound,
+    title: "Chave de segurança",
+    desc: "Todo envio exige um PIN de 6 dígitos, separado da senha de login.",
+  },
+  {
+    icon: Fingerprint,
+    title: "Isolamento total",
+    desc: "Cada conta acessa apenas os próprios dados e saldo, com autorização server-side.",
+  },
+];
+
+function Security() {
+  return (
+    <section id="seguranca" className="relative isolate overflow-hidden py-20">
+      <div className="absolute inset-0 -z-10 bg-gradient-brand opacity-[0.97]" />
+      <div className="pointer-events-none absolute -left-20 bottom-0 h-72 w-72 rounded-full bg-white/10 blur-3xl" />
+      <div className="mx-auto max-w-6xl px-5">
+        <Reveal className="mx-auto max-w-2xl text-center">
+          <span className="text-sm font-semibold uppercase tracking-wider text-primary-foreground/70">
+            Segurança financeira
+          </span>
+          <h2 className="mt-3 text-3xl font-bold tracking-tight text-primary-foreground md:text-4xl">
+            Garantias que protegem cada centavo
+          </h2>
+          <p className="mt-4 text-primary-foreground/80">
+            Todo valor é tratado em centavos inteiros e toda decisão financeira acontece no backend.
+          </p>
+        </Reveal>
+
+        <div className="mt-14 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+          {SECURITY.map((s, i) => (
+            <Reveal key={s.title} delay={(i % 4) * 80}>
+              <div className="h-full rounded-3xl border border-white/15 bg-white/10 p-6 backdrop-blur-sm">
+                <span className="grid h-11 w-11 place-items-center rounded-2xl bg-white/15 text-primary-foreground">
+                  <s.icon className="h-5 w-5" />
+                </span>
+                <h3 className="mt-4 font-semibold text-primary-foreground">{s.title}</h3>
+                <p className="mt-2 text-sm text-primary-foreground/80">{s.desc}</p>
+              </div>
+            </Reveal>
+          ))}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+/* ----------------------------- CTA ----------------------------- */
+
+function CTA() {
+  return (
+    <section id="cta" className="mx-auto max-w-6xl px-5 py-20">
+      <Reveal>
+        <div className="relative overflow-hidden rounded-[2rem] border border-border bg-card px-6 py-14 shadow-elevated md:px-12 md:py-16">
+          <div className="pointer-events-none absolute -right-16 -top-16 h-56 w-56 rounded-full bg-ultra-mint/20 blur-3xl" />
+          <div className="pointer-events-none absolute -bottom-16 -left-16 h-56 w-56 rounded-full bg-ultra-blue/10 blur-3xl" />
+          <div className="relative grid items-center gap-12 lg:grid-cols-[1.1fr_0.9fr]">
+            <div className="text-center lg:text-left">
+              <h2 className="text-3xl font-bold tracking-tight text-foreground md:text-4xl">
+                Comece a receber PIX hoje mesmo
+              </h2>
+              <p className="mx-auto mt-4 max-w-xl text-muted-foreground lg:mx-0">
+                Crie sua conta grátis, conclua o KYC e tenha um gateway de pagamentos completo na
+                palma da mão.
+              </p>
+              <div className="mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row lg:justify-start">
+                <a
+                  href="#"
+                  className="inline-flex items-center justify-center gap-2 rounded-full bg-gradient-brand px-8 py-3.5 text-base font-semibold text-primary-foreground shadow-elevated transition-transform hover:scale-[1.03]"
+                >
+                  Criar conta grátis <ArrowRight className="h-5 w-5" />
+                </a>
+                <a
+                  href="#api"
+                  className="inline-flex items-center justify-center gap-2 rounded-full border border-border bg-background px-8 py-3.5 text-base font-semibold text-foreground transition-colors hover:bg-muted"
+                >
+                  Falar com vendas
+                </a>
+              </div>
+            </div>
+            <div className="flex justify-center lg:justify-end">
+              <GlassCard
+                title="UltraPay"
+                subtitle="Junte-se a milhares de negócios que já movimentam dinheiro com taxa única e liquidação instantânea."
+                ctaLabel="Conhecer"
+              />
+            </div>
+          </div>
+        </div>
+      </Reveal>
+    </section>
+  );
+}
+
+
+/* ----------------------------- Footer ----------------------------- */
+
+function Footer() {
+  return (
+    <footer className="border-t border-border bg-card">
+      <div className="mx-auto max-w-6xl px-5 py-12">
+        <div className="flex flex-col items-start justify-between gap-8 md:flex-row">
+          <div className="max-w-xs">
+            <Logo />
+            <p className="mt-3 text-sm text-muted-foreground">
+              Gateway de pagamentos PIX com taxa única, liquidação instantânea e API de revenda.
+            </p>
+          </div>
+          <div className="grid grid-cols-2 gap-10 sm:grid-cols-3">
+            {[
+              { t: "Produto", l: [{ label: "Recursos" }, { label: "API" }, { label: "Segurança" }, { label: "Preços" }] },
+              { t: "Empresa", l: [{ label: "Sobre" }, { label: "Contato" }, { label: "Carreiras" }, { label: "Blog" }] },
+              {
+                t: "Legal",
+                l: [
+                  { label: "Termos", to: "/termos" },
+                  { label: "Privacidade", to: "/privacidade" },
+                  { label: "Compliance" },
+                ],
+              },
+            ].map((col) => (
+              <div key={col.t}>
+                <p className="text-sm font-semibold text-foreground">{col.t}</p>
+                <ul className="mt-3 space-y-2">
+                  {col.l.map((item) => (
+                    <li key={item.label}>
+                      {"to" in item && item.to ? (
+                        <Link
+                          to={item.to}
+                          className="text-sm text-muted-foreground transition-colors hover:text-foreground"
+                        >
+                          {item.label}
+                        </Link>
+                      ) : (
+                        <a href="#" className="text-sm text-muted-foreground transition-colors hover:text-foreground">
+                          {item.label}
+                        </a>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ))}
+          </div>
+        </div>
+        <div className="mt-10 flex flex-col items-center justify-between gap-3 border-t border-border pt-6 text-sm text-muted-foreground sm:flex-row">
+          <p>© {new Date().getFullYear()} UltraPay. Todos os direitos reservados.</p>
+          <p>Feito com PIX no Brasil 🇧🇷</p>
+        </div>
+      </div>
+    </footer>
+  );
+}
+
+/* ----------------------------- Page ----------------------------- */
+
+export function LandingPage() {
+  return (
+    <div className="min-h-screen bg-background">
+      <Navbar />
+      <main>
+        <Hero />
+        <Stats />
+        <Features />
+        <FeatureSections />
+        <HowItWorks />
+        <GlobalTransfers />
+        <ApiSection />
+        <Security />
+        <CTA />
+      </main>
+      <Footer />
+    </div>
+  );
+}
+
+export default LandingPage;

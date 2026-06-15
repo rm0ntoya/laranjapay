@@ -1,0 +1,9 @@
+- generic [active] [ref=e1]:
+  - button "Open Next.js Dev Tools" [ref=e20] [cursor=pointer]:
+    - img [ref=e21]
+  - alert [ref=e24]
+  - main [ref=e25]:
+    - img [ref=e26]
+    - heading "Verifique sua identidade" [level=1] [ref=e29]
+    - paragraph [ref=e30]: "Para receber e enviar PIX, confirme sua identidade. Leva ~2 minutos: documento + selfie. O processo é seguro e feito pelo nosso parceiro de verificação."
+    - button "Iniciar verificação" [ref=e31]

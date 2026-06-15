@@ -1,0 +1,272 @@
+- generic [ref=e1]:
+  - generic [ref=e2]:
+    - generic [ref=e3]:
+      - complementary [ref=e4]:
+        - generic [ref=e7]:
+          - link "Ir para o dashboard" [ref=e8] [cursor=pointer]:
+            - /url: /
+            - img "Logo" [ref=e10]
+          - button "Expandir menu lateral" [ref=e11] [cursor=pointer]:
+            - img [ref=e12]
+        - button [ref=e15] [cursor=pointer]
+        - navigation [ref=e19]:
+          - link "Dashboard" [ref=e21] [cursor=pointer]:
+            - /url: /
+            - generic: Dashboard
+          - button "Fale com seu gerente" [ref=e24] [cursor=pointer]:
+            - generic: Fale com seu gerente
+          - button "Financeiro" [expanded] [ref=e27] [cursor=pointer]:
+            - generic: Financeiro
+          - button "Relatórios" [ref=e30] [cursor=pointer]:
+            - generic: Relatórios
+          - button "Checkout" [ref=e33] [cursor=pointer]:
+            - generic: Checkout
+          - link "Indique e ganhe" [ref=e36] [cursor=pointer]:
+            - /url: /refer-and-earn
+            - generic: Indique e ganhe
+          - link "Premiações" [ref=e39] [cursor=pointer]:
+            - /url: /awards
+            - generic: Premiações
+        - generic [ref=e41]:
+          - link "Central de ajuda" [ref=e42] [cursor=pointer]:
+            - /url: /help-center
+            - generic: Central de ajuda
+          - link "Configurações" [ref=e44] [cursor=pointer]:
+            - /url: /settings
+            - generic: Configurações
+      - main [ref=e46]:
+        - generic [ref=e49]:
+          - generic [ref=e51]:
+            - generic [ref=e53]:
+              - heading "Resumo Financeiro" [level=1] [ref=e54]
+              - paragraph [ref=e56]: Visão geral das suas finanças
+            - generic [ref=e58]:
+              - generic [ref=e59]:
+                - button "Real Brasileiro BRL" [ref=e60] [cursor=pointer]:
+                  - img "Real Brasileiro" [ref=e61]
+                  - generic [ref=e62]: BRL
+                  - img [ref=e63]
+                - button "Selecionar idioma" [ref=e66] [cursor=pointer]:
+                  - img [ref=e67]
+                  - img [ref=e71]
+              - button "Ocultar valores" [ref=e74] [cursor=pointer]
+              - button "Notificações" [ref=e78] [cursor=pointer]
+              - button "Perfil do usuário" [ref=e82] [cursor=pointer]
+              - generic [ref=e86]: R$ 1,00 / R$100K
+          - generic [ref=e88]:
+            - button "Fechar" [ref=e89] [cursor=pointer]:
+              - img [ref=e90]
+            - generic [ref=e94]:
+              - heading "Primeiros passos" [level=3] [ref=e95]
+              - paragraph [ref=e96]: Preencha o perfil da sua empresa para aceitar pagamentos. Seu progresso fica salvo para você não precisar fazer tudo de uma vez.
+              - list [ref=e97]:
+                - listitem [ref=e98]:
+                  - generic [ref=e99]:
+                    - img [ref=e101]
+                    - generic [ref=e110]: Enviar Documentos
+                    - generic [ref=e111]:
+                      - img [ref=e112]
+                      - text: Concluído
+                - listitem [ref=e114]:
+                  - generic [ref=e115]:
+                    - img [ref=e117]
+                    - generic [ref=e120]: Configure seu PIN para transações
+                    - generic [ref=e121]:
+                      - img [ref=e122]
+                      - text: Concluído
+                - listitem [ref=e124]:
+                  - generic [ref=e125]:
+                    - img [ref=e127]
+                    - generic [ref=e130]: Ativar o 2FA
+                    - button "Configurar" [ref=e131] [cursor=pointer]
+          - generic [ref=e133]:
+            - generic [ref=e135]:
+              - generic [ref=e137]:
+                - paragraph [ref=e139]: Saldo Disponível
+                - paragraph [ref=e143]: R$ 0,51
+                - paragraph [ref=e144]: Pronto para saque
+              - generic [ref=e146]:
+                - paragraph [ref=e148]: Recebido Hoje
+                - paragraph [ref=e152]: R$ 1,00
+                - paragraph [ref=e153]: Entradas do dia
+              - generic [ref=e155]:
+                - paragraph [ref=e157]: Saldo Bloqueado
+                - paragraph [ref=e161]: R$ 0,00
+                - paragraph [ref=e162]: Indisponível para saque
+              - generic [ref=e164]:
+                - paragraph [ref=e166]: Faturamento Total
+                - paragraph [ref=e170]: R$ 1,00
+                - paragraph [ref=e171]: Volume total processado
+            - generic [ref=e172]:
+              - generic [ref=e175]:
+                - generic [ref=e177]:
+                  - generic [ref=e181]:
+                    - heading "Fluxo Financeiro Diário" [level=3] [ref=e182]
+                    - paragraph [ref=e183]: Entradas e saídas no período.
+                  - combobox [ref=e184] [cursor=pointer]:
+                    - generic: Mês Atual
+                - generic [ref=e186]:
+                  - img [ref=e191]:
+                    - generic [ref=e195]:
+                      - generic [ref=e197]: 01/06
+                      - generic [ref=e199]: 02/06
+                      - generic [ref=e201]: 03/06
+                      - generic [ref=e203]: 04/06
+                      - generic [ref=e205]: 05/06
+                      - generic [ref=e207]: 06/06
+                      - generic [ref=e209]: 07/06
+                      - generic [ref=e211]: 08/06
+                      - generic [ref=e213]: 09/06
+                      - generic [ref=e215]: 10/06
+                      - generic [ref=e217]: 11/06
+                      - generic [ref=e219]: 12/06
+                      - generic [ref=e221]: 13/06
+                      - generic [ref=e223]: 14/06
+                    - generic [ref=e225]:
+                      - generic [ref=e227]: 0k
+                      - generic [ref=e229]: 0k
+                      - generic [ref=e231]: 0k
+                      - generic [ref=e233]: 0k
+                      - generic [ref=e235]: 0k
+                  - generic [ref=e242]:
+                    - button "Entradas" [pressed] [ref=e243] [cursor=pointer]:
+                      - generic [ref=e245]: Entradas
+                    - button "Saídas" [pressed] [ref=e246] [cursor=pointer]:
+                      - generic [ref=e248]: Saídas
+              - generic [ref=e250]:
+                - generic [ref=e251]:
+                  - generic [ref=e255]:
+                    - heading "Ações rápidas" [level=3] [ref=e256]
+                    - paragraph [ref=e257]: Pesquisar, receber e enviar.
+                  - button "Colar" [ref=e258] [cursor=pointer]:
+                    - img [ref=e259]
+                    - text: Colar
+                - textbox "Cole uma chave PIX, carteira crypto ou CLABE" [ref=e263]
+                - button "Continuar" [ref=e264] [cursor=pointer]
+                - generic [ref=e265]:
+                  - button "Enviar pagamento" [ref=e266] [cursor=pointer]:
+                    - generic [ref=e269]: Enviar pagamento
+                    - img [ref=e270]
+                  - button "Receber pagamento" [ref=e272] [cursor=pointer]:
+                    - generic [ref=e275]: Receber pagamento
+                    - img [ref=e276]
+                  - button "Converter" [ref=e278] [cursor=pointer]:
+                    - generic [ref=e281]: Converter
+                    - img [ref=e282]
+                  - button "Extrato" [ref=e284] [cursor=pointer]:
+                    - generic [ref=e287]: Extrato
+                    - img [ref=e288]
+            - generic [ref=e291]:
+              - generic [ref=e293]:
+                - paragraph [ref=e295]: Saldo a receber
+                - paragraph [ref=e299]: R$ 0,00
+                - paragraph [ref=e300]: Valores pendentes de liberação
+              - generic [ref=e302]:
+                - paragraph [ref=e304]: Ticket médio
+                - paragraph [ref=e308]: R$ 1,00
+                - paragraph [ref=e309]: Valor médio por transação
+              - generic [ref=e311]:
+                - paragraph [ref=e313]: Média diária
+                - paragraph [ref=e317]: R$ 0,03
+                - paragraph [ref=e318]: Média diária de entradas
+              - generic [ref=e320]:
+                - paragraph [ref=e322]: Qtd. de transações
+                - paragraph [ref=e326]: "1"
+                - paragraph [ref=e327]: Total de transações no período
+            - generic [ref=e328]:
+              - generic [ref=e330]:
+                - generic [ref=e331]:
+                  - generic [ref=e335]:
+                    - heading "Saldos por Moeda" [level=3] [ref=e336]
+                    - paragraph [ref=e337]: Saldos disponíveis por moeda.
+                  - combobox [ref=e339] [cursor=pointer]:
+                    - generic: Maior saldo
+                - generic [ref=e341]:
+                  - generic [ref=e343]:
+                    - generic [ref=e344]:
+                      - img "Real Brasileiro" [ref=e345]
+                      - generic [ref=e346]: BRL — Real brasileiro
+                    - generic [ref=e348]: R$ 0,51
+                    - generic [ref=e362]: 100%
+                  - generic [ref=e364]:
+                    - generic [ref=e365]:
+                      - img "BNB" [ref=e366]
+                      - generic [ref=e367]: BNB — BNB
+                    - generic [ref=e369]: 0 BNB
+                    - generic [ref=e383]: 0%
+                  - generic [ref=e385]:
+                    - generic [ref=e386]:
+                      - img "Bitcoin" [ref=e387]
+                      - generic [ref=e388]: BTC — Bitcoin
+                    - generic [ref=e390]: 0 BTC
+                    - generic [ref=e404]: 0%
+                  - generic [ref=e406]:
+                    - generic [ref=e407]:
+                      - img "Ethereum" [ref=e408]
+                      - generic [ref=e409]: ETH — Ethereum
+                    - generic [ref=e411]: 0 ETH
+                    - generic [ref=e425]: 0%
+                  - generic [ref=e427]:
+                    - generic [ref=e428]:
+                      - img "Peso Mexicano" [ref=e429]
+                      - generic [ref=e430]: MXN — Peso mexicano
+                    - generic [ref=e432]: MX$ 0,00
+                    - generic [ref=e446]: 0%
+                  - generic [ref=e448]:
+                    - generic [ref=e449]:
+                      - img "Polygon" [ref=e450]
+                      - generic [ref=e451]: POL — Polygon
+                    - generic [ref=e453]: 0 POL
+                    - generic [ref=e467]: 0%
+                  - generic [ref=e469]:
+                    - generic [ref=e470]:
+                      - img "SBX" [ref=e471]
+                      - generic [ref=e472]: SBX — SBX
+                    - generic [ref=e474]: SBX 0,00
+                    - generic [ref=e488]: 0%
+                  - generic [ref=e490]:
+                    - generic [ref=e491]:
+                      - img "Solana" [ref=e492]
+                      - generic [ref=e493]: SOL — Solana
+                    - generic [ref=e495]: 0 SOL
+                    - generic [ref=e509]: 0%
+                  - generic [ref=e511]:
+                    - generic [ref=e512]:
+                      - img "USD Coin" [ref=e513]
+                      - generic [ref=e514]: USDC — USD Coin
+                    - generic [ref=e516]: $ 0
+                    - generic [ref=e530]: 0%
+                  - generic [ref=e532]:
+                    - generic [ref=e533]:
+                      - img "Tether" [ref=e534]
+                      - generic [ref=e535]: USDT — Tether
+                    - generic [ref=e537]: $ 0,00
+                    - generic [ref=e551]: 0%
+              - generic [ref=e553]:
+                - generic [ref=e554]:
+                  - generic [ref=e558]:
+                    - heading "Últimas Transações" [level=3] [ref=e559]
+                    - paragraph [ref=e560]: Suas transações mais recentes.
+                  - link "Ver Extrato" [ref=e561] [cursor=pointer]:
+                    - /url: /reports
+                - generic [ref=e563]:
+                  - paragraph [ref=e565]: 14 de junho de 2026
+                  - button "PIX Recebido RUAN PABLO SILVA PINTO +R$ 1,00 11:45" [ref=e568] [cursor=pointer]:
+                    - generic [ref=e572]:
+                      - generic [ref=e573]: PIX Recebido
+                      - generic "RUAN PABLO SILVA PINTO" [ref=e574]
+                    - generic [ref=e575]:
+                      - generic [ref=e576]: +R$ 1,00
+                      - generic [ref=e577]: 11:45
+    - region "Notifications alt+T"
+  - generic [ref=e578]: 0k
+  - dialog [ref=e598]:
+    - generic [ref=e599]:
+      - paragraph [ref=e600]: Financeiro
+      - generic [ref=e601]:
+        - button "Enviar" [active] [ref=e603] [cursor=pointer]:
+          - generic [ref=e606]: Enviar
+        - button "Receber" [ref=e608] [cursor=pointer]:
+          - generic [ref=e611]: Receber
+        - button "Converter" [ref=e613] [cursor=pointer]:
+          - generic [ref=e616]: Converter

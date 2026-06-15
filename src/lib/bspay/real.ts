@@ -1,10 +1,13 @@
 import type { BspayClient, CreateQrCodeInput, CreateQrCodeResult, MakePaymentInput, MakePaymentResult } from './types';
+import { newNonce, signCashoutRequest } from './sign';
 
 export interface RealBspayConfig {
   baseUrl: string;
   clientId: string;
   clientSecret: string;
   postbackUrl: string;
+  /** Chave usada para assinar requisições de cashout (HMAC). Cai para clientSecret se ausente. */
+  cashoutSigningKey?: string;
   fetchImpl?: typeof fetch;
 }
 
@@ -14,6 +17,10 @@ interface TokenCache {
 }
 
 const TOKEN_REFRESH_MARGIN_MS = 30_000;
+
+function toAmount(amountCents: number): number {
+  return Math.round(amountCents) / 100;
+}
 
 export function createRealBspay(cfg: RealBspayConfig): BspayClient {
   const doFetch = cfg.fetchImpl ?? fetch;
@@ -36,27 +43,32 @@ export function createRealBspay(cfg: RealBspayConfig): BspayClient {
     return tokenCache.accessToken;
   }
 
-  async function authedFetch(path: string, body: unknown): Promise<Record<string, unknown>> {
+  async function authedFetch(path: string, body: unknown, extraHeaders?: Record<string, string>): Promise<{ status: number; json: Record<string, unknown> }> {
     const token = await getToken();
     const res = await doFetch(`${cfg.baseUrl}${path}`, {
       method: 'POST',
-      headers: { Authorization: `Bearer ${token}`, 'content-type': 'application/json' },
+      headers: { Authorization: `Bearer ${token}`, 'content-type': 'application/json', ...extraHeaders },
       body: JSON.stringify(body),
     });
-    if (!res.ok) throw new Error(`bspay: requisição para ${path} falhou (${res.status})`);
-    return (await res.json()) as Record<string, unknown>;
+    const json = (await res.json()) as Record<string, unknown>;
+    return { status: res.status, json };
   }
 
   return {
     async createQrCode(input: CreateQrCodeInput): Promise<CreateQrCodeResult> {
-      const body = await authedFetch('/pix/qrcode', {
-        amount: (input.amountCents / 100).toFixed(2),
+      const { status, json } = await authedFetch('/transactions/cashin', {
+        amount: toAmount(input.amountCents),
+        currency: 'BRL',
         external_id: input.externalId,
-        postbackUrl: cfg.postbackUrl,
-        payerQuestion: input.description,
+        payer: { name: input.payer.name, document: input.payer.document },
+        postback_url: cfg.postbackUrl,
       });
-      const bspayRef = String(body.transactionId ?? body.transaction_id ?? body.idTransaction ?? '');
-      const qr = body.qrcode ?? body.qr_code ?? body.copy_paste ?? body.pix_copy_paste;
+      if (status < 200 || status >= 300) throw new Error(`bspay: requisição para /transactions/cashin falhou (${status})`);
+
+      const data = (json.data ?? json) as Record<string, unknown>;
+      const bspayRef = String(data.transaction_id ?? '');
+      const paymentInfo = (data.payment_info ?? {}) as Record<string, unknown>;
+      const qr = paymentInfo.qrcode;
       if (!bspayRef || typeof qr !== 'string' || qr.length === 0) {
         throw new Error('bspay: resposta de createQrCode sem campo de QR code reconhecido');
       }
@@ -64,17 +76,47 @@ export function createRealBspay(cfg: RealBspayConfig): BspayClient {
     },
 
     async makePayment(input: MakePaymentInput): Promise<MakePaymentResult> {
-      const body = await authedFetch('/pix/payment', {
-        amount: (input.amountCents / 100).toFixed(2),
+      const token = await getToken();
+      const rawBody = JSON.stringify({
         external_id: input.externalId,
-        creditParty: {
-          key: input.creditParty.pixKey,
-          keyType: input.creditParty.pixKeyType,
-          name: input.creditParty.name,
-        },
+        amount: toAmount(input.amountCents),
+        currency: 'BRL',
+        key: input.creditParty.pixKey,
+        key_type: input.creditParty.pixKeyType,
+        name: input.creditParty.name,
       });
-      const bspayRef = String(body.transactionId ?? body.transaction_id ?? '');
-      const status = body.status === 'PAID' || body.status === 'COMPLETED' ? 'accepted' : 'rejected';
+
+      const headers: Record<string, string> = {
+        Authorization: `Bearer ${token}`,
+        'content-type': 'application/json',
+      };
+
+      // HMAC só é exigido se a credencial tiver "signing_key" habilitada no Dashboard
+      // (campo separado do client_secret). Sem isso, BSPay aceita sem os headers de assinatura.
+      if (cfg.cashoutSigningKey) {
+        const timestamp = Math.floor(Date.now() / 1000);
+        const nonce = newNonce();
+        headers['X-Signature'] = signCashoutRequest(timestamp, nonce, rawBody, cfg.cashoutSigningKey);
+        headers['X-Timestamp'] = String(timestamp);
+        headers['X-Nonce'] = nonce;
+      }
+
+      const res = await doFetch(`${cfg.baseUrl}/transactions/cashout`, {
+        method: 'POST',
+        headers,
+        body: rawBody,
+      });
+      if (res.status !== 200 && res.status !== 202) {
+        throw new Error(`bspay: requisição para /transactions/cashout falhou (${res.status})`);
+      }
+      const json = (await res.json()) as Record<string, unknown>;
+      const data = (json.data ?? json) as Record<string, unknown>;
+      const bspayRef = String(data.transaction_id ?? '');
+      const statusRaw = String(data.status ?? '');
+      const status: MakePaymentResult['status'] =
+        statusRaw === 'pending' ? 'pending'
+        : statusRaw === 'paid' || statusRaw === 'confirmed' || statusRaw === 'completed' ? 'accepted'
+        : 'rejected';
       return { bspayRef, status };
     },
   };

@@ -1,0 +1,598 @@
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
+import { createPortal } from "react-dom";
+import {
+  X,
+  ArrowUpRight,
+  ArrowDownLeft,
+  Loader2,
+  CheckCircle2,
+  Copy,
+  ShieldCheck,
+  ChevronLeft,
+} from "lucide-react";
+import { toast } from "sonner";
+import { formatBRL } from "@/lib/mock-data";
+import { cn } from "@/lib/utils";
+
+/* ----------------------------- Context ----------------------------- */
+
+interface TransferContextValue {
+  openSend: () => void;
+  openReceive: () => void;
+}
+
+const TransferContext = createContext<TransferContextValue | null>(null);
+
+export function useTransfer() {
+  const ctx = useContext(TransferContext);
+  if (!ctx) throw new Error("useTransfer must be used within TransferProvider");
+  return ctx;
+}
+
+const FEE = 1.99;
+const PRESETS = [20, 50, 100, 200, 500];
+
+/* ----------------------------- Shared UI ----------------------------- */
+
+function Modal({
+  open,
+  onClose,
+  children,
+}: {
+  open: boolean;
+  onClose: () => void;
+  children: ReactNode;
+}) {
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => setMounted(true), []);
+
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    document.addEventListener("keydown", onKey);
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      document.body.style.overflow = "";
+    };
+  }, [open, onClose]);
+
+  if (!mounted || !open) return null;
+
+  return createPortal(
+    <div className="fixed inset-0 z-[100] flex items-end justify-center p-0 sm:items-center sm:p-4">
+      <div
+        className="absolute inset-0 bg-foreground/50 backdrop-blur-sm animate-in fade-in"
+        onClick={onClose}
+      />
+      <div className="relative w-full max-w-md animate-in fade-in slide-in-from-bottom-4 sm:zoom-in-95">
+        <div className="max-h-[90dvh] overflow-y-auto rounded-t-3xl border border-border bg-card p-6 shadow-elevated sm:rounded-3xl">
+          {children}
+        </div>
+      </div>
+    </div>,
+    document.body,
+  );
+}
+
+function ModalHeader({
+  icon,
+  title,
+  subtitle,
+  onBack,
+  onClose,
+  tint,
+}: {
+  icon: ReactNode;
+  title: string;
+  subtitle?: string;
+  onBack?: () => void;
+  onClose: () => void;
+  tint: string;
+}) {
+  return (
+    <div className="mb-5 flex items-center gap-3">
+      {onBack ? (
+        <button
+          onClick={onBack}
+          aria-label="Voltar"
+          className="grid h-9 w-9 place-items-center rounded-lg text-foreground hover:bg-muted"
+        >
+          <ChevronLeft className="h-5 w-5" />
+        </button>
+      ) : (
+        <span className={cn("grid h-11 w-11 place-items-center rounded-xl", tint)}>{icon}</span>
+      )}
+      <div className="flex-1">
+        <h2 className="text-lg font-semibold text-foreground">{title}</h2>
+        {subtitle && <p className="text-xs text-muted-foreground">{subtitle}</p>}
+      </div>
+      <button
+        onClick={onClose}
+        aria-label="Fechar"
+        className="grid h-9 w-9 place-items-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground"
+      >
+        <X className="h-5 w-5" />
+      </button>
+    </div>
+  );
+}
+
+function SuccessAnim({
+  title,
+  description,
+  onClose,
+}: {
+  title: string;
+  description: ReactNode;
+  onClose: () => void;
+}) {
+  return (
+    <div className="py-4 text-center">
+      <div className="relative mx-auto grid h-24 w-24 place-items-center">
+        <span className="absolute inset-0 rounded-full bg-success/20 animate-ping-slow" />
+        <span className="absolute inset-2 rounded-full bg-success/15" />
+        <CheckCircle2 className="relative h-16 w-16 text-success animate-pop" />
+      </div>
+      <h2 className="mt-4 text-xl font-bold text-foreground">{title}</h2>
+      <p className="mt-1 text-sm text-muted-foreground">{description}</p>
+      <button
+        onClick={onClose}
+        className="mt-6 h-12 w-full rounded-xl bg-gradient-brand text-sm font-semibold text-primary-foreground"
+      >
+        Concluir
+      </button>
+    </div>
+  );
+}
+
+function inputCls() {
+  return "h-11 w-full rounded-xl border border-border bg-background px-4 text-sm text-foreground outline-none focus:border-ultra-mint focus:ring-2 focus:ring-ultra-mint/40";
+}
+
+/* ----------------------------- Send modal ----------------------------- */
+
+type SendStep = "form" | "confirm" | "key" | "loading" | "success";
+
+function SendModal({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const [step, setStep] = useState<SendStep>("form");
+  const [valor, setValor] = useState(100);
+  const [custom, setCustom] = useState("");
+  const [nome, setNome] = useState("");
+  const [pin, setPin] = useState("");
+  const [error, setError] = useState("");
+
+  const reset = useCallback(() => {
+    setStep("form");
+    setValor(100);
+    setCustom("");
+    setNome("");
+    setPin("");
+    setError("");
+  }, []);
+
+  const close = useCallback(() => {
+    onClose();
+    setTimeout(reset, 200);
+  }, [onClose, reset]);
+
+  const total = valor + FEE;
+
+  const handleCustom = (raw: string) => {
+    const digits = raw.replace(/\D/g, "").slice(0, 9);
+    setCustom(digits);
+    if (digits) setValor(Number(digits) / 100);
+  };
+
+  const confirmKey = () => {
+    if (pin.length !== 6) {
+      setError("Informe a chave de transferência de 6 dígitos.");
+      return;
+    }
+    setStep("loading");
+    setTimeout(() => setStep("success"), 1600);
+  };
+
+  return (
+    <Modal open={open} onClose={close}>
+      {step === "form" && (
+        <>
+          <ModalHeader
+            icon={<ArrowUpRight className="h-5 w-5 text-primary-foreground" />}
+            title="Enviar dinheiro"
+            subtitle="Transferência instantânea"
+            onClose={close}
+            tint="bg-gradient-brand"
+          />
+          <div className="space-y-4">
+            <div>
+              <label className="mb-2 block text-sm font-medium text-foreground">Valor</label>
+              <div className="grid grid-cols-3 gap-2">
+                {PRESETS.map((v) => (
+                  <button
+                    key={v}
+                    onClick={() => {
+                      setValor(v);
+                      setCustom("");
+                    }}
+                    className={cn(
+                      "h-11 rounded-xl border text-sm font-semibold tabular-nums transition-colors",
+                      valor === v && !custom
+                        ? "border-transparent bg-gradient-brand text-primary-foreground"
+                        : "border-border bg-background text-foreground hover:bg-muted",
+                    )}
+                  >
+                    {formatBRL(v)}
+                  </button>
+                ))}
+                <div className="relative col-span-3">
+                  <span className="absolute left-4 top-1/2 -translate-y-1/2 text-sm font-semibold text-muted-foreground">
+                    R$
+                  </span>
+                  <input
+                    inputMode="numeric"
+                    value={custom ? formatBRL(Number(custom) / 100).replace("R$", "").trim() : ""}
+                    onChange={(e) => handleCustom(e.target.value)}
+                    placeholder="Outro valor"
+                    className="h-11 w-full rounded-xl border border-border bg-background pl-11 pr-4 text-sm font-semibold tabular-nums text-foreground outline-none focus:border-ultra-mint focus:ring-2 focus:ring-ultra-mint/40"
+                  />
+                </div>
+              </div>
+            </div>
+            <div>
+              <label className="mb-1.5 block text-sm font-medium text-foreground">
+                Nome completo do destinatário
+              </label>
+              <input
+                value={nome}
+                onChange={(e) => setNome(e.target.value)}
+                placeholder="Ex.: Carlos Mendes Silva"
+                className={inputCls()}
+              />
+            </div>
+            <div className="space-y-1.5 rounded-xl bg-muted/50 p-3 text-sm">
+              <div className="flex justify-between text-muted-foreground">
+                <span>Valor</span>
+                <span className="tabular-nums text-foreground">{formatBRL(valor)}</span>
+              </div>
+              <div className="flex justify-between text-muted-foreground">
+                <span>Taxa</span>
+                <span className="tabular-nums text-foreground">{formatBRL(FEE)}</span>
+              </div>
+              <div className="flex justify-between border-t border-border pt-1.5 font-semibold text-foreground">
+                <span>Total</span>
+                <span className="tabular-nums">{formatBRL(total)}</span>
+              </div>
+            </div>
+            <button
+              onClick={() => nome.trim().length >= 3 && valor > 0 && setStep("confirm")}
+              disabled={nome.trim().length < 3 || valor <= 0}
+              className="h-12 w-full rounded-xl bg-gradient-brand text-sm font-semibold text-primary-foreground disabled:opacity-50"
+            >
+              Continuar
+            </button>
+          </div>
+        </>
+      )}
+
+      {step === "confirm" && (
+        <>
+          <ModalHeader
+            icon={null}
+            title="Confirmar transferência"
+            subtitle="Revise os dados"
+            onBack={() => setStep("form")}
+            onClose={close}
+            tint="bg-gradient-brand"
+          />
+          <div className="space-y-4">
+            <div className="rounded-2xl border border-border bg-muted/40 p-4">
+              <div className="flex items-center justify-between text-sm">
+                <span className="text-muted-foreground">Destinatário</span>
+                <span className="font-semibold text-foreground">{nome}</span>
+              </div>
+              <div className="mt-2.5 flex items-center justify-between text-sm">
+                <span className="text-muted-foreground">Valor</span>
+                <span className="tabular-nums text-foreground">{formatBRL(valor)}</span>
+              </div>
+              <div className="mt-2 flex items-center justify-between text-sm">
+                <span className="text-muted-foreground">Taxa</span>
+                <span className="tabular-nums text-foreground">{formatBRL(FEE)}</span>
+              </div>
+              <div className="mt-2.5 flex items-center justify-between border-t border-border pt-2.5">
+                <span className="text-sm text-muted-foreground">Total debitado</span>
+                <span className="text-xl font-bold tabular-nums text-foreground">
+                  {formatBRL(total)}
+                </span>
+              </div>
+            </div>
+            <button
+              onClick={() => setStep("key")}
+              className="h-12 w-full rounded-xl bg-gradient-brand text-sm font-semibold text-primary-foreground"
+            >
+              Confirmar
+            </button>
+          </div>
+        </>
+      )}
+
+      {step === "key" && (
+        <>
+          <ModalHeader
+            icon={<ShieldCheck className="h-5 w-5 text-primary-foreground" />}
+            title="Chave de transferência"
+            subtitle="Digite sua chave de 6 dígitos"
+            onBack={() => setStep("confirm")}
+            onClose={close}
+            tint="bg-gradient-brand"
+          />
+          <div className="space-y-4">
+            <input
+              autoFocus
+              inputMode="numeric"
+              value={pin}
+              maxLength={6}
+              onChange={(e) => {
+                setPin(e.target.value.replace(/\D/g, ""));
+                setError("");
+              }}
+              placeholder="••••••"
+              className="h-14 w-full rounded-xl border border-border bg-background text-center text-2xl tracking-[0.6em] text-foreground outline-none focus:border-ultra-mint focus:ring-2 focus:ring-ultra-mint/40"
+            />
+            {error && (
+              <p role="alert" className="text-sm text-destructive">
+                {error}
+              </p>
+            )}
+            <p className="text-xs text-muted-foreground">
+              Enviando {formatBRL(total)} para {nome}.
+            </p>
+            <button
+              onClick={confirmKey}
+              className="h-12 w-full rounded-xl bg-gradient-brand text-sm font-semibold text-primary-foreground"
+            >
+              Confirmar transferência
+            </button>
+          </div>
+        </>
+      )}
+
+      {step === "loading" && (
+        <div className="grid place-items-center gap-4 py-12 text-center">
+          <Loader2 className="h-12 w-12 animate-spin text-ultra-mint" />
+          <p className="text-sm font-medium text-foreground">Processando transferência…</p>
+        </div>
+      )}
+
+      {step === "success" && (
+        <SuccessAnim
+          title="Transferência enviada!"
+          description={
+            <>
+              {formatBRL(valor)} para <span className="font-semibold text-foreground">{nome}</span>
+            </>
+          }
+          onClose={close}
+        />
+      )}
+    </Modal>
+  );
+}
+
+/* ----------------------------- Receive modal ----------------------------- */
+
+type ReceiveStep = "form" | "charge" | "success";
+
+function PseudoQR({ seed }: { seed: string }) {
+  const size = 21;
+  const cells: boolean[] = [];
+  let h = 0;
+  for (let i = 0; i < seed.length; i++) h = (h * 31 + seed.charCodeAt(i)) >>> 0;
+  for (let i = 0; i < size * size; i++) {
+    h = (h * 1103515245 + 12345) & 0x7fffffff;
+    cells.push((h >> 8) % 2 === 0);
+  }
+  const isFinder = (r: number, c: number) =>
+    (r < 7 && c < 7) || (r < 7 && c >= size - 7) || (r >= size - 7 && c < 7);
+  return (
+    <div className="rounded-2xl border border-border bg-white p-4">
+      <div
+        className="grid gap-px"
+        style={{ gridTemplateColumns: `repeat(${size}, minmax(0, 1fr))`, width: 200, height: 200 }}
+      >
+        {cells.map((on, i) => {
+          const r = Math.floor(i / size);
+          const c = i % size;
+          const finder = isFinder(r, c);
+          return (
+            <div
+              key={i}
+              className={cn("h-full w-full", finder ? "bg-[#0f2a23]" : on ? "bg-[#0f3b30]" : "bg-transparent")}
+            />
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+function ReceiveModal({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const [step, setStep] = useState<ReceiveStep>("form");
+  const [valor, setValor] = useState("");
+  const [descricao, setDescricao] = useState("");
+  const [error, setError] = useState("");
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const numericValor = Number(valor.replace(/\D/g, "")) / 100;
+  const payload =
+    "00020126580014br.gov.bcb.pix0136a1b2c3d4-e5f6-7890-ultrapay5204000053039865406" +
+    String(Math.round(numericValor * 100)).padStart(6, "0") +
+    "5802BR5913ULTRAPAY DEMO6009SAO PAULO62070503***6304A1B2";
+
+  const reset = useCallback(() => {
+    setStep("form");
+    setValor("");
+    setDescricao("");
+    setError("");
+  }, []);
+
+  const close = useCallback(() => {
+    if (timer.current) clearTimeout(timer.current);
+    onClose();
+    setTimeout(reset, 200);
+  }, [onClose, reset]);
+
+  useEffect(
+    () => () => {
+      if (timer.current) clearTimeout(timer.current);
+    },
+    [],
+  );
+
+  const handleValor = (raw: string) => {
+    const digits = raw.replace(/\D/g, "").slice(0, 9);
+    setValor(digits ? formatBRL(Number(digits) / 100).replace("R$", "").trim() : "");
+  };
+
+  const gerar = () => {
+    if (numericValor < 0.01) {
+      setError("Informe um valor válido.");
+      return;
+    }
+    setError("");
+    setStep("charge");
+    timer.current = setTimeout(() => setStep("success"), 10000);
+  };
+
+  return (
+    <Modal open={open} onClose={close}>
+      {step === "form" && (
+        <>
+          <ModalHeader
+            icon={<ArrowDownLeft className="h-5 w-5 text-success" />}
+            title="Receber dinheiro"
+            subtitle="Gere uma cobrança PIX"
+            onClose={close}
+            tint="bg-success/15"
+          />
+          <div className="space-y-4">
+            <div>
+              <label className="mb-1.5 block text-sm font-medium text-foreground">Valor</label>
+              <div className="relative">
+                <span className="absolute left-4 top-1/2 -translate-y-1/2 text-lg font-semibold text-muted-foreground">
+                  R$
+                </span>
+                <input
+                  autoFocus
+                  inputMode="numeric"
+                  value={valor}
+                  onChange={(e) => handleValor(e.target.value)}
+                  placeholder="0,00"
+                  className="h-14 w-full rounded-xl border border-border bg-background pl-12 pr-4 text-2xl font-bold tabular-nums text-foreground outline-none focus:border-ultra-mint focus:ring-2 focus:ring-ultra-mint/40"
+                />
+              </div>
+              {error && (
+                <p role="alert" className="mt-1.5 text-sm text-destructive">
+                  {error}
+                </p>
+              )}
+            </div>
+            <div>
+              <label className="mb-1.5 block text-sm font-medium text-foreground">Descrição</label>
+              <input
+                value={descricao}
+                onChange={(e) => setDescricao(e.target.value)}
+                placeholder="Opcional — ex.: Pedido #123"
+                className={inputCls()}
+              />
+            </div>
+            <button
+              onClick={gerar}
+              className="h-12 w-full rounded-xl bg-gradient-brand text-sm font-semibold text-primary-foreground"
+            >
+              Gerar pagamento
+            </button>
+          </div>
+        </>
+      )}
+
+      {step === "charge" && (
+        <>
+          <ModalHeader
+            icon={<ArrowDownLeft className="h-5 w-5 text-success" />}
+            title="Aguardando pagamento"
+            subtitle={formatBRL(numericValor)}
+            onClose={close}
+            tint="bg-success/15"
+          />
+          <div className="text-center">
+            {descricao && <p className="mb-3 text-sm text-muted-foreground">{descricao}</p>}
+            <div className="flex justify-center">
+              <PseudoQR seed={payload} />
+            </div>
+            <div className="mt-4 text-left">
+              <p className="mb-1.5 text-sm font-medium text-foreground">Código copia e cola</p>
+              <div className="flex items-stretch gap-2">
+                <p className="min-w-0 flex-1 truncate rounded-xl border border-border bg-muted/50 px-3 py-2.5 text-xs text-muted-foreground">
+                  {payload}
+                </p>
+                <button
+                  onClick={() => {
+                    navigator.clipboard?.writeText(payload);
+                    toast.success("Código copiado!");
+                  }}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-3 text-sm font-semibold text-primary-foreground"
+                >
+                  <Copy className="h-4 w-4" /> Copiar
+                </button>
+              </div>
+            </div>
+            <div className="mt-5 flex items-center justify-center gap-2 rounded-xl bg-warning/15 py-3 text-sm font-medium text-warning-foreground">
+              <Loader2 className="h-4 w-4 animate-spin motion-reduce:animate-none" /> Aguardando
+              pagamento…
+            </div>
+          </div>
+        </>
+      )}
+
+      {step === "success" && (
+        <SuccessAnim
+          title="Pagamento recebido!"
+          description={
+            <>
+              Você recebeu{" "}
+              <span className="font-semibold text-foreground">{formatBRL(numericValor)}</span>
+            </>
+          }
+          onClose={close}
+        />
+      )}
+    </Modal>
+  );
+}
+
+/* ----------------------------- Provider ----------------------------- */
+
+export function TransferProvider({ children }: { children: ReactNode }) {
+  const [sendOpen, setSendOpen] = useState(false);
+  const [receiveOpen, setReceiveOpen] = useState(false);
+
+  const openSend = useCallback(() => setSendOpen(true), []);
+  const openReceive = useCallback(() => setReceiveOpen(true), []);
+
+  return (
+    <TransferContext.Provider value={{ openSend, openReceive }}>
+      {children}
+      <SendModal open={sendOpen} onClose={() => setSendOpen(false)} />
+      <ReceiveModal open={receiveOpen} onClose={() => setReceiveOpen(false)} />
+    </TransferContext.Provider>
+  );
+}

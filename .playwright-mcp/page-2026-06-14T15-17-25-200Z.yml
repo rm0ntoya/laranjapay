@@ -1,0 +1,182 @@
+- generic [ref=e2]:
+  - generic:
+    - generic:
+      - generic:
+        - img
+  - generic [ref=e64]:
+    - complementary [ref=e65]:
+      - generic [ref=e68]:
+        - link "Ir para o dashboard" [ref=e69] [cursor=pointer]:
+          - /url: /
+          - img "Logo" [ref=e71]
+        - button "Expandir menu lateral" [ref=e72] [cursor=pointer]:
+          - img [ref=e73]
+      - button [ref=e76] [cursor=pointer]
+      - navigation [ref=e80]:
+        - link "Dashboard" [ref=e82] [cursor=pointer]:
+          - /url: /
+          - generic [ref=e84]: Dashboard
+        - button "Fale com seu gerente" [ref=e86] [cursor=pointer]:
+          - generic [ref=e88]: Fale com seu gerente
+        - button "Financeiro" [ref=e90] [cursor=pointer]:
+          - generic [ref=e92]: Financeiro
+        - button "Relatórios" [ref=e94] [cursor=pointer]:
+          - generic [ref=e96]: Relatórios
+        - button "Checkout" [ref=e98] [cursor=pointer]:
+          - generic [ref=e100]: Checkout
+        - link "Indique e ganhe" [ref=e102] [cursor=pointer]:
+          - /url: /refer-and-earn
+          - generic [ref=e104]: Indique e ganhe
+        - link "Premiações" [ref=e106] [cursor=pointer]:
+          - /url: /awards
+          - generic [ref=e108]: Premiações
+      - generic [ref=e109]:
+        - link "Central de ajuda" [ref=e110] [cursor=pointer]:
+          - /url: /help-center
+          - generic [ref=e112]: Central de ajuda
+        - link "Configurações" [ref=e113] [cursor=pointer]:
+          - /url: /settings
+          - generic [ref=e115]: Configurações
+    - main [ref=e116]:
+      - generic [ref=e119]:
+        - generic [ref=e121]:
+          - generic [ref=e123]:
+            - heading "Resumo Financeiro" [level=1] [ref=e124]
+            - paragraph [ref=e126]: Visão geral das suas finanças
+          - generic [ref=e128]:
+            - generic [ref=e129]:
+              - button "Real Brasileiro BRL" [ref=e130] [cursor=pointer]:
+                - img "Real Brasileiro" [ref=e131]
+                - generic [ref=e132]: BRL
+                - img [ref=e133]
+              - button "Selecionar idioma" [ref=e136] [cursor=pointer]:
+                - img [ref=e137]
+                - img [ref=e141]
+            - button "Ocultar valores" [ref=e144] [cursor=pointer]
+            - button "Notificações" [ref=e148] [cursor=pointer]
+            - button "Perfil do usuário" [ref=e152] [cursor=pointer]
+            - generic [ref=e156]: R$ 1,00 / R$100K
+        - generic [ref=e158]:
+          - button "Fechar" [ref=e159] [cursor=pointer]:
+            - img [ref=e160]
+          - generic [ref=e164]:
+            - heading "Primeiros passos" [level=3] [ref=e165]
+            - paragraph [ref=e166]: Preencha o perfil da sua empresa para aceitar pagamentos. Seu progresso fica salvo para você não precisar fazer tudo de uma vez.
+            - list [ref=e167]:
+              - listitem [ref=e168]:
+                - generic [ref=e169]:
+                  - img [ref=e171]
+                  - generic [ref=e180]: Enviar Documentos
+                  - generic [ref=e181]:
+                    - img [ref=e182]
+                    - text: Concluído
+              - listitem [ref=e184]:
+                - generic [ref=e185]:
+                  - img [ref=e187]
+                  - generic [ref=e190]: Configure seu PIN para transações
+                  - generic [ref=e191]:
+                    - img [ref=e192]
+                    - text: Concluído
+              - listitem [ref=e194]:
+                - generic [ref=e195]:
+                  - img [ref=e197]
+                  - generic [ref=e200]: Ativar o 2FA
+                  - button "Configurar" [ref=e201] [cursor=pointer]
+        - generic [ref=e203]:
+          - generic [ref=e205]:
+            - generic [ref=e207]:
+              - paragraph [ref=e209]: Saldo Disponível
+              - paragraph [ref=e214]: Pronto para saque
+            - generic [ref=e216]:
+              - paragraph [ref=e218]: Recebido Hoje
+              - paragraph [ref=e223]: Entradas do dia
+            - generic [ref=e225]:
+              - paragraph [ref=e227]: Saldo Bloqueado
+              - paragraph [ref=e232]: Indisponível para saque
+            - generic [ref=e234]:
+              - paragraph [ref=e236]: Faturamento Total
+              - paragraph [ref=e241]: Volume total processado
+          - generic [ref=e242]:
+            - generic [ref=e247]:
+              - generic [ref=e251]:
+                - heading "Fluxo Financeiro Diário" [level=3] [ref=e252]
+                - paragraph [ref=e253]: Entradas e saídas no período.
+              - combobox [ref=e254] [cursor=pointer]:
+                - generic: Mês Atual
+            - generic [ref=e314]:
+              - generic [ref=e315]:
+                - generic [ref=e319]:
+                  - heading "Ações rápidas" [level=3] [ref=e320]
+                  - paragraph [ref=e321]: Pesquisar, receber e enviar.
+                - button "Colar" [ref=e322] [cursor=pointer]:
+                  - img [ref=e323]
+                  - text: Colar
+              - textbox "Cole uma chave PIX, carteira crypto ou CLABE" [ref=e327]
+              - button "Continuar" [ref=e328] [cursor=pointer]
+              - generic [ref=e329]:
+                - button "Enviar pagamento" [ref=e330] [cursor=pointer]:
+                  - generic [ref=e333]: Enviar pagamento
+                  - img [ref=e334]
+                - button "Receber pagamento" [ref=e336] [cursor=pointer]:
+                  - generic [ref=e339]: Receber pagamento
+                  - img [ref=e340]
+                - button "Converter" [ref=e342] [cursor=pointer]:
+                  - generic [ref=e345]: Converter
+                  - img [ref=e346]
+                - button "Extrato" [ref=e348] [cursor=pointer]:
+                  - generic [ref=e351]: Extrato
+                  - img [ref=e352]
+          - generic [ref=e355]:
+            - generic [ref=e357]:
+              - paragraph [ref=e359]: Saldo a receber
+              - paragraph [ref=e363]: R$ 0,00
+              - paragraph [ref=e364]: Valores pendentes de liberação
+            - generic [ref=e366]:
+              - paragraph [ref=e368]: Ticket médio
+              - paragraph [ref=e372]: R$ 1,00
+              - paragraph [ref=e373]: Valor médio por transação
+            - generic [ref=e375]:
+              - paragraph [ref=e377]: Média diária
+              - paragraph [ref=e381]: R$ 0,03
+              - paragraph [ref=e382]: Média diária de entradas
+            - generic [ref=e384]:
+              - paragraph [ref=e386]: Qtd. de transações
+              - paragraph [ref=e390]: "1"
+              - paragraph [ref=e391]: Total de transações no período
+          - generic [ref=e392]:
+            - generic [ref=e395]:
+              - generic [ref=e399]:
+                - heading "Saldos por Moeda" [level=3] [ref=e400]
+                - paragraph [ref=e401]: Saldos disponíveis por moeda.
+              - combobox [ref=e403] [cursor=pointer]:
+                - generic: Maior saldo
+            - generic [ref=e523]:
+              - generic [ref=e527]:
+                - heading "Últimas Transações" [level=3] [ref=e528]
+                - paragraph [ref=e529]: Suas transações mais recentes.
+              - link "Ver Extrato" [ref=e530] [cursor=pointer]:
+                - /url: /reports
+    - generic [ref=e638]:
+      - button "Fechar" [ref=e639] [cursor=pointer]:
+        - img [ref=e640]
+      - heading "A BSPAY evoluiu." [level=2] [ref=e644]
+      - generic [ref=e645]:
+        - paragraph [ref=e646]: Essa atualização não é só visual — é uma nova camada de poder nas suas mãos.
+        - list [ref=e647]:
+          - listitem [ref=e648]:
+            - img [ref=e650]
+            - generic [ref=e655]: LATAM + Cripto — aceite pagamentos além das fronteiras, em múltiplas moedas e redes.
+          - listitem [ref=e656]:
+            - img [ref=e658]
+            - generic [ref=e661]: Extrato com mais profundidade — detalhes e informações que antes você não tinha.
+          - listitem [ref=e662]:
+            - img [ref=e664]
+            - generic [ref=e667]: Relatório de comissões — veja exatamente de onde vem cada centavo.
+          - listitem [ref=e668]:
+            - img [ref=e670]
+            - generic [ref=e673]: Métricas por horário — descubra seus melhores momentos e otimize suas operações.
+          - listitem [ref=e674]:
+            - img [ref=e676]
+            - generic [ref=e681]: Indique e Ganhe — traga alguém para a BSPAY e lucre em cima de todas as taxas e transações deles. Para sempre.
+      - button "Começar a explorar" [ref=e683] [cursor=pointer]
+  - region "Notifications alt+T"

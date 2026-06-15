@@ -155,3 +155,10 @@ export async function completeCashOut(db: AnyDb, transacaoId: string, bspayRef: 
     .returning();
   return { completed: moved.length > 0 };
 }
+
+/** Registra a referência do provedor para um cash-out ainda 'processing' (liquidação assíncrona). */
+export async function setCashOutBspayRef(db: AnyDb, transacaoId: string, bspayRef: string): Promise<void> {
+  await db.update(transacoes)
+    .set({ bspayRef })
+    .where(and(eq(transacoes.id, transacaoId), eq(transacoes.estado, 'processing')));
+}

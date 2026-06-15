@@ -1,0 +1,14 @@
+- generic [ref=e2]:
+  - generic:
+    - generic:
+      - generic:
+        - img
+  - generic [ref=e8]:
+    - generic:
+      - img "PAY"
+    - generic [ref=e9]:
+      - button "Selecionar idioma" [ref=e10] [cursor=pointer]:
+        - img [ref=e11]
+        - img [ref=e15]
+      - button "Alternar para tema claro" [ref=e17] [cursor=pointer]
+  - region "Notifications alt+T"

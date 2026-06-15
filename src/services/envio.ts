@@ -6,7 +6,7 @@ import { assertKycApproved } from '@/src/services/gating';
 import { verifySecurityKey } from '@/src/services/security-key';
 import { cashOut } from '@/src/domain/fee/fee-engine';
 import { DEFAULT_FEE_CONFIG } from '@/src/domain/fee/fee-config';
-import { debitCashOut, completeCashOut, reverseCashOut } from '@/src/services/ledger';
+import { debitCashOut, completeCashOut, reverseCashOut, setCashOutBspayRef } from '@/src/services/ledger';
 import { DomainError, SecurityKeyError } from '@/src/lib/errors';
 
 const PIX_KEY_TYPES = new Set(['cpf', 'cnpj', 'email', 'phone', 'random']);
@@ -77,6 +77,10 @@ export async function criarEnvio(db: DB, bspay: BspayClient, input: CriarEnvioIn
   if (payment.status === 'accepted') {
     await completeCashOut(db, transacaoId, payment.bspayRef);
     return { transacaoId, amountCents: input.amountCents, feeCents, totalDebitCents, status: 'completed', bspayRef: payment.bspayRef };
+  } else if (payment.status === 'pending') {
+    // liquidação assíncrona — saldo já debitado (estado 'processing'); webhook cashout.confirmed/failed conclui
+    if (payment.bspayRef) await setCashOutBspayRef(db, transacaoId, payment.bspayRef);
+    return { transacaoId, amountCents: input.amountCents, feeCents, totalDebitCents, status: 'processing', bspayRef: payment.bspayRef };
   } else if (payment.status === 'rejected') {
     await reverseCashOut(db, transacaoId);
     throw new DomainError('pagamento recusado pela bspay — valor devolvido ao saldo', 'PAYMENT_REJECTED');

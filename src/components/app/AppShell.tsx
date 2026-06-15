@@ -1,0 +1,361 @@
+import { useState, type ReactNode } from "react";
+import { Link, useRouterState } from "@tanstack/react-router";
+import {
+  Home,
+  ArrowDownLeft,
+  ArrowUpRight,
+  Receipt,
+  BarChart3,
+  Users,
+  ShieldCheck,
+  HelpCircle,
+  Bell,
+  Sun,
+  Moon,
+  MoreHorizontal,
+  LogOut,
+  X,
+  PanelLeftClose,
+  PanelLeftOpen,
+  Link2,
+  Headset,
+} from "lucide-react";
+import { cn } from "@/lib/utils";
+import { notificacoes as initialNotifs } from "@/lib/mock-data";
+import { useTheme } from "@/hooks/use-theme";
+import { TransferProvider, useTransfer } from "@/components/app/TransferModals";
+import { ManagerDialog } from "@/components/app/ManagerDialog";
+import ultrapayLogo from "@/assets/ultrapay-logo.png";
+
+type NavAction = "send" | "receive";
+
+const NAV: {
+  to: string;
+  label: string;
+  icon: typeof Home;
+  exact?: boolean;
+  action?: NavAction;
+}[] = [
+  { to: "/app", label: "Início", icon: Home, exact: true },
+  { to: "/app/receber", label: "Receber", icon: ArrowDownLeft, action: "receive" },
+  { to: "/app/enviar", label: "Enviar", icon: ArrowUpRight, action: "send" },
+  { to: "/app/links", label: "Link de pagamento", icon: Link2 },
+  { to: "/app/extrato", label: "Extrato", icon: Receipt },
+  { to: "/app/relatorios", label: "Relatórios", icon: BarChart3 },
+  { to: "/app/contatos", label: "Contatos", icon: Users },
+  { to: "/app/config/seguranca", label: "Segurança", icon: ShieldCheck },
+  { to: "/app/ajuda", label: "Ajuda", icon: HelpCircle },
+];
+
+const PAGE_TITLES: Record<string, string> = {
+  "/app": "Início",
+  "/app/receber": "Receber",
+  "/app/enviar": "Enviar",
+  "/app/links": "Link de pagamento",
+  "/app/extrato": "Extrato",
+  "/app/relatorios": "Relatórios",
+  "/app/contatos": "Contatos",
+  "/app/config/seguranca": "Segurança",
+  "/app/ajuda": "Ajuda",
+};
+
+function NotificationBell() {
+  const [open, setOpen] = useState(false);
+  const [items, setItems] = useState(initialNotifs);
+  const unread = items.filter((n) => !n.lida).length;
+
+  return (
+    <div className="relative">
+      <button
+        onClick={() => setOpen((v) => !v)}
+        aria-label="Notificações"
+        className="relative grid h-11 w-11 place-items-center rounded-xl text-foreground/70 transition-colors hover:bg-muted hover:text-foreground"
+      >
+        <Bell className="h-5 w-5" />
+        {unread > 0 && (
+          <span className="absolute right-1.5 top-1.5 grid h-4 min-w-4 place-items-center rounded-full bg-destructive px-1 text-[10px] font-bold text-destructive-foreground">
+            {unread > 9 ? "9+" : unread}
+          </span>
+        )}
+      </button>
+      {open && (
+        <>
+          <div className="fixed inset-0 z-40" onClick={() => setOpen(false)} />
+          <div className="absolute right-0 z-50 mt-2 w-[320px] max-w-[calc(100vw-2rem)] overflow-hidden rounded-2xl border border-border bg-popover shadow-elevated">
+            <div className="flex items-center justify-between border-b border-border px-4 py-3">
+              <p className="text-sm font-semibold text-foreground">Notificações</p>
+              <button onClick={() => setItems(items.map((n) => ({ ...n, lida: true })))} className="text-xs font-medium text-ultra-blue hover:underline">
+                Marcar todas como lidas
+              </button>
+            </div>
+            {items.length === 0 ? (
+              <div className="grid place-items-center gap-2 px-4 py-10 text-center">
+                <Bell className="h-8 w-8 text-muted-foreground" />
+                <p className="text-sm text-muted-foreground">Nenhuma notificação ainda.</p>
+              </div>
+            ) : (
+              <ul className="max-h-80 overflow-y-auto">
+                {items.map((n) => (
+                  <li key={n.id}>
+                    <button
+                      onClick={() => setItems(items.map((i) => (i.id === n.id ? { ...i, lida: true } : i)))}
+                      className={cn(
+                        "flex w-full flex-col gap-0.5 border-b border-border px-4 py-3 text-left transition-colors hover:bg-muted/60",
+                        !n.lida && "bg-ultra-mint/10",
+                      )}
+                    >
+                      <span className={cn("text-sm", n.lida ? "font-medium text-foreground/80" : "font-semibold text-foreground")}>{n.titulo}</span>
+                      <span className="text-xs text-muted-foreground">{n.mensagem}</span>
+                      <span className="mt-0.5 text-[11px] text-muted-foreground">{n.tempo}</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
+const NAV_ITEM_BASE =
+  "group relative flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-sidebar-foreground/80 transition-colors hover:bg-muted";
+const NAV_ITEM_ACTIVE =
+  "!bg-gradient-brand !text-primary-foreground shadow-soft before:absolute before:left-0 before:top-1/2 before:h-6 before:w-1 before:-translate-y-1/2 before:rounded-r before:bg-primary-foreground/80";
+
+function Shell({ children }: { children: ReactNode }) {
+  const pathname = useRouterState({ select: (s) => s.location.pathname });
+  const title = PAGE_TITLES[pathname] ?? "UltraPay";
+  const { dark, toggle } = useTheme();
+  const { openSend, openReceive } = useTransfer();
+  const [moreOpen, setMoreOpen] = useState(false);
+  const [collapsed, setCollapsed] = useState(false);
+  const [managerOpen, setManagerOpen] = useState(false);
+
+  const runAction = (action: NavAction) => (action === "send" ? openSend() : openReceive());
+
+  const sidebarW = collapsed ? "lg:w-[4.75rem]" : "lg:w-60";
+  const contentPad = collapsed ? "lg:pl-[4.75rem]" : "lg:pl-60";
+
+  return (
+    <div className="min-h-dvh bg-background">
+      {/* Desktop sidebar */}
+      <aside
+        className={cn(
+          "fixed inset-y-0 left-0 z-30 hidden flex-col border-r border-border bg-sidebar transition-[width] duration-300 lg:flex",
+          sidebarW,
+        )}
+      >
+        <div className={cn("flex items-center px-3 py-5", collapsed ? "justify-center" : "justify-between pl-5")}>
+          <Link to="/app" className="flex items-center gap-2">
+            <img src={ultrapayLogo} alt="UltraPay" className={cn("w-auto", collapsed ? "h-7" : "h-9")} />
+          </Link>
+          {!collapsed && (
+            <button
+              onClick={() => setCollapsed(true)}
+              aria-label="Recolher menu"
+              className="grid h-8 w-8 place-items-center rounded-lg text-foreground/60 hover:bg-muted hover:text-foreground"
+            >
+              <PanelLeftClose className="h-5 w-5" />
+            </button>
+          )}
+        </div>
+
+        {collapsed && (
+          <button
+            onClick={() => setCollapsed(false)}
+            aria-label="Expandir menu"
+            className="mx-auto mb-2 grid h-9 w-9 place-items-center rounded-lg text-foreground/60 hover:bg-muted hover:text-foreground"
+          >
+            <PanelLeftOpen className="h-5 w-5" />
+          </button>
+        )}
+
+        <nav className="flex-1 space-y-1 px-3 py-2">
+          {NAV.map(({ to, label, icon: Icon, exact, action }) =>
+            action ? (
+              <button
+                key={to}
+                onClick={() => runAction(action)}
+                title={collapsed ? label : undefined}
+                className={cn(NAV_ITEM_BASE, "w-full", collapsed && "justify-center px-0")}
+              >
+                <Icon className="h-5 w-5 shrink-0" />
+                {!collapsed && label}
+              </button>
+            ) : (
+              <Link
+                key={to}
+                to={to}
+                title={collapsed ? label : undefined}
+                activeOptions={{ exact: exact ?? false }}
+                className={cn(NAV_ITEM_BASE, collapsed && "justify-center px-0")}
+                activeProps={{ className: NAV_ITEM_ACTIVE }}
+              >
+                <Icon className="h-5 w-5 shrink-0" />
+                {!collapsed && label}
+              </Link>
+            ),
+          )}
+        </nav>
+        <div className="space-y-1 border-t border-border p-3">
+          <button
+            onClick={() => setManagerOpen(true)}
+            title={collapsed ? "Falar com gerente" : undefined}
+            className={cn(
+              "flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-sidebar-foreground/80 transition-colors hover:bg-muted",
+              collapsed && "justify-center px-0",
+            )}
+          >
+            <Headset className="h-5 w-5 shrink-0 text-ultra-blue" /> {!collapsed && "Falar com gerente"}
+          </button>
+          <Link
+            to="/"
+            title={collapsed ? "Sair" : undefined}
+            className={cn(
+              "flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-sidebar-foreground/80 transition-colors hover:bg-muted",
+              collapsed && "justify-center px-0",
+            )}
+          >
+            <LogOut className="h-5 w-5 shrink-0" /> {!collapsed && "Sair"}
+          </Link>
+        </div>
+      </aside>
+
+
+      {/* Top bar */}
+      <header
+        className={cn(
+          "sticky top-0 z-20 flex h-16 items-center justify-between gap-3 border-b border-border bg-background/85 px-4 backdrop-blur-xl transition-[padding] duration-300",
+          contentPad,
+        )}
+      >
+        <div className="flex items-center gap-2 lg:pl-4">
+          <img src={ultrapayLogo} alt="UltraPay" className="h-7 w-auto lg:hidden" />
+          <h1 className="text-lg font-semibold text-foreground">{title}</h1>
+        </div>
+        <div className="flex items-center gap-1">
+          <button
+            onClick={toggle}
+            aria-label="Alternar tema"
+            className="grid h-11 w-11 place-items-center rounded-xl text-foreground/70 transition-colors hover:bg-muted hover:text-foreground"
+          >
+            {dark ? <Sun className="h-5 w-5" /> : <Moon className="h-5 w-5" />}
+          </button>
+          <NotificationBell />
+        </div>
+      </header>
+
+      {/* Main content */}
+      <main className={cn("px-4 pb-28 pt-6 transition-[padding] duration-300 lg:pb-12", contentPad)}>
+        <div className="mx-auto max-w-6xl lg:px-4">{children}</div>
+      </main>
+
+      {/* Mobile bottom nav */}
+      <nav className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-background/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl lg:hidden">
+        <div className="mx-auto grid max-w-md grid-cols-5">
+          <Link
+            to="/app"
+            activeOptions={{ exact: true }}
+            className="flex flex-col items-center gap-1 py-2.5 text-[11px] font-medium text-muted-foreground"
+            activeProps={{ className: "!text-primary" }}
+          >
+            <span className="grid h-9 w-9 place-items-center rounded-full">
+              <Home className="h-5 w-5" />
+            </span>
+            Início
+          </Link>
+          <button
+            onClick={openReceive}
+            className="flex flex-col items-center gap-1 py-2.5 text-[11px] font-medium text-muted-foreground"
+          >
+            <span className="grid h-9 w-9 place-items-center rounded-full">
+              <ArrowDownLeft className="h-5 w-5" />
+            </span>
+            Receber
+          </button>
+          <button
+            onClick={openSend}
+            className="flex flex-col items-center gap-1 py-2.5 text-[11px] font-medium text-muted-foreground"
+          >
+            <span className="grid h-9 w-9 place-items-center rounded-full bg-gradient-brand text-primary-foreground shadow-glow-mint">
+              <ArrowUpRight className="h-5 w-5" />
+            </span>
+            Enviar
+          </button>
+          <Link
+            to="/app/extrato"
+            className="flex flex-col items-center gap-1 py-2.5 text-[11px] font-medium text-muted-foreground"
+            activeProps={{ className: "!text-primary" }}
+          >
+            <span className="grid h-9 w-9 place-items-center rounded-full">
+              <Receipt className="h-5 w-5" />
+            </span>
+            Extrato
+          </Link>
+          <button
+            onClick={() => setMoreOpen(true)}
+            className="flex flex-col items-center gap-1 py-2.5 text-[11px] font-medium text-muted-foreground"
+          >
+            <span className="grid h-9 w-9 place-items-center rounded-full">
+              <MoreHorizontal className="h-5 w-5" />
+            </span>
+            Mais
+          </button>
+        </div>
+      </nav>
+
+      {/* Mobile "Mais" sheet */}
+      {moreOpen && (
+        <div className="fixed inset-0 z-50 lg:hidden">
+          <div className="absolute inset-0 bg-foreground/40" onClick={() => setMoreOpen(false)} />
+          <div className="absolute inset-x-0 bottom-0 rounded-t-3xl border-t border-border bg-card p-4 pb-8 shadow-elevated animate-in slide-in-from-bottom">
+            <div className="mb-3 flex items-center justify-between">
+              <p className="text-sm font-semibold text-foreground">Mais opções</p>
+              <button onClick={() => setMoreOpen(false)} aria-label="Fechar" className="grid h-9 w-9 place-items-center rounded-lg hover:bg-muted">
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+            <div className="grid gap-1">
+              {NAV.filter((n) => ["/app/links", "/app/relatorios", "/app/contatos", "/app/config/seguranca", "/app/ajuda"].includes(n.to)).map(
+                ({ to, label, icon: Icon }) => (
+                  <Link
+                    key={to}
+                    to={to}
+                    onClick={() => setMoreOpen(false)}
+                    className="flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-medium text-foreground hover:bg-muted"
+                  >
+                    <Icon className="h-5 w-5 text-ultra-blue" /> {label}
+                  </Link>
+                ),
+              )}
+              <button
+                onClick={() => {
+                  setMoreOpen(false);
+                  setManagerOpen(true);
+                }}
+                className="flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-medium text-foreground hover:bg-muted"
+              >
+                <Headset className="h-5 w-5 text-ultra-blue" /> Falar com gerente
+              </button>
+              <Link to="/" onClick={() => setMoreOpen(false)} className="flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-medium text-destructive hover:bg-muted">
+                <LogOut className="h-5 w-5" /> Sair
+              </Link>
+            </div>
+          </div>
+        </div>
+      )}
+
+      <ManagerDialog open={managerOpen} onClose={() => setManagerOpen(false)} />
+    </div>
+  );
+}
+
+export function AppShell({ children }: { children: ReactNode }) {
+  return (
+    <TransferProvider>
+      <Shell>{children}</Shell>
+    </TransferProvider>
+  );
+}

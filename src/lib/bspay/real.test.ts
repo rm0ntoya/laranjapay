@@ -1,11 +1,12 @@
 import { describe, it, expect, vi } from 'vitest';
+import { createHmac } from 'crypto';
 import { createRealBspay } from './real';
 
 const cfg = {
   baseUrl: 'https://api.bspay.co/v2',
   clientId: 'client-abc',
   clientSecret: 'secret-xyz',
-  postbackUrl: 'https://app.example/api/webhooks/bspay/tok123',
+  postbackUrl: 'https://app.example/api/webhook/bspay',
 };
 
 function jsonResponse(body: unknown, status = 200) {
@@ -20,12 +21,12 @@ describe('createRealBspay - token handling', () => {
       if (String(url).endsWith('/oauth/token')) {
         return jsonResponse({ access_token: 'tok-1', expires_in: 3600, token_type: 'Bearer' });
       }
-      return jsonResponse({ transactionId: 'tx-1', qrcode: '000201...copy-paste' });
+      return jsonResponse({ data: { transaction_id: 'tx-1', payment_info: { qrcode: '000201...copy-paste' } } });
     });
     const client = createRealBspay({ ...cfg, fetchImpl: fetchImpl as unknown as typeof fetch });
 
-    await client.createQrCode({ amountCents: 1500, externalId: 'cob-1', description: 'teste' });
-    await client.createQrCode({ amountCents: 2000, externalId: 'cob-2', description: 'teste 2' });
+    await client.createQrCode({ amountCents: 1500, externalId: 'cob-1', description: 'teste', payer: { name: 'Fulano', document: '12345678900' } });
+    await client.createQrCode({ amountCents: 2000, externalId: 'cob-2', description: 'teste 2', payer: { name: 'Fulano', document: '12345678900' } });
 
     const tokenCalls = calls.filter((c) => c.url.endsWith('/oauth/token'));
     expect(tokenCalls).toHaveLength(1); // token reutilizado na segunda chamada
@@ -42,12 +43,12 @@ describe('createRealBspay - token handling', () => {
         tokenCalls += 1;
         return jsonResponse({ access_token: `tok-${tokenCalls}`, expires_in: 0 }); // expira imediatamente
       }
-      return jsonResponse({ transactionId: 'tx-1', qrcode: '000201...copy-paste' });
+      return jsonResponse({ data: { transaction_id: 'tx-1', payment_info: { qrcode: '000201...copy-paste' } } });
     });
     const client = createRealBspay({ ...cfg, fetchImpl: fetchImpl as unknown as typeof fetch });
 
-    await client.createQrCode({ amountCents: 1500, externalId: 'cob-1' });
-    await client.createQrCode({ amountCents: 1500, externalId: 'cob-2' });
+    await client.createQrCode({ amountCents: 1500, externalId: 'cob-1', payer: { name: 'Fulano', document: '12345678900' } });
+    await client.createQrCode({ amountCents: 1500, externalId: 'cob-2', payer: { name: 'Fulano', document: '12345678900' } });
 
     expect(tokenCalls).toBe(2); // expirou entre as duas chamadas, renovou
   });
@@ -62,66 +63,114 @@ describe('createRealBspay - createQrCode', () => {
     return createRealBspay({ ...cfg, fetchImpl: fetchImpl as unknown as typeof fetch });
   }
 
-  it('sends amount in reais (cents/100) and maps qrcode field', async () => {
+  it('posts to /transactions/cashin with amount in reais and maps the response', async () => {
     let captured: RequestInit | undefined;
+    let capturedUrl = '';
     const fetchImpl = vi.fn(async (url: string | URL | Request, init?: RequestInit) => {
       if (String(url).endsWith('/oauth/token')) return jsonResponse({ access_token: 'tok-1', expires_in: 3600 });
+      capturedUrl = String(url);
       captured = init;
-      return jsonResponse({ transactionId: 'tx-9', qrcode: '000201-copy-paste-9' });
+      return jsonResponse({ data: { transaction_id: 'tx-9', payment_info: { qrcode: '000201-copy-paste-9' } } });
     });
     const client = createRealBspay({ ...cfg, fetchImpl: fetchImpl as unknown as typeof fetch });
 
-    const result = await client.createQrCode({ amountCents: 1550, externalId: 'cob-9', description: 'pedido #9' });
+    const result = await client.createQrCode({ amountCents: 1550, externalId: 'cob-9', description: 'pedido #9', payer: { name: 'Fulano', document: '12345678900' } });
 
+    expect(capturedUrl).toBe(`${cfg.baseUrl}/transactions/cashin`);
     const body = JSON.parse(captured?.body as string);
-    expect(body.amount).toBe('15.50');
+    expect(body.amount).toBe(15.5);
+    expect(body.currency).toBe('BRL');
     expect(body.external_id).toBe('cob-9');
-    expect(body.postbackUrl).toBe(cfg.postbackUrl);
-    expect(body.payerQuestion).toBe('pedido #9');
+    expect(body.postback_url).toBe(cfg.postbackUrl);
+    expect(body.payer).toEqual({ name: 'Fulano', document: '12345678900' });
     expect(result).toEqual({ bspayRef: 'tx-9', qrCode: '000201-copy-paste-9', copyPaste: '000201-copy-paste-9' });
   });
 
-  it('falls back to transaction_id / copy_paste field name variants', async () => {
-    const client = clientWith({ transaction_id: 'tx-alt', copy_paste: 'copy-alt' });
-    const result = await client.createQrCode({ amountCents: 1000, externalId: 'cob-alt' });
-    expect(result).toEqual({ bspayRef: 'tx-alt', qrCode: 'copy-alt', copyPaste: 'copy-alt' });
+  it('throws when no recognizable QR field is present', async () => {
+    const client = clientWith({ data: { transaction_id: 'tx-no-qr', status: 'pending' } });
+    await expect(client.createQrCode({ amountCents: 1000, externalId: 'cob-no-qr', payer: { name: 'Fulano', document: '12345678900' } })).rejects.toThrow(/QR/i);
   });
 
-  it('throws when no recognizable QR field is present', async () => {
-    const client = clientWith({ transactionId: 'tx-no-qr', status: 'ok' });
-    await expect(client.createQrCode({ amountCents: 1000, externalId: 'cob-no-qr' })).rejects.toThrow(/QR/i);
+  it('throws on non-2xx response', async () => {
+    const fetchImpl = vi.fn(async (url: string | URL | Request) => {
+      if (String(url).endsWith('/oauth/token')) return jsonResponse({ access_token: 'tok-1', expires_in: 3600 });
+      return jsonResponse({ success: false, error: { code: 'BAD' } }, 400);
+    });
+    const client = createRealBspay({ ...cfg, fetchImpl: fetchImpl as unknown as typeof fetch });
+    await expect(client.createQrCode({ amountCents: 1000, externalId: 'cob-x', payer: { name: 'Fulano', document: '12345678900' } })).rejects.toThrow(/cashin/);
   });
 });
 
-describe('createRealBspay - makePayment', () => {
-  it('maps PAID status to accepted', async () => {
+describe('createRealBspay - makePayment (cashout)', () => {
+  it('signs the request with HMAC headers and maps a 202/pending response', async () => {
+    let captured: RequestInit | undefined;
+    let capturedUrl = '';
     const fetchImpl = vi.fn(async (url: string | URL | Request, init?: RequestInit) => {
       if (String(url).endsWith('/oauth/token')) return jsonResponse({ access_token: 'tok-1', expires_in: 3600 });
-      const body = JSON.parse(init?.body as string);
-      expect(body.amount).toBe('100.00');
-      expect(body.creditParty).toEqual({ key: 'user@pix.com', keyType: 'EMAIL', name: 'Fulano' });
-      return jsonResponse({ transactionId: 'tx-pay-1', status: 'PAID' });
+      capturedUrl = String(url);
+      captured = init;
+      return jsonResponse({ data: { transaction_id: 'tx-pay-1', status: 'pending' } }, 202);
     });
-    const client = createRealBspay({ ...cfg, fetchImpl: fetchImpl as unknown as typeof fetch });
+    const client = createRealBspay({ ...cfg, cashoutSigningKey: 'signing-key', fetchImpl: fetchImpl as unknown as typeof fetch });
 
     const result = await client.makePayment({
       amountCents: 10000, externalId: 'out-1',
-      creditParty: { pixKey: 'user@pix.com', pixKeyType: 'EMAIL', name: 'Fulano' },
+      creditParty: { pixKey: 'user@pix.com', pixKeyType: 'email', name: 'Fulano' },
     });
-    expect(result).toEqual({ bspayRef: 'tx-pay-1', status: 'accepted' });
+
+    expect(capturedUrl).toBe(`${cfg.baseUrl}/transactions/cashout`);
+    const headers = captured?.headers as Record<string, string>;
+    const rawBody = captured?.body as string;
+    const body = JSON.parse(rawBody);
+    expect(body).toEqual({ external_id: 'out-1', amount: 100, currency: 'BRL', key: 'user@pix.com', key_type: 'email', name: 'Fulano' });
+
+    const timestamp = headers['X-Timestamp'];
+    const nonce = headers['X-Nonce'];
+    expect(timestamp).toBeTruthy();
+    expect(nonce).toBeTruthy();
+    const expectedSig = createHmac('sha256', 'signing-key').update(`${timestamp}.${nonce}.${rawBody}`).digest('hex');
+    expect(headers['X-Signature']).toBe(expectedSig);
+
+    expect(result).toEqual({ bspayRef: 'tx-pay-1', status: 'pending' });
   });
 
-  it('maps non-PAID status to rejected', async () => {
+  it('maps a confirmed status to accepted', async () => {
     const fetchImpl = vi.fn(async (url: string | URL | Request) => {
       if (String(url).endsWith('/oauth/token')) return jsonResponse({ access_token: 'tok-1', expires_in: 3600 });
-      return jsonResponse({ transaction_id: 'tx-pay-2', status: 'FAILED' });
+      return jsonResponse({ data: { transaction_id: 'tx-pay-2', status: 'confirmed' } });
     });
     const client = createRealBspay({ ...cfg, fetchImpl: fetchImpl as unknown as typeof fetch });
 
     const result = await client.makePayment({
       amountCents: 5000, externalId: 'out-2',
-      creditParty: { pixKey: '12345678900', pixKeyType: 'CPF', name: 'Ciclano' },
+      creditParty: { pixKey: '12345678900', pixKeyType: 'cpf', name: 'Ciclano' },
     });
-    expect(result).toEqual({ bspayRef: 'tx-pay-2', status: 'rejected' });
+    expect(result).toEqual({ bspayRef: 'tx-pay-2', status: 'accepted' });
+  });
+
+  it('maps a failed status to rejected', async () => {
+    const fetchImpl = vi.fn(async (url: string | URL | Request) => {
+      if (String(url).endsWith('/oauth/token')) return jsonResponse({ access_token: 'tok-1', expires_in: 3600 });
+      return jsonResponse({ data: { transaction_id: 'tx-pay-3', status: 'failed' } });
+    });
+    const client = createRealBspay({ ...cfg, fetchImpl: fetchImpl as unknown as typeof fetch });
+
+    const result = await client.makePayment({
+      amountCents: 5000, externalId: 'out-3',
+      creditParty: { pixKey: '12345678900', pixKeyType: 'cpf', name: 'Ciclano' },
+    });
+    expect(result).toEqual({ bspayRef: 'tx-pay-3', status: 'rejected' });
+  });
+
+  it('throws on a non-202/200 response', async () => {
+    const fetchImpl = vi.fn(async (url: string | URL | Request) => {
+      if (String(url).endsWith('/oauth/token')) return jsonResponse({ access_token: 'tok-1', expires_in: 3600 });
+      return jsonResponse({ success: false }, 401);
+    });
+    const client = createRealBspay({ ...cfg, fetchImpl: fetchImpl as unknown as typeof fetch });
+    await expect(client.makePayment({
+      amountCents: 5000, externalId: 'out-4',
+      creditParty: { pixKey: '12345678900', pixKeyType: 'cpf', name: 'Ciclano' },
+    })).rejects.toThrow(/cashout/);
   });
 });

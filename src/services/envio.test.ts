@@ -39,6 +39,25 @@ describe('criarEnvio', () => {
     expect(tx.direcao).toBe('cash_out');
   });
 
+  it('leaves the transaction processing and debits the balance when bspay returns pending', async () => {
+    const { user } = await createUser({ saldo: 100000 });
+    await setSecurityKey(testDb, user.id, '246810');
+    const bspay = createMockBspay({ pendingPayment: true });
+
+    const result = await criarEnvio(testDb, bspay, {
+      userId: user.id, amountCents: 50000, securityKey: '246810',
+      idempotencyKey: 'env-pending-1', ...RECIPIENT,
+    });
+
+    expect(result.status).toBe('processing');
+    expect(result.bspayRef).toMatch(/^mock-pay-/);
+    expect(await getSaldo(testDb, user.id)).toBe(100000 - 51050); // saldo já debitado, aguarda webhook
+
+    const [tx] = await testDb.select().from(transacoes).where(eq(transacoes.id, result.transacaoId));
+    expect(tx.estado).toBe('processing');
+    expect(tx.bspayRef).toMatch(/^mock-pay-/);
+  });
+
   it('reverses the debit and throws PAYMENT_REJECTED when bspay rejects', async () => {
     const { user } = await createUser({ saldo: 100000 });
     await setSecurityKey(testDb, user.id, '246810');
