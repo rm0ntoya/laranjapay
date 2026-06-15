@@ -1,13 +1,25 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { ArrowLeft, ArrowUpRight, CheckCircle2, Loader2, Eye, EyeOff } from "lucide-react";
 import { formatBRL, user, contatos, initials, avatarTint } from "@/lib/mock-data";
 import { cn } from "@/lib/utils";
+import { criarEnvioFn } from "@/lib/api/envio.functions";
 
 export const Route = createFileRoute("/app/enviar")({
   head: () => ({ meta: [{ title: "Enviar via PIX — UltraPay" }] }),
   component: Enviar,
 });
+
+/** Heurística simples de tipo de chave PIX a partir do valor digitado. */
+function detectPixKeyType(chave: string): "cpf" | "cnpj" | "email" | "phone" | "random" {
+  const trimmed = chave.trim();
+  const digits = trimmed.replace(/\D/g, "");
+  if (trimmed.includes("@")) return "email";
+  if (/^\+?\d{10,11}$/.test(digits) && trimmed.match(/[\d().\-\s+]+/)?.[0] === trimmed) return "phone";
+  if (digits.length === 11 && digits === trimmed.replace(/[.\-]/g, "")) return "cpf";
+  if (digits.length === 14 && digits === trimmed.replace(/[.\-/]/g, "")) return "cnpj";
+  return "random";
+}
 
 function Enviar() {
   const [step, setStep] = useState(1);
@@ -20,6 +32,7 @@ function Enviar() {
   const [error, setError] = useState("");
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [done, setDone] = useState(false);
+  const idempotencyKeyRef = useRef<string | null>(null);
 
   const numericValor = Number(valor.replace(/\D/g, "")) / 100;
   const recipientName = chave ? "Carlos Mendes" : "";
@@ -30,23 +43,59 @@ function Enviar() {
   };
 
   const confirmar = () => {
-    if (pin !== "123456" && pin.length === 6) {
-      // demo: accept any 6 digits; show error only when wrong length
-    }
     if (pin.length !== 6) {
       setError("Esta é a senha de 6 dígitos definida nas configurações de segurança.");
       return;
     }
+    // gera a idempotencyKey uma única vez por fluxo de confirmação,
+    // para que uma nova tentativa do mesmo envio reutilize a mesma chave
+    if (!idempotencyKeyRef.current) {
+      idempotencyKeyRef.current = crypto.randomUUID();
+    }
     setConfirmOpen(true);
   };
 
-  const finalizar = () => {
+  const finalizar = async () => {
     setConfirmOpen(false);
     setLoading(true);
-    setTimeout(() => {
+    setError("");
+    try {
+      await criarEnvioFn({
+        data: {
+          valorReais: numericValor,
+          pixKey: chave,
+          pixKeyType: detectPixKeyType(chave),
+          recipientName,
+          securityKey: pin,
+          idempotencyKey: idempotencyKeyRef.current!,
+        },
+      });
       setLoading(false);
       setDone(true);
-    }, 1100);
+    } catch (err) {
+      setLoading(false);
+      setStep(3);
+      // permite uma nova tentativa gerar uma nova idempotencyKey apenas se o
+      // erro não for transitório — mantemos a mesma chave para retries seguros
+      const code = (err as { code?: string })?.code;
+      const message = (err as { message?: string })?.message;
+      if (code === "SECURITY_KEY_INVALID") {
+        setError("Chave de segurança incorreta.");
+      } else if (code === "NOT_VERIFIED") {
+        setError("Verificação de identidade pendente.");
+      } else if (code === "PAYMENT_REJECTED" || code === "PAYMENT_PROVIDER_ERROR" || code === "PAYMENT_UNKNOWN_STATUS") {
+        setError(message ?? "Não foi possível concluir o envio.");
+        // pagamento falhou/foi revertido — uma nova tentativa deve gerar nova chave
+        idempotencyKeyRef.current = null;
+      } else if (code === "INSUFFICIENT_FUNDS") {
+        setError("Saldo insuficiente para esta transferência.");
+      } else if (code === "INVALID_AMOUNT" || code === "INVALID_RECIPIENT") {
+        setError(message ?? "Dados do envio inválidos.");
+        idempotencyKeyRef.current = null;
+      } else {
+        setError(message ?? "Não foi possível concluir o envio. Tente novamente.");
+      }
+    }
   };
 
   if (done) {

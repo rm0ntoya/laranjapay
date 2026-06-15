@@ -1,0 +1,37 @@
+import { createServerFn } from '@tanstack/react-start';
+import { z } from 'zod';
+import { authMiddleware } from '@/lib/server/authed-fn';
+
+export const criarEnvioFn = createServerFn({ method: 'POST' })
+  .middleware([authMiddleware])
+  .inputValidator(z.object({
+    valorReais: z.number().positive(),
+    pixKey: z.string().min(1),
+    pixKeyType: z.enum(['cpf', 'cnpj', 'email', 'phone', 'random']),
+    recipientName: z.string().min(1),
+    securityKey: z.string().length(6),
+    idempotencyKey: z.string().uuid(),
+  }))
+  .handler(async ({ context, data }) => {
+    const { getDb } = await import('@/lib/server/db.server');
+    const { bspay } = await import('@/lib/bspay/instance');
+    const { criarEnvio } = await import('@/services/envio');
+    const { reaisToCents, centsToReais } = await import('@/adapters/money');
+
+    const r = await criarEnvio(getDb(), bspay, {
+      userId: context.userId,
+      amountCents: reaisToCents(data.valorReais),
+      pixKey: data.pixKey,
+      pixKeyType: data.pixKeyType,
+      recipientName: data.recipientName,
+      securityKey: data.securityKey,
+      idempotencyKey: data.idempotencyKey,
+    });
+
+    return {
+      transacaoId: r.transacaoId,
+      status: r.status,
+      valor: centsToReais(r.amountCents),
+      taxa: centsToReais(r.feeCents),
+    };
+  });
