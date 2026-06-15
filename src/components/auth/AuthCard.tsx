@@ -120,7 +120,7 @@ export default function AuthCard() {
     try {
       if (mode === "register") {
         const res = await signupFn({
-          data: { email, cpf, password: senha, username: usuario },
+          data: { email, cpf, password: senha, username: usuario, aceiteTermos: true },
         });
         if (res.ok) {
           navigate({ to: "/onboarding" });

@@ -8,13 +8,15 @@ export const signupFn = createServerFn({ method: "POST" })
       cpf: z.string(),
       password: z.string().min(8),
       username: z.string(),
+      aceiteTermos: z.literal(true),
     }),
   )
   .handler(async ({ data }) => {
     const { getDb } = await import("@/lib/server/db.server");
     const { signup } = await import("@/services/auth");
     const { setSession } = await import("@/lib/session");
-    const u = await signup(getDb(), data);
+    const { aceiteTermos, ...signupData } = data;
+    const u = await signup(getDb(), signupData);
     await setSession(u.id);
     return { ok: true as const, userId: u.id };
   });
