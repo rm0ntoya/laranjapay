@@ -1,5 +1,5 @@
 import { createServerFn } from '@tanstack/react-start';
-import { authMiddleware } from '@/lib/server/authed-fn';
+import { authMiddleware } from '@/lib/auth-middleware';
 
 const DIAS_RELATORIO = 7;
 const DIA_MS = 24 * 60 * 60 * 1000;

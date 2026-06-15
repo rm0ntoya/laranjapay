@@ -1,6 +1,6 @@
 import { createServerFn } from '@tanstack/react-start';
 import { z } from 'zod';
-import { authMiddleware } from '@/lib/server/authed-fn';
+import { authMiddleware } from '@/lib/auth-middleware';
 
 const MINUTO_MS = 60 * 1000;
 const HORA_MS = 60 * MINUTO_MS;

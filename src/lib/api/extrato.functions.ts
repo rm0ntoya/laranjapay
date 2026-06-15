@@ -1,6 +1,6 @@
 import { createServerFn } from '@tanstack/react-start';
 import { z } from 'zod';
-import { authMiddleware } from '@/lib/server/authed-fn';
+import { authMiddleware } from '@/lib/auth-middleware';
 
 export const listarTransacoesFn = createServerFn({ method: 'GET' })
   .middleware([authMiddleware])

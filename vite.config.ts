@@ -15,5 +15,16 @@ export default defineConfig({
   // Force the deploy/server plugin to run outside the Lovable sandbox (e.g. Vercel CI)
   // and emit a Vercel-compatible build. Inside the Lovable sandbox this is ignored and
   // the Cloudflare preset is used automatically, so Lovable publishing keeps working.
-  nitro: { preset: "vercel" },
+  nitro: {
+    preset: "vercel",
+    // @node-rs/argon2 ships a native .node binary that rollup cannot parse.
+    // Exclude it from bundling so nitro traces and copies it externally.
+    // noExternals prevents a package from being externalized; we want it
+    // externalized (the default), but we also need rollup to skip the binary.
+    // The rollup-plugin-inject step tries to parse all resolved modules;
+    // native addons must be excluded via rollupConfig.external.
+    rollupConfig: {
+      external: [/node-rs\/argon2/, /\.node$/],
+    },
+  },
 });

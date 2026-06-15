@@ -1,5 +1,5 @@
 import { createServerFn } from '@tanstack/react-start';
-import { authMiddleware } from '@/lib/server/authed-fn';
+import { authMiddleware } from '@/lib/auth-middleware';
 
 export const startKycFn = createServerFn({ method: 'POST' })
   .middleware([authMiddleware])
