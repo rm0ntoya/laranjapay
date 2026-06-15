@@ -1,12 +1,14 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import { Receipt, Search } from "lucide-react";
-import { transacoes, formatDateLong, type Transacao } from "@/lib/mock-data";
+import { formatDateLong, type Transacao } from "@/lib/mock-data";
 import { TransactionRow } from "@/components/app/TransactionRow";
 import { cn } from "@/lib/utils";
+import { listarTransacoesFn } from "@/lib/api/extrato.functions";
 
 export const Route = createFileRoute("/app/extrato")({
   head: () => ({ meta: [{ title: "Extrato — UltraPay" }] }),
+  loader: () => listarTransacoesFn(),
   component: Extrato,
 });
 
@@ -26,11 +28,18 @@ function groupLabel(iso: string) {
 }
 
 function Extrato() {
+  const transacoes = Route.useLoaderData() as Transacao[];
   const [filter, setFilter] = useState<string>("todos");
+  const [busca, setBusca] = useState("");
 
   const filtered = useMemo(
-    () => transacoes.filter((t) => (filter === "todos" ? true : t.tipo === filter)),
-    [filter],
+    () =>
+      transacoes.filter((t) => {
+        if (filter !== "todos" && t.tipo !== filter) return false;
+        if (busca && !t.contraparte.toLowerCase().includes(busca.toLowerCase())) return false;
+        return true;
+      }),
+    [transacoes, filter, busca],
   );
 
   const groups = useMemo(() => {
@@ -64,6 +73,8 @@ function Extrato() {
           <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
           <input
             placeholder="Buscar"
+            value={busca}
+            onChange={(e) => setBusca(e.target.value)}
             className="h-9 w-44 rounded-full border border-border bg-card pl-9 pr-3 text-sm text-foreground outline-none focus:border-ultra-mint"
           />
         </div>
@@ -73,7 +84,7 @@ function Extrato() {
         <div className="grid place-items-center gap-2 rounded-2xl border border-border bg-card py-16 text-center">
           <Receipt className="h-10 w-10 text-muted-foreground" />
           <p className="text-sm text-muted-foreground">Nenhuma transação encontrada para o período selecionado.</p>
-          <button onClick={() => setFilter("todos")} className="text-sm font-medium text-ultra-blue hover:underline">
+          <button onClick={() => { setFilter("todos"); setBusca(""); }} className="text-sm font-medium text-ultra-blue hover:underline">
             Limpar filtros
           </button>
         </div>

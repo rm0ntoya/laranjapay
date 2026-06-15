@@ -1,13 +1,14 @@
 import { createFileRoute, Link, notFound } from "@tanstack/react-router";
 import { toast } from "sonner";
 import { ArrowLeft, ArrowDownLeft, ArrowUpRight, Minus, Copy, Share2, Headset } from "lucide-react";
-import { transacoes, formatBRL, formatDate, formatTime } from "@/lib/mock-data";
+import { formatBRL, formatDate, formatTime } from "@/lib/mock-data";
 import { StatusBadge } from "@/components/app/TransactionRow";
+import { obterTransacaoFn } from "@/lib/api/extrato.functions";
 
 export const Route = createFileRoute("/app/extrato/$id")({
   head: () => ({ meta: [{ title: "Detalhe da transação — UltraPay" }] }),
-  loader: ({ params }) => {
-    const tx = transacoes.find((t) => t.id === params.id);
+  loader: async ({ params }) => {
+    const tx = await obterTransacaoFn({ data: { id: params.id } });
     if (!tx) throw notFound();
     return { tx };
   },
