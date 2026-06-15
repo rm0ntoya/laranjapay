@@ -23,6 +23,7 @@ import {
   onboardingSteps,
   saldosMoeda,
 } from "@/lib/mock-data";
+import { EmBreveOverlay } from "@/components/common/EmBreveOverlay";
 import { TransactionRow } from "@/components/app/TransactionRow";
 import { useTransfer } from "@/components/app/TransferModals";
 import { getDashboardFn } from "@/lib/api/dashboard.functions";
@@ -185,7 +186,7 @@ function Dashboard() {
         <DailyFlow reportData={reportData} />
 
         {/* Currency balances */}
-        <div className="rounded-2xl border border-border bg-card p-4">
+        <EmBreveOverlay className="rounded-2xl border border-border bg-card p-4">
           <div className="mb-3 flex items-center justify-between px-1">
             <h2 className="text-base font-semibold text-foreground">Saldos por moeda</h2>
             <span className="text-xs text-muted-foreground">Maior saldo</span>
@@ -211,7 +212,7 @@ function Dashboard() {
               </li>
             ))}
           </ul>
-        </div>
+        </EmBreveOverlay>
       </div>
 
       {/* Recent activity */}
