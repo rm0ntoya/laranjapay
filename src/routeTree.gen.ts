@@ -27,6 +27,8 @@ import { Route as AppContatosRouteImport } from './routes/app.contatos'
 import { Route as AppAjudaRouteImport } from './routes/app.ajuda'
 import { Route as AppExtratoIdRouteImport } from './routes/app.extrato.$id'
 import { Route as AppConfigSegurancaRouteImport } from './routes/app.config.seguranca'
+import { Route as ApiWebhookDiditRouteImport } from './routes/api/webhook/didit'
+import { Route as ApiWebhookBspayRouteImport } from './routes/api/webhook/bspay'
 
 const TermosRoute = TermosRouteImport.update({
   id: '/termos',
@@ -118,6 +120,16 @@ const AppConfigSegurancaRoute = AppConfigSegurancaRouteImport.update({
   path: '/config/seguranca',
   getParentRoute: () => AppRoute,
 } as any)
+const ApiWebhookDiditRoute = ApiWebhookDiditRouteImport.update({
+  id: '/api/webhook/didit',
+  path: '/api/webhook/didit',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiWebhookBspayRoute = ApiWebhookBspayRouteImport.update({
+  id: '/api/webhook/bspay',
+  path: '/api/webhook/bspay',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -136,6 +148,8 @@ export interface FileRoutesByFullPath {
   '/onboarding/retorno': typeof OnboardingRetornoRoute
   '/app/': typeof AppIndexRoute
   '/onboarding/': typeof OnboardingIndexRoute
+  '/api/webhook/bspay': typeof ApiWebhookBspayRoute
+  '/api/webhook/didit': typeof ApiWebhookDiditRoute
   '/app/config/seguranca': typeof AppConfigSegurancaRoute
   '/app/extrato/$id': typeof AppExtratoIdRoute
 }
@@ -155,6 +169,8 @@ export interface FileRoutesByTo {
   '/onboarding/retorno': typeof OnboardingRetornoRoute
   '/app': typeof AppIndexRoute
   '/onboarding': typeof OnboardingIndexRoute
+  '/api/webhook/bspay': typeof ApiWebhookBspayRoute
+  '/api/webhook/didit': typeof ApiWebhookDiditRoute
   '/app/config/seguranca': typeof AppConfigSegurancaRoute
   '/app/extrato/$id': typeof AppExtratoIdRoute
 }
@@ -176,6 +192,8 @@ export interface FileRoutesById {
   '/onboarding/retorno': typeof OnboardingRetornoRoute
   '/app/': typeof AppIndexRoute
   '/onboarding/': typeof OnboardingIndexRoute
+  '/api/webhook/bspay': typeof ApiWebhookBspayRoute
+  '/api/webhook/didit': typeof ApiWebhookDiditRoute
   '/app/config/seguranca': typeof AppConfigSegurancaRoute
   '/app/extrato/$id': typeof AppExtratoIdRoute
 }
@@ -198,6 +216,8 @@ export interface FileRouteTypes {
     | '/onboarding/retorno'
     | '/app/'
     | '/onboarding/'
+    | '/api/webhook/bspay'
+    | '/api/webhook/didit'
     | '/app/config/seguranca'
     | '/app/extrato/$id'
   fileRoutesByTo: FileRoutesByTo
@@ -217,6 +237,8 @@ export interface FileRouteTypes {
     | '/onboarding/retorno'
     | '/app'
     | '/onboarding'
+    | '/api/webhook/bspay'
+    | '/api/webhook/didit'
     | '/app/config/seguranca'
     | '/app/extrato/$id'
   id:
@@ -237,6 +259,8 @@ export interface FileRouteTypes {
     | '/onboarding/retorno'
     | '/app/'
     | '/onboarding/'
+    | '/api/webhook/bspay'
+    | '/api/webhook/didit'
     | '/app/config/seguranca'
     | '/app/extrato/$id'
   fileRoutesById: FileRoutesById
@@ -250,6 +274,8 @@ export interface RootRouteChildren {
   TermosRoute: typeof TermosRoute
   OnboardingRetornoRoute: typeof OnboardingRetornoRoute
   OnboardingIndexRoute: typeof OnboardingIndexRoute
+  ApiWebhookBspayRoute: typeof ApiWebhookBspayRoute
+  ApiWebhookDiditRoute: typeof ApiWebhookDiditRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -380,6 +406,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppConfigSegurancaRouteImport
       parentRoute: typeof AppRoute
     }
+    '/api/webhook/didit': {
+      id: '/api/webhook/didit'
+      path: '/api/webhook/didit'
+      fullPath: '/api/webhook/didit'
+      preLoaderRoute: typeof ApiWebhookDiditRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/webhook/bspay': {
+      id: '/api/webhook/bspay'
+      path: '/api/webhook/bspay'
+      fullPath: '/api/webhook/bspay'
+      preLoaderRoute: typeof ApiWebhookBspayRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -430,6 +470,8 @@ const rootRouteChildren: RootRouteChildren = {
   TermosRoute: TermosRoute,
   OnboardingRetornoRoute: OnboardingRetornoRoute,
   OnboardingIndexRoute: OnboardingIndexRoute,
+  ApiWebhookBspayRoute: ApiWebhookBspayRoute,
+  ApiWebhookDiditRoute: ApiWebhookDiditRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
