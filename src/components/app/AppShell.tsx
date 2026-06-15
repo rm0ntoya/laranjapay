@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from "react";
 import { Link, useRouterState } from "@tanstack/react-router";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   Home,
   ArrowDownLeft,
@@ -21,7 +22,7 @@ import {
   Headset,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { notificacoes as initialNotifs } from "@/lib/mock-data";
+import { listarNotificacoesFn, marcarLidaFn } from "@/lib/api/notificacoes.functions";
 import { useTheme } from "@/hooks/use-theme";
 import { TransferProvider, useTransfer } from "@/components/app/TransferModals";
 import { ManagerDialog } from "@/components/app/ManagerDialog";
@@ -61,7 +62,20 @@ const PAGE_TITLES: Record<string, string> = {
 
 function NotificationBell() {
   const [open, setOpen] = useState(false);
-  const [items, setItems] = useState(initialNotifs);
+  const queryClient = useQueryClient();
+
+  const { data: items = [] } = useQuery({
+    queryKey: ["notificacoes"],
+    queryFn: () => listarNotificacoesFn(),
+  });
+
+  const marcarLida = useMutation({
+    mutationFn: (id: string) => marcarLidaFn({ data: { id } }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["notificacoes"] });
+    },
+  });
+
   const unread = items.filter((n) => !n.lida).length;
 
   return (
@@ -84,7 +98,14 @@ function NotificationBell() {
           <div className="absolute right-0 z-50 mt-2 w-[320px] max-w-[calc(100vw-2rem)] overflow-hidden rounded-2xl border border-border bg-popover shadow-elevated">
             <div className="flex items-center justify-between border-b border-border px-4 py-3">
               <p className="text-sm font-semibold text-foreground">Notificações</p>
-              <button onClick={() => setItems(items.map((n) => ({ ...n, lida: true })))} className="text-xs font-medium text-ultra-blue hover:underline">
+              <button
+                onClick={() => {
+                  for (const n of items) {
+                    if (!n.lida) marcarLida.mutate(n.id);
+                  }
+                }}
+                className="text-xs font-medium text-ultra-blue hover:underline"
+              >
                 Marcar todas como lidas
               </button>
             </div>
@@ -98,7 +119,7 @@ function NotificationBell() {
                 {items.map((n) => (
                   <li key={n.id}>
                     <button
-                      onClick={() => setItems(items.map((i) => (i.id === n.id ? { ...i, lida: true } : i)))}
+                      onClick={() => marcarLida.mutate(n.id)}
                       className={cn(
                         "flex w-full flex-col gap-0.5 border-b border-border px-4 py-3 text-left transition-colors hover:bg-muted/60",
                         !n.lida && "bg-ultra-mint/10",
