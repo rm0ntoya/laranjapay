@@ -20,18 +20,16 @@ import {
 import {
   formatBRL,
   formatDateLong,
-  user,
-  transacoes,
   onboardingSteps,
   saldosMoeda,
-  dashboardStats,
-  reportData,
 } from "@/lib/mock-data";
 import { TransactionRow } from "@/components/app/TransactionRow";
 import { useTransfer } from "@/components/app/TransferModals";
+import { getDashboardFn } from "@/lib/api/dashboard.functions";
 
 export const Route = createFileRoute("/app/")({
   head: () => ({ meta: [{ title: "Início — UltraPay" }] }),
+  loader: () => getDashboardFn(),
   component: Dashboard,
 });
 
@@ -39,6 +37,7 @@ const stepIcons = { doc: Fingerprint, pin: KeyRound, "2fa": ShieldCheck } as con
 const statIcons = { receivable: Wallet, ticket: Percent, daily: TrendingUp, count: ArrowLeftRight } as const;
 
 function Dashboard() {
+  const { user, dashboardStats, reportData, transacoes } = Route.useLoaderData();
   const [hidden, setHidden] = useState(false);
   const [hoje, setHoje] = useState("");
   const { openSend, openReceive } = useTransfer();
@@ -183,7 +182,7 @@ function Dashboard() {
 
       <div className="grid gap-4 lg:grid-cols-2">
         {/* Daily flow */}
-        <DailyFlow />
+        <DailyFlow reportData={reportData} />
 
         {/* Currency balances */}
         <div className="rounded-2xl border border-border bg-card p-4">
@@ -233,7 +232,7 @@ function Dashboard() {
   );
 }
 
-function DailyFlow() {
+function DailyFlow({ reportData }: { reportData: { dia: string; entradas: number; saidas: number }[] }) {
   const max = Math.max(...reportData.flatMap((d) => [d.entradas, d.saidas]), 1);
   return (
     <div className="rounded-2xl border border-border bg-card p-4">
