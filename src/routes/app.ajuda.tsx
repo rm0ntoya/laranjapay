@@ -1,19 +1,22 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Search, ChevronDown, Headset, CheckCircle2, Clock } from "lucide-react";
 import { faqs } from "@/lib/mock-data";
 import { cn } from "@/lib/utils";
+import { criarTicketFn, listarTicketsFn } from "@/lib/api/suporte.functions";
 
 export const Route = createFileRoute("/app/ajuda")({
   head: () => ({ meta: [{ title: "Ajuda — UltraPay" }] }),
   component: Ajuda,
 });
 
-const tickets = [
-  { id: "CH-1042", assunto: "Dúvida sobre limite PIX", status: "Em andamento" as const },
-  { id: "CH-1031", assunto: "Comprovante não recebido", status: "Resolvido" as const },
-];
+const statusLabel: Record<string, string> = {
+  aberto: "Aberto",
+  em_andamento: "Em andamento",
+  resolvido: "Resolvido",
+};
 
 const statusStyle: Record<string, string> = {
   Aberto: "bg-warning/20 text-warning-foreground",
@@ -26,6 +29,32 @@ function Ajuda() {
   const [open, setOpen] = useState<number | null>(0);
   const [formOpen, setFormOpen] = useState(false);
   const [sent, setSent] = useState(false);
+  const [assunto, setAssunto] = useState("");
+  const [descricao, setDescricao] = useState("");
+
+  const queryClient = useQueryClient();
+
+  const ticketsQuery = useQuery({
+    queryKey: ["suporte", "tickets"],
+    queryFn: () => listarTicketsFn(),
+  });
+
+  const criarTicketMutation = useMutation({
+    mutationFn: (input: { assunto: string; descricao: string }) => criarTicketFn({ data: input }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["suporte", "tickets"] });
+      setFormOpen(false);
+      setSent(true);
+      setAssunto("");
+      setDescricao("");
+      toast.success("Chamado enviado!");
+    },
+    onError: () => {
+      toast.error("Não foi possível enviar o chamado. Tente novamente.");
+    },
+  });
+
+  const tickets = ticketsQuery.data ?? [];
 
   const filtered = useMemo(
     () => faqs.filter((f) => (f.pergunta + f.resposta).toLowerCase().includes(query.toLowerCase())),
@@ -47,23 +76,28 @@ function Ajuda() {
       </div>
 
       {/* Tickets */}
-      <div>
-        <h2 className="mb-2 text-sm font-semibold text-foreground">Seus chamados</h2>
-        <div className="rounded-2xl border border-border bg-card">
-          {tickets.map((t, i) => (
-            <div key={t.id} className={cn("flex items-center gap-3 px-4 py-3", i > 0 && "border-t border-border/70")}>
-              <span className="grid h-9 w-9 place-items-center rounded-lg bg-muted text-muted-foreground">
-                {t.status === "Resolvido" ? <CheckCircle2 className="h-4 w-4 text-success" /> : <Clock className="h-4 w-4" />}
-              </span>
-              <div className="min-w-0 flex-1">
-                <p className="truncate text-sm font-medium text-foreground">{t.assunto}</p>
-                <p className="text-xs text-muted-foreground">{t.id}</p>
-              </div>
-              <span className={cn("rounded-full px-2.5 py-0.5 text-xs font-semibold", statusStyle[t.status])}>{t.status}</span>
-            </div>
-          ))}
+      {tickets.length > 0 && (
+        <div>
+          <h2 className="mb-2 text-sm font-semibold text-foreground">Seus chamados</h2>
+          <div className="rounded-2xl border border-border bg-card">
+            {tickets.map((t, i) => {
+              const status = statusLabel[t.status] ?? t.status;
+              return (
+                <div key={t.id} className={cn("flex items-center gap-3 px-4 py-3", i > 0 && "border-t border-border/70")}>
+                  <span className="grid h-9 w-9 place-items-center rounded-lg bg-muted text-muted-foreground">
+                    {status === "Resolvido" ? <CheckCircle2 className="h-4 w-4 text-success" /> : <Clock className="h-4 w-4" />}
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-sm font-medium text-foreground">{t.assunto}</p>
+                    <p className="text-xs text-muted-foreground">{t.descricao}</p>
+                  </div>
+                  <span className={cn("rounded-full px-2.5 py-0.5 text-xs font-semibold", statusStyle[status])}>{status}</span>
+                </div>
+              );
+            })}
+          </div>
         </div>
-      </div>
+      )}
 
       {/* FAQ */}
       <div className="space-y-4">
@@ -117,11 +151,28 @@ function Ajuda() {
         )}
         {formOpen && !sent && (
           <div className="mt-4 space-y-3">
-            <input placeholder="Assunto" className="h-11 w-full rounded-xl border border-border bg-background px-4 text-sm text-foreground outline-none focus:border-ultra-mint focus:ring-2 focus:ring-ultra-mint/40" />
-            <textarea placeholder="Descrição" rows={4} className="w-full rounded-xl border border-border bg-background px-4 py-3 text-sm text-foreground outline-none focus:border-ultra-mint focus:ring-2 focus:ring-ultra-mint/40" />
+            <input
+              value={assunto}
+              onChange={(e) => setAssunto(e.target.value)}
+              placeholder="Assunto"
+              className="h-11 w-full rounded-xl border border-border bg-background px-4 text-sm text-foreground outline-none focus:border-ultra-mint focus:ring-2 focus:ring-ultra-mint/40"
+            />
+            <textarea
+              value={descricao}
+              onChange={(e) => setDescricao(e.target.value)}
+              placeholder="Descrição"
+              rows={4}
+              className="w-full rounded-xl border border-border bg-background px-4 py-3 text-sm text-foreground outline-none focus:border-ultra-mint focus:ring-2 focus:ring-ultra-mint/40"
+            />
             <div className="flex gap-2">
               <button onClick={() => setFormOpen(false)} className="h-11 flex-1 rounded-xl border border-border text-sm font-semibold text-foreground hover:bg-muted">Cancelar</button>
-              <button onClick={() => { setFormOpen(false); setSent(true); toast.success("Chamado enviado!"); }} className="h-11 flex-1 rounded-xl bg-gradient-brand text-sm font-semibold text-primary-foreground">Enviar</button>
+              <button
+                onClick={() => criarTicketMutation.mutate({ assunto, descricao })}
+                disabled={!assunto.trim() || !descricao.trim() || criarTicketMutation.isPending}
+                className="h-11 flex-1 rounded-xl bg-gradient-brand text-sm font-semibold text-primary-foreground disabled:opacity-50"
+              >
+                {criarTicketMutation.isPending ? "Enviando..." : "Enviar"}
+              </button>
             </div>
           </div>
         )}
