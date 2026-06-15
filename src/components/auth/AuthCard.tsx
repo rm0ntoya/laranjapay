@@ -2,7 +2,7 @@
 
 import React, { useState } from "react";
 import { motion, AnimatePresence, useMotionValue, useTransform } from "framer-motion";
-import { User, Lock, IdCard, UserRound, Eye, EyeOff, ArrowRight } from "lucide-react";
+import { User, Lock, IdCard, UserRound, Eye, EyeOff, ArrowRight, Mail } from "lucide-react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { cn } from "@/lib/utils";
 import ultrapayLogo from "@/assets/ultrapay-logo.png";
@@ -77,6 +77,7 @@ export default function AuthCard() {
   const navigate = useNavigate();
 
   const [nome, setNome] = useState("");
+  const [email, setEmail] = useState("");
   const [cpf, setCpf] = useState("");
   const [usuario, setUsuario] = useState("");
   const [senha, setSenha] = useState("");
@@ -118,24 +119,20 @@ export default function AuthCard() {
 
     try {
       if (mode === "register") {
-        // NOTE: AuthCard ainda não possui um campo de e-mail dedicado.
-        // O backend exige `email` (único, obrigatório) para signup/login.
-        // Usando `usuario` como e-mail temporariamente até que um campo
-        // de e-mail seja adicionado ao formulário.
         const res = await signupFn({
-          data: { email: usuario, cpf, password: senha, username: usuario },
+          data: { email, cpf, password: senha, username: usuario },
         });
         if (res.ok) {
           navigate({ to: "/onboarding" });
           return;
         }
       } else {
-        const res = await loginFn({ data: { email: usuario, password: senha } });
+        const res = await loginFn({ data: { identifier: usuario, password: senha } });
         if (res.ok) {
           navigate({ to: "/app" });
           return;
         }
-        setError("E-mail ou senha incorretos.");
+        setError("E-mail/usuário ou senha incorretos.");
       }
     } catch (err) {
       const message =
@@ -240,6 +237,17 @@ export default function AuthCard() {
                     focused={focused}
                     setFocused={setFocused}
                   />
+                  <Field
+                    icon={<Mail className="h-4 w-4" />}
+                    name="email"
+                    type="email"
+                    placeholder="E-mail"
+                    value={email}
+                    onChange={setEmail}
+                    focused={focused}
+                    setFocused={setFocused}
+                    autoComplete="email"
+                  />
                 </motion.div>
               )}
             </AnimatePresence>
@@ -247,7 +255,7 @@ export default function AuthCard() {
             <Field
               icon={<User className="h-4 w-4" />}
               name="usuario"
-              placeholder="Usuário"
+              placeholder={isRegister ? "Usuário" : "E-mail ou usuário"}
               value={usuario}
               onChange={setUsuario}
               focused={focused}

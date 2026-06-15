@@ -68,6 +68,27 @@ d2('login', () => {
     e2(await login(testDb, 'a@b.com', 'errada')).toBeNull();
     e2(await login(testDb, 'nao@existe.com', 'qualquer')).toBeNull();
   });
+
+  i2('returns the user when logging in by username', async () => {
+    await signup(testDb, { email: 'u@b.com', cpf: '390.533.447-05', password: 'Forte!123', username: 'login_by_user' });
+    const u = await login(testDb, 'login_by_user', 'Forte!123');
+    e2(u?.email).toBe('u@b.com');
+  });
+
+  i2('returns the user when logging in by @username', async () => {
+    await signup(testDb, { email: 'v@b.com', cpf: '111.444.777-35', password: 'Forte!123', username: 'login_by_atuser' });
+    const u = await login(testDb, '@login_by_atuser', 'Forte!123');
+    e2(u?.email).toBe('v@b.com');
+  });
+
+  i2('returns null on wrong password when logging in by username', async () => {
+    await signup(testDb, { email: 'w@b.com', cpf: '676.766.040-01', password: 'Forte!123', username: 'login_by_user2' });
+    e2(await login(testDb, 'login_by_user2', 'errada')).toBeNull();
+  });
+
+  i2('returns null for unknown username', async () => {
+    e2(await login(testDb, 'nao_existe_user', 'qualquer')).toBeNull();
+  });
 });
 
 describe('changePassword', () => {

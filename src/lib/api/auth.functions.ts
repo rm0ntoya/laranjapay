@@ -22,7 +22,7 @@ export const signupFn = createServerFn({ method: "POST" })
 export const loginFn = createServerFn({ method: "POST" })
   .inputValidator(
     z.object({
-      email: z.string().email(),
+      identifier: z.string().min(1),
       password: z.string(),
     }),
   )
@@ -30,7 +30,7 @@ export const loginFn = createServerFn({ method: "POST" })
     const { getDb } = await import("@/lib/server/db.server");
     const { login } = await import("@/services/auth");
     const { setSession } = await import("@/lib/session");
-    const u = await login(getDb(), data.email, data.password);
+    const u = await login(getDb(), data.identifier, data.password);
     if (!u) return { ok: false as const };
     await setSession(u.id);
     return { ok: true as const, userId: u.id };
