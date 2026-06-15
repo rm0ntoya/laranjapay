@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Lock, KeyRound, LogOut, Eye, EyeOff, FileCheck2, ShieldCheck, ShieldAlert } from "lucide-react";
 import { definirPinFn, statusSegurancaFn } from "@/lib/api/seguranca.functions";
+import { EmBreveOverlay } from "@/components/common/EmBreveOverlay";
 
 export const Route = createFileRoute("/app/config/seguranca")({
   head: () => ({ meta: [{ title: "Segurança — UltraPay" }] }),
@@ -96,10 +97,12 @@ function Seguranca() {
             <span className="text-foreground">Chave de segurança (PIN)</span>
             <span className="ml-auto text-xs text-muted-foreground">{pinStatus.pinOk ? "Configurada" : "Pendente"}</span>
           </li>
-          <li className="flex items-center gap-3 text-sm">
-            <FileCheck2 className="h-4 w-4 text-muted-foreground" />
-            <span className="text-foreground">Autenticação em duas etapas (2FA)</span>
-            <span className="ml-auto text-xs text-muted-foreground">Em breve</span>
+          <li>
+            <EmBreveOverlay className="flex items-center gap-3 text-sm">
+              <FileCheck2 className="h-4 w-4 text-muted-foreground" />
+              <span className="text-foreground">Autenticação em duas etapas (2FA)</span>
+              <span className="ml-auto text-xs text-muted-foreground">Em breve</span>
+            </EmBreveOverlay>
           </li>
         </ul>
       </section>

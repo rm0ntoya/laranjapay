@@ -75,8 +75,8 @@ function Dashboard() {
             <div className="mt-4 space-y-2.5">
               {onboardingSteps.map((s) => {
                 const Icon = stepIcons[s.icon];
-                return (
-                  <div key={s.id} className="flex items-center gap-3 rounded-2xl border border-border/70 bg-muted/30 p-3">
+                const step = (
+                  <div className="flex items-center gap-3 rounded-2xl border border-border/70 bg-muted/30 p-3">
                     <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-ultra-mint/15 text-ultra-blue-deep">
                       <Icon className="h-5 w-5" />
                     </span>
@@ -96,6 +96,11 @@ function Dashboard() {
                         Configurar
                       </Link>
                     )}
+                  </div>
+                );
+                return (
+                  <div key={s.id}>
+                    {s.icon === "2fa" ? <EmBreveOverlay>{step}</EmBreveOverlay> : step}
                   </div>
                 );
               })}
