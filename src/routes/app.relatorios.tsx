@@ -1,10 +1,12 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
-import { reportData, saldoData, formatBRL } from "@/lib/mock-data";
+import { formatBRL } from "@/lib/mock-data";
 import { cn } from "@/lib/utils";
+import { getRelatoriosFn } from "@/lib/api/relatorios.functions";
 
 export const Route = createFileRoute("/app/relatorios")({
   head: () => ({ meta: [{ title: "Relatórios — UltraPay" }] }),
+  loader: () => getRelatoriosFn(),
   component: Relatorios,
 });
 
@@ -20,7 +22,7 @@ const innerW = W - PAD.left - PAD.right;
 const innerH = H - PAD.top - PAD.bottom;
 const TICKS = 4;
 
-function GroupedBars() {
+function GroupedBars({ reportData }: { reportData: { dia: string; entradas: number; saidas: number }[] }) {
   const max = Math.max(...reportData.flatMap((d) => [d.entradas, d.saidas]), 1);
   const groupW = innerW / reportData.length;
   const barW = Math.min(20, groupW / 3);
@@ -53,7 +55,7 @@ function GroupedBars() {
   );
 }
 
-function AreaLine() {
+function AreaLine({ saldoData }: { saldoData: { dia: string; saldo: number }[] }) {
   const max = Math.max(...saldoData.map((d) => d.saldo), 1);
   const stepX = innerW / (saldoData.length - 1);
   const pts = saldoData.map((d, i) => ({
@@ -95,16 +97,13 @@ function AreaLine() {
 }
 
 function Relatorios() {
+  const { reportData, saldoData, summary: resumo } = Route.useLoaderData();
   const [group, setGroup] = useState<string>("Dia");
 
-  const volume = reportData.reduce((s, d) => s + d.entradas + d.saidas, 0);
-  const taxas = 12.4;
-  const ticket = volume / (reportData.length * 2);
-
   const summary = [
-    { label: "Volume movimentado", value: formatBRL(volume) },
-    { label: "Taxas pagas", value: formatBRL(taxas) },
-    { label: "Ticket médio", value: formatBRL(ticket) },
+    { label: "Volume movimentado", value: formatBRL(resumo.volume) },
+    { label: "Taxas pagas", value: formatBRL(resumo.taxas) },
+    { label: "Ticket médio", value: formatBRL(resumo.ticketMedio) },
   ];
 
   return (
@@ -144,12 +143,12 @@ function Relatorios() {
             <span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-sm bg-ultra-blue" /> Saídas</span>
           </div>
         </div>
-        <GroupedBars />
+        <GroupedBars reportData={reportData} />
       </div>
 
       <div className="rounded-2xl border border-border bg-card p-4">
         <h2 className="mb-3 text-base font-semibold text-foreground">Saldo ao longo do tempo</h2>
-        <AreaLine />
+        <AreaLine saldoData={saldoData} />
       </div>
     </div>
   );
