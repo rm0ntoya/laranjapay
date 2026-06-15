@@ -1,42 +1,64 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
-import { useState } from "react";
+import { createFileRoute, Link, useRouter } from "@tanstack/react-router";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Users, Plus, MoreVertical, Send, Pencil, Trash2, X } from "lucide-react";
-import { contatos as seed, initials, avatarTint, type Contato } from "@/lib/mock-data";
+import { initials, avatarTint, type Contato } from "@/lib/mock-data";
 import { cn } from "@/lib/utils";
+import { listarContatosFn, criarContatoFn, removerContatoFn } from "@/lib/api/contatos.functions";
 
 export const Route = createFileRoute("/app/contatos")({
   head: () => ({ meta: [{ title: "Contatos — UltraPay" }] }),
   component: Contatos,
+  loader: () => listarContatosFn(),
 });
 
 function Contatos() {
-  const [list, setList] = useState<Contato[]>(seed);
+  const initialList = Route.useLoaderData();
+  const router = useRouter();
+  const [list, setList] = useState<Contato[]>(initialList);
   const [menuId, setMenuId] = useState<string | null>(null);
   const [editing, setEditing] = useState<Contato | null>(null);
   const [formOpen, setFormOpen] = useState(false);
   const [nome, setNome] = useState("");
   const [chave, setChave] = useState("");
 
+  useEffect(() => { setList(initialList); }, [initialList]);
+
+  const refresh = async () => {
+    const data = await listarContatosFn();
+    setList(data);
+    router.invalidate();
+  };
+
   const openNew = () => { setEditing(null); setNome(""); setChave(""); setFormOpen(true); };
   const openEdit = (c: Contato) => { setEditing(c); setNome(c.nome); setChave(c.chave); setFormOpen(true); setMenuId(null); };
 
-  const save = () => {
+  const save = async () => {
     if (!nome || !chave) return;
-    if (editing) {
-      setList(list.map((c) => (c.id === editing.id ? { ...c, nome, chave } : c)));
-      toast.success("Contato atualizado.");
-    } else {
-      setList([{ id: crypto.randomUUID(), nome, chave, tipoChave: "Chave" }, ...list]);
-      toast.success("Contato adicionado.");
+    try {
+      if (editing) {
+        await criarContatoFn({ data: { nome, chave, tipoChave: editing.tipoChave } });
+        toast.success("Contato atualizado.");
+      } else {
+        await criarContatoFn({ data: { nome, chave, tipoChave: "Aleatória" } });
+        toast.success("Contato adicionado.");
+      }
+      await refresh();
+      setFormOpen(false);
+    } catch {
+      toast.error("Não foi possível salvar o contato.");
     }
-    setFormOpen(false);
   };
 
-  const remove = (id: string) => {
-    setList(list.filter((c) => c.id !== id));
-    setMenuId(null);
-    toast.success("Contato removido.");
+  const remove = async (id: string) => {
+    try {
+      await removerContatoFn({ data: { id } });
+      setMenuId(null);
+      toast.success("Contato removido.");
+      await refresh();
+    } catch {
+      toast.error("Não foi possível remover o contato.");
+    }
   };
 
   return (
