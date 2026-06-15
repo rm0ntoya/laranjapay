@@ -1,5 +1,5 @@
-import { assertCents } from '@/src/domain/money';
-import type { FeeSchedule } from '@/src/domain/fee/fee-config';
+import { assertCents } from '@/domain/money';
+import type { FeeSchedule } from '@/domain/fee/fee-config';
 
 /** fee(V) = ceil(V * bps / 10000) + fixed. Percentual arredonda PARA CIMA (favorece a casa). */
 export function fee(baseCents: number, s: FeeSchedule): number {

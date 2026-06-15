@@ -1,10 +1,10 @@
 import { eq } from 'drizzle-orm';
-import type { DB } from '@/src/db/client';
-import { webhookEventos, transacoes } from '@/src/db/schema';
-import { creditCashIn, completeCashOut, reverseCashOut } from '@/src/services/ledger';
-import { criarNotificacao } from '@/src/services/notificacoes';
-import { DomainError } from '@/src/lib/errors';
-import { formatBRL } from '@/src/domain/money';
+import type { DB } from '@/db/client';
+import { webhookEventos, transacoes } from '@/db/schema';
+import { creditCashIn, completeCashOut, reverseCashOut } from '@/services/ledger';
+import { criarNotificacao } from '@/services/notificacoes';
+import { DomainError } from '@/lib/errors';
+import { formatBRL } from '@/domain/money';
 
 export interface PaymentEvent {
   providerEventId: string; idempotencyKey: string; userId: string;

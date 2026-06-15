@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeAll, beforeEach } from 'vitest';
-import { ensureMigrated, truncateAll, testDb } from '@/src/test/db';
-import { createUser } from '@/src/test/factories';
-import { DomainError } from '@/src/lib/errors';
+import { ensureMigrated, truncateAll, testDb } from '@/test/db';
+import { createUser } from '@/test/factories';
+import { DomainError } from '@/lib/errors';
 import { listarTickets, criarTicket } from './suporte';
 
 describe('suporte', () => {

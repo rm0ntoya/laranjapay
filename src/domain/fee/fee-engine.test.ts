@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { fee, cashInFace, cashInNet, cashOut, aMax, MIN_CASH_IN_INVALID } from '@/src/domain/fee/fee-engine';
-import type { FeeSchedule } from '@/src/domain/fee/fee-config';
+import { fee, cashInFace, cashInNet, cashOut, aMax, MIN_CASH_IN_INVALID } from '@/domain/fee/fee-engine';
+import type { FeeSchedule } from '@/domain/fee/fee-config';
 
 const schedule: FeeSchedule = { percentBps: 200, fixedCents: 50 }; // 2% + R$0,50
 

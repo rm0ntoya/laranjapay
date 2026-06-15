@@ -1,6 +1,6 @@
 import { and, eq, gte, lte } from 'drizzle-orm';
-import type { DB } from '@/src/db/client';
-import { contas, transacoes } from '@/src/db/schema';
+import type { DB } from '@/db/client';
+import { contas, transacoes } from '@/db/schema';
 
 export interface ResumoDashboard {
   saldoDisponivelCents: number;

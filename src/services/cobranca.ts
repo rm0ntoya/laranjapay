@@ -1,11 +1,11 @@
 import { eq, and } from 'drizzle-orm';
-import type { DB } from '@/src/db/client';
-import type { BspayClient } from '@/src/lib/bspay/types';
-import { cobrancas, transacoes, users, webhookEventos, type Cobranca } from '@/src/db/schema';
-import { cashInFace } from '@/src/domain/fee/fee-engine';
-import { DEFAULT_FEE_CONFIG } from '@/src/domain/fee/fee-config';
-import { creditCashIn } from '@/src/services/ledger';
-import { NotFoundError, DomainError } from '@/src/lib/errors';
+import type { DB } from '@/db/client';
+import type { BspayClient } from '@/lib/bspay/types';
+import { cobrancas, transacoes, users, webhookEventos, type Cobranca } from '@/db/schema';
+import { cashInFace } from '@/domain/fee/fee-engine';
+import { DEFAULT_FEE_CONFIG } from '@/domain/fee/fee-config';
+import { creditCashIn } from '@/services/ledger';
+import { NotFoundError, DomainError } from '@/lib/errors';
 
 const COBRANCA_TTL_MS = 30 * 60 * 1000;
 

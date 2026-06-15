@@ -1,8 +1,8 @@
 import { eq } from 'drizzle-orm';
-import type { DB } from '@/src/db/client';
-import { securityKeys } from '@/src/db/schema';
-import { hashPassword, verifyPassword } from '@/src/services/auth';
-import { DomainError, SecurityKeyLockedError } from '@/src/lib/errors';
+import type { DB } from '@/db/client';
+import { securityKeys } from '@/db/schema';
+import { hashPassword, verifyPassword } from '@/services/auth';
+import { DomainError, SecurityKeyLockedError } from '@/lib/errors';
 
 export const MAX_KEY_ATTEMPTS = 5;
 const LOCK_MINUTES = 15;

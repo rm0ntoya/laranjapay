@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { isValidCPF, normalizeCPF } from '@/src/domain/cpf';
+import { isValidCPF, normalizeCPF } from '@/domain/cpf';
 
 describe('isValidCPF', () => {
   it('accepts valid CPFs (with and without mask)', () => {

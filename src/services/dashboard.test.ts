@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeAll, beforeEach } from 'vitest';
-import { ensureMigrated, truncateAll, testDb } from '@/src/test/db';
-import { createUser } from '@/src/test/factories';
-import { transacoes } from '@/src/db/schema';
+import { ensureMigrated, truncateAll, testDb } from '@/test/db';
+import { createUser } from '@/test/factories';
+import { transacoes } from '@/db/schema';
 import { obterResumoDashboard } from './dashboard';
 
 async function inserirTx(userId: string, o: Partial<typeof transacoes.$inferInsert> = {}) {

@@ -1,11 +1,11 @@
 import { hash, verify } from '@node-rs/argon2';
 import { z } from 'zod';
 import { eq, or } from 'drizzle-orm';
-import type { DB } from '@/src/db/client';
-import { users, contas, type User } from '@/src/db/schema';
-import { isValidCPF, normalizeCPF } from '@/src/domain/cpf';
-import { normalizeUsername, validateUsername } from '@/src/domain/username';
-import { ConflictError, DomainError } from '@/src/lib/errors';
+import type { DB } from '@/db/client';
+import { users, contas, type User } from '@/db/schema';
+import { isValidCPF, normalizeCPF } from '@/domain/cpf';
+import { normalizeUsername, validateUsername } from '@/domain/username';
+import { ConflictError, DomainError } from '@/lib/errors';
 
 // Parâmetros Argon2id recomendados (OWASP): memória 19MiB, 2 iterações, paralelismo 1.
 const ARGON_OPTS = { memoryCost: 19456, timeCost: 2, parallelism: 1 } as const;

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { formatBRL, parseBRLToCents, assertCents, isValidCents } from '@/src/domain/money';
+import { formatBRL, parseBRLToCents, assertCents, isValidCents } from '@/domain/money';
 
 describe('formatBRL', () => {
   it('formats integer cents as BRL currency', () => {

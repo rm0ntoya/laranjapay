@@ -1,7 +1,7 @@
 import { and, eq } from 'drizzle-orm';
-import type { DB } from '@/src/db/client';
-import { contatos, type Contato } from '@/src/db/schema';
-import { DomainError, NotFoundError } from '@/src/lib/errors';
+import type { DB } from '@/db/client';
+import { contatos, type Contato } from '@/db/schema';
+import { DomainError, NotFoundError } from '@/lib/errors';
 
 const PIX_KEY_TYPES = new Set(['cpf', 'cnpj', 'email', 'phone', 'random']);
 

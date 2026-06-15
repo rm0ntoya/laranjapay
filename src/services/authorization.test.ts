@@ -1,9 +1,9 @@
 import { describe, it, expect, beforeAll, beforeEach } from 'vitest';
-import { ensureMigrated, truncateAll, testDb } from '@/src/test/db';
-import { createUser } from '@/src/test/factories';
-import { debitCashOut } from '@/src/services/ledger';
-import { getOwnedTransacao } from '@/src/services/authorization';
-import { ForbiddenError } from '@/src/lib/errors';
+import { ensureMigrated, truncateAll, testDb } from '@/test/db';
+import { createUser } from '@/test/factories';
+import { debitCashOut } from '@/services/ledger';
+import { getOwnedTransacao } from '@/services/authorization';
+import { ForbiddenError } from '@/lib/errors';
 
 describe('getOwnedTransacao (anti-IDOR)', () => {
   beforeAll(async () => { await ensureMigrated(); });

@@ -1,7 +1,7 @@
 import { and, desc, eq, gte, lte, ilike, sql } from 'drizzle-orm';
-import type { DB } from '@/src/db/client';
-import { transacoes, type Transacao } from '@/src/db/schema';
-import { DomainError } from '@/src/lib/errors';
+import type { DB } from '@/db/client';
+import { transacoes, type Transacao } from '@/db/schema';
+import { DomainError } from '@/lib/errors';
 
 export interface ListarTransacoesFiltros {
   direcao?: Transacao['direcao'];

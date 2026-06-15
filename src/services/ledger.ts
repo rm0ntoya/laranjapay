@@ -1,7 +1,7 @@
 import { sql, eq, and, gte, sql as dsql } from 'drizzle-orm';
-import type { DB } from '@/src/db/client';
-import { contas, transacoes, ledgerEntries } from '@/src/db/schema';
-import { InsufficientFundsError, DailyLimitExceededError, DomainError } from '@/src/lib/errors';
+import type { DB } from '@/db/client';
+import { contas, transacoes, ledgerEntries } from '@/db/schema';
+import { InsufficientFundsError, DailyLimitExceededError, DomainError } from '@/lib/errors';
 
 export type AnyDb = DB | Parameters<Parameters<DB['transaction']>[0]>[0];
 

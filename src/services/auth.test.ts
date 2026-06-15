@@ -1,8 +1,8 @@
 import { describe, it, expect, describe as d2, it as i2, expect as e2, beforeAll, beforeEach } from 'vitest';
-import { hashPassword, verifyPassword, signup, login, changePassword } from '@/src/services/auth';
-import { ensureMigrated, truncateAll, testDb } from '@/src/test/db';
-import { ConflictError, DomainError } from '@/src/lib/errors';
-import { contas, users } from '@/src/db/schema';
+import { hashPassword, verifyPassword, signup, login, changePassword } from '@/services/auth';
+import { ensureMigrated, truncateAll, testDb } from '@/test/db';
+import { ConflictError, DomainError } from '@/lib/errors';
+import { contas, users } from '@/db/schema';
 import { eq } from 'drizzle-orm';
 
 describe('password hashing', () => {

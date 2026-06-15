@@ -1,10 +1,10 @@
 import { describe, it, expect, beforeAll, beforeEach } from 'vitest';
-import { ensureMigrated, truncateAll, testDb } from '@/src/test/db';
-import { createUser } from '@/src/test/factories';
-import { creditCashIn, getSaldo, debitCashOut, reverseCashOut, completeCashOut } from '@/src/services/ledger';
-import { transacoes, ledgerEntries, transacoes as txTable } from '@/src/db/schema';
+import { ensureMigrated, truncateAll, testDb } from '@/test/db';
+import { createUser } from '@/test/factories';
+import { creditCashIn, getSaldo, debitCashOut, reverseCashOut, completeCashOut } from '@/services/ledger';
+import { transacoes, ledgerEntries, transacoes as txTable } from '@/db/schema';
 import { eq, eq as eqx } from 'drizzle-orm';
-import { InsufficientFundsError, DailyLimitExceededError } from '@/src/lib/errors';
+import { InsufficientFundsError, DailyLimitExceededError } from '@/lib/errors';
 
 describe('creditCashIn', () => {
   beforeAll(async () => { await ensureMigrated(); });

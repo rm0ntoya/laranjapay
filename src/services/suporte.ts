@@ -1,7 +1,7 @@
 import { eq, desc } from 'drizzle-orm';
-import type { DB } from '@/src/db/client';
-import { tickets, type Ticket } from '@/src/db/schema';
-import { DomainError } from '@/src/lib/errors';
+import type { DB } from '@/db/client';
+import { tickets, type Ticket } from '@/db/schema';
+import { DomainError } from '@/lib/errors';
 
 export interface CriarTicketInput {
   assunto: string;

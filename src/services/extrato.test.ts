@@ -1,9 +1,9 @@
 import { describe, it, expect, beforeAll, beforeEach } from 'vitest';
-import { ensureMigrated, truncateAll, testDb } from '@/src/test/db';
-import { createUser } from '@/src/test/factories';
-import { transacoes } from '@/src/db/schema';
+import { ensureMigrated, truncateAll, testDb } from '@/test/db';
+import { createUser } from '@/test/factories';
+import { transacoes } from '@/db/schema';
 import { listarTransacoes, obterTransacao } from './extrato';
-import { DomainError } from '@/src/lib/errors';
+import { DomainError } from '@/lib/errors';
 
 async function inserirTx(userId: string, overrides: Partial<typeof transacoes.$inferInsert> = {}) {
   const [tx] = await testDb.insert(transacoes).values({

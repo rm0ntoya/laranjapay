@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeAll, beforeEach } from 'vitest';
-import { ensureMigrated, truncateAll, testDb } from '@/src/test/db';
-import { createUser } from '@/src/test/factories';
-import { DomainError, NotFoundError } from '@/src/lib/errors';
+import { ensureMigrated, truncateAll, testDb } from '@/test/db';
+import { createUser } from '@/test/factories';
+import { DomainError, NotFoundError } from '@/lib/errors';
 import { listarContatos, salvarContato, atualizarContato, excluirContato } from './contatos';
 
 describe('contatos', () => {

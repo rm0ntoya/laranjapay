@@ -1,8 +1,8 @@
 import { and, eq, desc, count } from 'drizzle-orm';
-import type { DB } from '@/src/db/client';
-import type { AnyDb } from '@/src/services/ledger';
-import { notificacoes, type Notificacao } from '@/src/db/schema';
-import { NotFoundError } from '@/src/lib/errors';
+import type { DB } from '@/db/client';
+import type { AnyDb } from '@/services/ledger';
+import { notificacoes, type Notificacao } from '@/db/schema';
+import { NotFoundError } from '@/lib/errors';
 
 export interface CriarNotificacaoInput {
   tipo: string;

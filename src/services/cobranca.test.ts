@@ -1,12 +1,12 @@
 import { describe, it, expect, beforeAll, beforeEach } from 'vitest';
 import { eq } from 'drizzle-orm';
-import { ensureMigrated, truncateAll, testDb } from '@/src/test/db';
-import { createUser } from '@/src/test/factories';
-import { cobrancas } from '@/src/db/schema';
-import { getSaldo } from '@/src/services/ledger';
+import { ensureMigrated, truncateAll, testDb } from '@/test/db';
+import { createUser } from '@/test/factories';
+import { cobrancas } from '@/db/schema';
+import { getSaldo } from '@/services/ledger';
 import { criarCobranca, getCobranca, processCobrancaWebhook } from './cobranca';
-import { createMockBspay } from '@/src/lib/bspay/mock';
-import { NotFoundError } from '@/src/lib/errors';
+import { createMockBspay } from '@/lib/bspay/mock';
+import { NotFoundError } from '@/lib/errors';
 
 const POSTBACK = 'https://app.example/api/webhooks/bspay/tok';
 

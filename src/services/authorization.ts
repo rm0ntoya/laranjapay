@@ -1,7 +1,7 @@
 import { and, eq } from 'drizzle-orm';
-import type { DB } from '@/src/db/client';
-import { transacoes, type Transacao } from '@/src/db/schema';
-import { ForbiddenError } from '@/src/lib/errors';
+import type { DB } from '@/db/client';
+import { transacoes, type Transacao } from '@/db/schema';
+import { ForbiddenError } from '@/lib/errors';
 
 /** Busca uma transação SOMENTE se pertencer ao userId da sessão. Recurso de outro dono ou
  *  inexistente => ForbiddenError (resposta indistinguível, evita oráculo de existência). */

@@ -1,10 +1,10 @@
 import { eq } from 'drizzle-orm';
-import type { DB } from '@/src/db/client';
-import type { DiditClient } from '@/src/lib/didit/client';
-import { kycSessions, users, webhookEventos } from '@/src/db/schema';
-import { mapDiditStatus } from '@/src/lib/didit/status';
-import { NotFoundError } from '@/src/lib/errors';
-import { criarNotificacao } from '@/src/services/notificacoes';
+import type { DB } from '@/db/client';
+import type { DiditClient } from '@/lib/didit/client';
+import { kycSessions, users, webhookEventos } from '@/db/schema';
+import { mapDiditStatus } from '@/lib/didit/status';
+import { NotFoundError } from '@/lib/errors';
+import { criarNotificacao } from '@/services/notificacoes';
 
 export interface StartKycInput {
   userId: string;

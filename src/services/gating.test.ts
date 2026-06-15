@@ -1,8 +1,8 @@
 import { describe, it, expect, beforeAll, beforeEach } from 'vitest';
-import { ensureMigrated, truncateAll, testDb } from '@/src/test/db';
-import { createUser } from '@/src/test/factories';
+import { ensureMigrated, truncateAll, testDb } from '@/test/db';
+import { createUser } from '@/test/factories';
 import { assertKycApproved } from './gating';
-import { NotVerifiedError } from '@/src/lib/errors';
+import { NotVerifiedError } from '@/lib/errors';
 
 describe('assertKycApproved', () => {
   beforeAll(async () => { await ensureMigrated(); });

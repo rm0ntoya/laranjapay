@@ -1,13 +1,13 @@
 import { eq } from 'drizzle-orm';
-import type { DB } from '@/src/db/client';
-import type { BspayClient } from '@/src/lib/bspay/types';
-import { transacoes, type Transacao } from '@/src/db/schema';
-import { assertKycApproved } from '@/src/services/gating';
-import { verifySecurityKey } from '@/src/services/security-key';
-import { cashOut } from '@/src/domain/fee/fee-engine';
-import { DEFAULT_FEE_CONFIG } from '@/src/domain/fee/fee-config';
-import { debitCashOut, completeCashOut, reverseCashOut, setCashOutBspayRef } from '@/src/services/ledger';
-import { DomainError, SecurityKeyError } from '@/src/lib/errors';
+import type { DB } from '@/db/client';
+import type { BspayClient } from '@/lib/bspay/types';
+import { transacoes, type Transacao } from '@/db/schema';
+import { assertKycApproved } from '@/services/gating';
+import { verifySecurityKey } from '@/services/security-key';
+import { cashOut } from '@/domain/fee/fee-engine';
+import { DEFAULT_FEE_CONFIG } from '@/domain/fee/fee-config';
+import { debitCashOut, completeCashOut, reverseCashOut, setCashOutBspayRef } from '@/services/ledger';
+import { DomainError, SecurityKeyError } from '@/lib/errors';
 
 const PIX_KEY_TYPES = new Set(['cpf', 'cnpj', 'email', 'phone', 'random']);
 

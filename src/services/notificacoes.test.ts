@@ -1,8 +1,8 @@
 import { describe, it, expect, beforeAll, beforeEach } from 'vitest';
-import { criarNotificacao, listarNotificacoes, contarNaoLidas, marcarComoLida } from '@/src/services/notificacoes';
-import { ensureMigrated, truncateAll, testDb } from '@/src/test/db';
-import { createUser } from '@/src/test/factories';
-import { NotFoundError } from '@/src/lib/errors';
+import { criarNotificacao, listarNotificacoes, contarNaoLidas, marcarComoLida } from '@/services/notificacoes';
+import { ensureMigrated, truncateAll, testDb } from '@/test/db';
+import { createUser } from '@/test/factories';
+import { NotFoundError } from '@/lib/errors';
 
 describe('notificacoes', () => {
   beforeAll(async () => { await ensureMigrated(); });

@@ -1,7 +1,7 @@
 import { and, asc, eq, gte, lte } from 'drizzle-orm';
-import type { DB } from '@/src/db/client';
-import { contas, ledgerEntries, transacoes } from '@/src/db/schema';
-import { DomainError } from '@/src/lib/errors';
+import type { DB } from '@/db/client';
+import { contas, ledgerEntries, transacoes } from '@/db/schema';
+import { DomainError } from '@/lib/errors';
 
 export type Agrupamento = 'dia' | 'semana' | 'mes';
 

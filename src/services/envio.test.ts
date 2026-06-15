@@ -1,16 +1,16 @@
 import { describe, it, expect, beforeAll, beforeEach } from 'vitest';
 import { eq } from 'drizzle-orm';
-import { ensureMigrated, truncateAll, testDb } from '@/src/test/db';
-import { createUser } from '@/src/test/factories';
-import { setSecurityKey } from '@/src/services/security-key';
-import { getSaldo } from '@/src/services/ledger';
-import { transacoes } from '@/src/db/schema';
-import { createMockBspay } from '@/src/lib/bspay/mock';
-import type { BspayClient } from '@/src/lib/bspay/types';
+import { ensureMigrated, truncateAll, testDb } from '@/test/db';
+import { createUser } from '@/test/factories';
+import { setSecurityKey } from '@/services/security-key';
+import { getSaldo } from '@/services/ledger';
+import { transacoes } from '@/db/schema';
+import { createMockBspay } from '@/lib/bspay/mock';
+import type { BspayClient } from '@/lib/bspay/types';
 import { criarEnvio } from './envio';
 import {
   InsufficientFundsError, SecurityKeyError, NotVerifiedError, DomainError,
-} from '@/src/lib/errors';
+} from '@/lib/errors';
 
 const RECIPIENT = { pixKey: 'maria@example.com', pixKeyType: 'email' as const, recipientName: 'Maria Teste' };
 

@@ -1,11 +1,11 @@
 import { describe, it, expect, beforeAll, beforeEach } from 'vitest';
 import { eq } from 'drizzle-orm';
-import { ensureMigrated, truncateAll, testDb } from '@/src/test/db';
-import { createUser } from '@/src/test/factories';
-import { kycSessions, users } from '@/src/db/schema';
+import { ensureMigrated, truncateAll, testDb } from '@/test/db';
+import { createUser } from '@/test/factories';
+import { kycSessions, users } from '@/db/schema';
 import { startKyc, processKycWebhook } from './kyc';
-import { listarNotificacoes } from '@/src/services/notificacoes';
-import type { DiditClient } from '@/src/lib/didit/client';
+import { listarNotificacoes } from '@/services/notificacoes';
+import type { DiditClient } from '@/lib/didit/client';
 
 const fakeDidit: DiditClient = {
   async createSession() {

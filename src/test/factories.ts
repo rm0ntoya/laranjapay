@@ -1,5 +1,5 @@
 import { testDb } from './db';
-import { users, contas } from '@/src/db/schema';
+import { users, contas } from '@/db/schema';
 
 let n = 0;
 export async function createUser(overrides: Partial<{

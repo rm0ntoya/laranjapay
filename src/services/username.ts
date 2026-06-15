@@ -1,8 +1,8 @@
 import { and, eq } from 'drizzle-orm';
-import type { DB } from '@/src/db/client';
-import { users } from '@/src/db/schema';
-import { ConflictError, DomainError, NotFoundError } from '@/src/lib/errors';
-import { normalizeUsername, validateUsername } from '@/src/domain/username';
+import type { DB } from '@/db/client';
+import { users } from '@/db/schema';
+import { ConflictError, DomainError, NotFoundError } from '@/lib/errors';
+import { normalizeUsername, validateUsername } from '@/domain/username';
 
 export interface UsuarioPublico {
   id: string;

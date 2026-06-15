@@ -1,6 +1,6 @@
 import { isNull, eq } from 'drizzle-orm';
-import type { DB } from '@/src/db/client';
-import { users } from '@/src/db/schema';
+import type { DB } from '@/db/client';
+import { users } from '@/db/schema';
 
 function baseFromEmail(email: string): string {
   let base = email.split('@')[0].toLowerCase().replace(/[^a-z0-9_]/g, '_').replace(/_+/g, '_').replace(/^_+|_+$/g, '');

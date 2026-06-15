@@ -1,10 +1,10 @@
 import { describe, it, expect, beforeAll, beforeEach } from 'vitest';
 import { eq } from 'drizzle-orm';
-import { ensureMigrated, truncateAll, testDb } from '@/src/test/db';
-import { createUser } from '@/src/test/factories';
-import { users } from '@/src/db/schema';
+import { ensureMigrated, truncateAll, testDb } from '@/test/db';
+import { createUser } from '@/test/factories';
+import { users } from '@/db/schema';
 import { usernameDisponivel, buscarPorUsername, alterarUsername } from './username';
-import { DomainError } from '@/src/lib/errors';
+import { DomainError } from '@/lib/errors';
 
 async function setUsername(id: string, username: string, nome = 'Fulano') {
   await testDb.update(users).set({ username, fullName: nome }).where(eq(users.id, id));

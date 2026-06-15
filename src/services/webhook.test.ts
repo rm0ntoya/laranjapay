@@ -1,9 +1,9 @@
 import { describe, it, expect, beforeAll, beforeEach } from 'vitest';
-import { ensureMigrated, truncateAll, testDb } from '@/src/test/db';
-import { createUser } from '@/src/test/factories';
-import { getSaldo, debitCashOut } from '@/src/services/ledger';
-import { processPaymentEvent, processTransferEvent } from '@/src/services/webhook';
-import { listarNotificacoes } from '@/src/services/notificacoes';
+import { ensureMigrated, truncateAll, testDb } from '@/test/db';
+import { createUser } from '@/test/factories';
+import { getSaldo, debitCashOut } from '@/services/ledger';
+import { processPaymentEvent, processTransferEvent } from '@/services/webhook';
+import { listarNotificacoes } from '@/services/notificacoes';
 
 describe('processPaymentEvent (cash-in via webhook)', () => {
   beforeAll(async () => { await ensureMigrated(); });

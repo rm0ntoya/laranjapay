@@ -10,5 +10,5 @@ export default defineConfig({
     pool: 'forks', // isolamento por arquivo (importante para testes de DB)
     fileParallelism: false, // arquivos compartilham o mesmo banco de teste; truncateAll() de um arquivo não pode correr durante o teste de outro
   },
-  resolve: { alias: { '@': resolve(__dirname, '.') } },
+  resolve: { alias: { '@': resolve(__dirname, 'src') } },
 });
