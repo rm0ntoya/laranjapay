@@ -41,3 +41,8 @@ export const logoutFn = createServerFn({ method: "POST" }).handler(async () => {
   await clearSession();
   return { ok: true as const };
 });
+
+export const getUserIdFn = createServerFn({ method: "GET" }).handler(async () => {
+  const { getUserId } = await import("@/lib/session");
+  return { userId: (await getUserId()) ?? null };
+});
