@@ -2,6 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { ShieldCheck, Lock, Loader2 } from "lucide-react";
 import ultrapayLogo from "@/assets/ultrapay-logo.png";
+import { startKycFn } from "@/lib/api/kyc.functions";
 
 export const Route = createFileRoute("/onboarding/")({
   head: () => ({ meta: [{ title: "Verifique sua identidade — UltraPay" }] }),
@@ -10,9 +11,18 @@ export const Route = createFileRoute("/onboarding/")({
 
 function Onboarding() {
   const [loading, setLoading] = useState(false);
-  const navigate = () => {
+  const navigate = async () => {
     setLoading(true);
-    setTimeout(() => (window.location.href = "/onboarding/retorno"), 1200);
+    try {
+      const result = await startKycFn();
+      if (result.alreadyApproved || !result.url) {
+        window.location.href = "/onboarding/retorno";
+        return;
+      }
+      window.location.href = result.url;
+    } catch {
+      setLoading(false);
+    }
   };
 
   return (

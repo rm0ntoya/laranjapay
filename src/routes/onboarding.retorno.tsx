@@ -1,9 +1,10 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
-import { useState } from "react";
-import { CheckCircle2, Clock, AlertTriangle } from "lucide-react";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { useEffect, useState } from "react";
+import { CheckCircle2, AlertTriangle } from "lucide-react";
 import ultrapayLogo from "@/assets/ultrapay-logo.png";
 import { BrandLoader } from "@/components/ui/brand-loader";
 import { cn } from "@/lib/utils";
+import { kycStatusFn } from "@/lib/api/kyc.functions";
 
 export const Route = createFileRoute("/onboarding/retorno")({
   head: () => ({ meta: [{ title: "Status da verificação — UltraPay" }] }),
@@ -13,7 +14,32 @@ export const Route = createFileRoute("/onboarding/retorno")({
 type State = "pending" | "approved" | "rejected";
 
 function Retorno() {
-  const [state, setState] = useState<State>("approved");
+  const [state, setState] = useState<State>("pending");
+  const navigate = useNavigate();
+
+  useEffect(() => {
+    let cancelled = false;
+
+    const poll = async () => {
+      try {
+        const result = await kycStatusFn();
+        if (cancelled) return;
+        if (result.status === "approved") {
+          setState("approved");
+          navigate({ to: "/app" });
+        }
+      } catch {
+        // mantém o estado "pending" em caso de erro transitório
+      }
+    };
+
+    poll();
+    const interval = setInterval(poll, 4000);
+    return () => {
+      cancelled = true;
+      clearInterval(interval);
+    };
+  }, [navigate]);
 
   const config = {
     pending: {
@@ -64,23 +90,6 @@ function Retorno() {
               </Link>
             )}
           </div>
-        </div>
-
-        {/* Demo state switcher */}
-        <div className="mt-4 flex justify-center gap-2">
-          {(["pending", "approved", "rejected"] as State[]).map((s) => (
-            <button
-              key={s}
-              onClick={() => setState(s)}
-              className={cn(
-                "flex items-center gap-1 rounded-full border px-3 py-1 text-xs font-medium capitalize",
-                state === s ? "border-transparent bg-foreground/10 text-foreground" : "border-border text-muted-foreground",
-              )}
-            >
-              {s === "pending" ? <Clock className="h-3 w-3" /> : s === "approved" ? <CheckCircle2 className="h-3 w-3" /> : <AlertTriangle className="h-3 w-3" />}
-              {s === "pending" ? "Pendente" : s === "approved" ? "Aprovado" : "Rejeitado"}
-            </button>
-          ))}
         </div>
       </div>
     </main>
