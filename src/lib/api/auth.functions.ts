@@ -62,5 +62,16 @@ export const logoutFn = createServerFn({ method: "POST" }).handler(async () => {
 
 export const getUserIdFn = createServerFn({ method: "GET" }).handler(async () => {
   const { getUserId } = await import("@/lib/session");
-  return { userId: (await getUserId()) ?? null };
+  const userId = (await getUserId()) ?? null;
+  if (!userId) return { userId: null, kycStatus: null as string | null };
+
+  // kycStatus resolvido no servidor — base do gate de acesso ao /app.
+  const { getDb } = await import("@/lib/server/db.server");
+  const { users } = await import("@/db/schema");
+  const { eq } = await import("drizzle-orm");
+  const [u] = await getDb()
+    .select({ kycStatus: users.kycStatus })
+    .from(users)
+    .where(eq(users.id, userId));
+  return { userId, kycStatus: (u?.kycStatus ?? null) as string | null };
 });

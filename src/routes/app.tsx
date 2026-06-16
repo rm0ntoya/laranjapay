@@ -4,8 +4,10 @@ import { getUserIdFn } from "@/lib/api/auth.functions";
 
 export const Route = createFileRoute("/app")({
   beforeLoad: async () => {
-    const { userId } = await getUserIdFn();
+    const { userId, kycStatus } = await getUserIdFn();
     if (!userId) throw redirect({ to: "/auth" });
+    // Acesso ao app exige KYC aprovado. Não-aprovados vão para a verificação.
+    if (kycStatus !== "approved") throw redirect({ to: "/onboarding" });
   },
   component: () => (
     <AppShell>

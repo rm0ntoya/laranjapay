@@ -13,7 +13,7 @@ export const getDashboardFn = createServerFn({ method: 'GET' })
     const { centsToReais } = await import('@/adapters/money');
     const { toTxView } = await import('@/adapters/transacao');
     const { eq } = await import('drizzle-orm');
-    const { users } = await import('@/db/schema');
+    const { users, securityKeys } = await import('@/db/schema');
 
     const db = getDb();
     const userId = context.userId;
@@ -24,7 +24,12 @@ export const getDashboardFn = createServerFn({ method: 'GET' })
       fullName: users.fullName,
       username: users.username,
       email: users.email,
+      kycStatus: users.kycStatus,
     }).from(users).where(eq(users.id, userId));
+
+    // PIN de segurança configurado? (existe linha em security_keys)
+    const [pin] = await db.select({ userId: securityKeys.userId }).from(securityKeys).where(eq(securityKeys.userId, userId));
+    const hasPin = !!pin;
 
     const nome = u?.fullName
       ?? (u?.username ? capitalize(u.username) : undefined)
@@ -132,6 +137,8 @@ export const getDashboardFn = createServerFn({ method: 'GET' })
         saldo: saldoAtual,
         entradasMes: totalEntradas,
         saidasMes: round2(reportData.reduce((acc, d) => acc + d.saidas, 0)),
+        kycStatus: (u?.kycStatus ?? 'pending') as string,
+        hasPin,
       },
       dashboardStats,
       reportData,

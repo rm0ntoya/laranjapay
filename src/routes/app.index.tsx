@@ -20,9 +20,26 @@ import {
 import {
   formatBRL,
   formatDateLong,
-  onboardingSteps,
   saldosMoeda,
 } from "@/lib/mock-data";
+
+type PassoIcon = "doc" | "pin" | "2fa";
+interface PassoOnboarding {
+  id: string;
+  titulo: string;
+  descricao: string;
+  icon: PassoIcon;
+  concluido: boolean;
+}
+
+// Passos reais derivados do status do usuário (KYC + PIN), não mais mock.
+function buildOnboardingSteps(kycStatus: string, hasPin: boolean): PassoOnboarding[] {
+  return [
+    { id: "doc", titulo: "Enviar documentos", descricao: "Validação de identidade (KYC).", icon: "doc", concluido: kycStatus === "approved" },
+    { id: "pin", titulo: "Configurar PIN de transações", descricao: "Senha de 6 dígitos para confirmar envios.", icon: "pin", concluido: hasPin },
+    { id: "2fa", titulo: "Ativar autenticação 2FA", descricao: "Camada extra de segurança no login.", icon: "2fa", concluido: false },
+  ];
+}
 import { EmBreveOverlay } from "@/components/common/EmBreveOverlay";
 import { TransactionRow } from "@/components/app/TransactionRow";
 import { useTransfer } from "@/components/app/TransferModals";
@@ -43,6 +60,7 @@ function Dashboard() {
   const [hoje, setHoje] = useState("");
   const { openSend, openReceive } = useTransfer();
   const recent = transacoes.slice(0, 5);
+  const onboardingSteps = buildOnboardingSteps(user.kycStatus, user.hasPin);
   const pendingSteps = onboardingSteps.filter((s) => !s.concluido).length;
 
   useEffect(() => {
