@@ -35,6 +35,7 @@ import { Route as AppConfigSegurancaRouteImport } from './routes/app.config.segu
 import { Route as ApiWebhookDiditRouteImport } from './routes/api/webhook/didit'
 import { Route as ApiWebhookBspayRouteImport } from './routes/api/webhook/bspay'
 import { Route as ApiLinkAssetIdRouteImport } from './routes/api/link-asset.$id'
+import { Route as ApiWebhookBspayTokenRouteImport } from './routes/api/webhook/bspay.$token'
 
 const TermosRoute = TermosRouteImport.update({
   id: '/termos',
@@ -166,6 +167,11 @@ const ApiLinkAssetIdRoute = ApiLinkAssetIdRouteImport.update({
   path: '/api/link-asset/$id',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiWebhookBspayTokenRoute = ApiWebhookBspayTokenRouteImport.update({
+  id: '/$token',
+  path: '/$token',
+  getParentRoute: () => ApiWebhookBspayRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -187,13 +193,14 @@ export interface FileRoutesByFullPath {
   '/app/': typeof AppIndexRoute
   '/onboarding/': typeof OnboardingIndexRoute
   '/api/link-asset/$id': typeof ApiLinkAssetIdRoute
-  '/api/webhook/bspay': typeof ApiWebhookBspayRoute
+  '/api/webhook/bspay': typeof ApiWebhookBspayRouteWithChildren
   '/api/webhook/didit': typeof ApiWebhookDiditRoute
   '/app/config/seguranca': typeof AppConfigSegurancaRoute
   '/app/extrato/$id': typeof AppExtratoIdRoute
   '/app/links/$linkId': typeof AppLinksLinkIdRoute
   '/app/links/novo': typeof AppLinksNovoRoute
   '/app/links/': typeof AppLinksIndexRoute
+  '/api/webhook/bspay/$token': typeof ApiWebhookBspayTokenRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -213,13 +220,14 @@ export interface FileRoutesByTo {
   '/app': typeof AppIndexRoute
   '/onboarding': typeof OnboardingIndexRoute
   '/api/link-asset/$id': typeof ApiLinkAssetIdRoute
-  '/api/webhook/bspay': typeof ApiWebhookBspayRoute
+  '/api/webhook/bspay': typeof ApiWebhookBspayRouteWithChildren
   '/api/webhook/didit': typeof ApiWebhookDiditRoute
   '/app/config/seguranca': typeof AppConfigSegurancaRoute
   '/app/extrato/$id': typeof AppExtratoIdRoute
   '/app/links/$linkId': typeof AppLinksLinkIdRoute
   '/app/links/novo': typeof AppLinksNovoRoute
   '/app/links': typeof AppLinksIndexRoute
+  '/api/webhook/bspay/$token': typeof ApiWebhookBspayTokenRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -242,13 +250,14 @@ export interface FileRoutesById {
   '/app/': typeof AppIndexRoute
   '/onboarding/': typeof OnboardingIndexRoute
   '/api/link-asset/$id': typeof ApiLinkAssetIdRoute
-  '/api/webhook/bspay': typeof ApiWebhookBspayRoute
+  '/api/webhook/bspay': typeof ApiWebhookBspayRouteWithChildren
   '/api/webhook/didit': typeof ApiWebhookDiditRoute
   '/app/config/seguranca': typeof AppConfigSegurancaRoute
   '/app/extrato/$id': typeof AppExtratoIdRoute
   '/app/links/$linkId': typeof AppLinksLinkIdRoute
   '/app/links/novo': typeof AppLinksNovoRoute
   '/app/links/': typeof AppLinksIndexRoute
+  '/api/webhook/bspay/$token': typeof ApiWebhookBspayTokenRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -279,6 +288,7 @@ export interface FileRouteTypes {
     | '/app/links/$linkId'
     | '/app/links/novo'
     | '/app/links/'
+    | '/api/webhook/bspay/$token'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -305,6 +315,7 @@ export interface FileRouteTypes {
     | '/app/links/$linkId'
     | '/app/links/novo'
     | '/app/links'
+    | '/api/webhook/bspay/$token'
   id:
     | '__root__'
     | '/'
@@ -333,6 +344,7 @@ export interface FileRouteTypes {
     | '/app/links/$linkId'
     | '/app/links/novo'
     | '/app/links/'
+    | '/api/webhook/bspay/$token'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -346,7 +358,7 @@ export interface RootRouteChildren {
   PaySlugRoute: typeof PaySlugRoute
   OnboardingIndexRoute: typeof OnboardingIndexRoute
   ApiLinkAssetIdRoute: typeof ApiLinkAssetIdRoute
-  ApiWebhookBspayRoute: typeof ApiWebhookBspayRoute
+  ApiWebhookBspayRoute: typeof ApiWebhookBspayRouteWithChildren
   ApiWebhookDiditRoute: typeof ApiWebhookDiditRoute
 }
 
@@ -534,6 +546,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiLinkAssetIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/webhook/bspay/$token': {
+      id: '/api/webhook/bspay/$token'
+      path: '/$token'
+      fullPath: '/api/webhook/bspay/$token'
+      preLoaderRoute: typeof ApiWebhookBspayTokenRouteImport
+      parentRoute: typeof ApiWebhookBspayRoute
+    }
   }
 }
 
@@ -593,6 +612,18 @@ const AppRouteChildren: AppRouteChildren = {
 
 const AppRouteWithChildren = AppRoute._addFileChildren(AppRouteChildren)
 
+interface ApiWebhookBspayRouteChildren {
+  ApiWebhookBspayTokenRoute: typeof ApiWebhookBspayTokenRoute
+}
+
+const ApiWebhookBspayRouteChildren: ApiWebhookBspayRouteChildren = {
+  ApiWebhookBspayTokenRoute: ApiWebhookBspayTokenRoute,
+}
+
+const ApiWebhookBspayRouteWithChildren = ApiWebhookBspayRoute._addFileChildren(
+  ApiWebhookBspayRouteChildren,
+)
+
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AppRoute: AppRouteWithChildren,
@@ -604,7 +635,7 @@ const rootRouteChildren: RootRouteChildren = {
   PaySlugRoute: PaySlugRoute,
   OnboardingIndexRoute: OnboardingIndexRoute,
   ApiLinkAssetIdRoute: ApiLinkAssetIdRoute,
-  ApiWebhookBspayRoute: ApiWebhookBspayRoute,
+  ApiWebhookBspayRoute: ApiWebhookBspayRouteWithChildren,
   ApiWebhookDiditRoute: ApiWebhookDiditRoute,
 }
 export const routeTree = rootRouteImport

@@ -1,9 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import type {} from "@tanstack/react-start";
-import { db } from "@/db/client";
-import { processCobrancaWebhook } from "@/services/cobranca";
 import { verifyWebhookSignature } from "@/lib/bspay/sign";
-import { NotFoundError } from "@/lib/errors";
+import { handleBspayWebhook } from "@/lib/bspay/webhook";
 
 /**
  * Valida a autenticidade do webhook da BSPay.
@@ -46,41 +44,8 @@ export const Route = createFileRoute("/api/webhook/bspay")({
           });
         }
 
-        let payload: unknown = null;
-        try {
-          payload = rawBody === "" ? null : JSON.parse(rawBody);
-        } catch {
-          payload = null;
-        }
-        const body = (payload as { requestBody?: unknown } | null)?.requestBody;
-
-        if (!body || typeof body !== "object") {
-          return new Response(JSON.stringify({ error: "json inválido" }), {
-            status: 400,
-            headers: { "Content-Type": "application/json" },
-          });
-        }
-
-        const b = body as Record<string, unknown>;
-        if (b.transactionType === "RECEIVEPIX") {
-          try {
-            await processCobrancaWebhook(db, {
-              providerEventId: String(b.transactionId),
-              externalId: String(b.external_id),
-              status: String(b.status),
-              contraparte: (b.creditParty as { name?: string } | undefined)?.name,
-            });
-          } catch (err) {
-            // cobrança desconhecida (ex: webhook de teste/retry da bspay) — ack mesmo assim
-            // para evitar reenvios infinitos do provedor.
-            if (!(err instanceof NotFoundError)) throw err;
-          }
-        }
-
-        return new Response(JSON.stringify({ ok: true }), {
-          status: 200,
-          headers: { "Content-Type": "application/json" },
-        });
+        // Parsing tolerante + processamento compartilhado com a rota de token-no-path.
+        return handleBspayWebhook(rawBody);
       },
     },
   },
