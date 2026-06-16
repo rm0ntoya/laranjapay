@@ -19,8 +19,14 @@ import {
   ChevronLeft,
 } from "lucide-react";
 import { toast } from "sonner";
+import QRCode from "qrcode";
 import { formatBRL } from "@/lib/mock-data";
 import { cn } from "@/lib/utils";
+import {
+  criarCobrancaFn,
+  getCobrancaStatusFn,
+  simularPagamentoFn,
+} from "@/lib/api/cobranca.functions";
 
 /* ----------------------------- Context ----------------------------- */
 
@@ -429,47 +435,110 @@ function ReceiveModal({ open, onClose }: { open: boolean; onClose: () => void })
   const [valor, setValor] = useState("");
   const [descricao, setDescricao] = useState("");
   const [error, setError] = useState("");
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [cobrancaId, setCobrancaId] = useState("");
+  const [qrCode, setQrCode] = useState("");
+  const [qrImage, setQrImage] = useState("");
+  const [simulando, setSimulando] = useState(false);
+  const poll = useRef<ReturnType<typeof setInterval> | null>(null);
 
   const numericValor = Number(valor.replace(/\D/g, "")) / 100;
-  const payload =
-    "00020126580014br.gov.bcb.pix0136a1b2c3d4-e5f6-7890-ultrapay5204000053039865406" +
-    String(Math.round(numericValor * 100)).padStart(6, "0") +
-    "5802BR5913ULTRAPAY DEMO6009SAO PAULO62070503***6304A1B2";
+
+  const stopPoll = useCallback(() => {
+    if (poll.current) {
+      clearInterval(poll.current);
+      poll.current = null;
+    }
+  }, []);
 
   const reset = useCallback(() => {
     setStep("form");
     setValor("");
     setDescricao("");
     setError("");
+    setCobrancaId("");
+    setQrCode("");
+    setQrImage("");
+    setSimulando(false);
   }, []);
 
   const close = useCallback(() => {
-    if (timer.current) clearTimeout(timer.current);
+    stopPoll();
     onClose();
     setTimeout(reset, 200);
-  }, [onClose, reset]);
+  }, [onClose, reset, stopPoll]);
 
-  useEffect(
-    () => () => {
-      if (timer.current) clearTimeout(timer.current);
-    },
-    [],
-  );
+  // Gera a imagem do QR a partir do código copia-e-cola real.
+  useEffect(() => {
+    if (!qrCode) {
+      setQrImage("");
+      return;
+    }
+    let cancelled = false;
+    QRCode.toDataURL(qrCode, { margin: 1, width: 200 })
+      .then((url) => !cancelled && setQrImage(url))
+      .catch(() => !cancelled && setQrImage(""));
+    return () => {
+      cancelled = true;
+    };
+  }, [qrCode]);
+
+  // Confirmação REAL: faz polling do status da cobrança; quando 'paid', mostra sucesso.
+  useEffect(() => {
+    if (step !== "charge" || !cobrancaId) return;
+    stopPoll();
+    poll.current = setInterval(async () => {
+      try {
+        const { status } = await getCobrancaStatusFn({ data: { id: cobrancaId } });
+        if (status === "paid") {
+          stopPoll();
+          setStep("success");
+        }
+      } catch {
+        /* ignora erros transitórios de polling */
+      }
+    }, 3000);
+    return stopPoll;
+  }, [step, cobrancaId, stopPoll]);
+
+  useEffect(() => stopPoll, [stopPoll]);
 
   const handleValor = (raw: string) => {
     const digits = raw.replace(/\D/g, "").slice(0, 9);
     setValor(digits ? formatBRL(Number(digits) / 100).replace("R$", "").trim() : "");
   };
 
-  const gerar = () => {
+  const gerar = async () => {
     if (numericValor < 0.01) {
       setError("Informe um valor válido.");
       return;
     }
     setError("");
-    setStep("charge");
-    timer.current = setTimeout(() => setStep("success"), 10000);
+    setLoading(true);
+    try {
+      const cobranca = await criarCobrancaFn({
+        data: { valorReais: numericValor, descricao: descricao || undefined },
+      });
+      setCobrancaId(cobranca.id);
+      setQrCode(cobranca.qrCode ?? "");
+      setStep("charge");
+    } catch {
+      setError("Não foi possível gerar a cobrança. Tente novamente.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const simular = async () => {
+    if (!cobrancaId) return;
+    setSimulando(true);
+    try {
+      await simularPagamentoFn({ data: { id: cobrancaId } });
+      // o polling detecta 'paid' e avança para o sucesso
+    } catch {
+      toast.error("Não foi possível simular o pagamento.");
+      setSimulando(false);
+    }
   };
 
   return (
@@ -516,9 +585,10 @@ function ReceiveModal({ open, onClose }: { open: boolean; onClose: () => void })
             </div>
             <button
               onClick={gerar}
-              className="h-12 w-full rounded-xl bg-gradient-brand text-sm font-semibold text-primary-foreground"
+              disabled={loading}
+              className="flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-gradient-brand text-sm font-semibold text-primary-foreground disabled:opacity-70"
             >
-              Gerar pagamento
+              {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : "Gerar pagamento"}
             </button>
           </div>
         </>
@@ -536,17 +606,23 @@ function ReceiveModal({ open, onClose }: { open: boolean; onClose: () => void })
           <div className="text-center">
             {descricao && <p className="mb-3 text-sm text-muted-foreground">{descricao}</p>}
             <div className="flex justify-center">
-              <PseudoQR seed={payload} />
+              {qrImage ? (
+                <div className="rounded-2xl border border-border bg-white p-4">
+                  <img src={qrImage} alt="QR Code PIX" width={200} height={200} />
+                </div>
+              ) : (
+                <PseudoQR seed={qrCode || "ultrapay"} />
+              )}
             </div>
             <div className="mt-4 text-left">
               <p className="mb-1.5 text-sm font-medium text-foreground">Código copia e cola</p>
               <div className="flex items-stretch gap-2">
                 <p className="min-w-0 flex-1 truncate rounded-xl border border-border bg-muted/50 px-3 py-2.5 text-xs text-muted-foreground">
-                  {payload}
+                  {qrCode}
                 </p>
                 <button
                   onClick={() => {
-                    navigator.clipboard?.writeText(payload);
+                    navigator.clipboard?.writeText(qrCode);
                     toast.success("Código copiado!");
                   }}
                   className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-3 text-sm font-semibold text-primary-foreground"
@@ -559,6 +635,15 @@ function ReceiveModal({ open, onClose }: { open: boolean; onClose: () => void })
               <Loader2 className="h-4 w-4 animate-spin motion-reduce:animate-none" /> Aguardando
               pagamento…
             </div>
+            {import.meta.env.DEV && (
+              <button
+                onClick={simular}
+                disabled={simulando}
+                className="mt-3 text-xs font-medium text-ultra-blue hover:underline disabled:opacity-60"
+              >
+                {simulando ? "Confirmando…" : "(DEV) Simular pagamento recebido"}
+              </button>
+            )}
           </div>
         </>
       )}
