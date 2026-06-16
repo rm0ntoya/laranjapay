@@ -1,5 +1,14 @@
 import { describe, it, expect } from 'vitest';
-import { maskPixKey } from './pix';
+import { maskPixKey, detectPixKeyType } from './pix';
+
+describe('detectPixKeyType', () => {
+  it('e-mail', () => { expect(detectPixKeyType('ana@email.com')).toBe('email'); });
+  it('CPF (11 dígitos)', () => { expect(detectPixKeyType('111.444.777-35')).toBe('cpf'); });
+  it('CNPJ (14 dígitos)', () => { expect(detectPixKeyType('11.222.333/0001-81')).toBe('cnpj'); });
+  it('telefone +55', () => { expect(detectPixKeyType('+5511988771200')).toBe('phone'); });
+  it('telefone com DDD', () => { expect(detectPixKeyType('(11) 98877-1200')).toBe('phone'); });
+  it('chave aleatória (UUID)', () => { expect(detectPixKeyType('a1b2c3d4-e5f6-7890-abcd-ef1234567890')).toBe('random'); });
+});
 
 describe('maskPixKey', () => {
   it('masks an email keeping the first char and the domain', () => {

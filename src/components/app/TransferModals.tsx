@@ -17,6 +17,7 @@ import {
   Copy,
   ShieldCheck,
   ChevronLeft,
+  Download,
 } from "lucide-react";
 import { toast } from "sonner";
 import QRCode from "qrcode";
@@ -27,6 +28,10 @@ import {
   getCobrancaStatusFn,
   simularPagamentoFn,
 } from "@/lib/api/cobranca.functions";
+import { criarEnvioFn } from "@/lib/api/envio.functions";
+import { detectPixKeyType, pixKeyTypeLabel } from "@/domain/pix";
+import { gerarComprovantePdf } from "@/lib/comprovante-pdf";
+import logoUrl from "@/assets/ultrapay-logo.png";
 
 /* ----------------------------- Context ----------------------------- */
 
@@ -168,21 +173,44 @@ function inputCls() {
 
 type SendStep = "form" | "confirm" | "key" | "loading" | "success";
 
+interface EnvioResultado {
+  transacaoId: string;
+  valor: number;
+  taxa: number;
+  status: string; // rótulo pt-BR
+}
+
+const STATUS_ENVIO: Record<string, string> = {
+  completed: "Concluído",
+  processing: "Em processamento",
+  pending: "Pendente",
+};
+
 function SendModal({ open, onClose }: { open: boolean; onClose: () => void }) {
   const [step, setStep] = useState<SendStep>("form");
   const [valor, setValor] = useState(100);
   const [custom, setCustom] = useState("");
   const [nome, setNome] = useState("");
+  const [chave, setChave] = useState("");
   const [pin, setPin] = useState("");
   const [error, setError] = useState("");
+  const [resultado, setResultado] = useState<EnvioResultado | null>(null);
+  const [baixando, setBaixando] = useState(false);
+  const idempRef = useRef<string | null>(null);
+
+  const tipoChave = chave.trim() ? detectPixKeyType(chave) : "random";
 
   const reset = useCallback(() => {
     setStep("form");
     setValor(100);
     setCustom("");
     setNome("");
+    setChave("");
     setPin("");
     setError("");
+    setResultado(null);
+    setBaixando(false);
+    idempRef.current = null;
   }, []);
 
   const close = useCallback(() => {
@@ -198,14 +226,75 @@ function SendModal({ open, onClose }: { open: boolean; onClose: () => void }) {
     if (digits) setValor(Number(digits) / 100);
   };
 
-  const confirmKey = () => {
+  const confirmar = async () => {
     if (pin.length !== 6) {
-      setError("Informe a chave de transferência de 6 dígitos.");
+      setError("Informe a chave de segurança de 6 dígitos.");
       return;
     }
+    // idempotencyKey gerada uma vez por envio: um retry transitório reusa a mesma.
+    if (!idempRef.current) idempRef.current = crypto.randomUUID();
+    setError("");
     setStep("loading");
-    setTimeout(() => setStep("success"), 1600);
+    try {
+      const r = await criarEnvioFn({
+        data: {
+          valorReais: valor,
+          pixKey: chave.trim(),
+          pixKeyType: tipoChave,
+          recipientName: nome.trim(),
+          securityKey: pin,
+          idempotencyKey: idempRef.current,
+        },
+      });
+      setResultado({
+        transacaoId: r.transacaoId,
+        valor: r.valor,
+        taxa: r.taxa,
+        status: STATUS_ENVIO[r.status] ?? r.status,
+      });
+      setStep("success");
+    } catch (err) {
+      const code = (err as { code?: string })?.code;
+      const msg =
+        code === "SECURITY_KEY_INVALID"
+          ? "Chave de segurança incorreta."
+          : code === "SECURITY_KEY_LOCKED"
+            ? "Chave bloqueada por tentativas. Tente novamente mais tarde."
+            : code === "NOT_VERIFIED"
+              ? "Verificação de identidade pendente. Conclua o onboarding."
+              : code === "INSUFFICIENT_FUNDS"
+                ? "Saldo insuficiente para esta transferência."
+                : (err as { message?: string })?.message ?? "Não foi possível concluir o envio.";
+      setError(msg);
+      setPin("");
+      setStep("key");
+      // Em falhas não relacionadas ao PIN, a transação foi revertida — nova tentativa usa nova chave.
+      if (code !== "SECURITY_KEY_INVALID" && code !== "SECURITY_KEY_LOCKED") idempRef.current = null;
+    }
   };
+
+  const baixarPdf = async () => {
+    if (!resultado) return;
+    setBaixando(true);
+    try {
+      await gerarComprovantePdf({
+        transacaoId: resultado.transacaoId,
+        valor: resultado.valor,
+        taxa: resultado.taxa,
+        destinatario: nome.trim(),
+        chave: chave.trim(),
+        tipoChave: pixKeyTypeLabel(tipoChave),
+        data: new Date(),
+        status: resultado.status,
+      });
+    } catch {
+      toast.error("Não foi possível gerar o PDF.");
+    } finally {
+      setBaixando(false);
+    }
+  };
+
+  const podeContinuar = nome.trim().length >= 3 && valor > 0 && chave.trim().length >= 3;
 
   return (
     <Modal open={open} onClose={close}>
@@ -254,6 +343,18 @@ function SendModal({ open, onClose }: { open: boolean; onClose: () => void }) {
               </div>
             </div>
             <div>
+              <label className="mb-1.5 block text-sm font-medium text-foreground">Chave PIX do destinatário</label>
+              <input
+                value={chave}
+                onChange={(e) => setChave(e.target.value)}
+                placeholder="CPF, e-mail, telefone ou chave aleatória"
+                className={inputCls()}
+              />
+              {chave.trim() && (
+                <p className="mt-1 text-xs text-muted-foreground">Tipo detectado: {pixKeyTypeLabel(tipoChave)}</p>
+              )}
+            </div>
+            <div>
               <label className="mb-1.5 block text-sm font-medium text-foreground">
                 Nome completo do destinatário
               </label>
@@ -279,8 +380,8 @@ function SendModal({ open, onClose }: { open: boolean; onClose: () => void }) {
               </div>
             </div>
             <button
-              onClick={() => nome.trim().length >= 3 && valor > 0 && setStep("confirm")}
-              disabled={nome.trim().length < 3 || valor <= 0}
+              onClick={() => podeContinuar && setStep("confirm")}
+              disabled={!podeContinuar}
               className="h-12 w-full rounded-xl bg-gradient-brand text-sm font-semibold text-primary-foreground disabled:opacity-50"
             >
               Continuar
@@ -304,6 +405,10 @@ function SendModal({ open, onClose }: { open: boolean; onClose: () => void }) {
               <div className="flex items-center justify-between text-sm">
                 <span className="text-muted-foreground">Destinatário</span>
                 <span className="font-semibold text-foreground">{nome}</span>
+              </div>
+              <div className="mt-2.5 flex items-center justify-between gap-3 text-sm">
+                <span className="text-muted-foreground">Chave PIX</span>
+                <span className="truncate font-medium text-foreground">{chave}</span>
               </div>
               <div className="mt-2.5 flex items-center justify-between text-sm">
                 <span className="text-muted-foreground">Valor</span>
@@ -334,7 +439,7 @@ function SendModal({ open, onClose }: { open: boolean; onClose: () => void }) {
         <>
           <ModalHeader
             icon={<ShieldCheck className="h-5 w-5 text-primary-foreground" />}
-            title="Chave de transferência"
+            title="Chave de segurança"
             subtitle="Digite sua chave de 6 dígitos"
             onBack={() => setStep("confirm")}
             onClose={close}
@@ -344,6 +449,7 @@ function SendModal({ open, onClose }: { open: boolean; onClose: () => void }) {
             <input
               autoFocus
               inputMode="numeric"
+              type="password"
               value={pin}
               maxLength={6}
               onChange={(e) => {
@@ -362,7 +468,7 @@ function SendModal({ open, onClose }: { open: boolean; onClose: () => void }) {
               Enviando {formatBRL(total)} para {nome}.
             </p>
             <button
-              onClick={confirmKey}
+              onClick={confirmar}
               className="h-12 w-full rounded-xl bg-gradient-brand text-sm font-semibold text-primary-foreground"
             >
               Confirmar transferência
@@ -378,16 +484,53 @@ function SendModal({ open, onClose }: { open: boolean; onClose: () => void }) {
         </div>
       )}
 
-      {step === "success" && (
-        <SuccessAnim
-          title="Transferência enviada!"
-          description={
-            <>
-              {formatBRL(valor)} para <span className="font-semibold text-foreground">{nome}</span>
-            </>
-          }
-          onClose={close}
-        />
+      {step === "success" && resultado && (
+        <div>
+          {/* Comprovante */}
+          <div className="rounded-2xl border border-border bg-card">
+            <div className="flex flex-col items-center gap-2 border-b border-border px-6 pb-5 pt-6 text-center">
+              <img src={logoUrl} alt="UltraPay" className="h-7 w-auto" />
+              <div className="mt-1 grid h-12 w-12 place-items-center rounded-full bg-success/15">
+                <CheckCircle2 className="h-7 w-7 text-success" />
+              </div>
+              <h2 className="text-base font-bold text-foreground">Comprovante de transferência PIX</h2>
+              <p className="text-3xl font-bold tabular-nums text-foreground">{formatBRL(resultado.valor)}</p>
+              <p className="text-xs text-muted-foreground">{new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short" }).format(new Date())}</p>
+            </div>
+            <dl className="space-y-2.5 px-6 py-5 text-sm">
+              {[
+                ["Destinatário", nome.trim()],
+                ["Chave PIX", chave.trim()],
+                ["Tipo de chave", pixKeyTypeLabel(tipoChave)],
+                ["Taxa", formatBRL(resultado.taxa)],
+                ["Total debitado", formatBRL(resultado.valor + resultado.taxa)],
+                ["Status", resultado.status],
+                ["ID da transação", resultado.transacaoId],
+              ].map(([k, v]) => (
+                <div key={k} className="flex items-start justify-between gap-3">
+                  <dt className="text-muted-foreground">{k}</dt>
+                  <dd className="max-w-[60%] break-all text-right font-medium text-foreground">{v}</dd>
+                </div>
+              ))}
+            </dl>
+          </div>
+          <div className="mt-4 flex gap-2">
+            <button
+              onClick={baixarPdf}
+              disabled={baixando}
+              className="flex h-12 flex-1 items-center justify-center gap-2 rounded-xl border border-border bg-background text-sm font-semibold text-foreground hover:bg-muted disabled:opacity-60"
+            >
+              {baixando ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}
+              Exportar PDF
+            </button>
+            <button
+              onClick={close}
+              className="h-12 flex-1 rounded-xl bg-gradient-brand text-sm font-semibold text-primary-foreground"
+            >
+              Concluir
+            </button>
+          </div>
+        </div>
       )}
     </Modal>
   );
