@@ -1,3 +1,4 @@
+import { ProxyAgent } from 'undici';
 import type { BspayClient, CreateQrCodeInput, CreateQrCodeResult, MakePaymentInput, MakePaymentResult } from './types';
 import { newNonce, signCashoutRequest } from './sign';
 
@@ -8,6 +9,8 @@ export interface RealBspayConfig {
   postbackUrl: string;
   /** Chave usada para assinar requisições de cashout (HMAC). Cai para clientSecret se ausente. */
   cashoutSigningKey?: string;
+  /** Proxy de IP estático (ex.: Fixie) para passar na whitelist de IP da BSPay. */
+  proxyUrl?: string;
   fetchImpl?: typeof fetch;
 }
 
@@ -23,7 +26,12 @@ function toAmount(amountCents: number): number {
 }
 
 export function createRealBspay(cfg: RealBspayConfig): BspayClient {
-  const doFetch = cfg.fetchImpl ?? fetch;
+  const baseFetch = cfg.fetchImpl ?? fetch;
+  // Dispatcher do proxy (Fixie) — injeta IP estático cadastrado na whitelist da BSPay.
+  // Só aplica ao fetch global do Node; mocks de teste (fetchImpl) ignoram a opção.
+  const dispatcher = cfg.proxyUrl ? new ProxyAgent(cfg.proxyUrl) : undefined;
+  const doFetch: typeof fetch = (url, init) =>
+    baseFetch(url as RequestInfo, (dispatcher ? { ...init, dispatcher } : init) as RequestInit);
   let tokenCache: TokenCache | null = null;
 
   async function getToken(): Promise<string> {

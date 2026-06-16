@@ -18,5 +18,8 @@ export const bspay: BspayClient = hasRealCreds
         ? `${process.env.APP_URL}/api/webhook/bspay/${process.env.BSPAY_WEBHOOK_TOKEN}`
         : `${process.env.APP_URL}/api/webhook/bspay`,
       cashoutSigningKey: process.env.BSPAY_CASHOUT_SIGNING_KEY,
+      // BSPay tem whitelist de IP; o egress do serverless é dinâmico. Roteamos as
+      // chamadas pela Fixie (proxy de IP estático cadastrado no Dashboard da BSPay).
+      proxyUrl: process.env.FIXIE_URL,
     })
   : createMockBspay();
