@@ -1,0 +1,263 @@
+import { eq, and, desc, sql } from 'drizzle-orm';
+import type { DB } from '@/db/client';
+import type { BspayClient } from '@/lib/bspay/types';
+import { paymentLinks, products, cobrancas, linkPayments, users, type PaymentLink } from '@/db/schema';
+import { generateSlug, isValidHexColor, resolveBasePriceCents, type PriceMode } from '@/domain/payment-link';
+import { cashInFace, cashInNet } from '@/domain/fee/fee-engine';
+import { DEFAULT_FEE_CONFIG } from '@/domain/fee/fee-config';
+import { validateCoupon } from '@/services/coupon';
+import { DomainError, NotFoundError } from '@/lib/errors';
+
+export interface CriarLinkArgs {
+  userId: string;
+  title: string;
+  description?: string;
+  priceMode: PriceMode;
+  productId?: string | null;
+  amountCents?: number | null;
+  minAmountCents?: number | null;
+  maxAmountCents?: number | null;
+  feeMode?: 'absorb' | 'pass';
+  bannerAssetId?: string | null;
+  primaryColor?: string;
+  accentColor?: string;
+  collectPayerName?: boolean;
+  expiresAt?: Date | null;
+  maxUses?: number | null;
+}
+
+function validatePricing(args: CriarLinkArgs): void {
+  if (args.priceMode === 'fixed') {
+    if (!args.amountCents || args.amountCents <= 0) throw new DomainError('informe o valor do link', 'INVALID_AMOUNT');
+  } else if (args.priceMode === 'product') {
+    if (!args.productId) throw new DomainError('selecione um produto', 'PRODUCT_REQUIRED');
+  } else {
+    const min = args.minAmountCents ?? 0;
+    const max = args.maxAmountCents ?? 0;
+    if (min <= 0 || max <= 0 || min > max) throw new DomainError('faixa de valores inválida', 'INVALID_RANGE');
+  }
+}
+
+function validateColors(args: { primaryColor?: string; accentColor?: string }): void {
+  if (args.primaryColor && !isValidHexColor(args.primaryColor)) throw new DomainError('cor primária inválida', 'INVALID_COLOR');
+  if (args.accentColor && !isValidHexColor(args.accentColor)) throw new DomainError('cor de destaque inválida', 'INVALID_COLOR');
+}
+
+export async function criarLink(db: DB, args: CriarLinkArgs): Promise<PaymentLink> {
+  if (!args.title.trim()) throw new DomainError('título obrigatório', 'INVALID_TITLE');
+  validatePricing(args);
+  validateColors(args);
+  if (args.priceMode === 'product' && args.productId) {
+    const [p] = await db.select({ id: products.id }).from(products)
+      .where(and(eq(products.id, args.productId), eq(products.userId, args.userId)));
+    if (!p) throw new NotFoundError('produto não encontrado');
+  }
+  // retry de slug em colisão (unique)
+  for (let attempt = 0; attempt < 5; attempt++) {
+    try {
+      const [row] = await db.insert(paymentLinks).values({
+        userId: args.userId, slug: generateSlug(), title: args.title.trim(), description: args.description,
+        priceMode: args.priceMode, productId: args.productId ?? null,
+        amountCents: args.amountCents ?? null, minAmountCents: args.minAmountCents ?? null, maxAmountCents: args.maxAmountCents ?? null,
+        feeMode: args.feeMode ?? 'absorb', bannerAssetId: args.bannerAssetId ?? null,
+        primaryColor: args.primaryColor ?? '#10b981', accentColor: args.accentColor ?? '#0ea5e9',
+        collectPayerName: args.collectPayerName ?? true,
+        expiresAt: args.expiresAt ?? null, maxUses: args.maxUses ?? null,
+      }).returning();
+      return row;
+    } catch (err) {
+      if (err instanceof Error && 'code' in err && (err as { code?: string }).code === '23505' && attempt < 4) continue;
+      throw err;
+    }
+  }
+  throw new DomainError('falha ao gerar link', 'SLUG_COLLISION');
+}
+
+export async function listarLinks(db: DB, userId: string): Promise<PaymentLink[]> {
+  return db.select().from(paymentLinks).where(eq(paymentLinks.userId, userId)).orderBy(desc(paymentLinks.createdAt));
+}
+
+export async function getLinkById(db: DB, args: { userId: string; id: string }): Promise<PaymentLink | null> {
+  const [row] = await db.select().from(paymentLinks)
+    .where(and(eq(paymentLinks.id, args.id), eq(paymentLinks.userId, args.userId)));
+  return row ?? null;
+}
+
+export interface AtualizarLinkArgs extends Partial<CriarLinkArgs> { userId: string; id: string; }
+
+export async function atualizarLink(db: DB, args: AtualizarLinkArgs): Promise<PaymentLink> {
+  const existing = await getLinkById(db, { userId: args.userId, id: args.id });
+  if (!existing) throw new NotFoundError('link não encontrado');
+  validateColors(args);
+  const merged = { ...existing, ...args } as CriarLinkArgs;
+  validatePricing(merged);
+  const [row] = await db.update(paymentLinks).set({
+    title: args.title?.trim() ?? existing.title,
+    description: args.description ?? existing.description,
+    priceMode: args.priceMode ?? existing.priceMode,
+    productId: args.productId === undefined ? existing.productId : args.productId,
+    amountCents: args.amountCents === undefined ? existing.amountCents : args.amountCents,
+    minAmountCents: args.minAmountCents === undefined ? existing.minAmountCents : args.minAmountCents,
+    maxAmountCents: args.maxAmountCents === undefined ? existing.maxAmountCents : args.maxAmountCents,
+    feeMode: args.feeMode ?? existing.feeMode,
+    bannerAssetId: args.bannerAssetId === undefined ? existing.bannerAssetId : args.bannerAssetId,
+    primaryColor: args.primaryColor ?? existing.primaryColor,
+    accentColor: args.accentColor ?? existing.accentColor,
+    collectPayerName: args.collectPayerName ?? existing.collectPayerName,
+    expiresAt: args.expiresAt === undefined ? existing.expiresAt : args.expiresAt,
+    maxUses: args.maxUses === undefined ? existing.maxUses : args.maxUses,
+    updatedAt: new Date(),
+  }).where(eq(paymentLinks.id, args.id)).returning();
+  return row;
+}
+
+export async function pausarLink(db: DB, args: { userId: string; id: string }): Promise<void> {
+  const res = await db.update(paymentLinks).set({ status: 'paused', updatedAt: new Date() })
+    .where(and(eq(paymentLinks.id, args.id), eq(paymentLinks.userId, args.userId))).returning({ id: paymentLinks.id });
+  if (res.length === 0) throw new NotFoundError('link não encontrado');
+}
+
+export async function ativarLink(db: DB, args: { userId: string; id: string }): Promise<void> {
+  const res = await db.update(paymentLinks).set({ status: 'active', updatedAt: new Date() })
+    .where(and(eq(paymentLinks.id, args.id), eq(paymentLinks.userId, args.userId))).returning({ id: paymentLinks.id });
+  if (res.length === 0) throw new NotFoundError('link não encontrado');
+}
+
+export interface CheckoutView {
+  slug: string;
+  title: string;
+  description: string | null;
+  priceMode: PriceMode;
+  amountCents: number | null;
+  minAmountCents: number | null;
+  maxAmountCents: number | null;
+  feeMode: 'absorb' | 'pass';
+  bannerAssetId: string | null;
+  primaryColor: string;
+  accentColor: string;
+  collectPayerName: boolean;
+  expired: boolean;
+  paused: boolean;
+  exhausted: boolean;
+}
+
+/** Dados públicos do checkout. NÃO expõe userId nem custo interno. */
+export async function getCheckoutView(db: DB, slug: string): Promise<CheckoutView | null> {
+  const [l] = await db.select().from(paymentLinks).where(eq(paymentLinks.slug, slug));
+  if (!l) return null;
+  let amountCents = l.amountCents;
+  if (l.priceMode === 'product' && l.productId) {
+    const [p] = await db.select({ price: products.priceCents }).from(products).where(eq(products.id, l.productId));
+    amountCents = p?.price ?? null;
+  }
+  return {
+    slug: l.slug, title: l.title, description: l.description,
+    priceMode: l.priceMode, amountCents, minAmountCents: l.minAmountCents, maxAmountCents: l.maxAmountCents,
+    feeMode: l.feeMode, bannerAssetId: l.bannerAssetId,
+    primaryColor: l.primaryColor, accentColor: l.accentColor, collectPayerName: l.collectPayerName,
+    expired: !!l.expiresAt && l.expiresAt.getTime() <= Date.now(),
+    paused: l.status === 'paused',
+    exhausted: l.maxUses != null && l.usedCount >= l.maxUses,
+  };
+}
+
+// ── Task 10: Checkout transacional ─────────────────────────────────────────
+
+const COBRANCA_TTL_MS = 30 * 60 * 1000;
+
+export interface CriarCheckoutArgs {
+  slug: string;
+  payerName?: string;
+  amountCents?: number;     // só modo open
+  couponCode?: string;
+  postbackUrl: string;
+}
+
+export interface CheckoutResult {
+  cobrancaId: string;
+  qrCode: string;
+  valorExibicaoCents: number; // o que o comprador paga
+}
+
+/** Cria a cobrança PIX de um checkout. Transacional: revalida link (status/validade/maxUses),
+ *  resolve preço, aplica cupom, calcula taxa por feeMode, insere cobrança + link_payment. */
+export async function criarCheckoutCobranca(db: DB, bspay: BspayClient, args: CriarCheckoutArgs): Promise<CheckoutResult> {
+  const computed = await db.transaction(async (tx) => {
+    const [l] = await tx.select().from(paymentLinks).where(eq(paymentLinks.slug, args.slug));
+    if (!l) throw new NotFoundError('link não encontrado');
+    if (l.status !== 'active') throw new DomainError('link indisponível', 'LINK_PAUSED');
+    if (l.expiresAt && l.expiresAt.getTime() <= Date.now()) throw new DomainError('link expirado', 'LINK_EXPIRED');
+    if (l.maxUses != null && l.usedCount >= l.maxUses) throw new DomainError('link esgotado', 'LINK_EXHAUSTED');
+
+    let productPriceCents: number | null = l.amountCents;
+    if (l.priceMode === 'product' && l.productId) {
+      const [p] = await tx.select({ price: products.priceCents }).from(products).where(eq(products.id, l.productId));
+      productPriceCents = p?.price ?? null;
+    }
+    const baseBefore = resolveBasePriceCents({
+      priceMode: l.priceMode,
+      amountCents: l.amountCents,
+      productPriceCents,
+      buyerAmountCents: args.amountCents,
+      minAmountCents: l.minAmountCents,
+      maxAmountCents: l.maxAmountCents,
+    });
+
+    let discountCents = 0;
+    let couponId: string | null = null;
+    if (args.couponCode && args.couponCode.trim()) {
+      const v = await validateCoupon(tx, { userId: l.userId, paymentLinkId: l.id, code: args.couponCode, baseCents: baseBefore });
+      discountCents = v.discountCents;
+      couponId = v.coupon.id;
+    }
+    const base = baseBefore - discountCents;
+    if (base <= 0) throw new DomainError('valor final inválido', 'INVALID_AMOUNT');
+
+    const result = l.feeMode === 'pass'
+      ? cashInNet(base, DEFAULT_FEE_CONFIG.cashIn)
+      : cashInFace(base, DEFAULT_FEE_CONFIG.cashIn);
+
+    const [seller] = await tx.select({ name: users.fullName, cpf: users.cpf }).from(users).where(eq(users.id, l.userId));
+
+    const [cob] = await tx.insert(cobrancas).values({
+      userId: l.userId,
+      valorBaseCents: result.payerPaysCents,
+      taxaCents: result.feeCents,
+      liquidoCents: result.netCreditCents,
+      descricao: l.title,
+      status: 'pending',
+      expiresAt: new Date(Date.now() + COBRANCA_TTL_MS),
+      paymentLinkId: l.id,
+    }).returning();
+
+    await tx.insert(linkPayments).values({
+      paymentLinkId: l.id, cobrancaId: cob.id, couponId,
+      payerName: args.payerName ?? null,
+      grossAmountCents: result.payerPaysCents, discountCents,
+    });
+
+    return {
+      cobrancaId: cob.id,
+      payerPaysCents: result.payerPaysCents,
+      payerName: args.payerName ?? seller?.name ?? 'Cliente',
+      payerDoc: seller?.cpf ?? '',
+      externalId: cob.id,
+    };
+  });
+
+  // QR fora da transação (chamada externa); atualiza a cobrança com o payload
+  const qr = await bspay.createQrCode({
+    amountCents: computed.payerPaysCents,
+    externalId: computed.externalId,
+    payer: { name: computed.payerName, document: computed.payerDoc },
+  });
+  await db.update(cobrancas).set({ bspayRef: qr.bspayRef, qrCode: qr.copyPaste }).where(eq(cobrancas.id, computed.cobrancaId));
+
+  return { cobrancaId: computed.cobrancaId, qrCode: qr.copyPaste, valorExibicaoCents: computed.payerPaysCents };
+}
+
+export async function getCheckoutStatus(db: DB, cobrancaId: string): Promise<{ status: string }> {
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(cobrancaId)) return { status: 'not_found' };
+  const [c] = await db.select({ status: cobrancas.status }).from(cobrancas).where(eq(cobrancas.id, cobrancaId));
+  return { status: c?.status ?? 'not_found' };
+}

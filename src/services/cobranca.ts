@@ -1,7 +1,7 @@
-import { eq, and } from 'drizzle-orm';
+import { eq, and, sql } from 'drizzle-orm';
 import type { DB } from '@/db/client';
 import type { BspayClient } from '@/lib/bspay/types';
-import { cobrancas, transacoes, users, webhookEventos, type Cobranca } from '@/db/schema';
+import { cobrancas, transacoes, users, webhookEventos, paymentLinks, coupons, linkPayments, type Cobranca } from '@/db/schema';
 import { cashInFace } from '@/domain/fee/fee-engine';
 import { DEFAULT_FEE_CONFIG } from '@/domain/fee/fee-config';
 import { creditCashIn } from '@/services/ledger';
@@ -98,7 +98,8 @@ export async function processCobrancaWebhook(db: DB, ev: CobrancaWebhookEvent): 
       .returning();
     if (dedupe.length === 0) return { processed: false };
 
-    if (ev.status !== 'PAID') return { processed: true };
+    const isPaid = ev.status === 'PAID' || ev.status === 'confirmed';
+    if (!isPaid) return { processed: true };
 
     if (!UUID_RE.test(ev.externalId)) throw new NotFoundError('cobrança não encontrada');
     const [cob] = await tx.select().from(cobrancas).where(eq(cobrancas.id, ev.externalId));
@@ -121,6 +122,20 @@ export async function processCobrancaWebhook(db: DB, ev: CobrancaWebhookEvent): 
     await tx.update(cobrancas)
       .set({ status: 'paid', paidAt: new Date(), transacaoId: createdTx.id })
       .where(eq(cobrancas.id, cob.id));
+
+    // bookkeeping de link de pagamento (se a cobrança veio de um checkout)
+    const [lp] = await tx.select().from(linkPayments).where(eq(linkPayments.cobrancaId, cob.id));
+    if (lp && lp.status === 'pending') {
+      await tx.update(linkPayments).set({ status: 'paid' }).where(eq(linkPayments.id, lp.id));
+      await tx.update(paymentLinks)
+        .set({ usedCount: sql`${paymentLinks.usedCount} + 1` })
+        .where(eq(paymentLinks.id, lp.paymentLinkId));
+      if (lp.couponId) {
+        await tx.update(coupons)
+          .set({ redeemedCount: sql`${coupons.redeemedCount} + 1` })
+          .where(eq(coupons.id, lp.couponId));
+      }
+    }
 
     return { processed: true };
   });
