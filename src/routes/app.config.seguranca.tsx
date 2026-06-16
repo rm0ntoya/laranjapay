@@ -141,11 +141,14 @@ function Seguranca() {
           Esta chave de 6 dígitos é exigida para confirmar transferências PIX. Mantenha-a em segredo.
         </p>
         <div className="space-y-4">
-          <PasswordInput label="Chave de segurança atual" value={k1} onChange={(v) => setK1(v.replace(/\D/g, "").slice(0, 6))} />
-          <PasswordInput label="Nova chave (6 dígitos)" value={k2} onChange={(v) => setK2(v.replace(/\D/g, "").slice(0, 6))} />
-          <PasswordInput label="Confirmar nova chave" value={k3} onChange={(v) => setK3(v.replace(/\D/g, "").slice(0, 6))} />
+          {/* Campo "atual" só aparece quando já existe um PIN — no primeiro cadastro não há o que informar. */}
+          {pinStatus.pinOk && (
+            <PasswordInput label="Chave de segurança atual" value={k1} onChange={(v) => setK1(v.replace(/\D/g, "").slice(0, 6))} />
+          )}
+          <PasswordInput label={pinStatus.pinOk ? "Nova chave (6 dígitos)" : "Chave de segurança (6 dígitos)"} value={k2} onChange={(v) => setK2(v.replace(/\D/g, "").slice(0, 6))} />
+          <PasswordInput label="Confirmar a chave" value={k3} onChange={(v) => setK3(v.replace(/\D/g, "").slice(0, 6))} />
           <button onClick={handleSalvarPin} disabled={savingPin} className="h-11 w-full rounded-xl bg-gradient-brand text-sm font-semibold text-primary-foreground disabled:opacity-60">
-            {savingPin ? "Salvando..." : "Atualizar chave de segurança"}
+            {savingPin ? "Salvando..." : pinStatus.pinOk ? "Atualizar chave de segurança" : "Definir chave de segurança"}
           </button>
         </div>
       </section>
