@@ -21,6 +21,7 @@ export const cobrancas = pgTable('cobrancas', {
   status: cobrancaStatus('status').notNull().default('pending'),
   expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
   transacaoId: uuid('transacao_id').references(() => transacoes.id),
+  paymentLinkId: uuid('payment_link_id'),
   paidAt: timestamp('paid_at', { withTimezone: true }),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 }, (t) => ({
