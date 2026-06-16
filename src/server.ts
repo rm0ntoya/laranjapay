@@ -49,26 +49,35 @@ async function normalizeCatastrophicSsrResponse(response: Response): Promise<Res
  *    Tighten to explicit origins if the set stabilises.
  *  - TODO: audit and tighten CSP when moving to production hardening.
  */
+const IS_PROD = process.env.NODE_ENV === "production";
+
 const SECURITY_HEADERS: Record<string, string> = {
   "X-Content-Type-Options": "nosniff",
   "Referrer-Policy": "strict-origin-when-cross-origin",
   "X-Frame-Options": "DENY",
   // 2 years; safe to send over HTTP too (browsers ignore it on plain HTTP)
   "Strict-Transport-Security": "max-age=63072000; includeSubDomains",
-  "Content-Security-Policy": [
-    "default-src 'self'",
-    // imagens externas (ex.: social/og em storage.googleapis.com) permitidas via https
-    "img-src 'self' data: blob: https:",
-    // Google Fonts: o <link> do CSS vem de fonts.googleapis.com
-    "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
-    "script-src 'self' 'unsafe-inline'",
-    "connect-src 'self' https:",
-    // Google Fonts: os arquivos .woff2 vêm de fonts.gstatic.com
-    "font-src 'self' data: https://fonts.gstatic.com",
-    "frame-ancestors 'none'",
-    "base-uri 'self'",
-    "form-action 'self'",
-  ].join("; "),
+  // CSP SÓ em produção. Em dev, um CSP estrito quebra o runtime do Vite
+  // (HMR via WebSocket ws:, eval do dev server) e impede a hidratação —
+  // deixando a página em branco/carregando. Headers acima são inofensivos em dev.
+  ...(IS_PROD
+    ? {
+        "Content-Security-Policy": [
+          "default-src 'self'",
+          // imagens externas (ex.: social/og em storage.googleapis.com) permitidas via https
+          "img-src 'self' data: blob: https:",
+          // Google Fonts: o <link> do CSS vem de fonts.googleapis.com
+          "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+          "script-src 'self' 'unsafe-inline'",
+          "connect-src 'self' https:",
+          // Google Fonts: os arquivos .woff2 vêm de fonts.gstatic.com
+          "font-src 'self' data: https://fonts.gstatic.com",
+          "frame-ancestors 'none'",
+          "base-uri 'self'",
+          "form-action 'self'",
+        ].join("; "),
+      }
+    : {}),
 };
 
 function applySecurityHeaders(response: Response): Response {

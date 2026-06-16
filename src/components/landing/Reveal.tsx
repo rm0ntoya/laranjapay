@@ -41,7 +41,16 @@ export function Reveal({ children, className = "", delay = 0, as }: RevealProps)
       { rootMargin: "0px 0px -10% 0px", threshold: 0.01 },
     );
     io.observe(node);
-    return () => io.disconnect();
+
+    // Rede de segurança: se por qualquer motivo o IO não disparar (timing de
+    // hidratação, layout tardio), revela mesmo assim — conteúdo nunca fica preso
+    // em opacity-0.
+    const fallback = setTimeout(() => setVisible(true), 1500);
+
+    return () => {
+      io.disconnect();
+      clearTimeout(fallback);
+    };
   }, []);
 
 
