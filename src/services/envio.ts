@@ -70,10 +70,11 @@ export async function criarEnvio(db: DB, bspay: BspayClient, input: CriarEnvioIn
       creditParty: { pixKey: input.pixKey, pixKeyType: input.pixKeyType, name: input.recipientName },
     });
   } catch (err) {
-    const causa = (err as { cause?: unknown })?.cause;
-    console.error('[envio] makePayment falhou', { transacaoId, erro: String(err), causa: String(causa ?? '') });
+    const c = (err as { cause?: { code?: unknown; message?: unknown } })?.cause;
+    const diag = String((c as { code?: unknown })?.code ?? (c as { message?: unknown })?.message ?? c ?? err).slice(0, 200);
+    console.error('[envio] makePayment falhou', { transacaoId, erro: String(err), causa: String(c ?? '') });
     await reverseCashOut(db, transacaoId);
-    throw new DomainError('falha ao comunicar com o provedor de pagamento — valor devolvido ao saldo', 'PAYMENT_PROVIDER_ERROR');
+    throw new DomainError(`falha ao comunicar com o provedor de pagamento — valor devolvido ao saldo [diag: ${diag}]`, 'PAYMENT_PROVIDER_ERROR');
   }
 
   if (payment.status === 'accepted') {
