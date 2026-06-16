@@ -27,6 +27,7 @@ import { Route as AppExtratoRouteImport } from './routes/app.extrato'
 import { Route as AppEnviarRouteImport } from './routes/app.enviar'
 import { Route as AppContatosRouteImport } from './routes/app.contatos'
 import { Route as AppAjudaRouteImport } from './routes/app.ajuda'
+import { Route as AppLinksIndexRouteImport } from './routes/app.links.index'
 import { Route as AppLinksNovoRouteImport } from './routes/app.links.novo'
 import { Route as AppLinksLinkIdRouteImport } from './routes/app.links.$linkId'
 import { Route as AppExtratoIdRouteImport } from './routes/app.extrato.$id'
@@ -125,6 +126,11 @@ const AppAjudaRoute = AppAjudaRouteImport.update({
   path: '/ajuda',
   getParentRoute: () => AppRoute,
 } as any)
+const AppLinksIndexRoute = AppLinksIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => AppLinksRoute,
+} as any)
 const AppLinksNovoRoute = AppLinksNovoRouteImport.update({
   id: '/novo',
   path: '/novo',
@@ -187,6 +193,7 @@ export interface FileRoutesByFullPath {
   '/app/extrato/$id': typeof AppExtratoIdRoute
   '/app/links/$linkId': typeof AppLinksLinkIdRoute
   '/app/links/novo': typeof AppLinksNovoRoute
+  '/app/links/': typeof AppLinksIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -198,7 +205,6 @@ export interface FileRoutesByTo {
   '/app/contatos': typeof AppContatosRoute
   '/app/enviar': typeof AppEnviarRoute
   '/app/extrato': typeof AppExtratoRouteWithChildren
-  '/app/links': typeof AppLinksRouteWithChildren
   '/app/produtos': typeof AppProdutosRoute
   '/app/receber': typeof AppReceberRoute
   '/app/relatorios': typeof AppRelatoriosRoute
@@ -213,6 +219,7 @@ export interface FileRoutesByTo {
   '/app/extrato/$id': typeof AppExtratoIdRoute
   '/app/links/$linkId': typeof AppLinksLinkIdRoute
   '/app/links/novo': typeof AppLinksNovoRoute
+  '/app/links': typeof AppLinksIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -241,6 +248,7 @@ export interface FileRoutesById {
   '/app/extrato/$id': typeof AppExtratoIdRoute
   '/app/links/$linkId': typeof AppLinksLinkIdRoute
   '/app/links/novo': typeof AppLinksNovoRoute
+  '/app/links/': typeof AppLinksIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -270,6 +278,7 @@ export interface FileRouteTypes {
     | '/app/extrato/$id'
     | '/app/links/$linkId'
     | '/app/links/novo'
+    | '/app/links/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -281,7 +290,6 @@ export interface FileRouteTypes {
     | '/app/contatos'
     | '/app/enviar'
     | '/app/extrato'
-    | '/app/links'
     | '/app/produtos'
     | '/app/receber'
     | '/app/relatorios'
@@ -296,6 +304,7 @@ export interface FileRouteTypes {
     | '/app/extrato/$id'
     | '/app/links/$linkId'
     | '/app/links/novo'
+    | '/app/links'
   id:
     | '__root__'
     | '/'
@@ -323,6 +332,7 @@ export interface FileRouteTypes {
     | '/app/extrato/$id'
     | '/app/links/$linkId'
     | '/app/links/novo'
+    | '/app/links/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -468,6 +478,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppAjudaRouteImport
       parentRoute: typeof AppRoute
     }
+    '/app/links/': {
+      id: '/app/links/'
+      path: '/'
+      fullPath: '/app/links/'
+      preLoaderRoute: typeof AppLinksIndexRouteImport
+      parentRoute: typeof AppLinksRoute
+    }
     '/app/links/novo': {
       id: '/app/links/novo'
       path: '/novo'
@@ -535,11 +552,13 @@ const AppExtratoRouteWithChildren = AppExtratoRoute._addFileChildren(
 interface AppLinksRouteChildren {
   AppLinksLinkIdRoute: typeof AppLinksLinkIdRoute
   AppLinksNovoRoute: typeof AppLinksNovoRoute
+  AppLinksIndexRoute: typeof AppLinksIndexRoute
 }
 
 const AppLinksRouteChildren: AppLinksRouteChildren = {
   AppLinksLinkIdRoute: AppLinksLinkIdRoute,
   AppLinksNovoRoute: AppLinksNovoRoute,
+  AppLinksIndexRoute: AppLinksIndexRoute,
 }
 
 const AppLinksRouteWithChildren = AppLinksRoute._addFileChildren(
