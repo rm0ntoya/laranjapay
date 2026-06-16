@@ -1,6 +1,57 @@
-import { ProxyAgent, fetch as undiciFetch } from 'undici';
+import { request as httpsRequest } from 'node:https';
+import { HttpsProxyAgent } from 'https-proxy-agent';
 import type { BspayClient, CreateQrCodeInput, CreateQrCodeResult, MakePaymentInput, MakePaymentResult } from './types';
 import { newNonce, signCashoutRequest } from './sign';
+
+/** Resposta mínima compatível com os usos (.status/.ok/.json()/.text()). */
+interface MiniResp {
+  status: number;
+  ok: boolean;
+  json(): Promise<unknown>;
+  text(): Promise<string>;
+}
+
+/**
+ * POST via node:https com proxy opcional (Fixie). Usado em produção no lugar de fetch
+ * porque o ProxyAgent do undici quebra no bundle Nitro (unenv stuba node:http2 ->
+ * "http2.connect is not a function"). node:https + https-proxy-agent usa CONNECT em
+ * HTTP/1, sem http2.
+ */
+function makeProxyPost(proxyUrl?: string) {
+  const agent = proxyUrl ? new HttpsProxyAgent(proxyUrl) : undefined;
+  return (url: string, init: { method?: string; headers?: Record<string, string>; body?: string }): Promise<MiniResp> =>
+    new Promise<MiniResp>((resolve, reject) => {
+      const u = new URL(url);
+      const body = init.body ?? '';
+      const req = httpsRequest(
+        {
+          hostname: u.hostname,
+          port: u.port || 443,
+          path: u.pathname + u.search,
+          method: init.method ?? 'POST',
+          headers: { ...(init.headers ?? {}), 'content-length': Buffer.byteLength(body).toString() },
+          agent,
+        },
+        (res) => {
+          let data = '';
+          res.setEncoding('utf8');
+          res.on('data', (c) => { data += c; });
+          res.on('end', () => {
+            const status = res.statusCode ?? 0;
+            resolve({
+              status,
+              ok: status >= 200 && status < 300,
+              text: async () => data,
+              json: async () => JSON.parse(data),
+            });
+          });
+        },
+      );
+      req.on('error', reject);
+      if (body) req.write(body);
+      req.end();
+    });
+}
 
 export interface RealBspayConfig {
   baseUrl: string;
@@ -26,13 +77,17 @@ function toAmount(amountCents: number): number {
 }
 
 export function createRealBspay(cfg: RealBspayConfig): BspayClient {
-  // Dispatcher do proxy (Fixie) — injeta IP estático cadastrado na whitelist da BSPay.
-  // IMPORTANTE: o ProxyAgent e o fetch precisam vir do MESMO undici (o do pacote),
-  // senão o fetch interno do Node não reconhece o dispatcher e quebra com "fetch failed".
-  const dispatcher = cfg.proxyUrl ? new ProxyAgent(cfg.proxyUrl) : undefined;
-  const baseFetch = (cfg.fetchImpl ?? (dispatcher ? (undiciFetch as unknown as typeof fetch) : fetch));
-  const doFetch: typeof fetch = (url, init) =>
-    baseFetch(url as RequestInfo, (dispatcher ? { ...init, dispatcher } : init) as RequestInit);
+  // Testes injetam fetchImpl (mock). Produção usa node:https + proxy (Fixie) para
+  // passar na whitelist de IP da BSPay sem depender de undici/http2.
+  const proxyPost = makeProxyPost(cfg.proxyUrl);
+  const doFetch = (cfg.fetchImpl
+    ? (url: RequestInfo | URL, init?: RequestInit) => cfg.fetchImpl!(url, init)
+    : (url: RequestInfo | URL, init?: RequestInit) =>
+        proxyPost(String(url), {
+          method: (init?.method as string) ?? 'POST',
+          headers: (init?.headers as Record<string, string>) ?? {},
+          body: init?.body as string | undefined,
+        }) as unknown as Promise<Response>) as typeof fetch;
   let tokenCache: TokenCache | null = null;
 
   async function getToken(): Promise<string> {

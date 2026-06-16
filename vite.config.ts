@@ -19,9 +19,5 @@ export default defineConfig({
   // precisa mais de externalização de @node-rs/argon2 — bundla normal no SSR/cliente.
   nitro: {
     preset: "vercel",
-    // undici (ProxyAgent da Fixie) fica BUNDLADO (senão runtime nao acha o pacote),
-    // mas node:http2 precisa ser external — se empacotado vira stub e quebra com
-    // "http2.connect is not a function". Externalizando, usa o http2 real do Node.
-    rollupConfig: { external: ["node:http2", "http2"] },
   },
 });
