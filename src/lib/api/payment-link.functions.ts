@@ -1,0 +1,118 @@
+import { createServerFn } from '@tanstack/react-start';
+import { z } from 'zod';
+import { authMiddleware } from '@/lib/auth-middleware';
+
+const baseLinkInput = {
+  title: z.string().min(1).max(120),
+  description: z.string().max(500).optional(),
+  priceMode: z.enum(['fixed', 'open', 'product']),
+  productId: z.string().uuid().nullable().optional(),
+  amountCents: z.number().int().positive().nullable().optional(),
+  minAmountCents: z.number().int().positive().nullable().optional(),
+  maxAmountCents: z.number().int().positive().nullable().optional(),
+  feeMode: z.enum(['absorb', 'pass']).optional(),
+  bannerAssetId: z.string().uuid().nullable().optional(),
+  primaryColor: z.string().optional(),
+  accentColor: z.string().optional(),
+  collectPayerName: z.boolean().optional(),
+  expiresAt: z.string().datetime().nullable().optional(),
+  maxUses: z.number().int().nonnegative().nullable().optional(),
+};
+
+export const listarLinksFn = createServerFn({ method: 'GET' })
+  .middleware([authMiddleware])
+  .handler(async ({ context }) => {
+    const { getDb } = await import('@/lib/server/db.server');
+    const { listarLinks } = await import('@/services/payment-link');
+    return listarLinks(getDb(), context.userId);
+  });
+
+export const getLinkFn = createServerFn({ method: 'GET' })
+  .middleware([authMiddleware])
+  .inputValidator(z.object({ id: z.string().uuid() }))
+  .handler(async ({ context, data }) => {
+    const { getDb } = await import('@/lib/server/db.server');
+    const { getLinkById } = await import('@/services/payment-link');
+    return getLinkById(getDb(), { userId: context.userId, id: data.id });
+  });
+
+export const criarLinkFn = createServerFn({ method: 'POST' })
+  .middleware([authMiddleware])
+  .inputValidator(z.object(baseLinkInput))
+  .handler(async ({ context, data }) => {
+    const { getDb } = await import('@/lib/server/db.server');
+    const { criarLink } = await import('@/services/payment-link');
+    return criarLink(getDb(), {
+      userId: context.userId, ...data,
+      expiresAt: data.expiresAt ? new Date(data.expiresAt) : null,
+    });
+  });
+
+export const atualizarLinkFn = createServerFn({ method: 'POST' })
+  .middleware([authMiddleware])
+  .inputValidator(z.object({ id: z.string().uuid(), ...baseLinkInput }))
+  .handler(async ({ context, data }) => {
+    const { getDb } = await import('@/lib/server/db.server');
+    const { atualizarLink } = await import('@/services/payment-link');
+    return atualizarLink(getDb(), {
+      userId: context.userId, ...data,
+      expiresAt: data.expiresAt ? new Date(data.expiresAt) : data.expiresAt === null ? null : undefined,
+    });
+  });
+
+export const pausarLinkFn = createServerFn({ method: 'POST' })
+  .middleware([authMiddleware])
+  .inputValidator(z.object({ id: z.string().uuid() }))
+  .handler(async ({ context, data }) => {
+    const { getDb } = await import('@/lib/server/db.server');
+    const { pausarLink } = await import('@/services/payment-link');
+    await pausarLink(getDb(), { userId: context.userId, id: data.id });
+    return { ok: true as const };
+  });
+
+export const ativarLinkFn = createServerFn({ method: 'POST' })
+  .middleware([authMiddleware])
+  .inputValidator(z.object({ id: z.string().uuid() }))
+  .handler(async ({ context, data }) => {
+    const { getDb } = await import('@/lib/server/db.server');
+    const { ativarLink } = await import('@/services/payment-link');
+    await ativarLink(getDb(), { userId: context.userId, id: data.id });
+    return { ok: true as const };
+  });
+
+// ---- Público (sem auth) ----
+
+export const getCheckoutFn = createServerFn({ method: 'GET' })
+  .inputValidator(z.object({ slug: z.string().min(1).max(64) }))
+  .handler(async ({ data }) => {
+    const { getDb } = await import('@/lib/server/db.server');
+    const { getCheckoutView } = await import('@/services/payment-link');
+    return getCheckoutView(getDb(), data.slug);
+  });
+
+export const criarCheckoutCobrancaFn = createServerFn({ method: 'POST' })
+  .inputValidator(z.object({
+    slug: z.string().min(1).max(64),
+    payerName: z.string().max(120).optional(),
+    amountCents: z.number().int().positive().optional(),
+    couponCode: z.string().max(40).optional(),
+  }))
+  .handler(async ({ data }) => {
+    const { getDb } = await import('@/lib/server/db.server');
+    const { bspay } = await import('@/lib/bspay/instance');
+    const { criarCheckoutCobranca } = await import('@/services/payment-link');
+    const { centsToReais } = await import('@/adapters/money');
+    const r = await criarCheckoutCobranca(getDb(), bspay, {
+      slug: data.slug, payerName: data.payerName, amountCents: data.amountCents, couponCode: data.couponCode,
+      postbackUrl: `${process.env.APP_URL}/api/webhook/bspay`,
+    });
+    return { cobrancaId: r.cobrancaId, qrCode: r.qrCode, valorExibicao: centsToReais(r.valorExibicaoCents) };
+  });
+
+export const getCheckoutStatusFn = createServerFn({ method: 'GET' })
+  .inputValidator(z.object({ cobrancaId: z.string().uuid() }))
+  .handler(async ({ data }) => {
+    const { getDb } = await import('@/lib/server/db.server');
+    const { getCheckoutStatus } = await import('@/services/payment-link');
+    return getCheckoutStatus(getDb(), data.cobrancaId);
+  });
