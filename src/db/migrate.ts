@@ -1,4 +1,5 @@
 import 'dotenv/config';
+import { fileURLToPath } from 'node:url';
 import { drizzle } from 'drizzle-orm/postgres-js';
 import { migrate } from 'drizzle-orm/postgres-js/migrator';
 import postgres from 'postgres';
@@ -10,10 +11,21 @@ export async function runMigrations(url: string) {
   await sql.end();
 }
 
-if (require.main === module) {
-  const url = process.env.DATABASE_URL!;
-  runMigrations(url).then(() => {
-    console.log('migrated');
-    process.exit(0);
-  });
+// ESM-safe "run when executed directly" ("type": "module" — sem require.main).
+const isDirectRun = process.argv[1] === fileURLToPath(import.meta.url);
+if (isDirectRun) {
+  const url = process.env.DATABASE_URL;
+  if (!url) {
+    console.error('DATABASE_URL ausente');
+    process.exit(1);
+  }
+  runMigrations(url)
+    .then(() => {
+      console.log('migrated');
+      process.exit(0);
+    })
+    .catch((err) => {
+      console.error('migration falhou:', err);
+      process.exit(1);
+    });
 }

@@ -15,20 +15,9 @@ export default defineConfig({
   // Force the deploy/server plugin to run outside the Lovable sandbox (e.g. Vercel CI)
   // and emit a Vercel-compatible build. Inside the Lovable sandbox this is ignored and
   // the Cloudflare preset is used automatically, so Lovable publishing keeps working.
+  // Hashing de senha agora usa hash-wasm (WASM puro, sem binário nativo), então não
+  // precisa mais de externalização de @node-rs/argon2 — bundla normal no SSR/cliente.
   nitro: {
     preset: "vercel",
-    // @node-rs/argon2 ships a native .node binary; keep it out of the bundle (build).
-    rollupConfig: {
-      external: [/node-rs\/argon2/, /\.node$/],
-    },
-  },
-  // @node-rs/argon2 is server-only (password/PIN hashing). Its package.json "browser"
-  // field re-exports @node-rs/argon2-wasm32-wasi (not installed), so Vite's CLIENT dep
-  // optimizer errors on it and corrupts the client bundle -> partial hydration (landing
-  // sections below the fold stay invisible, no console error). Keep argon2 out of the
-  // client optimizer and external on SSR.
-  vite: {
-    optimizeDeps: { exclude: ["@node-rs/argon2"] },
-    ssr: { external: ["@node-rs/argon2"] },
   },
 });

@@ -1,4 +1,5 @@
-import { hash, verify } from '@node-rs/argon2';
+import { argon2id, argon2Verify } from 'hash-wasm';
+import { randomBytes } from 'node:crypto';
 import { z } from 'zod';
 import { eq, or } from 'drizzle-orm';
 import type { DB } from '@/db/client';
@@ -8,13 +9,20 @@ import { normalizeUsername, validateUsername } from '@/domain/username';
 import { ConflictError, DomainError } from '@/lib/errors';
 
 // Parâmetros Argon2id recomendados (OWASP): memória 19MiB, 2 iterações, paralelismo 1.
-const ARGON_OPTS = { memoryCost: 19456, timeCost: 2, parallelism: 1 } as const;
+// hash-wasm é WASM puro (sem binário nativo) — deploya em qualquer runtime serverless,
+// e gera/valida o formato PHC argon2id padrão (compatível com hashes @node-rs/argon2).
+const ARGON_OPTS = { parallelism: 1, iterations: 2, memorySize: 19456, hashLength: 32 } as const;
 
 export async function hashPassword(plain: string): Promise<string> {
-  return hash(plain, ARGON_OPTS);
+  const salt = randomBytes(16);
+  return argon2id({ password: plain, salt, ...ARGON_OPTS, outputType: 'encoded' });
 }
 export async function verifyPassword(hashStr: string, plain: string): Promise<boolean> {
-  try { return await verify(hashStr, plain); } catch { return false; }
+  try {
+    return await argon2Verify({ password: plain, hash: hashStr });
+  } catch {
+    return false;
+  }
 }
 
 const signupSchema = z.object({
