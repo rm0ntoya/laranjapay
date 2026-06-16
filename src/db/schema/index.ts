@@ -7,3 +7,5 @@ export * from './cobrancas';
 export * from './contatos';
 export * from './tickets';
 export * from './notificacoes';
+export * from './link-assets';
+export * from './products';
