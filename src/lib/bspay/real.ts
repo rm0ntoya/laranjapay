@@ -1,6 +1,6 @@
 import { request as httpsRequest } from 'node:https';
 import { HttpsProxyAgent } from 'https-proxy-agent';
-import type { BspayClient, CreateQrCodeInput, CreateQrCodeResult, MakePaymentInput, MakePaymentResult } from './types';
+import type { BalanceResult, BspayClient, CreateQrCodeInput, CreateQrCodeResult, MakePaymentInput, MakePaymentResult } from './types';
 import { newNonce, signCashoutRequest } from './sign';
 
 /** Resposta mínima compatível com os usos (.status/.ok/.json()/.text()). */
@@ -189,6 +189,28 @@ export function createRealBspay(cfg: RealBspayConfig): BspayClient {
         : statusRaw === 'paid' || statusRaw === 'confirmed' || statusRaw === 'completed' ? 'accepted'
         : 'rejected';
       return { bspayRef, status };
+    },
+
+    async getBalance(): Promise<BalanceResult> {
+      const token = await getToken();
+      const res = await doFetch(`${cfg.baseUrl}/account/balance`, {
+        method: 'GET',
+        headers: { Authorization: `Bearer ${token}`, 'content-type': 'application/json' },
+      } as RequestInit);
+      const text = await res.text();
+      if (res.status < 200 || res.status >= 300) {
+        throw new Error(`bspay: /account/balance falhou (${res.status}): ${text.slice(0, 200)}`);
+      }
+      const json = (text ? JSON.parse(text) : {}) as Record<string, unknown>;
+      const data = (json.data ?? json) as { balances?: Array<Record<string, unknown>> };
+      const brl = (data.balances ?? []).find((b) => String(b.currency) === 'BRL') ?? {};
+      const toCents = (v: unknown) => Math.round(Number(v ?? 0) * 100);
+      return {
+        availableCents: toCents(brl.available),
+        blockedCents: toCents(brl.blocked),
+        pendingCents: toCents(brl.pending),
+        totalCents: toCents(brl.total),
+      };
     },
   };
 }

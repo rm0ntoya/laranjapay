@@ -101,6 +101,27 @@ describe('createRealBspay - createQrCode', () => {
   });
 });
 
+describe('createRealBspay - getBalance', () => {
+  it('getBalance extrai o saldo BRL e converte para centavos', async () => {
+    const fetchImpl = (async (url: string) => {
+      if (String(url).includes('/oauth/token')) {
+        return new Response(JSON.stringify({ access_token: 'tok', expires_in: 3600 }), { status: 200 });
+      }
+      return new Response(JSON.stringify({ data: { balances: [
+        { currency: 'USDT', available: 10, blocked: 0, pending: 0, total: 10 },
+        { currency: 'BRL', available: 1234.56, blocked: 7.0, pending: 1.0, total: 1242.56 },
+      ] } }), { status: 200 });
+    }) as unknown as typeof fetch;
+
+    const client = createRealBspay({
+      baseUrl: 'https://api.test/v2', clientId: 'id', clientSecret: 'secret',
+      postbackUrl: 'https://app/webhook', fetchImpl,
+    });
+    const bal = await client.getBalance();
+    expect(bal).toEqual({ availableCents: 123456, blockedCents: 700, pendingCents: 100, totalCents: 124256 });
+  });
+});
+
 describe('createRealBspay - makePayment (cashout)', () => {
   it('signs the request with HMAC headers and maps a 202/pending response', async () => {
     let captured: RequestInit | undefined;
