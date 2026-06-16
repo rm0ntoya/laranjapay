@@ -28,6 +28,7 @@ import { useTheme } from "@/hooks/use-theme";
 import { TransferProvider, useTransfer } from "@/components/app/TransferModals";
 import { ManagerDialog } from "@/components/app/ManagerDialog";
 import ultrapayLogo from "@/assets/ultrapay-logo.png";
+import ultrapayIcon from "@/assets/ultrapay-icon.png";
 
 type NavAction = "send" | "receive";
 
@@ -177,7 +178,11 @@ function Shell({ children }: { children: ReactNode }) {
       >
         <div className={cn("flex items-center px-3 py-5", collapsed ? "justify-center" : "justify-between pl-5")}>
           <Link to="/app" className="flex items-center gap-2">
-            <img src={ultrapayLogo} alt="UltraPay" className={cn("w-auto", collapsed ? "h-7" : "h-9")} />
+            <img
+              src={collapsed ? ultrapayIcon : ultrapayLogo}
+              alt="UltraPay"
+              className={cn("w-auto", collapsed ? "h-8" : "h-9")}
+            />
           </Link>
           {!collapsed && (
             <button
