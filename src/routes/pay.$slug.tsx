@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
+import QRCode from "qrcode";
 import { Loader2, Copy, Check, CheckCircle2, ShieldCheck } from "lucide-react";
 import { getCheckoutFn, criarCheckoutCobrancaFn, getCheckoutStatusFn } from "@/lib/api/payment-link.functions";
 
@@ -19,8 +20,18 @@ function CheckoutPage() {
   const [amount, setAmount] = useState("");
   const [coupon, setCoupon] = useState("");
   const [result, setResult] = useState<{ cobrancaId: string; qrCode: string; valor: number } | null>(null);
+  const [qrImage, setQrImage] = useState("");
   const [paid, setPaid] = useState(false);
   const [copied, setCopied] = useState(false);
+
+  useEffect(() => {
+    if (!result?.qrCode) { setQrImage(""); return; }
+    let active = true;
+    QRCode.toDataURL(result.qrCode, { margin: 1, width: 220 })
+      .then((url) => { if (active) setQrImage(url); })
+      .catch(() => { if (active) setQrImage(""); });
+    return () => { active = false; };
+  }, [result?.qrCode]);
 
   const criar = useMutation({
     mutationFn: () => criarCheckoutCobrancaFn({ data: {
@@ -71,6 +82,11 @@ function CheckoutPage() {
           ) : result ? (
             <div className="space-y-4">
               <p className="text-center text-sm text-muted-foreground">Escaneie o QR ou copie o código PIX</p>
+              {qrImage && (
+                <div className="grid place-items-center">
+                  <img src={qrImage} alt="QR Code PIX" width={220} height={220} className="rounded-2xl border border-border bg-white p-2" />
+                </div>
+              )}
               <div className="rounded-2xl border border-border bg-background p-4">
                 <p className="break-all font-mono text-xs text-foreground">{result.qrCode}</p>
               </div>

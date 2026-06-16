@@ -13,17 +13,24 @@ import { NotFoundError } from "@/lib/errors";
  * - Caso contrário, valida o token estático enviado no header `X-Webhook-Token`
  *   contra BSPAY_WEBHOOK_TOKEN (substitui o antigo token na URL `[token]`).
  */
-function isAuthentic(rawBody: string, headers: Headers): boolean {
+function isAuthentic(rawBody: string, request: Request): boolean {
+  // 1) HMAC (preferido, quando o webhook_secret da BSPay estiver configurado).
   const secret = process.env.BSPAY_WEBHOOK_SECRET;
   if (secret) {
-    const signature = headers.get("x-webhook-signature");
-    return verifyWebhookSignature(rawBody, signature, secret);
+    const signature = request.headers.get("x-webhook-signature");
+    if (verifyWebhookSignature(rawBody, signature, secret)) return true;
   }
 
+  // 2) Token compartilhado: a app embute ?token=... na postback_url enviada à BSPay,
+  //    que ecoa a URL exata. Validamos o token da query (ou header, compat).
   const expectedToken = process.env.BSPAY_WEBHOOK_TOKEN;
-  if (!expectedToken) return false;
-  const providedToken = headers.get("x-webhook-token");
-  return providedToken === expectedToken;
+  if (expectedToken) {
+    const queryToken = new URL(request.url).searchParams.get("token");
+    const headerToken = request.headers.get("x-webhook-token");
+    if (queryToken === expectedToken || headerToken === expectedToken) return true;
+  }
+
+  return false;
 }
 
 export const Route = createFileRoute("/api/webhook/bspay")({
@@ -32,7 +39,7 @@ export const Route = createFileRoute("/api/webhook/bspay")({
       POST: async ({ request }) => {
         const rawBody = await request.text();
 
-        if (!isAuthentic(rawBody, request.headers)) {
+        if (!isAuthentic(rawBody, request)) {
           return new Response(JSON.stringify({ error: "unauthorized" }), {
             status: 401,
             headers: { "Content-Type": "application/json" },

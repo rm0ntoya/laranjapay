@@ -14,7 +14,9 @@ export const bspay: BspayClient = hasRealCreds
       baseUrl: process.env.BSPAY_BASE_URL ?? 'https://api.bspay.co/v2',
       clientId: process.env.BSPAY_CLIENT_ID!,
       clientSecret: process.env.BSPAY_CLIENT_SECRET!,
-      postbackUrl: `${process.env.APP_URL}/api/webhook/bspay`,
+      postbackUrl: `${process.env.APP_URL}/api/webhook/bspay${
+        process.env.BSPAY_WEBHOOK_TOKEN ? `?token=${process.env.BSPAY_WEBHOOK_TOKEN}` : ''
+      }`,
       cashoutSigningKey: process.env.BSPAY_CASHOUT_SIGNING_KEY,
     })
   : createMockBspay();
