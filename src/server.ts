@@ -57,11 +57,14 @@ const SECURITY_HEADERS: Record<string, string> = {
   "Strict-Transport-Security": "max-age=63072000; includeSubDomains",
   "Content-Security-Policy": [
     "default-src 'self'",
-    "img-src 'self' data: blob:",
-    "style-src 'self' 'unsafe-inline'",
+    // imagens externas (ex.: social/og em storage.googleapis.com) permitidas via https
+    "img-src 'self' data: blob: https:",
+    // Google Fonts: o <link> do CSS vem de fonts.googleapis.com
+    "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
     "script-src 'self' 'unsafe-inline'",
     "connect-src 'self' https:",
-    "font-src 'self' data:",
+    // Google Fonts: os arquivos .woff2 vêm de fonts.gstatic.com
+    "font-src 'self' data: https://fonts.gstatic.com",
     "frame-ancestors 'none'",
     "base-uri 'self'",
     "form-action 'self'",
