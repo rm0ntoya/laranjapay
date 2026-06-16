@@ -5,6 +5,7 @@ let n = 0;
 export async function createUser(overrides: Partial<{
   kycStatus: typeof users.$inferInsert['kycStatus'];
   status: 'active' | 'suspended';
+  role: 'user' | 'admin';
   saldo: number;
   dailyLimit: number;
 }> = {}) {
@@ -15,6 +16,7 @@ export async function createUser(overrides: Partial<{
     passwordHash: 'x',
     kycStatus: overrides.kycStatus ?? 'approved',
     status: overrides.status ?? 'active',
+    role: overrides.role ?? 'user',
   }).returning();
   const [c] = await testDb.insert(contas).values({
     userId: u.id,

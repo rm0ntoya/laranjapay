@@ -2,6 +2,7 @@ import { pgTable, uuid, text, timestamp, pgEnum, boolean } from 'drizzle-orm/pg-
 
 export const kycStatus = pgEnum('kyc_status', ['pending', 'in_review', 'approved', 'rejected']);
 export const userStatus = pgEnum('user_status', ['active', 'suspended']);
+export const userRole = pgEnum('user_role', ['user', 'admin']);
 
 export const users = pgTable('users', {
   id: uuid('id').defaultRandom().primaryKey(),
@@ -13,6 +14,7 @@ export const users = pgTable('users', {
   usernameChanged: boolean('username_changed').notNull().default(false),
   kycStatus: kycStatus('kyc_status').notNull().default('pending'),
   status: userStatus('status').notNull().default('active'),
+  role: userRole('role').notNull().default('user'),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 });
 
