@@ -17,14 +17,18 @@ export default defineConfig({
   // the Cloudflare preset is used automatically, so Lovable publishing keeps working.
   nitro: {
     preset: "vercel",
-    // @node-rs/argon2 ships a native .node binary that rollup cannot parse.
-    // Exclude it from bundling so nitro traces and copies it externally.
-    // noExternals prevents a package from being externalized; we want it
-    // externalized (the default), but we also need rollup to skip the binary.
-    // The rollup-plugin-inject step tries to parse all resolved modules;
-    // native addons must be excluded via rollupConfig.external.
+    // @node-rs/argon2 ships a native .node binary; keep it out of the bundle (build).
     rollupConfig: {
       external: [/node-rs\/argon2/, /\.node$/],
     },
+  },
+  // @node-rs/argon2 is server-only (password/PIN hashing). Its package.json "browser"
+  // field re-exports @node-rs/argon2-wasm32-wasi (not installed), so Vite's CLIENT dep
+  // optimizer errors on it and corrupts the client bundle -> partial hydration (landing
+  // sections below the fold stay invisible, no console error). Keep argon2 out of the
+  // client optimizer and external on SSR.
+  vite: {
+    optimizeDeps: { exclude: ["@node-rs/argon2"] },
+    ssr: { external: ["@node-rs/argon2"] },
   },
 });

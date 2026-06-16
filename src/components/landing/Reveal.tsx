@@ -17,39 +17,33 @@ export function Reveal({ children, className = "", delay = 0, as }: RevealProps)
   useEffect(() => {
     const node = ref.current;
     if (!node) return;
-    // Sem IntersectionObserver ou com motion reduzido: mostra direto (nunca esconde conteúdo).
-    if (
-      typeof IntersectionObserver === "undefined" ||
-      window.matchMedia?.("(prefers-reduced-motion: reduce)").matches
-    ) {
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
       setVisible(true);
       return;
     }
 
-    // IntersectionObserver revela ao entrar na viewport — funciona com scroll no window
-    // OU em qualquer container de scroll, e cobre o conteúdo já visível no mount.
-    const io = new IntersectionObserver(
-      (entries) => {
-        for (const e of entries) {
-          if (e.isIntersecting) {
-            setVisible(true);
-            io.disconnect();
-            break;
-          }
-        }
-      },
-      { rootMargin: "0px 0px -10% 0px", threshold: 0.01 },
-    );
-    io.observe(node);
+    const reveal = () => {
+      const rect = node.getBoundingClientRect();
+      const vh = window.innerHeight || document.documentElement.clientHeight;
+      // Reveal once the element's top crosses into the lower 90% of the viewport.
+      // No bottom check, so elements jumped past (anchor links) still reveal.
+      if (rect.top < vh * 0.9) {
+        setVisible(true);
+        window.removeEventListener("scroll", reveal);
+        window.removeEventListener("resize", reveal);
+        return true;
+      }
+      return false;
+    };
 
-    // Rede de segurança: se por qualquer motivo o IO não disparar (timing de
-    // hidratação, layout tardio), revela mesmo assim — conteúdo nunca fica preso
-    // em opacity-0.
-    const fallback = setTimeout(() => setVisible(true), 1500);
+    // Initial check (covers content already in view on mount).
+    if (reveal()) return;
 
+    window.addEventListener("scroll", reveal, { passive: true });
+    window.addEventListener("resize", reveal);
     return () => {
-      io.disconnect();
-      clearTimeout(fallback);
+      window.removeEventListener("scroll", reveal);
+      window.removeEventListener("resize", reveal);
     };
   }, []);
 
