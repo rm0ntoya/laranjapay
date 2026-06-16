@@ -17,14 +17,18 @@ import { Route as AppRouteImport } from './routes/app'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as OnboardingIndexRouteImport } from './routes/onboarding.index'
 import { Route as AppIndexRouteImport } from './routes/app.index'
+import { Route as PaySlugRouteImport } from './routes/pay.$slug'
 import { Route as OnboardingRetornoRouteImport } from './routes/onboarding.retorno'
 import { Route as AppRelatoriosRouteImport } from './routes/app.relatorios'
 import { Route as AppReceberRouteImport } from './routes/app.receber'
+import { Route as AppProdutosRouteImport } from './routes/app.produtos'
 import { Route as AppLinksRouteImport } from './routes/app.links'
 import { Route as AppExtratoRouteImport } from './routes/app.extrato'
 import { Route as AppEnviarRouteImport } from './routes/app.enviar'
 import { Route as AppContatosRouteImport } from './routes/app.contatos'
 import { Route as AppAjudaRouteImport } from './routes/app.ajuda'
+import { Route as AppLinksNovoRouteImport } from './routes/app.links.novo'
+import { Route as AppLinksLinkIdRouteImport } from './routes/app.links.$linkId'
 import { Route as AppExtratoIdRouteImport } from './routes/app.extrato.$id'
 import { Route as AppConfigSegurancaRouteImport } from './routes/app.config.seguranca'
 import { Route as ApiWebhookDiditRouteImport } from './routes/api/webhook/didit'
@@ -71,6 +75,11 @@ const AppIndexRoute = AppIndexRouteImport.update({
   path: '/',
   getParentRoute: () => AppRoute,
 } as any)
+const PaySlugRoute = PaySlugRouteImport.update({
+  id: '/pay/$slug',
+  path: '/pay/$slug',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const OnboardingRetornoRoute = OnboardingRetornoRouteImport.update({
   id: '/onboarding/retorno',
   path: '/onboarding/retorno',
@@ -84,6 +93,11 @@ const AppRelatoriosRoute = AppRelatoriosRouteImport.update({
 const AppReceberRoute = AppReceberRouteImport.update({
   id: '/receber',
   path: '/receber',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppProdutosRoute = AppProdutosRouteImport.update({
+  id: '/produtos',
+  path: '/produtos',
   getParentRoute: () => AppRoute,
 } as any)
 const AppLinksRoute = AppLinksRouteImport.update({
@@ -110,6 +124,16 @@ const AppAjudaRoute = AppAjudaRouteImport.update({
   id: '/ajuda',
   path: '/ajuda',
   getParentRoute: () => AppRoute,
+} as any)
+const AppLinksNovoRoute = AppLinksNovoRouteImport.update({
+  id: '/novo',
+  path: '/novo',
+  getParentRoute: () => AppLinksRoute,
+} as any)
+const AppLinksLinkIdRoute = AppLinksLinkIdRouteImport.update({
+  id: '/$linkId',
+  path: '/$linkId',
+  getParentRoute: () => AppLinksRoute,
 } as any)
 const AppExtratoIdRoute = AppExtratoIdRouteImport.update({
   id: '/$id',
@@ -148,17 +172,21 @@ export interface FileRoutesByFullPath {
   '/app/contatos': typeof AppContatosRoute
   '/app/enviar': typeof AppEnviarRoute
   '/app/extrato': typeof AppExtratoRouteWithChildren
-  '/app/links': typeof AppLinksRoute
+  '/app/links': typeof AppLinksRouteWithChildren
+  '/app/produtos': typeof AppProdutosRoute
   '/app/receber': typeof AppReceberRoute
   '/app/relatorios': typeof AppRelatoriosRoute
   '/onboarding/retorno': typeof OnboardingRetornoRoute
+  '/pay/$slug': typeof PaySlugRoute
   '/app/': typeof AppIndexRoute
   '/onboarding/': typeof OnboardingIndexRoute
+  '/api/link-asset/$id': typeof ApiLinkAssetIdRoute
   '/api/webhook/bspay': typeof ApiWebhookBspayRoute
   '/api/webhook/didit': typeof ApiWebhookDiditRoute
-  '/api/link-asset/$id': typeof ApiLinkAssetIdRoute
   '/app/config/seguranca': typeof AppConfigSegurancaRoute
   '/app/extrato/$id': typeof AppExtratoIdRoute
+  '/app/links/$linkId': typeof AppLinksLinkIdRoute
+  '/app/links/novo': typeof AppLinksNovoRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -170,17 +198,21 @@ export interface FileRoutesByTo {
   '/app/contatos': typeof AppContatosRoute
   '/app/enviar': typeof AppEnviarRoute
   '/app/extrato': typeof AppExtratoRouteWithChildren
-  '/app/links': typeof AppLinksRoute
+  '/app/links': typeof AppLinksRouteWithChildren
+  '/app/produtos': typeof AppProdutosRoute
   '/app/receber': typeof AppReceberRoute
   '/app/relatorios': typeof AppRelatoriosRoute
   '/onboarding/retorno': typeof OnboardingRetornoRoute
+  '/pay/$slug': typeof PaySlugRoute
   '/app': typeof AppIndexRoute
   '/onboarding': typeof OnboardingIndexRoute
+  '/api/link-asset/$id': typeof ApiLinkAssetIdRoute
   '/api/webhook/bspay': typeof ApiWebhookBspayRoute
   '/api/webhook/didit': typeof ApiWebhookDiditRoute
-  '/api/link-asset/$id': typeof ApiLinkAssetIdRoute
   '/app/config/seguranca': typeof AppConfigSegurancaRoute
   '/app/extrato/$id': typeof AppExtratoIdRoute
+  '/app/links/$linkId': typeof AppLinksLinkIdRoute
+  '/app/links/novo': typeof AppLinksNovoRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -194,17 +226,21 @@ export interface FileRoutesById {
   '/app/contatos': typeof AppContatosRoute
   '/app/enviar': typeof AppEnviarRoute
   '/app/extrato': typeof AppExtratoRouteWithChildren
-  '/app/links': typeof AppLinksRoute
+  '/app/links': typeof AppLinksRouteWithChildren
+  '/app/produtos': typeof AppProdutosRoute
   '/app/receber': typeof AppReceberRoute
   '/app/relatorios': typeof AppRelatoriosRoute
   '/onboarding/retorno': typeof OnboardingRetornoRoute
+  '/pay/$slug': typeof PaySlugRoute
   '/app/': typeof AppIndexRoute
   '/onboarding/': typeof OnboardingIndexRoute
+  '/api/link-asset/$id': typeof ApiLinkAssetIdRoute
   '/api/webhook/bspay': typeof ApiWebhookBspayRoute
   '/api/webhook/didit': typeof ApiWebhookDiditRoute
-  '/api/link-asset/$id': typeof ApiLinkAssetIdRoute
   '/app/config/seguranca': typeof AppConfigSegurancaRoute
   '/app/extrato/$id': typeof AppExtratoIdRoute
+  '/app/links/$linkId': typeof AppLinksLinkIdRoute
+  '/app/links/novo': typeof AppLinksNovoRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -220,16 +256,20 @@ export interface FileRouteTypes {
     | '/app/enviar'
     | '/app/extrato'
     | '/app/links'
+    | '/app/produtos'
     | '/app/receber'
     | '/app/relatorios'
     | '/onboarding/retorno'
+    | '/pay/$slug'
     | '/app/'
     | '/onboarding/'
+    | '/api/link-asset/$id'
     | '/api/webhook/bspay'
     | '/api/webhook/didit'
-    | '/api/link-asset/$id'
     | '/app/config/seguranca'
     | '/app/extrato/$id'
+    | '/app/links/$linkId'
+    | '/app/links/novo'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -242,16 +282,20 @@ export interface FileRouteTypes {
     | '/app/enviar'
     | '/app/extrato'
     | '/app/links'
+    | '/app/produtos'
     | '/app/receber'
     | '/app/relatorios'
     | '/onboarding/retorno'
+    | '/pay/$slug'
     | '/app'
     | '/onboarding'
+    | '/api/link-asset/$id'
     | '/api/webhook/bspay'
     | '/api/webhook/didit'
-    | '/api/link-asset/$id'
     | '/app/config/seguranca'
     | '/app/extrato/$id'
+    | '/app/links/$linkId'
+    | '/app/links/novo'
   id:
     | '__root__'
     | '/'
@@ -265,16 +309,20 @@ export interface FileRouteTypes {
     | '/app/enviar'
     | '/app/extrato'
     | '/app/links'
+    | '/app/produtos'
     | '/app/receber'
     | '/app/relatorios'
     | '/onboarding/retorno'
+    | '/pay/$slug'
     | '/app/'
     | '/onboarding/'
+    | '/api/link-asset/$id'
     | '/api/webhook/bspay'
     | '/api/webhook/didit'
-    | '/api/link-asset/$id'
     | '/app/config/seguranca'
     | '/app/extrato/$id'
+    | '/app/links/$linkId'
+    | '/app/links/novo'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -285,10 +333,11 @@ export interface RootRouteChildren {
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
   TermosRoute: typeof TermosRoute
   OnboardingRetornoRoute: typeof OnboardingRetornoRoute
+  PaySlugRoute: typeof PaySlugRoute
   OnboardingIndexRoute: typeof OnboardingIndexRoute
+  ApiLinkAssetIdRoute: typeof ApiLinkAssetIdRoute
   ApiWebhookBspayRoute: typeof ApiWebhookBspayRoute
   ApiWebhookDiditRoute: typeof ApiWebhookDiditRoute
-  ApiLinkAssetIdRoute: typeof ApiLinkAssetIdRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -349,6 +398,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppIndexRouteImport
       parentRoute: typeof AppRoute
     }
+    '/pay/$slug': {
+      id: '/pay/$slug'
+      path: '/pay/$slug'
+      fullPath: '/pay/$slug'
+      preLoaderRoute: typeof PaySlugRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/onboarding/retorno': {
       id: '/onboarding/retorno'
       path: '/onboarding/retorno'
@@ -368,6 +424,13 @@ declare module '@tanstack/react-router' {
       path: '/receber'
       fullPath: '/app/receber'
       preLoaderRoute: typeof AppReceberRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/app/produtos': {
+      id: '/app/produtos'
+      path: '/produtos'
+      fullPath: '/app/produtos'
+      preLoaderRoute: typeof AppProdutosRouteImport
       parentRoute: typeof AppRoute
     }
     '/app/links': {
@@ -404,6 +467,20 @@ declare module '@tanstack/react-router' {
       fullPath: '/app/ajuda'
       preLoaderRoute: typeof AppAjudaRouteImport
       parentRoute: typeof AppRoute
+    }
+    '/app/links/novo': {
+      id: '/app/links/novo'
+      path: '/novo'
+      fullPath: '/app/links/novo'
+      preLoaderRoute: typeof AppLinksNovoRouteImport
+      parentRoute: typeof AppLinksRoute
+    }
+    '/app/links/$linkId': {
+      id: '/app/links/$linkId'
+      path: '/$linkId'
+      fullPath: '/app/links/$linkId'
+      preLoaderRoute: typeof AppLinksLinkIdRouteImport
+      parentRoute: typeof AppLinksRoute
     }
     '/app/extrato/$id': {
       id: '/app/extrato/$id'
@@ -455,12 +532,27 @@ const AppExtratoRouteWithChildren = AppExtratoRoute._addFileChildren(
   AppExtratoRouteChildren,
 )
 
+interface AppLinksRouteChildren {
+  AppLinksLinkIdRoute: typeof AppLinksLinkIdRoute
+  AppLinksNovoRoute: typeof AppLinksNovoRoute
+}
+
+const AppLinksRouteChildren: AppLinksRouteChildren = {
+  AppLinksLinkIdRoute: AppLinksLinkIdRoute,
+  AppLinksNovoRoute: AppLinksNovoRoute,
+}
+
+const AppLinksRouteWithChildren = AppLinksRoute._addFileChildren(
+  AppLinksRouteChildren,
+)
+
 interface AppRouteChildren {
   AppAjudaRoute: typeof AppAjudaRoute
   AppContatosRoute: typeof AppContatosRoute
   AppEnviarRoute: typeof AppEnviarRoute
   AppExtratoRoute: typeof AppExtratoRouteWithChildren
-  AppLinksRoute: typeof AppLinksRoute
+  AppLinksRoute: typeof AppLinksRouteWithChildren
+  AppProdutosRoute: typeof AppProdutosRoute
   AppReceberRoute: typeof AppReceberRoute
   AppRelatoriosRoute: typeof AppRelatoriosRoute
   AppIndexRoute: typeof AppIndexRoute
@@ -472,7 +564,8 @@ const AppRouteChildren: AppRouteChildren = {
   AppContatosRoute: AppContatosRoute,
   AppEnviarRoute: AppEnviarRoute,
   AppExtratoRoute: AppExtratoRouteWithChildren,
-  AppLinksRoute: AppLinksRoute,
+  AppLinksRoute: AppLinksRouteWithChildren,
+  AppProdutosRoute: AppProdutosRoute,
   AppReceberRoute: AppReceberRoute,
   AppRelatoriosRoute: AppRelatoriosRoute,
   AppIndexRoute: AppIndexRoute,
@@ -489,10 +582,11 @@ const rootRouteChildren: RootRouteChildren = {
   SitemapDotxmlRoute: SitemapDotxmlRoute,
   TermosRoute: TermosRoute,
   OnboardingRetornoRoute: OnboardingRetornoRoute,
+  PaySlugRoute: PaySlugRoute,
   OnboardingIndexRoute: OnboardingIndexRoute,
+  ApiLinkAssetIdRoute: ApiLinkAssetIdRoute,
   ApiWebhookBspayRoute: ApiWebhookBspayRoute,
   ApiWebhookDiditRoute: ApiWebhookDiditRoute,
-  ApiLinkAssetIdRoute: ApiLinkAssetIdRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

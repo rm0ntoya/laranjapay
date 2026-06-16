@@ -20,6 +20,7 @@ import {
   PanelLeftOpen,
   Link2,
   Headset,
+  Package,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { listarNotificacoesFn, marcarLidaFn } from "@/lib/api/notificacoes.functions";
@@ -43,6 +44,7 @@ const NAV: {
   { to: "/app/receber", label: "Receber", icon: ArrowDownLeft, action: "receive" },
   { to: "/app/enviar", label: "Enviar", icon: ArrowUpRight, action: "send" },
   { to: "/app/links", label: "Link de pagamento", icon: Link2 },
+  { to: "/app/produtos", label: "Produtos", icon: Package },
   { to: "/app/extrato", label: "Extrato", icon: Receipt },
   { to: "/app/relatorios", label: "Relatórios", icon: BarChart3 },
   { to: "/app/contatos", label: "Contatos", icon: Users },
@@ -55,6 +57,7 @@ const PAGE_TITLES: Record<string, string> = {
   "/app/receber": "Receber",
   "/app/enviar": "Enviar",
   "/app/links": "Link de pagamento",
+  "/app/produtos": "Produtos",
   "/app/extrato": "Extrato",
   "/app/relatorios": "Relatórios",
   "/app/contatos": "Contatos",
@@ -351,7 +354,7 @@ function Shell({ children }: { children: ReactNode }) {
               </button>
             </div>
             <div className="grid gap-1">
-              {NAV.filter((n) => ["/app/links", "/app/relatorios", "/app/contatos", "/app/config/seguranca", "/app/ajuda"].includes(n.to)).map(
+              {NAV.filter((n) => ["/app/links", "/app/produtos", "/app/relatorios", "/app/contatos", "/app/config/seguranca", "/app/ajuda"].includes(n.to)).map(
                 ({ to, label, icon: Icon }) => (
                   <Link
                     key={to}
