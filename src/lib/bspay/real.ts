@@ -1,4 +1,4 @@
-import { ProxyAgent } from 'undici';
+import { ProxyAgent, fetch as undiciFetch } from 'undici';
 import type { BspayClient, CreateQrCodeInput, CreateQrCodeResult, MakePaymentInput, MakePaymentResult } from './types';
 import { newNonce, signCashoutRequest } from './sign';
 
@@ -26,10 +26,11 @@ function toAmount(amountCents: number): number {
 }
 
 export function createRealBspay(cfg: RealBspayConfig): BspayClient {
-  const baseFetch = cfg.fetchImpl ?? fetch;
   // Dispatcher do proxy (Fixie) — injeta IP estático cadastrado na whitelist da BSPay.
-  // Só aplica ao fetch global do Node; mocks de teste (fetchImpl) ignoram a opção.
+  // IMPORTANTE: o ProxyAgent e o fetch precisam vir do MESMO undici (o do pacote),
+  // senão o fetch interno do Node não reconhece o dispatcher e quebra com "fetch failed".
   const dispatcher = cfg.proxyUrl ? new ProxyAgent(cfg.proxyUrl) : undefined;
+  const baseFetch = (cfg.fetchImpl ?? (dispatcher ? (undiciFetch as unknown as typeof fetch) : fetch));
   const doFetch: typeof fetch = (url, init) =>
     baseFetch(url as RequestInfo, (dispatcher ? { ...init, dispatcher } : init) as RequestInit);
   let tokenCache: TokenCache | null = null;
