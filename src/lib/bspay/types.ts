@@ -10,8 +10,16 @@ export interface MakePaymentInput {
 }
 export interface MakePaymentResult { bspayRef: string; status: 'accepted' | 'pending' | 'rejected'; }
 
+export interface BalanceResult {
+  availableCents: number;
+  blockedCents: number;
+  pendingCents: number;
+  totalCents: number;
+}
+
 /** Contrato que o adapter real implementa contra https://dev.bspay.co (API v2). */
 export interface BspayClient {
   createQrCode(input: CreateQrCodeInput): Promise<CreateQrCodeResult>;
   makePayment(input: MakePaymentInput): Promise<MakePaymentResult>;
+  getBalance(): Promise<BalanceResult>;
 }

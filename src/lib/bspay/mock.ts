@@ -12,5 +12,8 @@ export function createMockBspay(opts: { rejectPayment?: boolean; pendingPayment?
       const status = opts.rejectPayment ? 'rejected' : opts.pendingPayment ? 'pending' : 'accepted';
       return { bspayRef: `mock-pay-${seq}`, status };
     },
+    async getBalance() {
+      return { availableCents: 1_000_000, blockedCents: 0, pendingCents: 0, totalCents: 1_000_000 };
+    },
   };
 }
