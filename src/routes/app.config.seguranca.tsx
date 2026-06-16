@@ -56,9 +56,14 @@ function Seguranca() {
       toast.error("As chaves não coincidem.");
       return;
     }
+    // Troca exige a chave atual (o servidor valida); primeiro cadastro não.
+    if (pinStatus.pinOk && k1.length !== 6) {
+      toast.error("Informe a chave de segurança atual.");
+      return;
+    }
     setSavingPin(true);
     try {
-      await definirPinFn({ data: { pin: k2 } });
+      await definirPinFn({ data: { pin: k2, ...(pinStatus.pinOk ? { pinAtual: k1 } : {}) } });
       toast.success("Chave de segurança atualizada.");
       setK1("");
       setK2("");
@@ -66,8 +71,11 @@ function Seguranca() {
       const novoStatus = await statusSegurancaFn();
       setPinStatus(novoStatus);
       router.invalidate();
-    } catch {
-      toast.error("Não foi possível atualizar a chave de segurança.");
+    } catch (err) {
+      const code = (err as { code?: string })?.code;
+      if (code === "SECURITY_KEY_INVALID") toast.error("Chave de segurança atual incorreta.");
+      else if (code === "CURRENT_KEY_REQUIRED") toast.error("Informe a chave de segurança atual.");
+      else toast.error("Não foi possível atualizar a chave de segurança.");
     } finally {
       setSavingPin(false);
     }

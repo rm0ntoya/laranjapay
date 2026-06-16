@@ -4,12 +4,16 @@ import { authMiddleware } from '@/lib/auth-middleware';
 
 export const definirPinFn = createServerFn({ method: 'POST' })
   .middleware([authMiddleware])
-  .inputValidator(z.object({ pin: z.string().regex(/^\d{6}$/) }))
+  .inputValidator(z.object({
+    pin: z.string().regex(/^\d{6}$/),
+    // chave atual: obrigatória quando já existe um PIN (troca). Opcional no primeiro cadastro.
+    pinAtual: z.string().regex(/^\d{6}$/).optional(),
+  }))
   .handler(async ({ context, data }) => {
     const { getDb } = await import('@/lib/server/db.server');
-    const { setSecurityKey } = await import('@/services/security-key');
-
-    await setSecurityKey(getDb(), context.userId, data.pin);
+    const { changeSecurityKey } = await import('@/services/security-key');
+    // SEGURANÇA: troca de PIN exige a chave atual (validada no service) quando já existe uma.
+    await changeSecurityKey(getDb(), context.userId, { pin: data.pin, pinAtual: data.pinAtual });
     return { ok: true as const };
   });
 

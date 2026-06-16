@@ -2,7 +2,7 @@ import { eq } from 'drizzle-orm';
 import type { DB } from '@/db/client';
 import { securityKeys } from '@/db/schema';
 import { hashPassword, verifyPassword } from '@/services/auth';
-import { DomainError, SecurityKeyLockedError } from '@/lib/errors';
+import { DomainError, SecurityKeyError, SecurityKeyLockedError } from '@/lib/errors';
 
 export const MAX_KEY_ATTEMPTS = 5;
 const LOCK_MINUTES = 15;
@@ -21,6 +21,19 @@ export async function setSecurityKey(db: DB, userId: string, key: string): Promi
   await db.insert(securityKeys)
     .values({ userId, keyHash, failedAttempts: 0, lockedUntil: null, updatedAt: new Date() })
     .onConflictDoUpdate({ target: securityKeys.userId, set: { keyHash, failedAttempts: 0, lockedUntil: null, updatedAt: new Date() } });
+}
+
+/** Define ou troca a chave de segurança. SEGURANÇA: se já existe uma chave, exige a chave
+ *  atual correta antes de gravar a nova — impede que uma sessão sequestrada redefina o PIN
+ *  e contorne o segundo fator das transferências. No primeiro cadastro, pinAtual não é exigido. */
+export async function changeSecurityKey(db: DB, userId: string, args: { pin: string; pinAtual?: string }): Promise<void> {
+  const [existing] = await db.select({ userId: securityKeys.userId }).from(securityKeys).where(eq(securityKeys.userId, userId));
+  if (existing) {
+    if (!args.pinAtual) throw new DomainError('informe a chave de segurança atual', 'CURRENT_KEY_REQUIRED');
+    const ok = await verifySecurityKey(db, userId, args.pinAtual);
+    if (!ok) throw new SecurityKeyError();
+  }
+  await setSecurityKey(db, userId, args.pin);
 }
 
 /** Verifica a chave. Conta tentativas; bloqueia por LOCK_MINUTES após MAX. Zera no sucesso.
