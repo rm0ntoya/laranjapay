@@ -69,7 +69,8 @@ export async function criarEnvio(db: DB, bspay: BspayClient, input: CriarEnvioIn
       externalId: transacaoId,
       creditParty: { pixKey: input.pixKey, pixKeyType: input.pixKeyType, name: input.recipientName },
     });
-  } catch {
+  } catch (err) {
+    console.error('[envio] makePayment falhou', { transacaoId, erro: String(err) });
     await reverseCashOut(db, transacaoId);
     throw new DomainError('falha ao comunicar com o provedor de pagamento — valor devolvido ao saldo', 'PAYMENT_PROVIDER_ERROR');
   }

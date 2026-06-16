@@ -106,10 +106,17 @@ export function createRealBspay(cfg: RealBspayConfig): BspayClient {
         headers,
         body: rawBody,
       });
+      const respText = await res.text();
       if (res.status !== 200 && res.status !== 202) {
-        throw new Error(`bspay: requisição para /transactions/cashout falhou (${res.status})`);
+        // Log de diagnóstico (status + corpo) pra entender a recusa do provedor.
+        console.error('[bspay-cashout] falha', {
+          status: res.status,
+          signed: !!cfg.cashoutSigningKey,
+          body: respText.slice(0, 600),
+        });
+        throw new Error(`bspay: requisição para /transactions/cashout falhou (${res.status}): ${respText.slice(0, 300)}`);
       }
-      const json = (await res.json()) as Record<string, unknown>;
+      const json = (respText ? JSON.parse(respText) : {}) as Record<string, unknown>;
       const data = (json.data ?? json) as Record<string, unknown>;
       const bspayRef = String(data.transaction_id ?? '');
       const statusRaw = String(data.status ?? '');
