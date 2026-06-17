@@ -1,0 +1,957 @@
+import { createFileRoute, Link } from '@tanstack/react-router';
+import { useState, useEffect, useRef } from 'react';
+import { Menu, X, Sun, Moon, ArrowRight, ChevronRight } from 'lucide-react';
+import { useTheme } from '@/hooks/use-theme';
+import laranjaPayLogo from '@/assets/laranajapay-logo.png';
+
+export const Route = createFileRoute('/docs')({
+  head: () => ({
+    meta: [
+      { title: 'LaranjaPay — API Reference' },
+      {
+        name: 'description',
+        content:
+          'Complete API reference for LaranjaPay — authentication, PIX cashin/cashout, balance, profile, and transactions.',
+      },
+    ],
+  }),
+  component: DocsPage,
+});
+
+/* ─── Types ─────────────────────────────────────────────────────────── */
+type Lang = 'pt' | 'en';
+
+/* ─── Sidebar sections ──────────────────────────────────────────────── */
+const SECTIONS = [
+  { id: 'intro', pt: 'Introdução', en: 'Introduction' },
+  { id: 'auth', pt: 'Autenticação', en: 'Authentication' },
+  { id: 'balance', pt: 'Saldo', en: 'Balance' },
+  { id: 'profile', pt: 'Perfil', en: 'Profile' },
+  { id: 'cashin', pt: 'Cobrar PIX', en: 'Receive PIX' },
+  { id: 'cashout', pt: 'Enviar PIX', en: 'Send PIX' },
+  { id: 'transactions', pt: 'Transações', en: 'Transactions' },
+  { id: 'webhooks', pt: 'Webhooks', en: 'Webhooks' },
+  { id: 'errors', pt: 'Erros', en: 'Errors' },
+  { id: 'scopes', pt: 'Escopos', en: 'Scopes' },
+] as const;
+
+/* ─── TerminalBlock ──────────────────────────────────────────────────── */
+interface TerminalBlockProps {
+  filename: string;
+  children: React.ReactNode;
+}
+
+function TerminalBlock({ filename, children }: TerminalBlockProps) {
+  return (
+    <div className="rounded-xl overflow-hidden shadow-2xl border border-white/5 font-mono text-sm">
+      {/* Window chrome */}
+      <div className="flex items-center gap-2 px-4 py-2.5 bg-[#1e1e1e] border-b border-white/8">
+        <span className="h-3 w-3 rounded-full bg-[#FF5F57]" />
+        <span className="h-3 w-3 rounded-full bg-[#FEBC2E]" />
+        <span className="h-3 w-3 rounded-full bg-[#28C840]" />
+        <span className="mx-auto text-xs text-white/30 tracking-wide">{filename}</span>
+      </div>
+      {/* Code body */}
+      <pre className="bg-[#0d0d0d] text-[#e5e7eb] p-5 overflow-x-auto leading-relaxed whitespace-pre">
+        {children}
+      </pre>
+    </div>
+  );
+}
+
+/* ─── Syntax helpers ─────────────────────────────────────────────────── */
+const O = ({ c }: { c: string }) => (
+  <span style={{ color: '#E25A12' }}>{c}</span>
+);
+const G = ({ c }: { c: string }) => (
+  <span style={{ color: '#6b7280' }}>{c}</span>
+);
+const W = ({ c }: { c: string }) => (
+  <span style={{ color: '#e5e7eb' }}>{c}</span>
+);
+const B = ({ c }: { c: string }) => (
+  <span style={{ color: '#60a5fa' }}>{c}</span>
+);
+
+/* ─── Badge ──────────────────────────────────────────────────────────── */
+function MethodBadge({ method }: { method: 'GET' | 'POST' | 'DELETE' }) {
+  const colors = {
+    GET: 'bg-emerald-500/15 text-emerald-400 border-emerald-500/20',
+    POST: 'bg-blue-500/15 text-blue-400 border-blue-500/20',
+    DELETE: 'bg-red-500/15 text-red-400 border-red-500/20',
+  };
+  return (
+    <span
+      className={`inline-flex items-center rounded-md border px-2 py-0.5 text-xs font-bold font-mono ${colors[method]}`}
+    >
+      {method}
+    </span>
+  );
+}
+
+/* ─── ParamRow ───────────────────────────────────────────────────────── */
+function ParamRow({
+  name,
+  type,
+  required,
+  desc,
+}: {
+  name: string;
+  type: string;
+  required: boolean;
+  desc: string;
+}) {
+  return (
+    <tr className="border-b border-border/40 last:border-0">
+      <td className="py-3 pr-4 align-top">
+        <code className="text-xs text-[#E25A12] font-mono">{name}</code>
+      </td>
+      <td className="py-3 pr-4 align-top">
+        <code className="text-xs text-foreground/50">{type}</code>
+      </td>
+      <td className="py-3 pr-4 align-top">
+        {required ? (
+          <span className="text-xs text-destructive font-medium">required</span>
+        ) : (
+          <span className="text-xs text-foreground/40">optional</span>
+        )}
+      </td>
+      <td className="py-3 align-top text-sm text-foreground/70">{desc}</td>
+    </tr>
+  );
+}
+
+/* ─── SectionTitle ───────────────────────────────────────────────────── */
+function SectionTitle({ id, children }: { id: string; children: React.ReactNode }) {
+  return (
+    <h2
+      id={id}
+      className="scroll-mt-24 text-2xl font-bold text-foreground mb-2 pt-8 first:pt-0"
+    >
+      {children}
+    </h2>
+  );
+}
+
+function EndpointTitle({
+  method,
+  path,
+  title,
+}: {
+  method: 'GET' | 'POST' | 'DELETE';
+  path: string;
+  title: string;
+}) {
+  return (
+    <div className="mt-8 mb-4">
+      <p className="text-base font-semibold text-foreground mb-2">{title}</p>
+      <div className="flex items-center gap-2">
+        <MethodBadge method={method} />
+        <code className="text-sm font-mono text-foreground/70">{path}</code>
+      </div>
+    </div>
+  );
+}
+
+/* ─── Divider ────────────────────────────────────────────────────────── */
+function Divider() {
+  return <div className="my-10 border-t border-border/50" />;
+}
+
+/* ─── Navbar ─────────────────────────────────────────────────────────── */
+function Navbar({ lang, setLang }: { lang: Lang; setLang: (l: Lang) => void }) {
+  const { dark, toggle } = useTheme();
+  const [scrolled, setScrolled] = useState(false);
+  const [open, setOpen] = useState(false);
+
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 16);
+    onScroll();
+    window.addEventListener('scroll', onScroll);
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
+
+  return (
+    <header
+      className={`fixed inset-x-0 top-0 z-50 transition-all duration-300 ${
+        scrolled ? 'border-b border-border/70 bg-background/80 backdrop-blur-xl' : 'bg-transparent'
+      }`}
+    >
+      <nav className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-5 py-3.5">
+        <div className="flex items-center gap-6">
+          <Link to="/" className="flex items-center gap-2.5">
+            <img src={laranjaPayLogo} alt="LaranjaPay" className="h-10 w-auto" />
+          </Link>
+          <span className="hidden text-xs font-semibold uppercase tracking-widest text-foreground/30 md:block">
+            API Reference
+          </span>
+        </div>
+
+        <div className="hidden items-center gap-3 md:flex">
+          {/* PT/EN toggle */}
+          <button
+            onClick={() => setLang(lang === 'pt' ? 'en' : 'pt')}
+            className="rounded-full border border-border px-3 py-1.5 text-xs font-semibold text-foreground/70 transition-colors hover:bg-muted"
+          >
+            {lang === 'pt' ? 'EN' : 'PT'}
+          </button>
+          <button
+            onClick={toggle}
+            className="grid h-9 w-9 place-items-center rounded-full border border-border text-foreground/70 transition-colors hover:bg-muted"
+          >
+            {dark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+          </button>
+          <Link
+            to="/auth"
+            className="inline-flex items-center gap-1.5 rounded-full bg-gradient-brand px-4 py-2 text-sm font-semibold text-primary-foreground shadow-soft transition-transform hover:scale-[1.03]"
+          >
+            {lang === 'pt' ? 'Criar conta' : 'Get started'} <ArrowRight className="h-3.5 w-3.5" />
+          </Link>
+        </div>
+
+        <div className="flex items-center gap-2 md:hidden">
+          <button
+            onClick={() => setLang(lang === 'pt' ? 'en' : 'pt')}
+            className="rounded border border-border px-2 py-1 text-xs font-bold text-foreground/60"
+          >
+            {lang === 'pt' ? 'EN' : 'PT'}
+          </button>
+          <button
+            className="grid h-9 w-9 place-items-center rounded-lg border border-border"
+            onClick={() => setOpen((v) => !v)}
+          >
+            {open ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
+          </button>
+        </div>
+      </nav>
+
+      {open && (
+        <div className="border-t border-border bg-background/95 px-5 py-4 backdrop-blur-xl md:hidden">
+          <div className="flex flex-col gap-1">
+            {SECTIONS.map((s) => (
+              <a
+                key={s.id}
+                href={`#${s.id}`}
+                onClick={() => setOpen(false)}
+                className="rounded-lg px-3 py-2.5 text-sm font-medium text-foreground hover:bg-muted"
+              >
+                {s[lang]}
+              </a>
+            ))}
+          </div>
+        </div>
+      )}
+    </header>
+  );
+}
+
+/* ─── Sidebar ────────────────────────────────────────────────────────── */
+function Sidebar({ lang, active }: { lang: Lang; active: string }) {
+  return (
+    <aside className="hidden lg:block w-56 shrink-0">
+      <div className="sticky top-24 space-y-0.5">
+        <p className="mb-3 px-3 text-xs font-semibold uppercase tracking-widest text-foreground/30">
+          {lang === 'pt' ? 'Referência' : 'Reference'}
+        </p>
+        {SECTIONS.map((s) => (
+          <a
+            key={s.id}
+            href={`#${s.id}`}
+            className={`flex items-center gap-2 rounded-lg px-3 py-1.5 text-sm transition-colors ${
+              active === s.id
+                ? 'bg-primary/10 text-primary font-medium'
+                : 'text-foreground/60 hover:text-foreground hover:bg-muted'
+            }`}
+          >
+            {active === s.id && <ChevronRight className="h-3 w-3 shrink-0" />}
+            {active !== s.id && <span className="w-3" />}
+            {s[lang]}
+          </a>
+        ))}
+      </div>
+    </aside>
+  );
+}
+
+/* ─── Footer ─────────────────────────────────────────────────────────── */
+function Footer({ lang }: { lang: Lang }) {
+  return (
+    <footer className="border-t border-border bg-card mt-24">
+      <div className="mx-auto max-w-7xl px-5 py-10 flex flex-col sm:flex-row items-center justify-between gap-4 text-sm text-muted-foreground">
+        <p>© {new Date().getFullYear()} LaranjaPay. {lang === 'pt' ? 'Todos os direitos reservados.' : 'All rights reserved.'}</p>
+        <div className="flex gap-5">
+          <Link to="/termos" className="hover:text-foreground transition-colors">{lang === 'pt' ? 'Termos' : 'Terms'}</Link>
+          <Link to="/privacidade" className="hover:text-foreground transition-colors">{lang === 'pt' ? 'Privacidade' : 'Privacy'}</Link>
+          <Link to="/" className="hover:text-foreground transition-colors">{lang === 'pt' ? 'Início' : 'Home'}</Link>
+        </div>
+      </div>
+    </footer>
+  );
+}
+
+/* ─── Content ────────────────────────────────────────────────────────── */
+function Content({ lang }: { lang: Lang }) {
+  const pt = lang === 'pt';
+  const BASE = 'https://api.laranajapay.com/v2';
+
+  return (
+    <div className="min-w-0 flex-1 space-y-0">
+
+      {/* ── Introdução ──────────────────────────────────────────── */}
+      <SectionTitle id="intro">
+        {pt ? 'Introdução' : 'Introduction'}
+      </SectionTitle>
+      <p className="text-foreground/70 leading-relaxed">
+        {pt
+          ? 'A API LaranjaPay permite que você integre pagamentos PIX à sua plataforma de forma programática. Todas as requisições são feitas via HTTPS e retornam JSON.'
+          : 'The LaranjaPay API lets you integrate PIX payments into your platform programmatically. All requests are made over HTTPS and return JSON.'}
+      </p>
+
+      <div className="mt-6 grid grid-cols-1 sm:grid-cols-3 gap-4">
+        {[
+          { label: 'Base URL', value: BASE },
+          { label: 'Version', value: 'v2' },
+          { label: pt ? 'Autenticação' : 'Auth', value: 'OAuth2 Bearer' },
+        ].map((item) => (
+          <div key={item.label} className="rounded-xl border border-border bg-card p-4">
+            <p className="text-xs text-foreground/40 font-medium uppercase tracking-wide mb-1">{item.label}</p>
+            <code className="text-sm text-foreground font-mono">{item.value}</code>
+          </div>
+        ))}
+      </div>
+
+      <Divider />
+
+      {/* ── Autenticação ────────────────────────────────────────── */}
+      <SectionTitle id="auth">
+        {pt ? 'Autenticação' : 'Authentication'}
+      </SectionTitle>
+      <p className="text-foreground/70 leading-relaxed mb-4">
+        {pt
+          ? 'A API usa OAuth2 com o fluxo client_credentials. Use seu Client ID e Client Secret para obter um access token. O token expira em 1 hora.'
+          : 'The API uses OAuth2 with the client_credentials flow. Use your Client ID and Client Secret to obtain an access token. Tokens expire after 1 hour.'}
+      </p>
+
+      <EndpointTitle
+        method="POST"
+        path={`${BASE.replace('https://api.laranajapay.com', '')}/oauth/token`}
+        title={pt ? 'Obter token de acesso' : 'Get access token'}
+      />
+
+      <div className="mb-4 overflow-x-auto rounded-xl border border-border">
+        <table className="w-full text-left">
+          <thead>
+            <tr className="border-b border-border bg-muted/40">
+              <th className="px-4 py-2.5 text-xs font-semibold text-foreground/50 uppercase tracking-wide">Header</th>
+              <th className="px-4 py-2.5 text-xs font-semibold text-foreground/50 uppercase tracking-wide">{pt ? 'Valor' : 'Value'}</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr className="border-b border-border/40">
+              <td className="px-4 py-3"><code className="text-xs text-[#E25A12]">Authorization</code></td>
+              <td className="px-4 py-3 text-sm text-foreground/70">Basic {'{base64(client_id:client_secret)}'}</td>
+            </tr>
+            <tr>
+              <td className="px-4 py-3"><code className="text-xs text-[#E25A12]">Content-Type</code></td>
+              <td className="px-4 py-3 text-sm text-foreground/70">application/x-www-form-urlencoded</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <TerminalBlock filename="auth.sh">
+        {`curl -X POST ${BASE}/oauth/token \\
+  -H `}<O c={'"Authorization: Basic '} /><O c={'czBtZUNsaWVudElk...'} /><O c={'"'} />{` \\
+  -H `}<O c={'"Content-Type: application/x-www-form-urlencoded"'} />{` \\
+  -d `}<O c={"'grant_type=client_credentials'"} />{`
+
+`}<G c={`# 200 OK`} />{`
+{
+  `}<O c={'"access_token"'} />{`: `}<O c={'"eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."'} />{`,
+  `}<O c={'"expires_in"'} />{`: `}<B c={'3600'} />{`
+}`}
+      </TerminalBlock>
+
+      <p className="mt-4 text-sm text-foreground/60">
+        {pt
+          ? 'Use o token retornado no header Authorization: Bearer {token} em todas as requisições subsequentes.'
+          : 'Use the returned token in the Authorization: Bearer {token} header for all subsequent requests.'}
+      </p>
+
+      <Divider />
+
+      {/* ── Saldo ───────────────────────────────────────────────── */}
+      <SectionTitle id="balance">
+        {pt ? 'Saldo' : 'Balance'}
+      </SectionTitle>
+      <p className="text-foreground/70 leading-relaxed mb-4">
+        {pt
+          ? 'Consulte o saldo disponível e o saldo a liberar da sua conta.'
+          : 'Query the available balance and the pending release balance of your account.'}
+      </p>
+
+      <EndpointTitle
+        method="GET"
+        path="/v2/balance"
+        title={pt ? 'Consultar saldo' : 'Get balance'}
+      />
+
+      <div className="mb-2 flex items-center gap-2 text-sm">
+        <span className="text-foreground/50">{pt ? 'Escopo necessário:' : 'Required scope:'}</span>
+        <code className="rounded bg-muted px-2 py-0.5 text-xs text-[#E25A12]">balance.read</code>
+      </div>
+
+      <TerminalBlock filename="balance.sh">
+        {`curl -X GET ${BASE}/balance \\
+  -H `}<O c={'"Authorization: Bearer sk_live_•••"'} />{`
+
+`}<G c={`# 200 OK`} />{`
+{
+  `}<O c={'"success"'} />{`: `}<B c={'true'} />{`,
+  `}<O c={'"data"'} />{`: {
+    `}<O c={'"available"'} />{`: `}<B c={'1250.00'} />{`,
+    `}<O c={'"pending"'} />{`: `}<B c={'320.00'} />{`,
+    `}<O c={'"currency"'} />{`: `}<O c={'"BRL"'} />{`
+  },
+  `}<O c={'"request_id"'} />{`: `}<O c={'"req_8xK2mNpQ"'} />{`,
+  `}<O c={'"timestamp"'} />{`: `}<O c={'"2026-06-17T14:30:00.000Z"'} />{`
+}`}
+      </TerminalBlock>
+
+      <div className="mt-4 overflow-x-auto rounded-xl border border-border">
+        <table className="w-full text-left">
+          <thead>
+            <tr className="border-b border-border bg-muted/40">
+              <th className="px-4 py-2.5 text-xs font-semibold text-foreground/50 uppercase tracking-wide">{pt ? 'Campo' : 'Field'}</th>
+              <th className="px-4 py-2.5 text-xs font-semibold text-foreground/50 uppercase tracking-wide">Tipo</th>
+              <th className="px-4 py-2.5 text-xs font-semibold text-foreground/50 uppercase tracking-wide">{pt ? 'Descrição' : 'Description'}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {[
+              ['data.available', 'number', pt ? 'Saldo disponível para saque (R$)' : 'Balance available for withdrawal (BRL)'],
+              ['data.pending', 'number', pt ? 'Saldo aguardando liberação (R$)' : 'Balance pending release (BRL)'],
+              ['data.currency', 'string', pt ? 'Sempre "BRL"' : 'Always "BRL"'],
+            ].map(([f, t, d]) => (
+              <tr key={f} className="border-b border-border/40 last:border-0">
+                <td className="px-4 py-3"><code className="text-xs text-[#E25A12]">{f}</code></td>
+                <td className="px-4 py-3"><code className="text-xs text-foreground/50">{t}</code></td>
+                <td className="px-4 py-3 text-sm text-foreground/70">{d}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+
+      <Divider />
+
+      {/* ── Perfil ──────────────────────────────────────────────── */}
+      <SectionTitle id="profile">
+        {pt ? 'Perfil' : 'Profile'}
+      </SectionTitle>
+      <p className="text-foreground/70 leading-relaxed mb-4">
+        {pt
+          ? 'Retorna os dados cadastrais do titular da conta. O CPF é retornado mascarado por segurança.'
+          : 'Returns the account holder registration data. The CPF is returned masked for security.'}
+      </p>
+
+      <EndpointTitle
+        method="GET"
+        path="/v2/profile"
+        title={pt ? 'Consultar perfil' : 'Get profile'}
+      />
+
+      <div className="mb-2 flex items-center gap-2 text-sm">
+        <span className="text-foreground/50">{pt ? 'Escopo necessário:' : 'Required scope:'}</span>
+        <code className="rounded bg-muted px-2 py-0.5 text-xs text-[#E25A12]">profile.read</code>
+      </div>
+
+      <TerminalBlock filename="profile.sh">
+        {`curl -X GET ${BASE}/profile \\
+  -H `}<O c={'"Authorization: Bearer sk_live_•••"'} />{`
+
+`}<G c={`# 200 OK`} />{`
+{
+  `}<O c={'"success"'} />{`: `}<B c={'true'} />{`,
+  `}<O c={'"data"'} />{`: {
+    `}<O c={'"name"'} />{`: `}<O c={'"João Silva"'} />{`,
+    `}<O c={'"document"'} />{`: `}<O c={'"***.456.789-**"'} />{`,
+    `}<O c={'"email"'} />{`: `}<O c={'"joao@exemplo.com.br"'} />{`,
+    `}<O c={'"status"'} />{`: `}<O c={'"active"'} />{`,
+    `}<O c={'"kyc_status"'} />{`: `}<O c={'"approved"'} />{`
+  },
+  `}<O c={'"request_id"'} />{`: `}<O c={'"req_3pLxNrQv"'} />{`,
+  `}<O c={'"timestamp"'} />{`: `}<O c={'"2026-06-17T14:30:00.000Z"'} />{`
+}`}
+      </TerminalBlock>
+
+      <Divider />
+
+      {/* ── Cobrar PIX ──────────────────────────────────────────── */}
+      <SectionTitle id="cashin">
+        {pt ? 'Cobrar PIX' : 'Receive PIX'}
+      </SectionTitle>
+      <p className="text-foreground/70 leading-relaxed mb-4">
+        {pt
+          ? 'Cria uma cobrança PIX (QR Code dinâmico). O pagador escaneia o QR Code para realizar o pagamento. Após a confirmação, um webhook é disparado.'
+          : 'Creates a PIX charge (dynamic QR Code). The payer scans the QR Code to complete the payment. After confirmation, a webhook is triggered.'}
+      </p>
+
+      <EndpointTitle
+        method="POST"
+        path="/v2/transactions/cashin"
+        title={pt ? 'Criar cobrança PIX' : 'Create PIX charge'}
+      />
+
+      <div className="mb-2 flex items-center gap-2 text-sm">
+        <span className="text-foreground/50">{pt ? 'Escopo necessário:' : 'Required scope:'}</span>
+        <code className="rounded bg-muted px-2 py-0.5 text-xs text-[#E25A12]">pix.receive</code>
+      </div>
+
+      <div className="mb-4 overflow-x-auto rounded-xl border border-border">
+        <table className="w-full text-left">
+          <thead>
+            <tr className="border-b border-border bg-muted/40">
+              <th className="px-4 py-2.5 text-xs font-semibold text-foreground/50 uppercase tracking-wide">{pt ? 'Campo' : 'Field'}</th>
+              <th className="px-4 py-2.5 text-xs font-semibold text-foreground/50 uppercase tracking-wide">Tipo</th>
+              <th className="px-4 py-2.5 text-xs font-semibold text-foreground/50 uppercase tracking-wide">{pt ? 'Obrigatório' : 'Required'}</th>
+              <th className="px-4 py-2.5 text-xs font-semibold text-foreground/50 uppercase tracking-wide">{pt ? 'Descrição' : 'Description'}</th>
+            </tr>
+          </thead>
+          <tbody>
+            <ParamRow name="amount" type="number" required desc={pt ? 'Valor em reais (ex: 100.00)' : 'Amount in BRL (e.g. 100.00)'} />
+            <ParamRow name="external_id" type="string" required={false} desc={pt ? 'ID único da cobrança no seu sistema (idempotência)' : 'Unique charge ID in your system (idempotency)'} />
+            <ParamRow name="description" type="string" required={false} desc={pt ? 'Descrição exibida ao pagador' : 'Description shown to payer'} />
+            <ParamRow name="currency" type="string" required={false} desc={pt ? 'Sempre "BRL" (padrão)' : 'Always "BRL" (default)'} />
+          </tbody>
+        </table>
+      </div>
+
+      <TerminalBlock filename="criar-cobranca.sh">
+        {`curl -X POST ${BASE}/transactions/cashin \\
+  -H `}<O c={'"Authorization: Bearer sk_live_•••"'} />{` \\
+  -H `}<O c={'"Content-Type: application/json"'} />{` \\
+  -d '{
+    `}<O c={'"amount"'} />{`: `}<B c={'250.00'} />{`,
+    `}<O c={'"external_id"'} />{`: `}<O c={'"pedido_1042"'} />{`,
+    `}<O c={'"description"'} />{`: `}<O c={'"Pedido #1042 — Loja ABC"'} />{`
+  }'
+
+`}<G c={`# 200 OK`} />{`
+{
+  `}<O c={'"success"'} />{`: `}<B c={'true'} />{`,
+  `}<O c={'"transaction_id"'} />{`: `}<O c={'"txn_9Km3xPqR"'} />{`,
+  `}<O c={'"external_id"'} />{`: `}<O c={'"pedido_1042"'} />{`,
+  `}<O c={'"amount"'} />{`: `}<B c={'250.00'} />{`,
+  `}<O c={'"fee"'} />{`: `}<B c={'2.49'} />{`,
+  `}<O c={'"currency"'} />{`: `}<O c={'"BRL"'} />{`,
+  `}<O c={'"payment_method"'} />{`: `}<O c={'"pix"'} />{`,
+  `}<O c={'"payment_info"'} />{`: {
+    `}<O c={'"qrcode"'} />{`: `}<O c={'"00020126580014br.gov.bcb.pix..."'} />{`,
+    `}<O c={'"expiration"'} />{`: `}<B c={'3600'} />{`,
+    `}<O c={'"expires_at"'} />{`: `}<O c={'"2026-06-17T15:30:00.000Z"'} />{`
+  },
+  `}<O c={'"status"'} />{`: `}<O c={'"pending_payment"'} />{`,
+  `}<O c={'"created_at"'} />{`: `}<O c={'"2026-06-17T14:30:00.000Z"'} />{`
+}`}
+      </TerminalBlock>
+
+      <Divider />
+
+      {/* ── Enviar PIX ──────────────────────────────────────────── */}
+      <SectionTitle id="cashout">
+        {pt ? 'Enviar PIX' : 'Send PIX'}
+      </SectionTitle>
+      <p className="text-foreground/70 leading-relaxed mb-4">
+        {pt
+          ? 'Envia um PIX para uma chave de destino. Esta operação requer assinatura HMAC para maior segurança. O cashout é processado de forma assíncrona e retorna 202 Accepted.'
+          : 'Sends a PIX to a destination key. This operation requires HMAC signature for additional security. Cashout is processed asynchronously and returns 202 Accepted.'}
+      </p>
+
+      <div className="mb-4 rounded-xl border border-amber-500/20 bg-amber-500/5 px-4 py-3">
+        <p className="text-sm font-semibold text-amber-400 mb-1">
+          {pt ? 'Assinatura obrigatória' : 'Signature required'}
+        </p>
+        <p className="text-sm text-foreground/70">
+          {pt
+            ? 'Cashouts exigem os headers X-Signature (HMAC-SHA256), X-Timestamp (Unix) e X-Nonce (UUID único por requisição). Veja a seção de Segurança abaixo.'
+            : 'Cashouts require headers X-Signature (HMAC-SHA256), X-Timestamp (Unix) and X-Nonce (unique UUID per request). See the Security section below.'}
+        </p>
+      </div>
+
+      <EndpointTitle
+        method="POST"
+        path="/v2/transactions/cashout"
+        title={pt ? 'Enviar PIX para chave' : 'Send PIX to key'}
+      />
+
+      <div className="mb-2 flex items-center gap-2 text-sm">
+        <span className="text-foreground/50">{pt ? 'Escopo necessário:' : 'Required scope:'}</span>
+        <code className="rounded bg-muted px-2 py-0.5 text-xs text-[#E25A12]">pix.send</code>
+      </div>
+
+      <div className="mb-4 overflow-x-auto rounded-xl border border-border">
+        <table className="w-full text-left">
+          <thead>
+            <tr className="border-b border-border bg-muted/40">
+              <th className="px-4 py-2.5 text-xs font-semibold text-foreground/50 uppercase tracking-wide">{pt ? 'Campo' : 'Field'}</th>
+              <th className="px-4 py-2.5 text-xs font-semibold text-foreground/50 uppercase tracking-wide">Tipo</th>
+              <th className="px-4 py-2.5 text-xs font-semibold text-foreground/50 uppercase tracking-wide">{pt ? 'Obrigatório' : 'Required'}</th>
+              <th className="px-4 py-2.5 text-xs font-semibold text-foreground/50 uppercase tracking-wide">{pt ? 'Descrição' : 'Description'}</th>
+            </tr>
+          </thead>
+          <tbody>
+            <ParamRow name="external_id" type="string" required desc={pt ? 'ID único da transferência no seu sistema' : 'Unique transfer ID in your system'} />
+            <ParamRow name="amount" type="number" required desc={pt ? 'Valor em reais (ex: 50.00)' : 'Amount in BRL (e.g. 50.00)'} />
+            <ParamRow name="key" type="string" required desc={pt ? 'Chave PIX do destinatário (CPF, e-mail, telefone ou aleatória)' : 'Recipient PIX key (CPF, email, phone or random)'} />
+            <ParamRow name="key_type" type="string" required={false} desc={pt ? 'Tipo da chave: cpf, email, phone, random (padrão: random)' : 'Key type: cpf, email, phone, random (default: random)'} />
+            <ParamRow name="name" type="string" required desc={pt ? 'Nome do destinatário' : 'Recipient name'} />
+            <ParamRow name="description" type="string" required={false} desc={pt ? 'Descrição do pagamento' : 'Payment description'} />
+          </tbody>
+        </table>
+      </div>
+
+      <div className="mb-4 overflow-x-auto rounded-xl border border-border">
+        <table className="w-full text-left">
+          <thead>
+            <tr className="border-b border-border bg-muted/40">
+              <th className="px-4 py-2.5 text-xs font-semibold text-foreground/50 uppercase tracking-wide">Header</th>
+              <th className="px-4 py-2.5 text-xs font-semibold text-foreground/50 uppercase tracking-wide">{pt ? 'Descrição' : 'Description'}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {[
+              ['X-Signature', pt ? 'HMAC-SHA256 do payload assinado com sua signing key' : 'HMAC-SHA256 of payload signed with your signing key'],
+              ['X-Timestamp', pt ? 'Unix timestamp (segundos) da requisição' : 'Unix timestamp (seconds) of the request'],
+              ['X-Nonce', pt ? 'UUID único por requisição (evita replay attacks)' : 'UUID unique per request (prevents replay attacks)'],
+            ].map(([h, d]) => (
+              <tr key={h} className="border-b border-border/40 last:border-0">
+                <td className="px-4 py-3"><code className="text-xs text-[#E25A12]">{h}</code></td>
+                <td className="px-4 py-3 text-sm text-foreground/70">{d}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+
+      <TerminalBlock filename="enviar-pix.sh">
+        {`TIMESTAMP=$(date +%s)
+NONCE=$(uuidgen)
+PAYLOAD='{"external_id":"saque_001","amount":50.00,"key":"joao@email.com","key_type":"email","name":"João Silva"}'
+SIG=$(echo -n "$`}{`{TIMESTAMP}.$`}{`{NONCE}.$`}{`{PAYLOAD}" | \\
+  openssl dgst -sha256 -hmac "$SIGNING_KEY" -hex | awk '{print $2}')
+
+curl -X POST ${BASE}/transactions/cashout \\
+  -H `}<O c={'"Authorization: Bearer sk_live_•••"'} />{` \\
+  -H `}<O c={'"Content-Type: application/json"'} />{` \\
+  -H `}<O c={'"X-Signature: $SIG"'} />{` \\
+  -H `}<O c={'"X-Timestamp: $TIMESTAMP"'} />{` \\
+  -H `}<O c={'"X-Nonce: $NONCE"'} />{` \\
+  -d `}<O c={"'$PAYLOAD'"} />{`
+
+`}<G c={`# 202 Accepted`} />{`
+{
+  `}<O c={'"transaction_id"'} />{`: `}<O c={'"txn_7NpXqRmL"'} />{`,
+  `}<O c={'"external_id"'} />{`: `}<O c={'"saque_001"'} />{`,
+  `}<O c={'"amount"'} />{`: `}<B c={'50.00'} />{`,
+  `}<O c={'"fee"'} />{`: `}<B c={'1.99'} />{`,
+  `}<O c={'"currency"'} />{`: `}<O c={'"BRL"'} />{`,
+  `}<O c={'"status"'} />{`: `}<O c={'"processing"'} />{`,
+  `}<O c={'"created_at"'} />{`: `}<O c={'"2026-06-17T14:30:00.000Z"'} />{`
+}`}
+      </TerminalBlock>
+
+      <Divider />
+
+      {/* ── Transações ──────────────────────────────────────────── */}
+      <SectionTitle id="transactions">
+        {pt ? 'Transações' : 'Transactions'}
+      </SectionTitle>
+      <p className="text-foreground/70 leading-relaxed mb-4">
+        {pt
+          ? 'Lista o histórico de transações com suporte a filtros, paginação e busca por ID.'
+          : 'Lists transaction history with support for filters, pagination and ID lookup.'}
+      </p>
+
+      <EndpointTitle
+        method="POST"
+        path="/v2/account/transactions/list"
+        title={pt ? 'Listar transações' : 'List transactions'}
+      />
+
+      <div className="mb-2 flex items-center gap-2 text-sm">
+        <span className="text-foreground/50">{pt ? 'Escopo necessário:' : 'Required scope:'}</span>
+        <code className="rounded bg-muted px-2 py-0.5 text-xs text-[#E25A12]">transactions.read</code>
+      </div>
+
+      <div className="mb-4 overflow-x-auto rounded-xl border border-border">
+        <table className="w-full text-left">
+          <thead>
+            <tr className="border-b border-border bg-muted/40">
+              <th className="px-4 py-2.5 text-xs font-semibold text-foreground/50 uppercase tracking-wide">{pt ? 'Campo' : 'Field'}</th>
+              <th className="px-4 py-2.5 text-xs font-semibold text-foreground/50 uppercase tracking-wide">Tipo</th>
+              <th className="px-4 py-2.5 text-xs font-semibold text-foreground/50 uppercase tracking-wide">{pt ? 'Obrigatório' : 'Required'}</th>
+              <th className="px-4 py-2.5 text-xs font-semibold text-foreground/50 uppercase tracking-wide">{pt ? 'Descrição' : 'Description'}</th>
+            </tr>
+          </thead>
+          <tbody>
+            <ParamRow name="page" type="number" required={false} desc={pt ? 'Número da página (padrão: 1)' : 'Page number (default: 1)'} />
+            <ParamRow name="page_size" type="number" required={false} desc={pt ? 'Itens por página: máx 100 (padrão: 20)' : 'Items per page: max 100 (default: 20)'} />
+            <ParamRow name="type" type="string" required={false} desc={pt ? '"cashin" ou "cashout"' : '"cashin" or "cashout"'} />
+            <ParamRow name="status" type="string" required={false} desc={pt ? 'Filtro por status (ex: confirmed, processing, failed)' : 'Filter by status (e.g. confirmed, processing, failed)'} />
+            <ParamRow name="from_date" type="string" required={false} desc={pt ? 'Data inicial ISO 8601 (ex: 2026-01-01)' : 'Start date ISO 8601 (e.g. 2026-01-01)'} />
+            <ParamRow name="to_date" type="string" required={false} desc={pt ? 'Data final ISO 8601' : 'End date ISO 8601'} />
+            <ParamRow name="transaction_id" type="string" required={false} desc={pt ? 'Busca por ID interno da transação' : 'Lookup by internal transaction ID'} />
+            <ParamRow name="external_id" type="string" required={false} desc={pt ? 'Busca pelo seu ID externo' : 'Lookup by your external ID'} />
+          </tbody>
+        </table>
+      </div>
+
+      <TerminalBlock filename="listar-transacoes.sh">
+        {`curl -X POST ${BASE}/account/transactions/list \\
+  -H `}<O c={'"Authorization: Bearer sk_live_•••"'} />{` \\
+  -H `}<O c={'"Content-Type: application/json"'} />{` \\
+  -d '{
+    `}<O c={'"page"'} />{`: `}<B c={'1'} />{`,
+    `}<O c={'"page_size"'} />{`: `}<B c={'10'} />{`,
+    `}<O c={'"type"'} />{`: `}<O c={'"cashin"'} />{`,
+    `}<O c={'"status"'} />{`: `}<O c={'"confirmed"'} />{`,
+    `}<O c={'"from_date"'} />{`: `}<O c={'"2026-06-01"'} />{`
+  }'
+
+`}<G c={`# 200 OK`} />{`
+{
+  `}<O c={'"success"'} />{`: `}<B c={'true'} />{`,
+  `}<O c={'"data"'} />{`: [
+    {
+      `}<O c={'"id"'} />{`: `}<O c={'"txn_9Km3xPqR"'} />{`,
+      `}<O c={'"type"'} />{`: `}<O c={'"cashin"'} />{`,
+      `}<O c={'"amount"'} />{`: `}<B c={'250.00'} />{`,
+      `}<O c={'"fee"'} />{`: `}<B c={'2.49'} />{`,
+      `}<O c={'"status"'} />{`: `}<O c={'"confirmed"'} />{`,
+      `}<O c={'"external_id"'} />{`: `}<O c={'"pedido_1042"'} />{`,
+      `}<O c={'"created_at"'} />{`: `}<O c={'"2026-06-17T14:30:00.000Z"'} />{`
+    }
+  ],
+  `}<O c={'"pagination"'} />{`: {
+    `}<O c={'"page"'} />{`: `}<B c={'1'} />{`,
+    `}<O c={'"page_size"'} />{`: `}<B c={'10'} />{`,
+    `}<O c={'"total"'} />{`: `}<B c={'47'} />{`,
+    `}<O c={'"total_pages"'} />{`: `}<B c={'5'} />{`
+  }
+}`}
+      </TerminalBlock>
+
+      <Divider />
+
+      {/* ── Webhooks ─────────────────────────────────────────────── */}
+      <SectionTitle id="webhooks">Webhooks</SectionTitle>
+      <p className="text-foreground/70 leading-relaxed mb-4">
+        {pt
+          ? 'A LaranjaPay envia notificações HTTP para o webhook_url configurado no seu aplicativo quando eventos importantes ocorrem.'
+          : 'LaranjaPay sends HTTP notifications to the webhook_url configured in your app when important events occur.'}
+      </p>
+
+      <div className="mb-6 grid gap-3">
+        {[
+          { event: 'cashin.confirmed', desc: pt ? 'PIX recebido e confirmado' : 'PIX received and confirmed' },
+          { event: 'cashin.expired', desc: pt ? 'Cobrança expirou sem pagamento' : 'Charge expired without payment' },
+          { event: 'cashout.confirmed', desc: pt ? 'Transferência PIX processada com sucesso' : 'PIX transfer processed successfully' },
+          { event: 'cashout.failed', desc: pt ? 'Transferência falhou ou foi rejeitada' : 'Transfer failed or was rejected' },
+        ].map((e) => (
+          <div key={e.event} className="flex items-start gap-3 rounded-xl border border-border bg-card p-4">
+            <code className="text-sm text-[#E25A12] font-mono shrink-0">{e.event}</code>
+            <span className="text-sm text-foreground/70">{e.desc}</span>
+          </div>
+        ))}
+      </div>
+
+      <TerminalBlock filename="webhook-payload.json">
+        {`{
+  `}<O c={'"event"'} />{`: `}<O c={'"cashin.confirmed"'} />{`,
+  `}<O c={'"transaction_id"'} />{`: `}<O c={'"txn_9Km3xPqR"'} />{`,
+  `}<O c={'"external_id"'} />{`: `}<O c={'"pedido_1042"'} />{`,
+  `}<O c={'"amount"'} />{`: `}<B c={'250.00'} />{`,
+  `}<O c={'"fee"'} />{`: `}<B c={'2.49'} />{`,
+  `}<O c={'"net"'} />{`: `}<B c={'247.51'} />{`,
+  `}<O c={'"currency"'} />{`: `}<O c={'"BRL"'} />{`,
+  `}<O c={'"status"'} />{`: `}<O c={'"confirmed"'} />{`,
+  `}<O c={'"confirmed_at"'} />{`: `}<O c={'"2026-06-17T14:35:12.000Z"'} />{`
+}`}
+      </TerminalBlock>
+
+      <p className="mt-4 text-sm text-foreground/60">
+        {pt
+          ? 'Seu servidor deve retornar HTTP 200 para confirmar o recebimento. Sem confirmação, a LaranjaPay tentará novamente até 5 vezes com backoff exponencial.'
+          : 'Your server must return HTTP 200 to confirm receipt. Without confirmation, LaranjaPay will retry up to 5 times with exponential backoff.'}
+      </p>
+
+      <Divider />
+
+      {/* ── Erros ───────────────────────────────────────────────── */}
+      <SectionTitle id="errors">
+        {pt ? 'Erros' : 'Errors'}
+      </SectionTitle>
+      <p className="text-foreground/70 leading-relaxed mb-4">
+        {pt
+          ? 'Erros retornam um objeto JSON com code e message. Use o campo code para tratamento programático.'
+          : 'Errors return a JSON object with code and message. Use the code field for programmatic handling.'}
+      </p>
+
+      <TerminalBlock filename="erro.json">
+        {`{
+  `}<O c={'"success"'} />{`: `}<B c={'false'} />{`,
+  `}<O c={'"error"'} />{`: {
+    `}<O c={'"code"'} />{`: `}<O c={'"INSUFFICIENT_FUNDS"'} />{`,
+    `}<O c={'"message"'} />{`: `}<O c={'"Saldo insuficiente para realizar o saque."'} />{`
+  },
+  `}<O c={'"request_id"'} />{`: `}<O c={'"req_4xVpQnRm"'} />{`
+}`}
+      </TerminalBlock>
+
+      <div className="mt-4 overflow-x-auto rounded-xl border border-border">
+        <table className="w-full text-left">
+          <thead>
+            <tr className="border-b border-border bg-muted/40">
+              <th className="px-4 py-2.5 text-xs font-semibold text-foreground/50 uppercase tracking-wide">HTTP</th>
+              <th className="px-4 py-2.5 text-xs font-semibold text-foreground/50 uppercase tracking-wide">Code</th>
+              <th className="px-4 py-2.5 text-xs font-semibold text-foreground/50 uppercase tracking-wide">{pt ? 'Descrição' : 'Description'}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {[
+              ['401', 'UNAUTHORIZED', pt ? 'Token inválido ou expirado' : 'Invalid or expired token'],
+              ['403', 'FORBIDDEN', pt ? 'Escopo insuficiente ou IP não permitido' : 'Insufficient scope or IP not allowed'],
+              ['401', 'MISSING_SIGNATURE', pt ? 'Headers de assinatura ausentes' : 'Signature headers missing'],
+              ['401', 'INVALID_SIGNATURE', pt ? 'Assinatura HMAC inválida' : 'Invalid HMAC signature'],
+              ['401', 'REPLAY_DETECTED', pt ? 'Nonce já utilizado (replay attack)' : 'Nonce already used (replay attack)'],
+              ['401', 'INVALID_TIMESTAMP', pt ? 'Timestamp fora do intervalo de ±5 min' : 'Timestamp outside ±5 min window'],
+              ['400', 'MISSING_REQUIRED_FIELD', pt ? 'Campo obrigatório ausente ou inválido' : 'Required field missing or invalid'],
+              ['422', 'INVALID_AMOUNT', pt ? 'Valor inválido ou negativo' : 'Invalid or negative amount'],
+              ['422', 'INSUFFICIENT_FUNDS', pt ? 'Saldo insuficiente' : 'Insufficient balance'],
+              ['409', 'DUPLICATE_EXTERNAL_ID', pt ? 'external_id já utilizado' : 'external_id already used'],
+              ['422', 'INVALID_PIX_KEY', pt ? 'Chave PIX inválida ou não encontrada' : 'Invalid or not found PIX key'],
+              ['403', 'NOT_VERIFIED', pt ? 'Conta sem KYC aprovado' : 'Account without approved KYC'],
+              ['422', 'PAYMENT_REJECTED', pt ? 'Pagamento rejeitado pelo PSP' : 'Payment rejected by PSP'],
+              ['502', 'PAYMENT_PROVIDER_ERROR', pt ? 'Erro na instituição financeira' : 'Financial institution error'],
+            ].map(([status, code, desc]) => (
+              <tr key={code} className="border-b border-border/40 last:border-0">
+                <td className="px-4 py-3">
+                  <span className={`text-xs font-mono font-bold ${
+                    status === '200' ? 'text-emerald-400' :
+                    status?.startsWith('4') ? 'text-amber-400' : 'text-red-400'
+                  }`}>{status}</span>
+                </td>
+                <td className="px-4 py-3"><code className="text-xs text-[#E25A12]">{code}</code></td>
+                <td className="px-4 py-3 text-sm text-foreground/70">{desc}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+
+      <Divider />
+
+      {/* ── Escopos ─────────────────────────────────────────────── */}
+      <SectionTitle id="scopes">
+        {pt ? 'Escopos' : 'Scopes'}
+      </SectionTitle>
+      <p className="text-foreground/70 leading-relaxed mb-4">
+        {pt
+          ? 'Cada aplicativo tem um conjunto de escopos que determinam quais operações ele pode executar. Configure os escopos ao criar o aplicativo no painel.'
+          : 'Each app has a set of scopes that determine which operations it can perform. Configure scopes when creating the app in the dashboard.'}
+      </p>
+
+      <div className="overflow-x-auto rounded-xl border border-border">
+        <table className="w-full text-left">
+          <thead>
+            <tr className="border-b border-border bg-muted/40">
+              <th className="px-4 py-2.5 text-xs font-semibold text-foreground/50 uppercase tracking-wide">{pt ? 'Escopo' : 'Scope'}</th>
+              <th className="px-4 py-2.5 text-xs font-semibold text-foreground/50 uppercase tracking-wide">{pt ? 'Permissão' : 'Permission'}</th>
+              <th className="px-4 py-2.5 text-xs font-semibold text-foreground/50 uppercase tracking-wide">{pt ? 'Endpoints' : 'Endpoints'}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {[
+              ['balance.read', pt ? 'Consultar saldo' : 'Read balance', 'GET /v2/balance'],
+              ['profile.read', pt ? 'Consultar perfil' : 'Read profile', 'GET /v2/profile'],
+              ['pix.receive', pt ? 'Criar cobranças PIX' : 'Create PIX charges', 'POST /v2/transactions/cashin'],
+              ['pix.send', pt ? 'Enviar PIX' : 'Send PIX', 'POST /v2/transactions/cashout'],
+              ['transactions.read', pt ? 'Listar transações' : 'List transactions', 'POST /v2/account/transactions/list'],
+            ].map(([scope, perm, endpoint]) => (
+              <tr key={scope} className="border-b border-border/40 last:border-0">
+                <td className="px-4 py-3"><code className="text-xs text-[#E25A12] font-mono">{scope}</code></td>
+                <td className="px-4 py-3 text-sm text-foreground/70">{perm}</td>
+                <td className="px-4 py-3"><code className="text-xs text-foreground/50 font-mono">{endpoint}</code></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+
+      <div className="mt-8 rounded-xl border border-primary/20 bg-primary/5 p-6">
+        <p className="text-base font-semibold text-foreground mb-2">
+          {pt ? 'Pronto para começar?' : 'Ready to get started?'}
+        </p>
+        <p className="text-sm text-foreground/70 mb-4">
+          {pt
+            ? 'Crie sua conta, gere suas credenciais de API e comece a integrar em minutos.'
+            : 'Create your account, generate your API credentials, and start integrating in minutes.'}
+        </p>
+        <Link
+          to="/auth"
+          className="inline-flex items-center gap-2 rounded-full bg-gradient-brand px-5 py-2.5 text-sm font-semibold text-primary-foreground shadow-soft transition-transform hover:scale-[1.02]"
+        >
+          {pt ? 'Criar conta grátis' : 'Create free account'} <ArrowRight className="h-4 w-4" />
+        </Link>
+      </div>
+
+    </div>
+  );
+}
+
+/* ─── Page ───────────────────────────────────────────────────────────── */
+function DocsPage() {
+  const [lang, setLang] = useState<Lang>('pt');
+  const [activeSection, setActiveSection] = useState('intro');
+  const observerRef = useRef<IntersectionObserver | null>(null);
+
+  useEffect(() => {
+    const ids = SECTIONS.map((s) => s.id);
+    const observers: IntersectionObserver[] = [];
+
+    const obs = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          if (entry.isIntersecting) {
+            setActiveSection(entry.target.id);
+          }
+        }
+      },
+      { rootMargin: '-20% 0px -70% 0px', threshold: 0 },
+    );
+
+    ids.forEach((id) => {
+      const el = document.getElementById(id);
+      if (el) obs.observe(el);
+    });
+
+    observerRef.current = obs;
+    return () => obs.disconnect();
+  }, []);
+
+  return (
+    <div className="min-h-screen bg-background">
+      <Navbar lang={lang} setLang={setLang} />
+
+      <div className="mx-auto max-w-7xl px-5 pt-28 pb-0">
+        <div className="flex gap-12">
+          <Sidebar lang={lang} active={activeSection} />
+          <Content lang={lang} />
+        </div>
+      </div>
+
+      <Footer lang={lang} />
+    </div>
+  );
+}

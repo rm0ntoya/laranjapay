@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as TermosRouteImport } from './routes/termos'
 import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
 import { Route as PrivacidadeRouteImport } from './routes/privacidade'
+import { Route as DocsRouteImport } from './routes/docs'
 import { Route as AuthRouteImport } from './routes/auth'
 import { Route as AppRouteImport } from './routes/app'
 import { Route as AdminRouteImport } from './routes/admin'
@@ -21,12 +22,12 @@ import { Route as AppIndexRouteImport } from './routes/app.index'
 import { Route as AdminIndexRouteImport } from './routes/admin.index'
 import { Route as PaySlugRouteImport } from './routes/pay.$slug'
 import { Route as OnboardingRetornoRouteImport } from './routes/onboarding.retorno'
+import { Route as AppTransferirRouteImport } from './routes/app.transferir'
 import { Route as AppRelatoriosRouteImport } from './routes/app.relatorios'
 import { Route as AppReceberRouteImport } from './routes/app.receber'
 import { Route as AppProdutosRouteImport } from './routes/app.produtos'
 import { Route as AppLinksRouteImport } from './routes/app.links'
 import { Route as AppExtratoRouteImport } from './routes/app.extrato'
-import { Route as AppTransferirRouteImport } from './routes/app.transferir'
 import { Route as AppEnviarRouteImport } from './routes/app.enviar'
 import { Route as AppContatosRouteImport } from './routes/app.contatos'
 import { Route as AppApiRouteImport } from './routes/app.api'
@@ -66,6 +67,11 @@ const SitemapDotxmlRoute = SitemapDotxmlRouteImport.update({
 const PrivacidadeRoute = PrivacidadeRouteImport.update({
   id: '/privacidade',
   path: '/privacidade',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DocsRoute = DocsRouteImport.update({
+  id: '/docs',
+  path: '/docs',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AuthRoute = AuthRouteImport.update({
@@ -113,6 +119,11 @@ const OnboardingRetornoRoute = OnboardingRetornoRouteImport.update({
   path: '/onboarding/retorno',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AppTransferirRoute = AppTransferirRouteImport.update({
+  id: '/transferir',
+  path: '/transferir',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppRelatoriosRoute = AppRelatoriosRouteImport.update({
   id: '/relatorios',
   path: '/relatorios',
@@ -136,11 +147,6 @@ const AppLinksRoute = AppLinksRouteImport.update({
 const AppExtratoRoute = AppExtratoRouteImport.update({
   id: '/extrato',
   path: '/extrato',
-  getParentRoute: () => AppRoute,
-} as any)
-const AppTransferirRoute = AppTransferirRouteImport.update({
-  id: '/transferir',
-  path: '/transferir',
   getParentRoute: () => AppRoute,
 } as any)
 const AppEnviarRoute = AppEnviarRouteImport.update({
@@ -276,6 +282,7 @@ export interface FileRoutesByFullPath {
   '/admin': typeof AdminRouteWithChildren
   '/app': typeof AppRouteWithChildren
   '/auth': typeof AuthRoute
+  '/docs': typeof DocsRoute
   '/privacidade': typeof PrivacidadeRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/termos': typeof TermosRoute
@@ -285,12 +292,12 @@ export interface FileRoutesByFullPath {
   '/app/api': typeof AppApiRouteWithChildren
   '/app/contatos': typeof AppContatosRoute
   '/app/enviar': typeof AppEnviarRoute
-  '/app/transferir': typeof AppTransferirRoute
   '/app/extrato': typeof AppExtratoRouteWithChildren
   '/app/links': typeof AppLinksRouteWithChildren
   '/app/produtos': typeof AppProdutosRoute
   '/app/receber': typeof AppReceberRoute
   '/app/relatorios': typeof AppRelatoriosRoute
+  '/app/transferir': typeof AppTransferirRoute
   '/onboarding/retorno': typeof OnboardingRetornoRoute
   '/pay/$slug': typeof PaySlugRoute
   '/admin/': typeof AdminIndexRoute
@@ -319,6 +326,7 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/auth': typeof AuthRoute
+  '/docs': typeof DocsRoute
   '/privacidade': typeof PrivacidadeRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/termos': typeof TermosRoute
@@ -327,11 +335,11 @@ export interface FileRoutesByTo {
   '/app/api': typeof AppApiRouteWithChildren
   '/app/contatos': typeof AppContatosRoute
   '/app/enviar': typeof AppEnviarRoute
-  '/app/transferir': typeof AppTransferirRoute
   '/app/extrato': typeof AppExtratoRouteWithChildren
   '/app/produtos': typeof AppProdutosRoute
   '/app/receber': typeof AppReceberRoute
   '/app/relatorios': typeof AppRelatoriosRoute
+  '/app/transferir': typeof AppTransferirRoute
   '/onboarding/retorno': typeof OnboardingRetornoRoute
   '/pay/$slug': typeof PaySlugRoute
   '/admin': typeof AdminIndexRoute
@@ -363,6 +371,7 @@ export interface FileRoutesById {
   '/admin': typeof AdminRouteWithChildren
   '/app': typeof AppRouteWithChildren
   '/auth': typeof AuthRoute
+  '/docs': typeof DocsRoute
   '/privacidade': typeof PrivacidadeRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/termos': typeof TermosRoute
@@ -372,12 +381,12 @@ export interface FileRoutesById {
   '/app/api': typeof AppApiRouteWithChildren
   '/app/contatos': typeof AppContatosRoute
   '/app/enviar': typeof AppEnviarRoute
-  '/app/transferir': typeof AppTransferirRoute
   '/app/extrato': typeof AppExtratoRouteWithChildren
   '/app/links': typeof AppLinksRouteWithChildren
   '/app/produtos': typeof AppProdutosRoute
   '/app/receber': typeof AppReceberRoute
   '/app/relatorios': typeof AppRelatoriosRoute
+  '/app/transferir': typeof AppTransferirRoute
   '/onboarding/retorno': typeof OnboardingRetornoRoute
   '/pay/$slug': typeof PaySlugRoute
   '/admin/': typeof AdminIndexRoute
@@ -410,6 +419,7 @@ export interface FileRouteTypes {
     | '/admin'
     | '/app'
     | '/auth'
+    | '/docs'
     | '/privacidade'
     | '/sitemap.xml'
     | '/termos'
@@ -419,12 +429,12 @@ export interface FileRouteTypes {
     | '/app/api'
     | '/app/contatos'
     | '/app/enviar'
-    | '/app/transferir'
     | '/app/extrato'
     | '/app/links'
     | '/app/produtos'
     | '/app/receber'
     | '/app/relatorios'
+    | '/app/transferir'
     | '/onboarding/retorno'
     | '/pay/$slug'
     | '/admin/'
@@ -453,6 +463,7 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/auth'
+    | '/docs'
     | '/privacidade'
     | '/sitemap.xml'
     | '/termos'
@@ -461,11 +472,11 @@ export interface FileRouteTypes {
     | '/app/api'
     | '/app/contatos'
     | '/app/enviar'
-    | '/app/transferir'
     | '/app/extrato'
     | '/app/produtos'
     | '/app/receber'
     | '/app/relatorios'
+    | '/app/transferir'
     | '/onboarding/retorno'
     | '/pay/$slug'
     | '/admin'
@@ -496,6 +507,7 @@ export interface FileRouteTypes {
     | '/admin'
     | '/app'
     | '/auth'
+    | '/docs'
     | '/privacidade'
     | '/sitemap.xml'
     | '/termos'
@@ -505,12 +517,12 @@ export interface FileRouteTypes {
     | '/app/api'
     | '/app/contatos'
     | '/app/enviar'
-    | '/app/transferir'
     | '/app/extrato'
     | '/app/links'
     | '/app/produtos'
     | '/app/receber'
     | '/app/relatorios'
+    | '/app/transferir'
     | '/onboarding/retorno'
     | '/pay/$slug'
     | '/admin/'
@@ -542,6 +554,7 @@ export interface RootRouteChildren {
   AdminRoute: typeof AdminRouteWithChildren
   AppRoute: typeof AppRouteWithChildren
   AuthRoute: typeof AuthRoute
+  DocsRoute: typeof DocsRoute
   PrivacidadeRoute: typeof PrivacidadeRoute
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
   TermosRoute: typeof TermosRoute
@@ -581,6 +594,13 @@ declare module '@tanstack/react-router' {
       path: '/privacidade'
       fullPath: '/privacidade'
       preLoaderRoute: typeof PrivacidadeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/docs': {
+      id: '/docs'
+      path: '/docs'
+      fullPath: '/docs'
+      preLoaderRoute: typeof DocsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/auth': {
@@ -646,6 +666,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof OnboardingRetornoRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/app/transferir': {
+      id: '/app/transferir'
+      path: '/transferir'
+      fullPath: '/app/transferir'
+      preLoaderRoute: typeof AppTransferirRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/app/relatorios': {
       id: '/app/relatorios'
       path: '/relatorios'
@@ -686,13 +713,6 @@ declare module '@tanstack/react-router' {
       path: '/enviar'
       fullPath: '/app/enviar'
       preLoaderRoute: typeof AppEnviarRouteImport
-      parentRoute: typeof AppRoute
-    }
-    '/app/transferir': {
-      id: '/app/transferir'
-      path: '/transferir'
-      fullPath: '/app/transferir'
-      preLoaderRoute: typeof AppTransferirRouteImport
       parentRoute: typeof AppRoute
     }
     '/app/contatos': {
@@ -938,12 +958,12 @@ interface AppRouteChildren {
   AppApiRoute: typeof AppApiRouteWithChildren
   AppContatosRoute: typeof AppContatosRoute
   AppEnviarRoute: typeof AppEnviarRoute
-  AppTransferirRoute: typeof AppTransferirRoute
   AppExtratoRoute: typeof AppExtratoRouteWithChildren
   AppLinksRoute: typeof AppLinksRouteWithChildren
   AppProdutosRoute: typeof AppProdutosRoute
   AppReceberRoute: typeof AppReceberRoute
   AppRelatoriosRoute: typeof AppRelatoriosRoute
+  AppTransferirRoute: typeof AppTransferirRoute
   AppIndexRoute: typeof AppIndexRoute
   AppConfigSegurancaRoute: typeof AppConfigSegurancaRoute
 }
@@ -953,12 +973,12 @@ const AppRouteChildren: AppRouteChildren = {
   AppApiRoute: AppApiRouteWithChildren,
   AppContatosRoute: AppContatosRoute,
   AppEnviarRoute: AppEnviarRoute,
-  AppTransferirRoute: AppTransferirRoute,
   AppExtratoRoute: AppExtratoRouteWithChildren,
   AppLinksRoute: AppLinksRouteWithChildren,
   AppProdutosRoute: AppProdutosRoute,
   AppReceberRoute: AppReceberRoute,
   AppRelatoriosRoute: AppRelatoriosRoute,
+  AppTransferirRoute: AppTransferirRoute,
   AppIndexRoute: AppIndexRoute,
   AppConfigSegurancaRoute: AppConfigSegurancaRoute,
 }
@@ -982,6 +1002,7 @@ const rootRouteChildren: RootRouteChildren = {
   AdminRoute: AdminRouteWithChildren,
   AppRoute: AppRouteWithChildren,
   AuthRoute: AuthRoute,
+  DocsRoute: DocsRoute,
   PrivacidadeRoute: PrivacidadeRoute,
   SitemapDotxmlRoute: SitemapDotxmlRoute,
   TermosRoute: TermosRoute,
