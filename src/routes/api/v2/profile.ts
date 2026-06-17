@@ -9,6 +9,7 @@ export const Route = createFileRoute('/api/v2/profile')({
   server: {
     handlers: {
       GET: async ({ request }) => {
+        const startedAt = Date.now();
         const authed = await verifyBearerToken(db, request.headers.get('authorization'));
         if (!authed) return apiError('UNAUTHORIZED', 'Token inválido.', 401);
         if (!requireScope(authed.app, 'profile.read')) return apiError('FORBIDDEN', 'Scope profile.read necessário.', 403);
@@ -20,7 +21,7 @@ export const Route = createFileRoute('/api/v2/profile')({
           ? user.cpf.replace(/^(\d{3})(\d{3})(\d{3})(\d{2})$/, '***.$2.$3-**')
           : null;
 
-        return new Response(JSON.stringify({
+        const response = new Response(JSON.stringify({
           success: true,
           data: {
             name: user.fullName,
@@ -32,6 +33,20 @@ export const Route = createFileRoute('/api/v2/profile')({
           request_id: makeRequestId(),
           timestamp: new Date().toISOString(),
         }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+
+        // fire-and-forget — não bloqueia resposta
+        import('@/db/schema/api-request-logs').then(({ apiRequestLogs }) => {
+          db.insert(apiRequestLogs).values({
+            appId: authed.app.id,
+            endpoint: '/v2/profile',
+            method: 'GET',
+            statusCode: 200,
+            durationMs: Date.now() - startedAt,
+            ip: request.headers.get('x-forwarded-for') ?? request.headers.get('x-real-ip') ?? undefined,
+          }).catch(() => {});
+        });
+
+        return response;
       },
     },
   },

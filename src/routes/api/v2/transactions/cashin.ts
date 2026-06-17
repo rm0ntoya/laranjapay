@@ -7,6 +7,7 @@ export const Route = createFileRoute('/api/v2/transactions/cashin')({
   server: {
     handlers: {
       POST: async ({ request }) => {
+        const startedAt = Date.now();
         const authed = await verifyBearerToken(db, request.headers.get('authorization'));
         if (!authed) return apiError('UNAUTHORIZED', 'Token inválido ou expirado.', 401);
         if (!requireScope(authed.app, 'pix.receive')) return apiError('FORBIDDEN', 'Scope pix.receive necessário.', 403);
@@ -36,7 +37,7 @@ export const Route = createFileRoute('/api/v2/transactions/cashin')({
             descricao: typeof body.description === 'string' ? body.description : undefined,
           });
 
-          return new Response(JSON.stringify({
+          const response = new Response(JSON.stringify({
             success: true,
             transaction_id: result.transactionId,
             external_id: result.externalId,
@@ -55,12 +56,40 @@ export const Route = createFileRoute('/api/v2/transactions/cashin')({
             request_id: makeRequestId(),
             timestamp: new Date().toISOString(),
           }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+
+          // fire-and-forget — não bloqueia resposta
+          import('@/db/schema/api-request-logs').then(({ apiRequestLogs }) => {
+            db.insert(apiRequestLogs).values({
+              appId: authed.app.id,
+              endpoint: '/v2/transactions/cashin',
+              method: 'POST',
+              statusCode: 200,
+              durationMs: Date.now() - startedAt,
+              ip: request.headers.get('x-forwarded-for') ?? request.headers.get('x-real-ip') ?? undefined,
+            }).catch(() => {});
+          });
+
+          return response;
         } catch (err) {
           if (err instanceof DomainError) {
             const statusMap: Record<string, number> = {
               INVALID_AMOUNT: 422, DUPLICATE_EXTERNAL_ID: 409, NOT_FOUND: 404,
             };
-            return apiError(err.code, err.message, statusMap[err.code] ?? 422);
+            const statusCode = statusMap[err.code] ?? 422;
+
+            // fire-and-forget para erros de domínio
+            import('@/db/schema/api-request-logs').then(({ apiRequestLogs }) => {
+              db.insert(apiRequestLogs).values({
+                appId: authed.app.id,
+                endpoint: '/v2/transactions/cashin',
+                method: 'POST',
+                statusCode,
+                durationMs: Date.now() - startedAt,
+                ip: request.headers.get('x-forwarded-for') ?? request.headers.get('x-real-ip') ?? undefined,
+              }).catch(() => {});
+            });
+
+            return apiError(err.code, err.message, statusCode);
           }
           throw err;
         }

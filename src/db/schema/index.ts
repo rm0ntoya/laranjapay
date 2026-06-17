@@ -14,3 +14,4 @@ export * from './login-events';
 export * from './fees';
 export * from './api-apps';
 export * from './webhook-deliveries';
+export * from './api-request-logs';

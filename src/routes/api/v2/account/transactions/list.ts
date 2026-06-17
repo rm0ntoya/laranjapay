@@ -7,6 +7,7 @@ export const Route = createFileRoute('/api/v2/account/transactions/list')({
   server: {
     handlers: {
       POST: async ({ request }) => {
+        const startedAt = Date.now();
         const authed = await verifyBearerToken(db, request.headers.get('authorization'));
         if (!authed) return apiError('UNAUTHORIZED', 'Token inválido.', 401);
         if (!requireScope(authed.app, 'transactions.read')) return apiError('FORBIDDEN', 'Scope transactions.read necessário.', 403);
@@ -27,13 +28,27 @@ export const Route = createFileRoute('/api/v2/account/transactions/list')({
           externalId: typeof body.external_id === 'string' ? body.external_id : undefined,
         });
 
-        return new Response(JSON.stringify({
+        const response = new Response(JSON.stringify({
           success: true,
           data: result.data,
           pagination: result.pagination,
           request_id: makeRequestId(),
           timestamp: new Date().toISOString(),
         }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+
+        // fire-and-forget — não bloqueia resposta
+        import('@/db/schema/api-request-logs').then(({ apiRequestLogs }) => {
+          db.insert(apiRequestLogs).values({
+            appId: authed.app.id,
+            endpoint: '/v2/account/transactions',
+            method: 'GET',
+            statusCode: 200,
+            durationMs: Date.now() - startedAt,
+            ip: request.headers.get('x-forwarded-for') ?? request.headers.get('x-real-ip') ?? undefined,
+          }).catch(() => {});
+        });
+
+        return response;
       },
     },
   },

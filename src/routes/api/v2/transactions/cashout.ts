@@ -10,6 +10,7 @@ export const Route = createFileRoute('/api/v2/transactions/cashout')({
   server: {
     handlers: {
       POST: async ({ request }) => {
+        const startedAt = Date.now();
         const authed = await verifyBearerToken(db, request.headers.get('authorization'));
         if (!authed) return apiError('UNAUTHORIZED', 'Token inválido ou expirado.', 401);
         if (!requireScope(authed.app, 'pix.send')) return apiError('FORBIDDEN', 'Scope pix.send necessário.', 403);
@@ -84,6 +85,18 @@ export const Route = createFileRoute('/api/v2/transactions/cashout')({
             description: typeof description === 'string' ? description : undefined,
           });
 
+          // fire-and-forget — não bloqueia resposta
+          import('@/db/schema/api-request-logs').then(({ apiRequestLogs }) => {
+            db.insert(apiRequestLogs).values({
+              appId: authed.app.id,
+              endpoint: '/v2/transactions/cashout',
+              method: 'POST',
+              statusCode: 202,
+              durationMs: Date.now() - startedAt,
+              ip: request.headers.get('x-forwarded-for') ?? request.headers.get('x-real-ip') ?? undefined,
+            }).catch(() => {});
+          });
+
           return accepted({
             transaction_id: result.transactionId,
             external_id: result.externalId,
@@ -100,7 +113,21 @@ export const Route = createFileRoute('/api/v2/transactions/cashout')({
               INVALID_PIX_KEY: 422, NOT_VERIFIED: 403, DUPLICATE_EXTERNAL_ID: 409,
               PAYMENT_PROVIDER_ERROR: 502, PAYMENT_REJECTED: 422,
             };
-            return apiError(err.code, err.message, statusMap[err.code] ?? 422);
+            const statusCode = statusMap[err.code] ?? 422;
+
+            // fire-and-forget para erros de domínio
+            import('@/db/schema/api-request-logs').then(({ apiRequestLogs }) => {
+              db.insert(apiRequestLogs).values({
+                appId: authed.app.id,
+                endpoint: '/v2/transactions/cashout',
+                method: 'POST',
+                statusCode,
+                durationMs: Date.now() - startedAt,
+                ip: request.headers.get('x-forwarded-for') ?? request.headers.get('x-real-ip') ?? undefined,
+              }).catch(() => {});
+            });
+
+            return apiError(err.code, err.message, statusCode);
           }
           throw err;
         }
