@@ -12,7 +12,7 @@ export const Route = createFileRoute('/api/v2/transactions/cashout')({
       POST: async ({ request }) => {
         const authed = await verifyBearerToken(db, request.headers.get('authorization'));
         if (!authed) return apiError('UNAUTHORIZED', 'Token inválido ou expirado.', 401);
-        if (!requireScope(authed.app, 'cashout')) return apiError('FORBIDDEN', 'Scope cashout necessário.', 403);
+        if (!requireScope(authed.app, 'pix.send')) return apiError('FORBIDDEN', 'Scope pix.send necessário.', 403);
 
         const clientIp = extractClientIp(request);
         if (!isIpAllowed(authed.app, clientIp)) {

@@ -11,7 +11,7 @@ export const Route = createFileRoute('/api/v2/balance')({
       GET: async ({ request }) => {
         const authed = await verifyBearerToken(db, request.headers.get('authorization'));
         if (!authed) return apiError('UNAUTHORIZED', 'Token inválido.', 401);
-        if (!requireScope(authed.app, 'balance')) return apiError('FORBIDDEN', 'Scope balance necessário.', 403);
+        if (!requireScope(authed.app, 'balance.read')) return apiError('FORBIDDEN', 'Scope balance.read necessário.', 403);
 
         const [conta] = await db.select().from(contas).where(eq(contas.userId, authed.app.userId)).limit(1);
 

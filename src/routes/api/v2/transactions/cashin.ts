@@ -9,7 +9,7 @@ export const Route = createFileRoute('/api/v2/transactions/cashin')({
       POST: async ({ request }) => {
         const authed = await verifyBearerToken(db, request.headers.get('authorization'));
         if (!authed) return apiError('UNAUTHORIZED', 'Token inválido ou expirado.', 401);
-        if (!requireScope(authed.app, 'cashin')) return apiError('FORBIDDEN', 'Scope cashin necessário.', 403);
+        if (!requireScope(authed.app, 'pix.receive')) return apiError('FORBIDDEN', 'Scope pix.receive necessário.', 403);
 
         let body: Record<string, unknown>;
         try { body = await request.json(); } catch { return apiError('MISSING_REQUIRED_FIELD', 'Body JSON inválido.', 400); }

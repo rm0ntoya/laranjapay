@@ -9,7 +9,7 @@ export const Route = createFileRoute('/api/v2/account/transactions/list')({
       POST: async ({ request }) => {
         const authed = await verifyBearerToken(db, request.headers.get('authorization'));
         if (!authed) return apiError('UNAUTHORIZED', 'Token inválido.', 401);
-        if (!requireScope(authed.app, 'transactions')) return apiError('FORBIDDEN', 'Scope transactions necessário.', 403);
+        if (!requireScope(authed.app, 'transactions.read')) return apiError('FORBIDDEN', 'Scope transactions.read necessário.', 403);
 
         let body: Record<string, unknown> = {};
         try { body = await request.json(); } catch { /* empty body ok */ }

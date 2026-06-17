@@ -11,7 +11,7 @@ export const Route = createFileRoute('/api/v2/profile')({
       GET: async ({ request }) => {
         const authed = await verifyBearerToken(db, request.headers.get('authorization'));
         if (!authed) return apiError('UNAUTHORIZED', 'Token inválido.', 401);
-        if (!requireScope(authed.app, 'profile')) return apiError('FORBIDDEN', 'Scope profile necessário.', 403);
+        if (!requireScope(authed.app, 'profile.read')) return apiError('FORBIDDEN', 'Scope profile.read necessário.', 403);
 
         const [user] = await db.select().from(users).where(eq(users.id, authed.app.userId)).limit(1);
         if (!user) return apiError('NOT_FOUND', 'Usuário não encontrado.', 404);
