@@ -362,7 +362,7 @@ function HowItWorks() {
   return (
     <section
       id="como-funciona"
-      className="relative isolate overflow-hidden bg-[#02140f] py-24"
+      className="relative isolate overflow-hidden bg-[#111111] py-24"
     >
       {/* Background glows */}
       <div className="pointer-events-none absolute -left-40 -top-40 h-96 w-96 rounded-full bg-lp-orange-light/10 blur-[120px]" />
@@ -387,7 +387,7 @@ function HowItWorks() {
             {STEPS.map((s, i) => (
               <Reveal key={s.title} delay={i * 120}>
                 <div className="group relative flex h-full flex-col items-center">
-                  <div className="mb-6 grid h-16 w-16 place-items-center rounded-2xl bg-lp-orange-light text-[#02140f] shadow-[0_0_30px_rgba(45,212,168,0.3)] transition-all duration-500 group-hover:-translate-y-1 group-hover:shadow-[0_0_50px_rgba(45,212,168,0.5)]">
+                  <div className="mb-6 grid h-16 w-16 place-items-center rounded-2xl bg-lp-orange text-white shadow-[0_0_30px_rgba(226,90,18,0.4)] transition-all duration-500 group-hover:-translate-y-1 group-hover:shadow-[0_0_50px_rgba(226,90,18,0.6)]">
                     <s.icon className="h-8 w-8" />
                   </div>
                   <div className="h-full w-full rounded-[2rem] border border-white/10 bg-white/5 p-8 text-center backdrop-blur-xl transition-all duration-500 hover:bg-white/[0.08]">

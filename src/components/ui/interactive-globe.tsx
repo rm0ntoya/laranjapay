@@ -75,9 +75,9 @@ function project(
 
 export function Component({
   className,
-  dotColor = "rgba(94, 214, 161, ALPHA)",
-  arcColor = "rgba(94, 214, 161, 0.5)",
-  markerColor = "rgba(60, 196, 142, 1)",
+  dotColor = "rgba(226, 90, 18, ALPHA)",
+  arcColor = "rgba(226, 90, 18, 0.5)",
+  markerColor = "rgba(249, 115, 22, 1)",
   autoRotateSpeed = 0.002,
   connections = DEFAULT_CONNECTIONS,
   markers = DEFAULT_MARKERS,
@@ -140,14 +140,14 @@ export function Component({
     ctx.clearRect(0, 0, w, h);
 
     const glowGrad = ctx.createRadialGradient(cx, cy, radius * 0.8, cx, cy, radius * 1.5);
-    glowGrad.addColorStop(0, "rgba(60, 196, 142, 0.05)");
-    glowGrad.addColorStop(1, "rgba(60, 196, 142, 0)");
+    glowGrad.addColorStop(0, "rgba(226, 90, 18, 0.05)");
+    glowGrad.addColorStop(1, "rgba(226, 90, 18, 0)");
     ctx.fillStyle = glowGrad;
     ctx.fillRect(0, 0, w, h);
 
     ctx.beginPath();
     ctx.arc(cx, cy, radius, 0, Math.PI * 2);
-    ctx.strokeStyle = "rgba(60, 196, 142, 0.1)";
+    ctx.strokeStyle = "rgba(226, 90, 18, 0.1)";
     ctx.lineWidth = 1;
     ctx.stroke();
 
