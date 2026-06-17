@@ -1,9 +1,10 @@
 import { eq, and, sql } from 'drizzle-orm';
 import type { DB } from '@/db/client';
 import type { BspayClient } from '@/lib/bspay/types';
-import { cobrancas, transacoes, users, webhookEventos, paymentLinks, coupons, linkPayments, type Cobranca } from '@/db/schema';
+import { cobrancas, transacoes, users, webhookEventos, paymentLinks, coupons, linkPayments, apiApps, type Cobranca } from '@/db/schema';
 import { cashInFace } from '@/domain/fee/fee-engine';
 import { creditCashIn } from '@/services/ledger';
+import { enqueueWebhook } from '@/services/webhook-delivery';
 import { NotFoundError, DomainError } from '@/lib/errors';
 
 const COBRANCA_TTL_MS = 30 * 60 * 1000;
@@ -135,6 +136,24 @@ export async function processCobrancaWebhook(db: DB, ev: CobrancaWebhookEvent): 
         await tx.update(coupons)
           .set({ redeemedCount: sql`${coupons.redeemedCount} + 1` })
           .where(eq(coupons.id, lp.couponId));
+      }
+    }
+
+    // webhook para o app de API que gerou a cobrança
+    if (cob.apiAppId) {
+      const [app] = await tx.select({ webhookUrl: apiApps.webhookUrl })
+        .from(apiApps).where(eq(apiApps.id, cob.apiAppId));
+      if (app?.webhookUrl) {
+        await enqueueWebhook(tx as unknown as DB, cob.apiAppId, 'cashin.confirmed', {
+          transaction_id: createdTx?.id,
+          external_id: cob.externalId,
+          amount: cob.valorBaseCents / 100,
+          fee: cob.taxaCents / 100,
+          net: cob.liquidoCents / 100,
+          currency: 'BRL',
+          contraparte: ev.contraparte,
+          paid_at: new Date().toISOString(),
+        }, app.webhookUrl);
       }
     }
 
