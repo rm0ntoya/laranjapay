@@ -26,8 +26,10 @@ import { Route as AppReceberRouteImport } from './routes/app.receber'
 import { Route as AppProdutosRouteImport } from './routes/app.produtos'
 import { Route as AppLinksRouteImport } from './routes/app.links'
 import { Route as AppExtratoRouteImport } from './routes/app.extrato'
+import { Route as AppTransferirRouteImport } from './routes/app.transferir'
 import { Route as AppEnviarRouteImport } from './routes/app.enviar'
 import { Route as AppContatosRouteImport } from './routes/app.contatos'
+import { Route as AppApiRouteImport } from './routes/app.api'
 import { Route as AppAjudaRouteImport } from './routes/app.ajuda'
 import { Route as AdminUsuariosRouteImport } from './routes/admin.usuarios'
 import { Route as AdminTaxasRouteImport } from './routes/admin.taxas'
@@ -37,18 +39,19 @@ import { Route as AppLinksNovoRouteImport } from './routes/app.links.novo'
 import { Route as AppLinksLinkIdRouteImport } from './routes/app.links.$linkId'
 import { Route as AppExtratoIdRouteImport } from './routes/app.extrato.$id'
 import { Route as AppConfigSegurancaRouteImport } from './routes/app.config.seguranca'
+import { Route as AppApiAppIdRouteImport } from './routes/app.api.$appId'
 import { Route as ApiWebhookDiditRouteImport } from './routes/api/webhook/didit'
 import { Route as ApiWebhookBspayRouteImport } from './routes/api/webhook/bspay'
 import { Route as ApiV2ProfileRouteImport } from './routes/api/v2/profile'
 import { Route as ApiV2BalanceRouteImport } from './routes/api/v2/balance'
 import { Route as ApiLinkAssetIdRouteImport } from './routes/api/link-asset.$id'
+import { Route as ApiCronDeliverWebhooksRouteImport } from './routes/api/cron/deliver-webhooks'
 import { Route as AdminUsuariosUserIdRouteImport } from './routes/admin.usuarios.$userId'
 import { Route as ApiWebhookBspayTokenRouteImport } from './routes/api/webhook/bspay.$token'
 import { Route as ApiV2TransactionsCashoutRouteImport } from './routes/api/v2/transactions/cashout'
 import { Route as ApiV2TransactionsCashinRouteImport } from './routes/api/v2/transactions/cashin'
 import { Route as ApiV2OauthTokenRouteImport } from './routes/api/v2/oauth/token'
 import { Route as ApiV2AccountTransactionsListRouteImport } from './routes/api/v2/account/transactions/list'
-import { Route as ApiCronDeliverWebhooksRouteImport } from './routes/api/cron/deliver-webhooks'
 
 const TermosRoute = TermosRouteImport.update({
   id: '/termos',
@@ -135,6 +138,11 @@ const AppExtratoRoute = AppExtratoRouteImport.update({
   path: '/extrato',
   getParentRoute: () => AppRoute,
 } as any)
+const AppTransferirRoute = AppTransferirRouteImport.update({
+  id: '/transferir',
+  path: '/transferir',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppEnviarRoute = AppEnviarRouteImport.update({
   id: '/enviar',
   path: '/enviar',
@@ -143,6 +151,11 @@ const AppEnviarRoute = AppEnviarRouteImport.update({
 const AppContatosRoute = AppContatosRouteImport.update({
   id: '/contatos',
   path: '/contatos',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppApiRoute = AppApiRouteImport.update({
+  id: '/api',
+  path: '/api',
   getParentRoute: () => AppRoute,
 } as any)
 const AppAjudaRoute = AppAjudaRouteImport.update({
@@ -190,6 +203,11 @@ const AppConfigSegurancaRoute = AppConfigSegurancaRouteImport.update({
   path: '/config/seguranca',
   getParentRoute: () => AppRoute,
 } as any)
+const AppApiAppIdRoute = AppApiAppIdRouteImport.update({
+  id: '/$appId',
+  path: '/$appId',
+  getParentRoute: () => AppApiRoute,
+} as any)
 const ApiWebhookDiditRoute = ApiWebhookDiditRouteImport.update({
   id: '/api/webhook/didit',
   path: '/api/webhook/didit',
@@ -213,6 +231,11 @@ const ApiV2BalanceRoute = ApiV2BalanceRouteImport.update({
 const ApiLinkAssetIdRoute = ApiLinkAssetIdRouteImport.update({
   id: '/api/link-asset/$id',
   path: '/api/link-asset/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiCronDeliverWebhooksRoute = ApiCronDeliverWebhooksRouteImport.update({
+  id: '/api/cron/deliver-webhooks',
+  path: '/api/cron/deliver-webhooks',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AdminUsuariosUserIdRoute = AdminUsuariosUserIdRouteImport.update({
@@ -247,11 +270,6 @@ const ApiV2AccountTransactionsListRoute =
     path: '/api/v2/account/transactions/list',
     getParentRoute: () => rootRouteImport,
   } as any)
-const ApiCronDeliverWebhooksRoute = ApiCronDeliverWebhooksRouteImport.update({
-  id: '/api/cron/deliver-webhooks',
-  path: '/api/cron/deliver-webhooks',
-  getParentRoute: () => rootRouteImport,
-} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -264,8 +282,10 @@ export interface FileRoutesByFullPath {
   '/admin/taxas': typeof AdminTaxasRoute
   '/admin/usuarios': typeof AdminUsuariosRouteWithChildren
   '/app/ajuda': typeof AppAjudaRoute
+  '/app/api': typeof AppApiRouteWithChildren
   '/app/contatos': typeof AppContatosRoute
   '/app/enviar': typeof AppEnviarRoute
+  '/app/transferir': typeof AppTransferirRoute
   '/app/extrato': typeof AppExtratoRouteWithChildren
   '/app/links': typeof AppLinksRouteWithChildren
   '/app/produtos': typeof AppProdutosRoute
@@ -277,11 +297,13 @@ export interface FileRoutesByFullPath {
   '/app/': typeof AppIndexRoute
   '/onboarding/': typeof OnboardingIndexRoute
   '/admin/usuarios/$userId': typeof AdminUsuariosUserIdRoute
+  '/api/cron/deliver-webhooks': typeof ApiCronDeliverWebhooksRoute
   '/api/link-asset/$id': typeof ApiLinkAssetIdRoute
   '/api/v2/balance': typeof ApiV2BalanceRoute
   '/api/v2/profile': typeof ApiV2ProfileRoute
   '/api/webhook/bspay': typeof ApiWebhookBspayRouteWithChildren
   '/api/webhook/didit': typeof ApiWebhookDiditRoute
+  '/app/api/$appId': typeof AppApiAppIdRoute
   '/app/config/seguranca': typeof AppConfigSegurancaRoute
   '/app/extrato/$id': typeof AppExtratoIdRoute
   '/app/links/$linkId': typeof AppLinksLinkIdRoute
@@ -293,7 +315,6 @@ export interface FileRoutesByFullPath {
   '/api/v2/transactions/cashout': typeof ApiV2TransactionsCashoutRoute
   '/api/webhook/bspay/$token': typeof ApiWebhookBspayTokenRoute
   '/api/v2/account/transactions/list': typeof ApiV2AccountTransactionsListRoute
-  '/api/cron/deliver-webhooks': typeof ApiCronDeliverWebhooksRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -303,8 +324,10 @@ export interface FileRoutesByTo {
   '/termos': typeof TermosRoute
   '/admin/taxas': typeof AdminTaxasRoute
   '/app/ajuda': typeof AppAjudaRoute
+  '/app/api': typeof AppApiRouteWithChildren
   '/app/contatos': typeof AppContatosRoute
   '/app/enviar': typeof AppEnviarRoute
+  '/app/transferir': typeof AppTransferirRoute
   '/app/extrato': typeof AppExtratoRouteWithChildren
   '/app/produtos': typeof AppProdutosRoute
   '/app/receber': typeof AppReceberRoute
@@ -315,11 +338,13 @@ export interface FileRoutesByTo {
   '/app': typeof AppIndexRoute
   '/onboarding': typeof OnboardingIndexRoute
   '/admin/usuarios/$userId': typeof AdminUsuariosUserIdRoute
+  '/api/cron/deliver-webhooks': typeof ApiCronDeliverWebhooksRoute
   '/api/link-asset/$id': typeof ApiLinkAssetIdRoute
   '/api/v2/balance': typeof ApiV2BalanceRoute
   '/api/v2/profile': typeof ApiV2ProfileRoute
   '/api/webhook/bspay': typeof ApiWebhookBspayRouteWithChildren
   '/api/webhook/didit': typeof ApiWebhookDiditRoute
+  '/app/api/$appId': typeof AppApiAppIdRoute
   '/app/config/seguranca': typeof AppConfigSegurancaRoute
   '/app/extrato/$id': typeof AppExtratoIdRoute
   '/app/links/$linkId': typeof AppLinksLinkIdRoute
@@ -331,7 +356,6 @@ export interface FileRoutesByTo {
   '/api/v2/transactions/cashout': typeof ApiV2TransactionsCashoutRoute
   '/api/webhook/bspay/$token': typeof ApiWebhookBspayTokenRoute
   '/api/v2/account/transactions/list': typeof ApiV2AccountTransactionsListRoute
-  '/api/cron/deliver-webhooks': typeof ApiCronDeliverWebhooksRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -345,8 +369,10 @@ export interface FileRoutesById {
   '/admin/taxas': typeof AdminTaxasRoute
   '/admin/usuarios': typeof AdminUsuariosRouteWithChildren
   '/app/ajuda': typeof AppAjudaRoute
+  '/app/api': typeof AppApiRouteWithChildren
   '/app/contatos': typeof AppContatosRoute
   '/app/enviar': typeof AppEnviarRoute
+  '/app/transferir': typeof AppTransferirRoute
   '/app/extrato': typeof AppExtratoRouteWithChildren
   '/app/links': typeof AppLinksRouteWithChildren
   '/app/produtos': typeof AppProdutosRoute
@@ -358,11 +384,13 @@ export interface FileRoutesById {
   '/app/': typeof AppIndexRoute
   '/onboarding/': typeof OnboardingIndexRoute
   '/admin/usuarios/$userId': typeof AdminUsuariosUserIdRoute
+  '/api/cron/deliver-webhooks': typeof ApiCronDeliverWebhooksRoute
   '/api/link-asset/$id': typeof ApiLinkAssetIdRoute
   '/api/v2/balance': typeof ApiV2BalanceRoute
   '/api/v2/profile': typeof ApiV2ProfileRoute
   '/api/webhook/bspay': typeof ApiWebhookBspayRouteWithChildren
   '/api/webhook/didit': typeof ApiWebhookDiditRoute
+  '/app/api/$appId': typeof AppApiAppIdRoute
   '/app/config/seguranca': typeof AppConfigSegurancaRoute
   '/app/extrato/$id': typeof AppExtratoIdRoute
   '/app/links/$linkId': typeof AppLinksLinkIdRoute
@@ -374,7 +402,6 @@ export interface FileRoutesById {
   '/api/v2/transactions/cashout': typeof ApiV2TransactionsCashoutRoute
   '/api/webhook/bspay/$token': typeof ApiWebhookBspayTokenRoute
   '/api/v2/account/transactions/list': typeof ApiV2AccountTransactionsListRoute
-  '/api/cron/deliver-webhooks': typeof ApiCronDeliverWebhooksRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -389,8 +416,10 @@ export interface FileRouteTypes {
     | '/admin/taxas'
     | '/admin/usuarios'
     | '/app/ajuda'
+    | '/app/api'
     | '/app/contatos'
     | '/app/enviar'
+    | '/app/transferir'
     | '/app/extrato'
     | '/app/links'
     | '/app/produtos'
@@ -402,11 +431,13 @@ export interface FileRouteTypes {
     | '/app/'
     | '/onboarding/'
     | '/admin/usuarios/$userId'
+    | '/api/cron/deliver-webhooks'
     | '/api/link-asset/$id'
     | '/api/v2/balance'
     | '/api/v2/profile'
     | '/api/webhook/bspay'
     | '/api/webhook/didit'
+    | '/app/api/$appId'
     | '/app/config/seguranca'
     | '/app/extrato/$id'
     | '/app/links/$linkId'
@@ -418,7 +449,6 @@ export interface FileRouteTypes {
     | '/api/v2/transactions/cashout'
     | '/api/webhook/bspay/$token'
     | '/api/v2/account/transactions/list'
-    | '/api/cron/deliver-webhooks'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -428,8 +458,10 @@ export interface FileRouteTypes {
     | '/termos'
     | '/admin/taxas'
     | '/app/ajuda'
+    | '/app/api'
     | '/app/contatos'
     | '/app/enviar'
+    | '/app/transferir'
     | '/app/extrato'
     | '/app/produtos'
     | '/app/receber'
@@ -440,11 +472,13 @@ export interface FileRouteTypes {
     | '/app'
     | '/onboarding'
     | '/admin/usuarios/$userId'
+    | '/api/cron/deliver-webhooks'
     | '/api/link-asset/$id'
     | '/api/v2/balance'
     | '/api/v2/profile'
     | '/api/webhook/bspay'
     | '/api/webhook/didit'
+    | '/app/api/$appId'
     | '/app/config/seguranca'
     | '/app/extrato/$id'
     | '/app/links/$linkId'
@@ -456,7 +490,6 @@ export interface FileRouteTypes {
     | '/api/v2/transactions/cashout'
     | '/api/webhook/bspay/$token'
     | '/api/v2/account/transactions/list'
-    | '/api/cron/deliver-webhooks'
   id:
     | '__root__'
     | '/'
@@ -469,8 +502,10 @@ export interface FileRouteTypes {
     | '/admin/taxas'
     | '/admin/usuarios'
     | '/app/ajuda'
+    | '/app/api'
     | '/app/contatos'
     | '/app/enviar'
+    | '/app/transferir'
     | '/app/extrato'
     | '/app/links'
     | '/app/produtos'
@@ -482,11 +517,13 @@ export interface FileRouteTypes {
     | '/app/'
     | '/onboarding/'
     | '/admin/usuarios/$userId'
+    | '/api/cron/deliver-webhooks'
     | '/api/link-asset/$id'
     | '/api/v2/balance'
     | '/api/v2/profile'
     | '/api/webhook/bspay'
     | '/api/webhook/didit'
+    | '/app/api/$appId'
     | '/app/config/seguranca'
     | '/app/extrato/$id'
     | '/app/links/$linkId'
@@ -498,7 +535,6 @@ export interface FileRouteTypes {
     | '/api/v2/transactions/cashout'
     | '/api/webhook/bspay/$token'
     | '/api/v2/account/transactions/list'
-    | '/api/cron/deliver-webhooks'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -512,6 +548,7 @@ export interface RootRouteChildren {
   OnboardingRetornoRoute: typeof OnboardingRetornoRoute
   PaySlugRoute: typeof PaySlugRoute
   OnboardingIndexRoute: typeof OnboardingIndexRoute
+  ApiCronDeliverWebhooksRoute: typeof ApiCronDeliverWebhooksRoute
   ApiLinkAssetIdRoute: typeof ApiLinkAssetIdRoute
   ApiV2BalanceRoute: typeof ApiV2BalanceRoute
   ApiV2ProfileRoute: typeof ApiV2ProfileRoute
@@ -521,7 +558,6 @@ export interface RootRouteChildren {
   ApiV2TransactionsCashinRoute: typeof ApiV2TransactionsCashinRoute
   ApiV2TransactionsCashoutRoute: typeof ApiV2TransactionsCashoutRoute
   ApiV2AccountTransactionsListRoute: typeof ApiV2AccountTransactionsListRoute
-  ApiCronDeliverWebhooksRoute: typeof ApiCronDeliverWebhooksRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -652,11 +688,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppEnviarRouteImport
       parentRoute: typeof AppRoute
     }
+    '/app/transferir': {
+      id: '/app/transferir'
+      path: '/transferir'
+      fullPath: '/app/transferir'
+      preLoaderRoute: typeof AppTransferirRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/app/contatos': {
       id: '/app/contatos'
       path: '/contatos'
       fullPath: '/app/contatos'
       preLoaderRoute: typeof AppContatosRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/app/api': {
+      id: '/app/api'
+      path: '/api'
+      fullPath: '/app/api'
+      preLoaderRoute: typeof AppApiRouteImport
       parentRoute: typeof AppRoute
     }
     '/app/ajuda': {
@@ -722,6 +772,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppConfigSegurancaRouteImport
       parentRoute: typeof AppRoute
     }
+    '/app/api/$appId': {
+      id: '/app/api/$appId'
+      path: '/$appId'
+      fullPath: '/app/api/$appId'
+      preLoaderRoute: typeof AppApiAppIdRouteImport
+      parentRoute: typeof AppApiRoute
+    }
     '/api/webhook/didit': {
       id: '/api/webhook/didit'
       path: '/api/webhook/didit'
@@ -755,6 +812,13 @@ declare module '@tanstack/react-router' {
       path: '/api/link-asset/$id'
       fullPath: '/api/link-asset/$id'
       preLoaderRoute: typeof ApiLinkAssetIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/cron/deliver-webhooks': {
+      id: '/api/cron/deliver-webhooks'
+      path: '/api/cron/deliver-webhooks'
+      fullPath: '/api/cron/deliver-webhooks'
+      preLoaderRoute: typeof ApiCronDeliverWebhooksRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/admin/usuarios/$userId': {
@@ -799,13 +863,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiV2AccountTransactionsListRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/api/cron/deliver-webhooks': {
-      id: '/api/cron/deliver-webhooks'
-      path: '/api/cron/deliver-webhooks'
-      fullPath: '/api/cron/deliver-webhooks'
-      preLoaderRoute: typeof ApiCronDeliverWebhooksRouteImport
-      parentRoute: typeof rootRouteImport
-    }
   }
 }
 
@@ -837,6 +894,17 @@ const AdminRouteChildren: AdminRouteChildren = {
 
 const AdminRouteWithChildren = AdminRoute._addFileChildren(AdminRouteChildren)
 
+interface AppApiRouteChildren {
+  AppApiAppIdRoute: typeof AppApiAppIdRoute
+}
+
+const AppApiRouteChildren: AppApiRouteChildren = {
+  AppApiAppIdRoute: AppApiAppIdRoute,
+}
+
+const AppApiRouteWithChildren =
+  AppApiRoute._addFileChildren(AppApiRouteChildren)
+
 interface AppExtratoRouteChildren {
   AppExtratoIdRoute: typeof AppExtratoIdRoute
 }
@@ -867,8 +935,10 @@ const AppLinksRouteWithChildren = AppLinksRoute._addFileChildren(
 
 interface AppRouteChildren {
   AppAjudaRoute: typeof AppAjudaRoute
+  AppApiRoute: typeof AppApiRouteWithChildren
   AppContatosRoute: typeof AppContatosRoute
   AppEnviarRoute: typeof AppEnviarRoute
+  AppTransferirRoute: typeof AppTransferirRoute
   AppExtratoRoute: typeof AppExtratoRouteWithChildren
   AppLinksRoute: typeof AppLinksRouteWithChildren
   AppProdutosRoute: typeof AppProdutosRoute
@@ -880,8 +950,10 @@ interface AppRouteChildren {
 
 const AppRouteChildren: AppRouteChildren = {
   AppAjudaRoute: AppAjudaRoute,
+  AppApiRoute: AppApiRouteWithChildren,
   AppContatosRoute: AppContatosRoute,
   AppEnviarRoute: AppEnviarRoute,
+  AppTransferirRoute: AppTransferirRoute,
   AppExtratoRoute: AppExtratoRouteWithChildren,
   AppLinksRoute: AppLinksRouteWithChildren,
   AppProdutosRoute: AppProdutosRoute,
@@ -916,6 +988,7 @@ const rootRouteChildren: RootRouteChildren = {
   OnboardingRetornoRoute: OnboardingRetornoRoute,
   PaySlugRoute: PaySlugRoute,
   OnboardingIndexRoute: OnboardingIndexRoute,
+  ApiCronDeliverWebhooksRoute: ApiCronDeliverWebhooksRoute,
   ApiLinkAssetIdRoute: ApiLinkAssetIdRoute,
   ApiV2BalanceRoute: ApiV2BalanceRoute,
   ApiV2ProfileRoute: ApiV2ProfileRoute,
@@ -925,8 +998,17 @@ const rootRouteChildren: RootRouteChildren = {
   ApiV2TransactionsCashinRoute: ApiV2TransactionsCashinRoute,
   ApiV2TransactionsCashoutRoute: ApiV2TransactionsCashoutRoute,
   ApiV2AccountTransactionsListRoute: ApiV2AccountTransactionsListRoute,
-  ApiCronDeliverWebhooksRoute: ApiCronDeliverWebhooksRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
   ._addFileTypes<FileRouteTypes>()
+
+import type { getRouter } from './router.tsx'
+import type { startInstance } from './start.ts'
+declare module '@tanstack/react-start' {
+  interface Register {
+    ssr: true
+    router: Awaited<ReturnType<typeof getRouter>>
+    config: Awaited<ReturnType<typeof startInstance.getOptions>>
+  }
+}
