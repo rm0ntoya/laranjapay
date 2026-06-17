@@ -1,6 +1,7 @@
 import { and, desc, eq, ilike, or, sql } from 'drizzle-orm';
 import type { DB } from '@/db/client';
 import { users, contas, kycSessions } from '@/db/schema';
+import { DomainError } from '@/lib/errors';
 
 export interface ListarUsuariosArgs {
   q?: string; status?: 'active' | 'suspended'; kyc?: 'pending' | 'in_review' | 'approved' | 'rejected';
@@ -51,4 +52,21 @@ export async function detalheUsuario(db: DB, userId: string): Promise<UsuarioDet
     dailyLimitCents: Number(c?.dailyLimitCents ?? 0),
     kyc: k ? { status: k.diditStatus, updatedAt: k.updatedAt } : null,
   };
+}
+
+export async function suspenderUsuario(db: DB, userId: string): Promise<void> {
+  await db.update(users).set({ status: 'suspended' }).where(eq(users.id, userId));
+}
+
+export async function reativarUsuario(db: DB, userId: string): Promise<void> {
+  await db.update(users).set({ status: 'active' }).where(eq(users.id, userId));
+}
+
+export async function ajustarLimiteDiario(db: DB, userId: string, cents: number): Promise<void> {
+  if (!Number.isInteger(cents) || cents < 0) throw new DomainError('limite inválido', 'INVALID_LIMIT');
+  await db.update(contas).set({ dailyLimitCents: cents, updatedAt: new Date() }).where(eq(contas.userId, userId));
+}
+
+export async function revisarKyc(db: DB, userId: string, decisao: 'approved' | 'rejected'): Promise<void> {
+  await db.update(users).set({ kycStatus: decisao }).where(eq(users.id, userId));
 }

@@ -3,7 +3,8 @@ import { testDb, ensureMigrated, truncateAll } from '@/test/db';
 import { createUser } from '@/test/factories';
 import { users } from '@/db/schema';
 import { eq } from 'drizzle-orm';
-import { listarUsuarios, detalheUsuario } from './usuarios';
+import { listarUsuarios, detalheUsuario, suspenderUsuario, reativarUsuario, ajustarLimiteDiario, revisarKyc } from './usuarios';
+import { DomainError } from '@/lib/errors';
 
 describe('admin/usuarios listar+detalhe', () => {
   beforeAll(async () => { await ensureMigrated(); });
@@ -25,5 +26,34 @@ describe('admin/usuarios listar+detalhe', () => {
     expect(d).not.toBeNull();
     expect(d!.saldoDisponivelCents).toBe(12345);
     expect(d!.dailyLimitCents).toBe(700000);
+  });
+});
+
+describe('admin/usuarios ações', () => {
+  beforeAll(async () => { await ensureMigrated(); });
+  beforeEach(async () => { await truncateAll(); });
+
+  it('suspende e reativa', async () => {
+    const { user } = await createUser({});
+    await suspenderUsuario(testDb, user.id);
+    let [u] = await testDb.select().from(users).where(eq(users.id, user.id));
+    expect(u.status).toBe('suspended');
+    await reativarUsuario(testDb, user.id);
+    [u] = await testDb.select().from(users).where(eq(users.id, user.id));
+    expect(u.status).toBe('active');
+  });
+
+  it('ajustarLimiteDiario valida >= 0', async () => {
+    const { user } = await createUser({});
+    await ajustarLimiteDiario(testDb, user.id, 999999);
+    expect((await detalheUsuario(testDb, user.id))!.dailyLimitCents).toBe(999999);
+    await expect(ajustarLimiteDiario(testDb, user.id, -1)).rejects.toBeInstanceOf(DomainError);
+  });
+
+  it('revisarKyc força o status', async () => {
+    const { user } = await createUser({ kycStatus: 'in_review' });
+    await revisarKyc(testDb, user.id, 'approved');
+    const [u] = await testDb.select().from(users).where(eq(users.id, user.id));
+    expect(u.kycStatus).toBe('approved');
   });
 });
