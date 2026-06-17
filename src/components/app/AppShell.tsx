@@ -28,8 +28,8 @@ import { logoutFn } from "@/lib/api/auth.functions";
 import { useTheme } from "@/hooks/use-theme";
 import { TransferProvider, useTransfer } from "@/components/app/TransferModals";
 import { ManagerDialog } from "@/components/app/ManagerDialog";
-import ultrapayLogo from "@/assets/ultrapay-logo.png";
-import ultrapayIcon from "@/assets/ultrapay-icon.png";
+import laranjaPayLogo from "@/assets/laranajapay-logo.png";
+import laranjaPayIcon from "@/assets/laranajapay-icon.png";
 
 type NavAction = "send" | "receive";
 
@@ -182,7 +182,7 @@ function Shell({ children }: { children: ReactNode }) {
         <div className={cn("flex items-center px-3 py-5", collapsed ? "justify-center" : "justify-between pl-5")}>
           <Link to="/app" className="flex items-center gap-2">
             <img
-              src={collapsed ? ultrapayIcon : ultrapayLogo}
+              src={collapsed ? laranjaPayIcon : laranjaPayLogo}
               alt="UltraPay"
               className={cn("w-auto", collapsed ? "h-8" : "h-9")}
             />
@@ -268,7 +268,7 @@ function Shell({ children }: { children: ReactNode }) {
         )}
       >
         <div className="flex items-center gap-2 lg:pl-4">
-          <img src={ultrapayLogo} alt="UltraPay" className="h-7 w-auto lg:hidden" />
+          <img src={laranjaPayLogo} alt="UltraPay" className="h-7 w-auto lg:hidden" />
           <h1 className="text-lg font-semibold text-foreground">{title}</h1>
         </div>
         <div className="flex items-center gap-1">

@@ -1,7 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { ShieldCheck, Lock, Loader2 } from "lucide-react";
-import ultrapayLogo from "@/assets/ultrapay-logo.png";
+import laranjaPayLogo from "@/assets/laranajapay-logo.png";
 import { startKycFn } from "@/lib/api/kyc.functions";
 
 export const Route = createFileRoute("/onboarding/")({
@@ -30,7 +30,7 @@ function Onboarding() {
       <div className="pointer-events-none fixed inset-0" style={{ background: "var(--gradient-hero)" }} />
       <div className="relative w-full max-w-md">
         <Link to="/" className="mb-6 flex justify-center">
-          <img src={ultrapayLogo} alt="UltraPay" className="h-10 w-auto" />
+          <img src={laranjaPayLogo} alt="UltraPay" className="h-10 w-auto" />
         </Link>
         <div className="rounded-3xl border border-border bg-card p-8 text-center shadow-elevated">
           <span className="mx-auto grid h-16 w-16 place-items-center rounded-2xl bg-gradient-brand text-primary-foreground shadow-glow-mint">

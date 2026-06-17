@@ -5,7 +5,7 @@ import { motion, AnimatePresence, useMotionValue, useTransform } from "framer-mo
 import { User, Lock, IdCard, UserRound, Eye, EyeOff, ArrowRight, Mail } from "lucide-react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { cn } from "@/lib/utils";
-import ultrapayLogo from "@/assets/ultrapay-logo.png";
+import laranjaPayLogo from "@/assets/laranajapay-logo.png";
 import TermsAcceptDialog from "@/components/terms/TermsAcceptDialog";
 import { BrandLoader } from "@/components/ui/brand-loader";
 import { loginFn, signupFn } from "@/lib/api/auth.functions";
@@ -165,7 +165,7 @@ export default function AuthCard() {
         <div className="rounded-3xl border border-border bg-card/80 p-8 shadow-elevated backdrop-blur-xl">
           {/* Logo */}
           <Link to="/" className="mb-6 flex items-center justify-center gap-2.5">
-            <img src={ultrapayLogo} alt="UltraPay" className="h-11 w-auto" />
+            <img src={laranjaPayLogo} alt="UltraPay" className="h-11 w-auto" />
           </Link>
 
           {/* Mode toggle */}

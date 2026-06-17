@@ -32,7 +32,7 @@ import { NavBar as TubelightNav } from "@/components/ui/tubelight-navbar";
 import GlassCard from "@/components/ui/glass-card";
 import { PaymentPhoneMockup } from "./PaymentPhoneMockup";
 import { Reveal } from "./Reveal";
-import ultrapayLogo from "@/assets/ultrapay-logo.png";
+import laranjaPayLogo from "@/assets/laranajapay-logo.png";
 
 /* ----------------------------- Navbar ----------------------------- */
 
@@ -40,7 +40,7 @@ function Logo() {
   return (
     <a href="#top" className="flex items-center gap-2.5">
       <img
-        src={ultrapayLogo}
+        src={laranjaPayLogo}
         alt="UltraPay"
         className="h-12 w-auto"
         loading="eager"

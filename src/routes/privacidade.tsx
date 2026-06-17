@@ -2,7 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { ArrowLeft, ShieldCheck } from "lucide-react";
 import PrivacyContent from "@/components/terms/PrivacyContent";
 import { PRIVACY_SECTIONS } from "@/lib/privacy-data";
-import ultrapayLogo from "@/assets/ultrapay-logo.png";
+import laranjaPayLogo from "@/assets/laranajapay-logo.png";
 
 export const Route = createFileRoute("/privacidade")({
   head: () => ({
@@ -40,7 +40,7 @@ function PrivacyPage() {
             Voltar
           </Link>
           <Link to="/">
-            <img src={ultrapayLogo} alt="UltraPay" className="h-8 w-auto" />
+            <img src={laranjaPayLogo} alt="UltraPay" className="h-8 w-auto" />
           </Link>
         </div>
 

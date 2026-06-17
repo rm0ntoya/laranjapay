@@ -1,5 +1,5 @@
 import { jsPDF } from "jspdf";
-import logoUrl from "@/assets/ultrapay-logo.png";
+import logoUrl from "@/assets/laranajapay-logo.png";
 
 export interface ComprovanteDados {
   transacaoId: string;

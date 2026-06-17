@@ -31,7 +31,7 @@ import {
 import { criarEnvioFn } from "@/lib/api/envio.functions";
 import { detectPixKeyType, pixKeyTypeLabel } from "@/domain/pix";
 import { gerarComprovantePdf } from "@/lib/comprovante-pdf";
-import logoUrl from "@/assets/ultrapay-logo.png";
+import logoUrl from "@/assets/laranajapay-logo.png";
 
 /* ----------------------------- Context ----------------------------- */
 

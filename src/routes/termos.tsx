@@ -2,7 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { ArrowLeft, FileText } from "lucide-react";
 import TermsContent from "@/components/terms/TermsContent";
 import { TERMS_SECTIONS } from "@/lib/terms-data";
-import ultrapayLogo from "@/assets/ultrapay-logo.png";
+import laranjaPayLogo from "@/assets/laranajapay-logo.png";
 
 export const Route = createFileRoute("/termos")({
   head: () => ({
@@ -40,7 +40,7 @@ function TermsPage() {
             Voltar
           </Link>
           <Link to="/">
-            <img src={ultrapayLogo} alt="UltraPay" className="h-8 w-auto" />
+            <img src={laranjaPayLogo} alt="UltraPay" className="h-8 w-auto" />
           </Link>
         </div>
 
