@@ -5,7 +5,6 @@ import { transacoes, type Transacao } from '@/db/schema';
 import { assertKycApproved } from '@/services/gating';
 import { verifySecurityKey } from '@/services/security-key';
 import { cashOut } from '@/domain/fee/fee-engine';
-import { DEFAULT_FEE_CONFIG } from '@/domain/fee/fee-config';
 import { debitCashOut, completeCashOut, reverseCashOut, setCashOutBspayRef } from '@/services/ledger';
 import { DomainError, SecurityKeyError } from '@/lib/errors';
 
@@ -43,7 +42,9 @@ export async function criarEnvio(db: DB, bspay: BspayClient, input: CriarEnvioIn
   const ok = await verifySecurityKey(db, input.userId, input.securityKey);
   if (!ok) throw new SecurityKeyError();
 
-  const { feeCents, totalDebitCents } = cashOut(input.amountCents, DEFAULT_FEE_CONFIG.cashOut);
+  const { resolveFeeConfig } = await import('@/services/fee');
+  const feeCfg = await resolveFeeConfig(db, input.userId);
+  const { feeCents, totalDebitCents } = cashOut(input.amountCents, feeCfg.cashOut);
 
   const { transacaoId, duplicate } = await debitCashOut(db, {
     userId: input.userId,

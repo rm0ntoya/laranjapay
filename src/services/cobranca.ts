@@ -3,7 +3,6 @@ import type { DB } from '@/db/client';
 import type { BspayClient } from '@/lib/bspay/types';
 import { cobrancas, transacoes, users, webhookEventos, paymentLinks, coupons, linkPayments, type Cobranca } from '@/db/schema';
 import { cashInFace } from '@/domain/fee/fee-engine';
-import { DEFAULT_FEE_CONFIG } from '@/domain/fee/fee-config';
 import { creditCashIn } from '@/services/ledger';
 import { NotFoundError, DomainError } from '@/lib/errors';
 
@@ -28,7 +27,9 @@ export async function criarCobranca(db: DB, bspay: BspayClient, input: CriarCobr
   if (!Number.isInteger(input.valorCents) || input.valorCents <= 0) {
     throw new DomainError('valor da cobrança deve ser positivo', 'INVALID_AMOUNT');
   }
-  const { feeCents, netCreditCents } = cashInFace(input.valorCents, DEFAULT_FEE_CONFIG.cashIn);
+  const { resolveFeeConfig } = await import('@/services/fee');
+  const feeCfg = await resolveFeeConfig(db, input.userId);
+  const { feeCents, netCreditCents } = cashInFace(input.valorCents, feeCfg.cashIn);
   const payer = await getPayerInfo(db, input.userId);
 
   const [cob] = await db.insert(cobrancas).values({

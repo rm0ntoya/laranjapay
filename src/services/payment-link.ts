@@ -4,7 +4,6 @@ import type { BspayClient } from '@/lib/bspay/types';
 import { paymentLinks, products, cobrancas, linkPayments, users, type PaymentLink } from '@/db/schema';
 import { generateSlug, isValidHexColor, resolveBasePriceCents, type PriceMode } from '@/domain/payment-link';
 import { cashInFace, cashInNet } from '@/domain/fee/fee-engine';
-import { DEFAULT_FEE_CONFIG } from '@/domain/fee/fee-config';
 import { validateCoupon } from '@/services/coupon';
 import { DomainError, NotFoundError } from '@/lib/errors';
 
@@ -213,9 +212,11 @@ export async function criarCheckoutCobranca(db: DB, bspay: BspayClient, args: Cr
     const base = baseBefore - discountCents;
     if (base <= 0) throw new DomainError('valor final inválido', 'INVALID_AMOUNT');
 
+    const { resolveFeeConfig } = await import('@/services/fee');
+    const feeCfg = await resolveFeeConfig(tx, l.userId);
     const result = l.feeMode === 'pass'
-      ? cashInNet(base, DEFAULT_FEE_CONFIG.cashIn)
-      : cashInFace(base, DEFAULT_FEE_CONFIG.cashIn);
+      ? cashInNet(base, feeCfg.cashIn)
+      : cashInFace(base, feeCfg.cashIn);
 
     const [seller] = await tx.select({ name: users.fullName, cpf: users.cpf }).from(users).where(eq(users.id, l.userId));
 
