@@ -31,6 +31,7 @@ import { Route as AppContatosRouteImport } from './routes/app.contatos'
 import { Route as AppAjudaRouteImport } from './routes/app.ajuda'
 import { Route as AdminUsuariosRouteImport } from './routes/admin.usuarios'
 import { Route as AppLinksIndexRouteImport } from './routes/app.links.index'
+import { Route as AdminUsuariosIndexRouteImport } from './routes/admin.usuarios.index'
 import { Route as AppLinksNovoRouteImport } from './routes/app.links.novo'
 import { Route as AppLinksLinkIdRouteImport } from './routes/app.links.$linkId'
 import { Route as AppExtratoIdRouteImport } from './routes/app.extrato.$id'
@@ -151,6 +152,11 @@ const AppLinksIndexRoute = AppLinksIndexRouteImport.update({
   path: '/',
   getParentRoute: () => AppLinksRoute,
 } as any)
+const AdminUsuariosIndexRoute = AdminUsuariosIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => AdminUsuariosRoute,
+} as any)
 const AppLinksNovoRoute = AppLinksNovoRouteImport.update({
   id: '/novo',
   path: '/novo',
@@ -227,6 +233,7 @@ export interface FileRoutesByFullPath {
   '/app/extrato/$id': typeof AppExtratoIdRoute
   '/app/links/$linkId': typeof AppLinksLinkIdRoute
   '/app/links/novo': typeof AppLinksNovoRoute
+  '/admin/usuarios/': typeof AdminUsuariosIndexRoute
   '/app/links/': typeof AppLinksIndexRoute
   '/api/webhook/bspay/$token': typeof ApiWebhookBspayTokenRoute
 }
@@ -236,7 +243,6 @@ export interface FileRoutesByTo {
   '/privacidade': typeof PrivacidadeRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/termos': typeof TermosRoute
-  '/admin/usuarios': typeof AdminUsuariosRouteWithChildren
   '/app/ajuda': typeof AppAjudaRoute
   '/app/contatos': typeof AppContatosRoute
   '/app/enviar': typeof AppEnviarRoute
@@ -257,6 +263,7 @@ export interface FileRoutesByTo {
   '/app/extrato/$id': typeof AppExtratoIdRoute
   '/app/links/$linkId': typeof AppLinksLinkIdRoute
   '/app/links/novo': typeof AppLinksNovoRoute
+  '/admin/usuarios': typeof AdminUsuariosIndexRoute
   '/app/links': typeof AppLinksIndexRoute
   '/api/webhook/bspay/$token': typeof ApiWebhookBspayTokenRoute
 }
@@ -291,6 +298,7 @@ export interface FileRoutesById {
   '/app/extrato/$id': typeof AppExtratoIdRoute
   '/app/links/$linkId': typeof AppLinksLinkIdRoute
   '/app/links/novo': typeof AppLinksNovoRoute
+  '/admin/usuarios/': typeof AdminUsuariosIndexRoute
   '/app/links/': typeof AppLinksIndexRoute
   '/api/webhook/bspay/$token': typeof ApiWebhookBspayTokenRoute
 }
@@ -326,6 +334,7 @@ export interface FileRouteTypes {
     | '/app/extrato/$id'
     | '/app/links/$linkId'
     | '/app/links/novo'
+    | '/admin/usuarios/'
     | '/app/links/'
     | '/api/webhook/bspay/$token'
   fileRoutesByTo: FileRoutesByTo
@@ -335,7 +344,6 @@ export interface FileRouteTypes {
     | '/privacidade'
     | '/sitemap.xml'
     | '/termos'
-    | '/admin/usuarios'
     | '/app/ajuda'
     | '/app/contatos'
     | '/app/enviar'
@@ -356,6 +364,7 @@ export interface FileRouteTypes {
     | '/app/extrato/$id'
     | '/app/links/$linkId'
     | '/app/links/novo'
+    | '/admin/usuarios'
     | '/app/links'
     | '/api/webhook/bspay/$token'
   id:
@@ -389,6 +398,7 @@ export interface FileRouteTypes {
     | '/app/extrato/$id'
     | '/app/links/$linkId'
     | '/app/links/novo'
+    | '/admin/usuarios/'
     | '/app/links/'
     | '/api/webhook/bspay/$token'
   fileRoutesById: FileRoutesById
@@ -565,6 +575,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppLinksIndexRouteImport
       parentRoute: typeof AppLinksRoute
     }
+    '/admin/usuarios/': {
+      id: '/admin/usuarios/'
+      path: '/'
+      fullPath: '/admin/usuarios/'
+      preLoaderRoute: typeof AdminUsuariosIndexRouteImport
+      parentRoute: typeof AdminUsuariosRoute
+    }
     '/app/links/novo': {
       id: '/app/links/novo'
       path: '/novo'
@@ -633,10 +650,12 @@ declare module '@tanstack/react-router' {
 
 interface AdminUsuariosRouteChildren {
   AdminUsuariosUserIdRoute: typeof AdminUsuariosUserIdRoute
+  AdminUsuariosIndexRoute: typeof AdminUsuariosIndexRoute
 }
 
 const AdminUsuariosRouteChildren: AdminUsuariosRouteChildren = {
   AdminUsuariosUserIdRoute: AdminUsuariosUserIdRoute,
+  AdminUsuariosIndexRoute: AdminUsuariosIndexRoute,
 }
 
 const AdminUsuariosRouteWithChildren = AdminUsuariosRoute._addFileChildren(
