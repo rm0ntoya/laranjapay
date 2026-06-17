@@ -10,3 +10,4 @@ export * from './notificacoes';
 export * from './link-assets';
 export * from './products';
 export * from './payment-links';
+export * from './login-events';
