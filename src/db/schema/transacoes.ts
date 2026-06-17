@@ -27,6 +27,7 @@ export const transacoes = pgTable('transacoes', {
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 }, (t) => ({
   byUser: index('tx_user_idx').on(t.userId, t.createdAt),
+  extIdIdx: index('transacoes_ext_id_idx').on(t.apiAppId, t.externalId),
 }));
 
 export const ledgerEntries = pgTable('ledger_entries', {

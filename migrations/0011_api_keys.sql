@@ -64,3 +64,5 @@ CREATE INDEX "webhook_deliveries_next_idx" ON "webhook_deliveries" USING btree (
 CREATE INDEX "webhook_deliveries_app_idx" ON "webhook_deliveries" USING btree ("app_id");
 --> statement-breakpoint
 CREATE INDEX "cobrancas_ext_id_idx" ON "cobrancas" USING btree ("api_app_id", "external_id");
+--> statement-breakpoint
+CREATE INDEX "transacoes_ext_id_idx" ON "transacoes" USING btree ("api_app_id", "external_id");
