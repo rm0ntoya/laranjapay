@@ -1,6 +1,7 @@
 import { pgTable, uuid, bigint, text, timestamp, pgEnum, index } from 'drizzle-orm/pg-core';
 import { users } from './users';
 import { transacoes } from './transacoes';
+import { apiApps } from './api-apps';
 
 export const cobrancaStatus = pgEnum('cobranca_status', ['pending', 'paid', 'expired']);
 
@@ -23,9 +24,12 @@ export const cobrancas = pgTable('cobrancas', {
   transacaoId: uuid('transacao_id').references(() => transacoes.id),
   paymentLinkId: uuid('payment_link_id'),
   paidAt: timestamp('paid_at', { withTimezone: true }),
+  externalId: text('external_id'),
+  apiAppId: uuid('api_app_id').references(() => apiApps.id),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 }, (t) => ({
   byUser: index('cobrancas_user_idx').on(t.userId, t.createdAt),
+  extIdIdx: index('cobrancas_ext_id_idx').on(t.apiAppId, t.externalId),
 }));
 
 export type Cobranca = typeof cobrancas.$inferSelect;

@@ -1,6 +1,7 @@
 import { pgTable, uuid, bigint, text, timestamp, pgEnum, index } from 'drizzle-orm/pg-core';
 import { users } from './users';
 import { contas } from './contas';
+import { apiApps } from './api-apps';
 
 export const direcao = pgEnum('direcao', ['cash_in', 'cash_out']);
 export const txEstado = pgEnum('tx_estado', [
@@ -21,6 +22,8 @@ export const transacoes = pgTable('transacoes', {
   bspayRef: text('bspay_ref'),
   // idempotency key determinística por intenção do cliente (cash-out) ou cobrança (cash-in)
   idempotencyKey: text('idempotency_key').notNull().unique(),
+  externalId: text('external_id'),
+  apiAppId: uuid('api_app_id').references(() => apiApps.id),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 }, (t) => ({
   byUser: index('tx_user_idx').on(t.userId, t.createdAt),
