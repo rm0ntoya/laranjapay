@@ -23,7 +23,7 @@ async function main() {
   console.log('migrations aplicadas');
 
   // 2) promove o usuário
-  const sql = postgres(url, { max: 1 });
+  const sql = postgres(url, { max: 1, ssl: 'require' });
   const rows = await sql`
     update users set role = 'admin'
     where email = ${login} or username = ${login}

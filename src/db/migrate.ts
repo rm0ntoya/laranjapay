@@ -5,7 +5,8 @@ import { migrate } from 'drizzle-orm/postgres-js/migrator';
 import postgres from 'postgres';
 
 export async function runMigrations(url: string) {
-  const sql = postgres(url, { max: 1 });
+  // ssl forçado: Neon exige TLS e o sslmode da URL pode se perder (ex.: quebra de linha no shell).
+  const sql = postgres(url, { max: 1, ssl: 'require' });
   const db = drizzle(sql);
   await migrate(db, { migrationsFolder: './migrations' });
   await sql.end();
