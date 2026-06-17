@@ -28,7 +28,8 @@ export async function truncateAll() {
     TRUNCATE TABLE
       audit_log, webhook_eventos, ledger_entries, transacoes,
       contatos, tickets, notificacoes, security_keys, contas, users,
-      user_fees, fee_config
+      user_fees, fee_config,
+      api_nonces, api_tokens, api_apps
     RESTART IDENTITY CASCADE;
   `);
 }
