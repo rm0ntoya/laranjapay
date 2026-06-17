@@ -1,0 +1,54 @@
+import { and, desc, eq, ilike, or, sql } from 'drizzle-orm';
+import type { DB } from '@/db/client';
+import { users, contas, kycSessions } from '@/db/schema';
+
+export interface ListarUsuariosArgs {
+  q?: string; status?: 'active' | 'suspended'; kyc?: 'pending' | 'in_review' | 'approved' | 'rejected';
+  limit?: number; offset?: number;
+}
+export interface UsuarioListItem {
+  id: string; fullName: string | null; email: string; username: string | null; cpf: string;
+  status: string; kycStatus: string; saldoDisponivelCents: number; createdAt: Date;
+}
+
+export async function listarUsuarios(db: DB, args: ListarUsuariosArgs): Promise<{ items: UsuarioListItem[]; total: number }> {
+  const limit = Math.min(Math.max(args.limit ?? 20, 1), 100);
+  const offset = Math.max(args.offset ?? 0, 0);
+  const conds = [];
+  if (args.q) {
+    const like = `%${args.q}%`;
+    conds.push(or(ilike(users.email, like), ilike(users.username, like), ilike(users.fullName, like), eq(users.cpf, args.q.replace(/\D/g, ''))));
+  }
+  if (args.status) conds.push(eq(users.status, args.status));
+  if (args.kyc) conds.push(eq(users.kycStatus, args.kyc));
+  const where = conds.length ? and(...conds) : undefined;
+
+  const items = await db.select({
+    id: users.id, fullName: users.fullName, email: users.email, username: users.username, cpf: users.cpf,
+    status: users.status, kycStatus: users.kycStatus, saldoDisponivelCents: contas.saldoDisponivelCents, createdAt: users.createdAt,
+  }).from(users).leftJoin(contas, eq(contas.userId, users.id)).where(where)
+    .orderBy(desc(users.createdAt)).limit(limit).offset(offset);
+
+  const [{ total }] = await db.select({ total: sql<number>`count(*)` }).from(users).where(where);
+  return { items: items.map((i) => ({ ...i, saldoDisponivelCents: Number(i.saldoDisponivelCents ?? 0) })), total: Number(total) };
+}
+
+export interface UsuarioDetalhe extends UsuarioListItem {
+  saldoALiberarCents: number; dailyLimitCents: number;
+  kyc: { status: string; updatedAt: Date | null } | null;
+}
+
+export async function detalheUsuario(db: DB, userId: string): Promise<UsuarioDetalhe | null> {
+  const [u] = await db.select().from(users).where(eq(users.id, userId));
+  if (!u) return null;
+  const [c] = await db.select().from(contas).where(eq(contas.userId, userId));
+  const [k] = await db.select().from(kycSessions).where(eq(kycSessions.userId, userId));
+  return {
+    id: u.id, fullName: u.fullName, email: u.email, username: u.username, cpf: u.cpf,
+    status: u.status, kycStatus: u.kycStatus, createdAt: u.createdAt,
+    saldoDisponivelCents: Number(c?.saldoDisponivelCents ?? 0),
+    saldoALiberarCents: Number(c?.saldoALiberarCents ?? 0),
+    dailyLimitCents: Number(c?.dailyLimitCents ?? 0),
+    kyc: k ? { status: k.diditStatus, updatedAt: k.updatedAt } : null,
+  };
+}
