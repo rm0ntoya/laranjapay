@@ -1,6 +1,9 @@
 import { pgTable, uuid, text, boolean, timestamp, index } from 'drizzle-orm/pg-core';
 import { users } from './users';
 
+export const USE_CASES = ['checkout', 'ecommerce', 'fintech', 'igaming', 'infoproduto', 'marketplace', 'saas', 'outro'] as const;
+export type UseCase = typeof USE_CASES[number];
+
 export const apiApps = pgTable('api_apps', {
   id: uuid('id').defaultRandom().primaryKey(),
   userId: uuid('user_id').notNull().references(() => users.id),
@@ -9,6 +12,8 @@ export const apiApps = pgTable('api_apps', {
   secretHash: text('secret_hash').notNull(),
   signingKeyHash: text('signing_key_hash').notNull(),
   scopes: text('scopes').array().notNull().default([]),
+  description: text('description'),
+  useCase: text('use_case').$type<UseCase>(),
   webhookUrl: text('webhook_url'),
   ipWhitelist: text('ip_whitelist').array().notNull().default([]),
   active: boolean('active').notNull().default(true),
