@@ -1,5 +1,5 @@
 export const USERNAME_RESERVED = [
-  'admin', 'suporte', 'ultrapay', 'ajuda', 'root', 'contato',
+  'admin', 'suporte', 'ultrapay', 'laranajapay', 'ajuda', 'root', 'contato',
   'api', 'www', 'system', 'oficial', 'help', 'support',
 ] as const;
 
