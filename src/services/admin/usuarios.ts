@@ -2,6 +2,8 @@ import { and, desc, eq, ilike, or, sql } from 'drizzle-orm';
 import type { DB } from '@/db/client';
 import { users, contas, kycSessions } from '@/db/schema';
 import { DomainError } from '@/lib/errors';
+import { listarDispositivos, listarLogins } from './login-events';
+import { listarTransacoes } from '@/services/extrato';
 
 export interface ListarUsuariosArgs {
   q?: string; status?: 'active' | 'suspended'; kyc?: 'pending' | 'in_review' | 'approved' | 'rejected';
@@ -69,4 +71,23 @@ export async function ajustarLimiteDiario(db: DB, userId: string, cents: number)
 
 export async function revisarKyc(db: DB, userId: string, decisao: 'approved' | 'rejected'): Promise<void> {
   await db.update(users).set({ kycStatus: decisao }).where(eq(users.id, userId));
+}
+
+export interface Dossie {
+  cadastro: UsuarioDetalhe;
+  dispositivos: Awaited<ReturnType<typeof listarDispositivos>>;
+  logins: Awaited<ReturnType<typeof listarLogins>>;
+  transacoes: Awaited<ReturnType<typeof listarTransacoes>>['items'];
+  geradoEm: string;
+}
+
+export async function montarDossie(db: DB, userId: string): Promise<Dossie | null> {
+  const cadastro = await detalheUsuario(db, userId);
+  if (!cadastro) return null;
+  const [dispositivos, logins, tx] = await Promise.all([
+    listarDispositivos(db, userId),
+    listarLogins(db, userId, 100),
+    listarTransacoes(db, userId, { limit: 100, offset: 0 }),
+  ]);
+  return { cadastro, dispositivos, logins, transacoes: tx.items, geradoEm: new Date().toISOString() };
 }

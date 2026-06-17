@@ -3,7 +3,7 @@ import { testDb, ensureMigrated, truncateAll } from '@/test/db';
 import { createUser } from '@/test/factories';
 import { users } from '@/db/schema';
 import { eq } from 'drizzle-orm';
-import { listarUsuarios, detalheUsuario, suspenderUsuario, reativarUsuario, ajustarLimiteDiario, revisarKyc } from './usuarios';
+import { listarUsuarios, detalheUsuario, suspenderUsuario, reativarUsuario, ajustarLimiteDiario, revisarKyc, montarDossie } from './usuarios';
 import { DomainError } from '@/lib/errors';
 
 describe('admin/usuarios listar+detalhe', () => {
@@ -55,5 +55,23 @@ describe('admin/usuarios ações', () => {
     await revisarKyc(testDb, user.id, 'approved');
     const [u] = await testDb.select().from(users).where(eq(users.id, user.id));
     expect(u.kycStatus).toBe('approved');
+  });
+});
+
+describe('admin/usuarios montarDossie', () => {
+  beforeAll(async () => { await ensureMigrated(); });
+  beforeEach(async () => { await truncateAll(); });
+
+  it('montarDossie reúne cadastro, dispositivos, logins e transações', async () => {
+    const { user } = await createUser({ saldo: 10000 });
+    const { recordLoginEvent } = await import('./login-events');
+    await recordLoginEvent(testDb, { userId: user.id, identifier: 'x', ip: '1.1.1.1', userAgent: 'Chrome', success: true });
+    const d = await montarDossie(testDb, user.id);
+    expect(d).not.toBeNull();
+    expect(d!.cadastro.id).toBe(user.id);
+    expect(d!.dispositivos.length).toBe(1);
+    expect(d!.logins.length).toBe(1);
+    expect(Array.isArray(d!.transacoes)).toBe(true);
+    expect(typeof d!.geradoEm).toBe('string');
   });
 });
