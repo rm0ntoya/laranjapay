@@ -30,6 +30,7 @@ import { Route as AppEnviarRouteImport } from './routes/app.enviar'
 import { Route as AppContatosRouteImport } from './routes/app.contatos'
 import { Route as AppAjudaRouteImport } from './routes/app.ajuda'
 import { Route as AdminUsuariosRouteImport } from './routes/admin.usuarios'
+import { Route as AdminTaxasRouteImport } from './routes/admin.taxas'
 import { Route as AppLinksIndexRouteImport } from './routes/app.links.index'
 import { Route as AdminUsuariosIndexRouteImport } from './routes/admin.usuarios.index'
 import { Route as AppLinksNovoRouteImport } from './routes/app.links.novo'
@@ -147,6 +148,11 @@ const AdminUsuariosRoute = AdminUsuariosRouteImport.update({
   path: '/usuarios',
   getParentRoute: () => AdminRoute,
 } as any)
+const AdminTaxasRoute = AdminTaxasRouteImport.update({
+  id: '/taxas',
+  path: '/taxas',
+  getParentRoute: () => AdminRoute,
+} as any)
 const AppLinksIndexRoute = AppLinksIndexRouteImport.update({
   id: '/',
   path: '/',
@@ -211,6 +217,7 @@ export interface FileRoutesByFullPath {
   '/privacidade': typeof PrivacidadeRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/termos': typeof TermosRoute
+  '/admin/taxas': typeof AdminTaxasRoute
   '/admin/usuarios': typeof AdminUsuariosRouteWithChildren
   '/app/ajuda': typeof AppAjudaRoute
   '/app/contatos': typeof AppContatosRoute
@@ -243,6 +250,7 @@ export interface FileRoutesByTo {
   '/privacidade': typeof PrivacidadeRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/termos': typeof TermosRoute
+  '/admin/taxas': typeof AdminTaxasRoute
   '/app/ajuda': typeof AppAjudaRoute
   '/app/contatos': typeof AppContatosRoute
   '/app/enviar': typeof AppEnviarRoute
@@ -276,6 +284,7 @@ export interface FileRoutesById {
   '/privacidade': typeof PrivacidadeRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/termos': typeof TermosRoute
+  '/admin/taxas': typeof AdminTaxasRoute
   '/admin/usuarios': typeof AdminUsuariosRouteWithChildren
   '/app/ajuda': typeof AppAjudaRoute
   '/app/contatos': typeof AppContatosRoute
@@ -312,6 +321,7 @@ export interface FileRouteTypes {
     | '/privacidade'
     | '/sitemap.xml'
     | '/termos'
+    | '/admin/taxas'
     | '/admin/usuarios'
     | '/app/ajuda'
     | '/app/contatos'
@@ -344,6 +354,7 @@ export interface FileRouteTypes {
     | '/privacidade'
     | '/sitemap.xml'
     | '/termos'
+    | '/admin/taxas'
     | '/app/ajuda'
     | '/app/contatos'
     | '/app/enviar'
@@ -376,6 +387,7 @@ export interface FileRouteTypes {
     | '/privacidade'
     | '/sitemap.xml'
     | '/termos'
+    | '/admin/taxas'
     | '/admin/usuarios'
     | '/app/ajuda'
     | '/app/contatos'
@@ -568,6 +580,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminUsuariosRouteImport
       parentRoute: typeof AdminRoute
     }
+    '/admin/taxas': {
+      id: '/admin/taxas'
+      path: '/taxas'
+      fullPath: '/admin/taxas'
+      preLoaderRoute: typeof AdminTaxasRouteImport
+      parentRoute: typeof AdminRoute
+    }
     '/app/links/': {
       id: '/app/links/'
       path: '/'
@@ -663,11 +682,13 @@ const AdminUsuariosRouteWithChildren = AdminUsuariosRoute._addFileChildren(
 )
 
 interface AdminRouteChildren {
+  AdminTaxasRoute: typeof AdminTaxasRoute
   AdminUsuariosRoute: typeof AdminUsuariosRouteWithChildren
   AdminIndexRoute: typeof AdminIndexRoute
 }
 
 const AdminRouteChildren: AdminRouteChildren = {
+  AdminTaxasRoute: AdminTaxasRoute,
   AdminUsuariosRoute: AdminUsuariosRouteWithChildren,
   AdminIndexRoute: AdminIndexRoute,
 }

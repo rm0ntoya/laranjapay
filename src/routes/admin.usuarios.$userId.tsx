@@ -4,6 +4,7 @@ import { toast } from 'sonner';
 import {
   detalheUsuarioFn, suspenderUsuarioFn, reativarUsuarioFn, ajustarLimiteFn, revisarKycFn, montarDossieFn,
 } from '@/lib/api/admin-usuarios.functions';
+import { getUserFeesFn, setUserFeesFn, clearUserFeesFn } from '@/lib/api/admin-taxas.functions';
 import { dossiePdf } from '@/lib/admin/dossie-pdf';
 
 export const Route = createFileRoute('/admin/usuarios/$userId')({
@@ -26,6 +27,16 @@ function DetalheUsuario() {
   const limite = useMutation({
     mutationFn: (cents: number) => ajustarLimiteFn({ data: { userId, cents } }),
     onSuccess: () => { toast.success('Limite atualizado'); inval(); },
+  });
+
+  const { data: uf } = useQuery({ queryKey: ['admin-userfees', userId], queryFn: () => getUserFeesFn({ data: { userId } }) });
+  const salvarFee = useMutation({
+    mutationFn: (p: { cashOutPercentBps?: number | null; cashOutFixedCents?: number | null }) => setUserFeesFn({ data: { userId, ...p } }),
+    onSuccess: () => { toast.success('Taxa do usuário atualizada'); qc.invalidateQueries({ queryKey: ['admin-userfees', userId] }); },
+  });
+  const limparFee = useMutation({
+    mutationFn: () => clearUserFeesFn({ data: { userId } }),
+    onSuccess: () => { toast.success('Override removido'); qc.invalidateQueries({ queryKey: ['admin-userfees', userId] }); },
   });
 
   const exportarJson = async () => {
@@ -65,6 +76,15 @@ function DetalheUsuario() {
       <div className="flex flex-wrap gap-2">
         <button onClick={exportarPdf} className="rounded-xl bg-gradient-brand px-4 py-2 text-sm font-semibold text-primary-foreground">Exportar dossiê (PDF)</button>
         <button onClick={exportarJson} className="rounded-xl border border-border px-4 py-2 text-sm font-medium">Exportar dossiê (JSON)</button>
+      </div>
+
+      <div className="rounded-2xl border border-border bg-card p-4">
+        <p className="mb-2 text-sm font-semibold text-foreground">Taxa especial (override)</p>
+        <p className="mb-3 text-xs text-muted-foreground">{uf ? 'Override ativo (campos nulos herdam a global).' : 'Sem override — usa a taxa global.'}</p>
+        <div className="flex flex-wrap gap-2">
+          <button onClick={() => { const v = prompt('Cash-out % (vazio = herdar):', ''); const f = prompt('Cash-out fixo R$ (vazio = herdar):', ''); salvarFee.mutate({ cashOutPercentBps: v ? Math.round(parseFloat(v.replace(',', '.')) * 100) : null, cashOutFixedCents: f ? Math.round(parseFloat(f.replace(',', '.')) * 100) : null }); }} className="rounded-xl border border-border px-4 py-2 text-sm">Definir cash-out</button>
+          {uf && <button onClick={() => limparFee.mutate()} className="rounded-xl border border-destructive px-4 py-2 text-sm text-destructive">Remover override</button>}
+        </div>
       </div>
     </div>
   );
