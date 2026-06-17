@@ -27,7 +27,8 @@ export async function truncateAll() {
   await testDb.execute(sql`
     TRUNCATE TABLE
       audit_log, webhook_eventos, ledger_entries, transacoes,
-      contatos, tickets, notificacoes, security_keys, contas, users
+      contatos, tickets, notificacoes, security_keys, contas, users,
+      user_fees, fee_config
     RESTART IDENTITY CASCADE;
   `);
 }
