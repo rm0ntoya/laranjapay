@@ -15,7 +15,7 @@ export default function PrivacyContent({ showIntro = true, className }: PrivacyC
     <div className={className}>
       {showIntro && (
         <div className="mb-8 space-y-3">
-          <p className="text-xs font-medium uppercase tracking-wider text-ultra-mint">
+          <p className="text-xs font-medium uppercase tracking-wider text-lp-orange-light">
             Última atualização: {PRIVACY_LAST_UPDATED}
           </p>
           {PRIVACY_INTRO.map((p, i) => (
@@ -23,7 +23,7 @@ export default function PrivacyContent({ showIntro = true, className }: PrivacyC
               key={i}
               className={
                 i === 2
-                  ? "rounded-xl border border-ultra-mint/30 bg-ultra-mint/5 p-4 text-sm font-medium text-foreground"
+                  ? "rounded-xl border border-lp-orange-light/30 bg-lp-orange-light/5 p-4 text-sm font-medium text-foreground"
                   : "text-sm leading-relaxed text-foreground/70"
               }
             >
@@ -62,7 +62,7 @@ export default function PrivacyContent({ showIntro = true, className }: PrivacyC
                     <ul className="mt-2 space-y-2">
                       {clause.list.map((item, i) => (
                         <li key={i} className="flex gap-2 text-sm leading-relaxed text-foreground/70">
-                          <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-ultra-mint" />
+                          <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-lp-orange-light" />
                           <span>{item}</span>
                         </li>
                       ))}

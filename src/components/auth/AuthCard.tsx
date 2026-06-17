@@ -60,8 +60,8 @@ function Field({
         className={cn(
           "h-11 w-full rounded-xl border bg-background/60 pl-10 pr-10 text-sm text-foreground outline-none transition-all duration-300 placeholder:text-foreground/40",
           focused === name
-            ? "border-ultra-mint shadow-glow-mint"
-            : "border-border hover:border-ultra-mint/50",
+            ? "border-lp-orange-light shadow-glow-mint"
+            : "border-border hover:border-lp-orange-light/50",
         )}
       />
       {trailing && <div className="absolute right-3 top-1/2 -translate-y-1/2">{trailing}</div>}
@@ -150,8 +150,8 @@ export default function AuthCard() {
     <main className="relative flex min-h-screen items-center justify-center overflow-hidden bg-background px-4 py-12">
       {/* Brand background glows */}
       <div className="pointer-events-none absolute inset-0" style={{ background: "var(--gradient-hero)" }} />
-      <div className="pointer-events-none absolute -left-32 top-1/4 h-96 w-96 rounded-full bg-ultra-mint/20 blur-3xl" />
-      <div className="pointer-events-none absolute -right-32 bottom-1/4 h-96 w-96 rounded-full bg-ultra-blue/20 blur-3xl" />
+      <div className="pointer-events-none absolute -left-32 top-1/4 h-96 w-96 rounded-full bg-lp-orange-light/20 blur-3xl" />
+      <div className="pointer-events-none absolute -right-32 bottom-1/4 h-96 w-96 rounded-full bg-lp-orange/20 blur-3xl" />
 
       <motion.div
         initial={{ opacity: 0, y: 20 }}
@@ -288,10 +288,10 @@ export default function AuthCard() {
             {!isRegister && (
               <div className="flex items-center justify-between text-sm">
                 <label className="flex cursor-pointer items-center gap-2 text-foreground/60">
-                  <input type="checkbox" className="h-4 w-4 rounded border-border accent-ultra-mint" />
+                  <input type="checkbox" className="h-4 w-4 rounded border-border accent-lp-orange-light" />
                   Lembrar de mim
                 </label>
-                <a href="#" className="font-medium text-ultra-blue hover:underline">
+                <a href="#" className="font-medium text-lp-orange hover:underline">
                   Esqueceu a senha?
                 </a>
               </div>
@@ -303,15 +303,15 @@ export default function AuthCard() {
                   type="checkbox"
                   checked={acceptedTerms}
                   onChange={handleCheckboxClick}
-                  className="mt-0.5 h-4 w-4 shrink-0 rounded border-border accent-ultra-mint"
+                  className="mt-0.5 h-4 w-4 shrink-0 rounded border-border accent-lp-orange-light"
                 />
                 <span>
                   Li e aceito os{" "}
-                  <Link to="/termos" className="font-medium text-ultra-blue hover:underline">
+                  <Link to="/termos" className="font-medium text-lp-orange hover:underline">
                     Termos e Condições Gerais de Uso
                   </Link>{" "}
                   e a{" "}
-                  <Link to="/privacidade" className="font-medium text-ultra-blue hover:underline">
+                  <Link to="/privacidade" className="font-medium text-lp-orange hover:underline">
                     Política de Privacidade
                   </Link>{" "}
                   da LaranjaPay.
@@ -341,7 +341,7 @@ export default function AuthCard() {
             <button
               type="button"
               onClick={() => setMode(isRegister ? "login" : "register")}
-              className="font-semibold text-ultra-blue hover:underline"
+              className="font-semibold text-lp-orange hover:underline"
             >
               {isRegister ? "Entrar" : "Criar conta"}
             </button>

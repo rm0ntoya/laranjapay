@@ -109,7 +109,7 @@ function NotificationBell() {
                     if (!n.lida) marcarLida.mutate(n.id);
                   }
                 }}
-                className="text-xs font-medium text-ultra-blue hover:underline"
+                className="text-xs font-medium text-lp-orange hover:underline"
               >
                 Marcar todas como lidas
               </button>
@@ -127,7 +127,7 @@ function NotificationBell() {
                       onClick={() => marcarLida.mutate(n.id)}
                       className={cn(
                         "flex w-full flex-col gap-0.5 border-b border-border px-4 py-3 text-left transition-colors hover:bg-muted/60",
-                        !n.lida && "bg-ultra-mint/10",
+                        !n.lida && "bg-lp-orange-light/10",
                       )}
                     >
                       <span className={cn("text-sm", n.lida ? "font-medium text-foreground/80" : "font-semibold text-foreground")}>{n.titulo}</span>
@@ -244,7 +244,7 @@ function Shell({ children }: { children: ReactNode }) {
               collapsed && "justify-center px-0",
             )}
           >
-            <Headset className="h-5 w-5 shrink-0 text-ultra-blue" /> {!collapsed && "Falar com gerente"}
+            <Headset className="h-5 w-5 shrink-0 text-lp-orange" /> {!collapsed && "Falar com gerente"}
           </button>
           <button
             onClick={handleLogout}
@@ -362,7 +362,7 @@ function Shell({ children }: { children: ReactNode }) {
                     onClick={() => setMoreOpen(false)}
                     className="flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-medium text-foreground hover:bg-muted"
                   >
-                    <Icon className="h-5 w-5 text-ultra-blue" /> {label}
+                    <Icon className="h-5 w-5 text-lp-orange" /> {label}
                   </Link>
                 ),
               )}
@@ -373,7 +373,7 @@ function Shell({ children }: { children: ReactNode }) {
                 }}
                 className="flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-medium text-foreground hover:bg-muted"
               >
-                <Headset className="h-5 w-5 text-ultra-blue" /> Falar com gerente
+                <Headset className="h-5 w-5 text-lp-orange" /> Falar com gerente
               </button>
               <button
                 onClick={() => {

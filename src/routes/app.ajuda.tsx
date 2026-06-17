@@ -20,7 +20,7 @@ const statusLabel: Record<string, string> = {
 
 const statusStyle: Record<string, string> = {
   Aberto: "bg-warning/20 text-warning-foreground",
-  "Em andamento": "bg-ultra-blue/15 text-ultra-blue-deep",
+  "Em andamento": "bg-lp-orange/15 text-lp-orange-deep",
   Resolvido: "bg-success/15 text-success",
 };
 
@@ -71,7 +71,7 @@ function Ajuda() {
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           placeholder="Buscar nas perguntas frequentes"
-          className="h-12 w-full rounded-xl border border-border bg-card pl-11 pr-4 text-sm text-foreground outline-none focus:border-ultra-mint focus:ring-2 focus:ring-ultra-mint/40"
+          className="h-12 w-full rounded-xl border border-border bg-card pl-11 pr-4 text-sm text-foreground outline-none focus:border-lp-orange-light focus:ring-2 focus:ring-lp-orange-light/40"
         />
       </div>
 
@@ -155,14 +155,14 @@ function Ajuda() {
               value={assunto}
               onChange={(e) => setAssunto(e.target.value)}
               placeholder="Assunto"
-              className="h-11 w-full rounded-xl border border-border bg-background px-4 text-sm text-foreground outline-none focus:border-ultra-mint focus:ring-2 focus:ring-ultra-mint/40"
+              className="h-11 w-full rounded-xl border border-border bg-background px-4 text-sm text-foreground outline-none focus:border-lp-orange-light focus:ring-2 focus:ring-lp-orange-light/40"
             />
             <textarea
               value={descricao}
               onChange={(e) => setDescricao(e.target.value)}
               placeholder="Descrição"
               rows={4}
-              className="w-full rounded-xl border border-border bg-background px-4 py-3 text-sm text-foreground outline-none focus:border-ultra-mint focus:ring-2 focus:ring-ultra-mint/40"
+              className="w-full rounded-xl border border-border bg-background px-4 py-3 text-sm text-foreground outline-none focus:border-lp-orange-light focus:ring-2 focus:ring-lp-orange-light/40"
             />
             <div className="flex gap-2">
               <button onClick={() => setFormOpen(false)} className="h-11 flex-1 rounded-xl border border-border text-sm font-semibold text-foreground hover:bg-muted">Cancelar</button>

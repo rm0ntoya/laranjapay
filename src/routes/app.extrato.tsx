@@ -75,7 +75,7 @@ function Extrato() {
             placeholder="Buscar"
             value={busca}
             onChange={(e) => setBusca(e.target.value)}
-            className="h-9 w-44 rounded-full border border-border bg-card pl-9 pr-3 text-sm text-foreground outline-none focus:border-ultra-mint"
+            className="h-9 w-44 rounded-full border border-border bg-card pl-9 pr-3 text-sm text-foreground outline-none focus:border-lp-orange-light"
           />
         </div>
       </div>
@@ -84,7 +84,7 @@ function Extrato() {
         <div className="grid place-items-center gap-2 rounded-2xl border border-border bg-card py-16 text-center">
           <Receipt className="h-10 w-10 text-muted-foreground" />
           <p className="text-sm text-muted-foreground">Nenhuma transação encontrada para o período selecionado.</p>
-          <button onClick={() => { setFilter("todos"); setBusca(""); }} className="text-sm font-medium text-ultra-blue hover:underline">
+          <button onClick={() => { setFilter("todos"); setBusca(""); }} className="text-sm font-medium text-lp-orange hover:underline">
             Limpar filtros
           </button>
         </div>

@@ -33,7 +33,7 @@ function Usuarios() {
                 <td className="p-3"><span className={u.status === 'active' ? 'text-emerald-600' : 'text-destructive'}>{u.status}</span></td>
                 <td className="p-3 text-muted-foreground">{u.kycStatus}</td>
                 <td className="p-3 text-right font-medium">{brl(u.saldoDisponivelCents)}</td>
-                <td className="p-3 text-right"><Link to="/admin/usuarios/$userId" params={{ userId: u.id }} className="text-ultra-blue hover:underline">Abrir</Link></td>
+                <td className="p-3 text-right"><Link to="/admin/usuarios/$userId" params={{ userId: u.id }} className="text-lp-orange hover:underline">Abrir</Link></td>
               </tr>
             ))}
           </tbody>

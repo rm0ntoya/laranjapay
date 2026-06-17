@@ -29,7 +29,7 @@ export default function FeatureSections({ className }: { className?: string }) {
   return (
     <section className={cn("mx-auto max-w-6xl px-5 py-20", className)}>
       <div className="mx-auto max-w-2xl text-center">
-        <span className="text-sm font-semibold uppercase tracking-wider text-ultra-blue">
+        <span className="text-sm font-semibold uppercase tracking-wider text-lp-orange">
           Recursos poderosos
         </span>
         <h2 className="mt-3 text-3xl font-bold tracking-tight text-foreground md:text-4xl">
@@ -44,7 +44,7 @@ export default function FeatureSections({ className }: { className?: string }) {
         {FEATURES.map((f) => (
           <article
             key={f.title}
-            className="group h-full rounded-3xl border border-border bg-card p-7 shadow-soft transition-all duration-300 hover:-translate-y-1.5 hover:border-ultra-mint/40 hover:shadow-elevated"
+            className="group h-full rounded-3xl border border-border bg-card p-7 shadow-soft transition-all duration-300 hover:-translate-y-1.5 hover:border-lp-orange-light/40 hover:shadow-elevated"
           >
             <span className="grid h-12 w-12 place-items-center rounded-2xl bg-gradient-brand text-primary-foreground shadow-soft transition-transform group-hover:scale-110">
               <f.icon className="h-6 w-6" />

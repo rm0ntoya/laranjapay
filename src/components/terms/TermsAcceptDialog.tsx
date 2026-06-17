@@ -22,12 +22,12 @@ export default function TermsAcceptDialog({ open, onOpenChange, onAccept }: Term
       <DialogContent className="flex max-h-[90vh] flex-col gap-0 overflow-hidden p-0 sm:max-w-2xl">
         <DialogHeader className="border-b border-border px-6 py-5">
           <DialogTitle className="flex items-center gap-2 text-lg">
-            <ShieldCheck className="h-5 w-5 text-ultra-mint" />
+            <ShieldCheck className="h-5 w-5 text-lp-orange-light" />
             Termos e Condições Gerais de Uso
           </DialogTitle>
           <DialogDescription>
             Leia atentamente antes de continuar. Você também pode consultá-los a qualquer momento na{" "}
-            <Link to="/termos" className="font-medium text-ultra-blue hover:underline">
+            <Link to="/termos" className="font-medium text-lp-orange hover:underline">
               página de termos
             </Link>
             .

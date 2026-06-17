@@ -95,12 +95,12 @@ export function PaymentPhoneMockup({
         >
           <span className="ultra-hardware-btn absolute -left-1 top-28 h-16 w-1 rounded-l" />
           <span className="ultra-hardware-btn absolute -right-1 top-36 h-20 w-1 rounded-r" />
-          <div className="relative h-full overflow-hidden rounded-[39px] bg-ultra-surface-deep px-5 pb-6 pt-12">
-            <div className="absolute left-1/2 top-4 h-6 w-24 -translate-x-1/2 rounded-full bg-ultra-surface" />
+          <div className="relative h-full overflow-hidden rounded-[39px] bg-lp-surface-deep px-5 pb-6 pt-12">
+            <div className="absolute left-1/2 top-4 h-6 w-24 -translate-x-1/2 rounded-full bg-lp-surface" />
             <div className="ultra-screen-glare pointer-events-none absolute inset-0 z-30" />
             <div className="flex items-center justify-between">
-              <p className="text-xs uppercase tracking-[0.24em] text-ultra-muted">LaranjaPay</p>
-              <span className="rounded-full bg-ultra-mint/15 px-2 py-0.5 text-[10px] font-medium text-ultra-mint">
+              <p className="text-xs uppercase tracking-[0.24em] text-lp-muted">LaranjaPay</p>
+              <span className="rounded-full bg-lp-orange-light/15 px-2 py-0.5 text-[10px] font-medium text-lp-orange-light">
                 Online
               </span>
             </div>
@@ -111,7 +111,7 @@ export function PaymentPhoneMockup({
                   cy="75"
                   r="64"
                   fill="none"
-                  stroke="color-mix(in oklab,var(--color-ultra-mint) 14%,transparent)"
+                  stroke="color-mix(in oklab,var(--color-lp-orange-light) 14%,transparent)"
                   strokeWidth="7"
                 />
                 <circle
@@ -120,27 +120,27 @@ export function PaymentPhoneMockup({
                   cy="75"
                   r="64"
                   fill="none"
-                  stroke="var(--color-ultra-mint)"
+                  stroke="var(--color-lp-orange-light)"
                   strokeWidth="7"
                 />
               </svg>
-              <div className="text-center text-ultra-foreground">
+              <div className="text-center text-lp-foreground">
                 <strong className="ultra-counter-val block text-5xl font-light">0</strong>
-                <span className="mt-1 block text-xs text-ultra-muted">{metricLabel}</span>
+                <span className="mt-1 block text-xs text-lp-muted">{metricLabel}</span>
               </div>
             </div>
             <div className="ultra-phone-widget ultra-widget-depth mt-8 rounded-2xl p-4">
-              <span className="text-xs text-ultra-muted">Saldo disponível</span>
-              <p className="mt-1 text-lg font-semibold text-ultra-foreground">R$ 48.720,00</p>
-              <p className="mt-0.5 text-xs text-ultra-mint">+18% hoje</p>
+              <span className="text-xs text-lp-muted">Saldo disponível</span>
+              <p className="mt-1 text-lg font-semibold text-lp-foreground">R$ 48.720,00</p>
+              <p className="mt-0.5 text-xs text-lp-orange-light">+18% hoje</p>
             </div>
             <div className="ultra-phone-widget ultra-widget-depth mt-3 flex items-center gap-3 rounded-2xl p-4">
-              <span className="grid h-9 w-9 place-items-center rounded-full bg-ultra-mint/15 text-ultra-mint">
+              <span className="grid h-9 w-9 place-items-center rounded-full bg-lp-orange-light/15 text-lp-orange-light">
                 ↓
               </span>
               <div>
-                <p className="text-sm text-ultra-foreground">Pix recebido · agora</p>
-                <p className="text-xs text-ultra-muted">Líquido R$ 979,50</p>
+                <p className="text-sm text-lp-foreground">Pix recebido · agora</p>
+                <p className="text-xs text-lp-muted">Líquido R$ 979,50</p>
               </div>
             </div>
           </div>

@@ -70,8 +70,8 @@ function Dashboard() {
   const quickActions = [
     { onClick: openReceive, label: "Receber", icon: ArrowDownLeft, tint: "bg-success/15 text-success" },
     { onClick: openSend, label: "Enviar", icon: ArrowUpRight, tint: "bg-gradient-brand text-primary-foreground" },
-    { to: "/app/links", label: "Criar link", icon: Link2, tint: "bg-ultra-mint/20 text-ultra-blue-deep" },
-    { to: "/app/extrato", label: "Extrato", icon: Receipt, tint: "bg-ultra-blue/15 text-ultra-blue-deep" },
+    { to: "/app/links", label: "Criar link", icon: Link2, tint: "bg-lp-orange-light/20 text-lp-orange-deep" },
+    { to: "/app/extrato", label: "Extrato", icon: Receipt, tint: "bg-lp-orange/15 text-lp-orange-deep" },
   ] as const;
 
   return (
@@ -84,7 +84,7 @@ function Dashboard() {
       {/* Onboarding "Primeiros passos" */}
       {pendingSteps > 0 && (
         <div className="relative overflow-hidden rounded-3xl border border-border bg-card p-5 shadow-soft">
-          <div className="pointer-events-none absolute -right-12 -top-12 h-44 w-44 rounded-full bg-ultra-mint/10 blur-3xl" />
+          <div className="pointer-events-none absolute -right-12 -top-12 h-44 w-44 rounded-full bg-lp-orange-light/10 blur-3xl" />
           <div className="relative">
             <h2 className="text-base font-bold text-foreground">Primeiros passos</h2>
             <p className="mt-0.5 text-sm text-muted-foreground">
@@ -95,7 +95,7 @@ function Dashboard() {
                 const Icon = stepIcons[s.icon];
                 const step = (
                   <div className="flex items-center gap-3 rounded-2xl border border-border/70 bg-muted/30 p-3">
-                    <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-ultra-mint/15 text-ultra-blue-deep">
+                    <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-lp-orange-light/15 text-lp-orange-deep">
                       <Icon className="h-5 w-5" />
                     </span>
                     <div className="min-w-0 flex-1">
@@ -193,7 +193,7 @@ function Dashboard() {
             <div key={s.label} className="rounded-2xl border border-border bg-card p-4 shadow-soft">
               <div className="flex items-center justify-between">
                 <p className="text-xs font-medium text-muted-foreground">{s.label}</p>
-                <span className="grid h-9 w-9 place-items-center rounded-xl bg-ultra-mint/15 text-ultra-blue-deep">
+                <span className="grid h-9 w-9 place-items-center rounded-xl bg-lp-orange-light/15 text-lp-orange-deep">
                   <Icon className="h-4 w-4" />
                 </span>
               </div>
@@ -242,7 +242,7 @@ function Dashboard() {
       <div className="rounded-2xl border border-border bg-card p-4">
         <div className="mb-2 flex items-center justify-between px-2">
           <h2 className="text-base font-semibold text-foreground">Atividade recente</h2>
-          <Link to="/app/extrato" className="text-sm font-medium text-ultra-blue hover:underline">
+          <Link to="/app/extrato" className="text-sm font-medium text-lp-orange hover:underline">
             Ver tudo
           </Link>
         </div>
@@ -276,7 +276,7 @@ function DailyFlow({ reportData }: { reportData: { dia: string; entradas: number
                 title={`Entradas: ${formatBRL(d.entradas)}`}
               />
               <div
-                className="w-1/2 rounded-t bg-ultra-blue/40 transition-all"
+                className="w-1/2 rounded-t bg-lp-orange/40 transition-all"
                 style={{ height: `${Math.max((d.saidas / max) * 100, 3)}%` }}
                 title={`Saídas: ${formatBRL(d.saidas)}`}
               />
@@ -291,7 +291,7 @@ function DailyFlow({ reportData }: { reportData: { dia: string; entradas: number
           <span className="h-2.5 w-2.5 rounded-sm bg-gradient-brand" /> Entradas
         </span>
         <span className="inline-flex items-center gap-1.5 text-muted-foreground">
-          <span className="h-2.5 w-2.5 rounded-sm bg-ultra-blue/40" /> Saídas
+          <span className="h-2.5 w-2.5 rounded-sm bg-lp-orange/40" /> Saídas
         </span>
       </div>
     </div>

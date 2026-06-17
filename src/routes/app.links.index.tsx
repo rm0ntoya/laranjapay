@@ -73,7 +73,7 @@ function LinksPage() {
               <div className="min-w-0">
                 <div className="flex items-center gap-2">
                   <p className="truncate font-semibold text-foreground">{l.title}</p>
-                  <span className={l.status === "active" ? "rounded-full bg-ultra-mint/15 px-2 py-0.5 text-[11px] font-medium text-emerald-600" : "rounded-full bg-muted px-2 py-0.5 text-[11px] font-medium text-muted-foreground"}>
+                  <span className={l.status === "active" ? "rounded-full bg-lp-orange-light/15 px-2 py-0.5 text-[11px] font-medium text-emerald-600" : "rounded-full bg-muted px-2 py-0.5 text-[11px] font-medium text-muted-foreground"}>
                     {l.status === "active" ? "Ativo" : "Pausado"}
                   </span>
                 </div>
@@ -89,7 +89,7 @@ function LinksPage() {
                 ) : (
                   <button onClick={() => ativar.mutate(l.id)} className="grid h-9 w-9 place-items-center rounded-lg hover:bg-muted" title="Ativar"><PlayCircle className="h-4 w-4" /></button>
                 )}
-                <Link to="/app/links/$linkId" params={{ linkId: l.id }} className="rounded-lg px-3 py-2 text-sm font-medium text-ultra-blue hover:bg-muted">Editar</Link>
+                <Link to="/app/links/$linkId" params={{ linkId: l.id }} className="rounded-lg px-3 py-2 text-sm font-medium text-lp-orange hover:bg-muted">Editar</Link>
               </div>
             </li>
           ))}

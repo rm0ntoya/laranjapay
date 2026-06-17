@@ -11,7 +11,7 @@ interface TermsPlainProps {
 export default function TermsPlain({ className }: TermsPlainProps) {
   return (
     <div className={className}>
-      <p className="mb-4 text-xs font-medium uppercase tracking-wider text-ultra-mint">
+      <p className="mb-4 text-xs font-medium uppercase tracking-wider text-lp-orange-light">
         Última atualização: {TERMS_LAST_UPDATED}
       </p>
 
@@ -42,7 +42,7 @@ export default function TermsPlain({ className }: TermsPlainProps) {
                   <ul className="space-y-1.5 pl-1">
                     {clause.list.map((item, i) => (
                       <li key={i} className="flex gap-2 text-sm leading-relaxed text-foreground/75">
-                        <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-ultra-mint" />
+                        <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-lp-orange-light" />
                         <span>{item}</span>
                       </li>
                     ))}

@@ -135,9 +135,9 @@ export interface SaldoMoeda {
 
 export const saldosMoeda: SaldoMoeda[] = [
   { sigla: "BRL", nome: "Real brasileiro", valor: "R$ 2.847,30", pct: 86, cor: "bg-success/15 text-success" },
-  { sigla: "USDT", nome: "Tether", valor: "US$ 64,00", pct: 9, cor: "bg-ultra-mint/20 text-ultra-blue-deep" },
+  { sigla: "USDT", nome: "Tether", valor: "US$ 64,00", pct: 9, cor: "bg-lp-orange-light/20 text-lp-orange-deep" },
   { sigla: "BTC", nome: "Bitcoin", valor: "0,00042 BTC", pct: 4, cor: "bg-warning/20 text-warning-foreground" },
-  { sigla: "ETH", nome: "Ethereum", valor: "0,012 ETH", pct: 1, cor: "bg-ultra-blue/15 text-ultra-blue-deep" },
+  { sigla: "ETH", nome: "Ethereum", valor: "0,012 ETH", pct: 1, cor: "bg-lp-orange/15 text-lp-orange-deep" },
 ];
 
 // ----- Métricas resumo -----
@@ -187,8 +187,8 @@ export function initials(name: string) {
 // Deterministic avatar tint from name.
 export function avatarTint(name: string) {
   const tints = [
-    "bg-ultra-mint/20 text-ultra-blue-deep",
-    "bg-ultra-blue/15 text-ultra-blue-deep",
+    "bg-lp-orange-light/20 text-lp-orange-deep",
+    "bg-lp-orange/15 text-lp-orange-deep",
     "bg-success/15 text-success",
     "bg-accent text-accent-foreground",
   ];

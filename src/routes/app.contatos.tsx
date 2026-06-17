@@ -74,7 +74,7 @@ function Contatos() {
         <div className="grid place-items-center gap-2 rounded-2xl border border-border bg-card py-16 text-center">
           <Users className="h-10 w-10 text-muted-foreground" />
           <p className="text-sm text-muted-foreground">Você ainda não tem contatos salvos.</p>
-          <button onClick={openNew} className="text-sm font-medium text-ultra-blue hover:underline">Adicionar contato</button>
+          <button onClick={openNew} className="text-sm font-medium text-lp-orange hover:underline">Adicionar contato</button>
         </div>
       ) : (
         <div className="rounded-2xl border border-border bg-card">
@@ -90,7 +90,7 @@ function Contatos() {
               <Link
                 to="/app/enviar"
                 aria-label={`Enviar PIX para ${c.nome}`}
-                className="grid h-9 w-9 place-items-center rounded-lg text-ultra-blue hover:bg-muted"
+                className="grid h-9 w-9 place-items-center rounded-lg text-lp-orange hover:bg-muted"
               >
                 <Send className="h-4 w-4" />
               </Link>
@@ -128,9 +128,9 @@ function Contatos() {
               </button>
             </div>
             <label className="mb-1.5 block text-sm font-medium text-foreground">Nome</label>
-            <input value={nome} onChange={(e) => setNome(e.target.value)} className="mb-4 h-11 w-full rounded-xl border border-border bg-background px-4 text-sm text-foreground outline-none focus:border-ultra-mint focus:ring-2 focus:ring-ultra-mint/40" />
+            <input value={nome} onChange={(e) => setNome(e.target.value)} className="mb-4 h-11 w-full rounded-xl border border-border bg-background px-4 text-sm text-foreground outline-none focus:border-lp-orange-light focus:ring-2 focus:ring-lp-orange-light/40" />
             <label className="mb-1.5 block text-sm font-medium text-foreground">Chave PIX</label>
-            <input value={chave} onChange={(e) => setChave(e.target.value)} className="h-11 w-full rounded-xl border border-border bg-background px-4 text-sm text-foreground outline-none focus:border-ultra-mint focus:ring-2 focus:ring-ultra-mint/40" />
+            <input value={chave} onChange={(e) => setChave(e.target.value)} className="h-11 w-full rounded-xl border border-border bg-background px-4 text-sm text-foreground outline-none focus:border-lp-orange-light focus:ring-2 focus:ring-lp-orange-light/40" />
             <p className="mt-1 text-xs text-muted-foreground">CPF, CNPJ, e-mail, telefone ou chave aleatória.</p>
             <div className="mt-5 flex gap-2">
               <button onClick={() => setFormOpen(false)} className="h-11 flex-1 rounded-xl border border-border text-sm font-semibold text-foreground hover:bg-muted">Cancelar</button>

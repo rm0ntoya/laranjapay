@@ -24,7 +24,7 @@ export function TxIcon({ tipo }: { tipo: Transacao["tipo"] }) {
     );
   if (tipo === "enviado")
     return (
-      <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-ultra-blue/15 text-ultra-blue-deep">
+      <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-lp-orange/15 text-lp-orange-deep">
         <ArrowUpRight className="h-5 w-5" />
       </span>
     );

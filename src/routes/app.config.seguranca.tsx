@@ -21,7 +21,7 @@ function PasswordInput({ label, value, onChange, helper }: { label: string; valu
           type={show ? "text" : "password"}
           value={value}
           onChange={(e) => onChange(e.target.value)}
-          className="h-11 w-full rounded-xl border border-border bg-background px-4 pr-11 text-sm text-foreground outline-none focus:border-ultra-mint focus:ring-2 focus:ring-ultra-mint/40"
+          className="h-11 w-full rounded-xl border border-border bg-background px-4 pr-11 text-sm text-foreground outline-none focus:border-lp-orange-light focus:ring-2 focus:ring-lp-orange-light/40"
         />
         <button type="button" onClick={() => setShow((v) => !v)} aria-label={show ? "Ocultar" : "Mostrar"} className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground">
           {show ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
@@ -89,7 +89,7 @@ function Seguranca() {
         <ul className="space-y-2">
           <li className="flex items-center gap-3 text-sm">
             {pinStatus.docOk ? (
-              <ShieldCheck className="h-4 w-4 text-ultra-mint" />
+              <ShieldCheck className="h-4 w-4 text-lp-orange-light" />
             ) : (
               <ShieldAlert className="h-4 w-4 text-muted-foreground" />
             )}
@@ -98,7 +98,7 @@ function Seguranca() {
           </li>
           <li className="flex items-center gap-3 text-sm">
             {pinStatus.pinOk ? (
-              <ShieldCheck className="h-4 w-4 text-ultra-mint" />
+              <ShieldCheck className="h-4 w-4 text-lp-orange-light" />
             ) : (
               <ShieldAlert className="h-4 w-4 text-muted-foreground" />
             )}
@@ -118,7 +118,7 @@ function Seguranca() {
       {/* Senha de acesso */}
       <section className="rounded-2xl border border-border bg-card p-6">
         <div className="mb-4 flex items-center gap-3">
-          <span className="grid h-10 w-10 place-items-center rounded-xl bg-ultra-blue/15 text-ultra-blue-deep"><Lock className="h-5 w-5" /></span>
+          <span className="grid h-10 w-10 place-items-center rounded-xl bg-lp-orange/15 text-lp-orange-deep"><Lock className="h-5 w-5" /></span>
           <h2 className="text-base font-semibold text-foreground">Senha de acesso</h2>
         </div>
         <div className="space-y-4">
@@ -134,7 +134,7 @@ function Seguranca() {
       {/* Chave de segurança */}
       <section className="rounded-2xl border border-border bg-card p-6">
         <div className="mb-2 flex items-center gap-3">
-          <span className="grid h-10 w-10 place-items-center rounded-xl bg-ultra-mint/20 text-ultra-blue-deep"><KeyRound className="h-5 w-5" /></span>
+          <span className="grid h-10 w-10 place-items-center rounded-xl bg-lp-orange-light/20 text-lp-orange-deep"><KeyRound className="h-5 w-5" /></span>
           <h2 className="text-base font-semibold text-foreground">Chave de segurança (PIX)</h2>
         </div>
         <p className="mb-4 text-sm text-muted-foreground">

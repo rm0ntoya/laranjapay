@@ -154,7 +154,7 @@ function Enviar() {
                 value={chave}
                 onChange={(e) => setChave(e.target.value)}
                 placeholder="CPF, e-mail, telefone..."
-                className="h-11 w-full rounded-xl border border-border bg-background px-4 text-sm text-foreground outline-none focus:border-ultra-mint focus:ring-2 focus:ring-ultra-mint/40"
+                className="h-11 w-full rounded-xl border border-border bg-background px-4 text-sm text-foreground outline-none focus:border-lp-orange-light focus:ring-2 focus:ring-lp-orange-light/40"
               />
               <p className="mt-1 text-xs text-muted-foreground">CPF, CNPJ, e-mail, telefone ou chave aleatória</p>
             </div>
@@ -200,7 +200,7 @@ function Enviar() {
                   value={valor}
                   onChange={(e) => handleValor(e.target.value)}
                   placeholder="0,00"
-                  className="h-14 w-full rounded-xl border border-border bg-background pl-12 pr-4 text-2xl font-bold tabular-nums text-foreground outline-none focus:border-ultra-mint focus:ring-2 focus:ring-ultra-mint/40"
+                  className="h-14 w-full rounded-xl border border-border bg-background pl-12 pr-4 text-2xl font-bold tabular-nums text-foreground outline-none focus:border-lp-orange-light focus:ring-2 focus:ring-lp-orange-light/40"
                 />
               </div>
               <p className="mt-1 text-xs text-muted-foreground">Saldo disponível: {formatBRL(user.saldo)}</p>
@@ -214,7 +214,7 @@ function Enviar() {
                 value={mensagem}
                 onChange={(e) => setMensagem(e.target.value)}
                 placeholder="Opcional"
-                className="h-11 w-full rounded-xl border border-border bg-background px-4 text-sm text-foreground outline-none focus:border-ultra-mint focus:ring-2 focus:ring-ultra-mint/40"
+                className="h-11 w-full rounded-xl border border-border bg-background px-4 text-sm text-foreground outline-none focus:border-lp-orange-light focus:ring-2 focus:ring-lp-orange-light/40"
               />
             </div>
             <button
@@ -244,7 +244,7 @@ function Enviar() {
                   <span className="text-foreground">{mensagem}</span>
                 </div>
               )}
-              <button onClick={() => setStep(2)} className="mt-3 text-xs font-medium text-ultra-blue hover:underline">
+              <button onClick={() => setStep(2)} className="mt-3 text-xs font-medium text-lp-orange hover:underline">
                 Revisar
               </button>
             </div>
@@ -258,7 +258,7 @@ function Enviar() {
                   maxLength={6}
                   onChange={(e) => { setPin(e.target.value.replace(/\D/g, "")); setError(""); }}
                   placeholder="••••••"
-                  className="h-11 w-full rounded-xl border border-border bg-background px-4 pr-11 text-lg tracking-[0.4em] text-foreground outline-none focus:border-ultra-mint focus:ring-2 focus:ring-ultra-mint/40"
+                  className="h-11 w-full rounded-xl border border-border bg-background px-4 pr-11 text-lg tracking-[0.4em] text-foreground outline-none focus:border-lp-orange-light focus:ring-2 focus:ring-lp-orange-light/40"
                 />
                 <button
                   type="button"

@@ -45,8 +45,8 @@ const GlassCard = React.forwardRef<HTMLDivElement, GlassCardProps>(
         {...props}
       >
         {/* Brand glow */}
-        <div className="pointer-events-none absolute -right-16 -top-16 h-48 w-48 rounded-full bg-ultra-mint/30 blur-3xl" />
-        <div className="pointer-events-none absolute -bottom-20 -left-16 h-52 w-52 rounded-full bg-ultra-blue/15 blur-3xl" />
+        <div className="pointer-events-none absolute -right-16 -top-16 h-48 w-48 rounded-full bg-lp-orange-light/30 blur-3xl" />
+        <div className="pointer-events-none absolute -bottom-20 -left-16 h-52 w-52 rounded-full bg-lp-orange/15 blur-3xl" />
 
         <div className="relative flex h-full flex-col">
           {/* Header */}
@@ -68,13 +68,13 @@ const GlassCard = React.forwardRef<HTMLDivElement, GlassCardProps>(
                   key={i}
                   href={href}
                   style={{ transitionDelay: delay }}
-                  className="grid h-9 w-9 place-items-center rounded-xl border border-border bg-background/60 text-muted-foreground transition-all duration-300 hover:-translate-y-1 hover:border-ultra-mint/50 hover:text-ultra-blue"
+                  className="grid h-9 w-9 place-items-center rounded-xl border border-border bg-background/60 text-muted-foreground transition-all duration-300 hover:-translate-y-1 hover:border-lp-orange-light/50 hover:text-lp-orange"
                 >
                   <Icon className="h-4 w-4" />
                 </a>
               ))}
             </div>
-            <button className="inline-flex items-center gap-1 text-sm font-semibold text-ultra-blue transition-colors hover:text-foreground">
+            <button className="inline-flex items-center gap-1 text-sm font-semibold text-lp-orange transition-colors hover:text-foreground">
               {ctaLabel}
               <ChevronDown className="h-4 w-4 transition-transform group-hover:translate-y-0.5" />
             </button>
@@ -85,7 +85,7 @@ const GlassCard = React.forwardRef<HTMLDivElement, GlassCardProps>(
             {CIRCLES.map((c, i) => (
               <div
                 key={i}
-                className="absolute rounded-full border-2 border-ultra-mint/40 animate-ultra-ripple"
+                className="absolute rounded-full border-2 border-lp-orange-light/40 animate-ultra-ripple"
                 style={{
                   width: `${c.size}px`,
                   height: `${c.size}px`,

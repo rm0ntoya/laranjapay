@@ -166,7 +166,7 @@ function SuccessAnim({
 }
 
 function inputCls() {
-  return "h-11 w-full rounded-xl border border-border bg-background px-4 text-sm text-foreground outline-none focus:border-ultra-mint focus:ring-2 focus:ring-ultra-mint/40";
+  return "h-11 w-full rounded-xl border border-border bg-background px-4 text-sm text-foreground outline-none focus:border-lp-orange-light focus:ring-2 focus:ring-lp-orange-light/40";
 }
 
 /* ----------------------------- Send modal ----------------------------- */
@@ -337,7 +337,7 @@ function SendModal({ open, onClose }: { open: boolean; onClose: () => void }) {
                     value={custom ? formatBRL(Number(custom) / 100).replace("R$", "").trim() : ""}
                     onChange={(e) => handleCustom(e.target.value)}
                     placeholder="Outro valor"
-                    className="h-11 w-full rounded-xl border border-border bg-background pl-11 pr-4 text-sm font-semibold tabular-nums text-foreground outline-none focus:border-ultra-mint focus:ring-2 focus:ring-ultra-mint/40"
+                    className="h-11 w-full rounded-xl border border-border bg-background pl-11 pr-4 text-sm font-semibold tabular-nums text-foreground outline-none focus:border-lp-orange-light focus:ring-2 focus:ring-lp-orange-light/40"
                   />
                 </div>
               </div>
@@ -457,7 +457,7 @@ function SendModal({ open, onClose }: { open: boolean; onClose: () => void }) {
                 setError("");
               }}
               placeholder="••••••"
-              className="h-14 w-full rounded-xl border border-border bg-background text-center text-2xl tracking-[0.6em] text-foreground outline-none focus:border-ultra-mint focus:ring-2 focus:ring-ultra-mint/40"
+              className="h-14 w-full rounded-xl border border-border bg-background text-center text-2xl tracking-[0.6em] text-foreground outline-none focus:border-lp-orange-light focus:ring-2 focus:ring-lp-orange-light/40"
             />
             {error && (
               <p role="alert" className="text-sm text-destructive">
@@ -479,7 +479,7 @@ function SendModal({ open, onClose }: { open: boolean; onClose: () => void }) {
 
       {step === "loading" && (
         <div className="grid place-items-center gap-4 py-12 text-center">
-          <Loader2 className="h-12 w-12 animate-spin text-ultra-mint" />
+          <Loader2 className="h-12 w-12 animate-spin text-lp-orange-light" />
           <p className="text-sm font-medium text-foreground">Processando transferência…</p>
         </div>
       )}
@@ -708,7 +708,7 @@ function ReceiveModal({ open, onClose }: { open: boolean; onClose: () => void })
                   value={valor}
                   onChange={(e) => handleValor(e.target.value)}
                   placeholder="0,00"
-                  className="h-14 w-full rounded-xl border border-border bg-background pl-12 pr-4 text-2xl font-bold tabular-nums text-foreground outline-none focus:border-ultra-mint focus:ring-2 focus:ring-ultra-mint/40"
+                  className="h-14 w-full rounded-xl border border-border bg-background pl-12 pr-4 text-2xl font-bold tabular-nums text-foreground outline-none focus:border-lp-orange-light focus:ring-2 focus:ring-lp-orange-light/40"
                 />
               </div>
               {error && (
@@ -782,7 +782,7 @@ function ReceiveModal({ open, onClose }: { open: boolean; onClose: () => void })
               <button
                 onClick={simular}
                 disabled={simulando}
-                className="mt-3 text-xs font-medium text-ultra-blue hover:underline disabled:opacity-60"
+                className="mt-3 text-xs font-medium text-lp-orange hover:underline disabled:opacity-60"
               >
                 {simulando ? "Confirmando…" : "(DEV) Simular pagamento recebido"}
               </button>

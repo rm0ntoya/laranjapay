@@ -158,12 +158,12 @@ function Navbar() {
 function Hero() {
   return (
     <section id="top" className="relative overflow-hidden bg-gradient-hero pt-32 pb-20 md:pt-40">
-      <div className="pointer-events-none absolute -right-24 top-24 h-72 w-72 rounded-full bg-ultra-mint/20 blur-3xl" />
+      <div className="pointer-events-none absolute -right-24 top-24 h-72 w-72 rounded-full bg-lp-orange-light/20 blur-3xl" />
       <div className="mx-auto grid max-w-6xl items-center gap-12 px-5 lg:grid-cols-[1.05fr_0.95fr]">
         <div>
           <Reveal>
             <span className="inline-flex items-center gap-2 rounded-full border border-border bg-card/70 px-3.5 py-1.5 text-xs font-medium text-muted-foreground backdrop-blur">
-              <span className="h-1.5 w-1.5 rounded-full bg-ultra-mint" />
+              <span className="h-1.5 w-1.5 rounded-full bg-lp-orange-light" />
               Gateway de pagamentos PIX
             </span>
           </Reveal>
@@ -199,7 +199,7 @@ function Hero() {
             <div className="mt-9 flex flex-wrap items-center gap-x-7 gap-y-3 text-sm text-muted-foreground">
               {["KYC com selfie e liveness", "Sem mensalidade", "Liquidação na hora"].map((t) => (
                 <span key={t} className="inline-flex items-center gap-2">
-                  <CheckCircle2 className="h-4 w-4 text-ultra-mint" /> {t}
+                  <CheckCircle2 className="h-4 w-4 text-lp-orange-light" /> {t}
                 </span>
               ))}
             </div>
@@ -207,7 +207,7 @@ function Hero() {
         </div>
 
         <div className="relative flex justify-center lg:justify-end">
-          <div className="pointer-events-none absolute inset-0 -z-10 rounded-full bg-ultra-mint/10 blur-3xl" />
+          <div className="pointer-events-none absolute inset-0 -z-10 rounded-full bg-lp-orange-light/10 blur-3xl" />
           <PaymentPhoneMockup metricValue={99} metricLabel="Aprovação em %" />
         </div>
 
@@ -239,7 +239,7 @@ function Marquee() {
             key={i}
             className="flex shrink-0 items-center gap-2 text-sm font-medium text-muted-foreground"
           >
-            <span className="h-1.5 w-1.5 rounded-full bg-ultra-mint" />
+            <span className="h-1.5 w-1.5 rounded-full bg-lp-orange-light" />
             {item}
           </span>
         ))}
@@ -310,7 +310,7 @@ function Features() {
   return (
     <section id="recursos" className="mx-auto max-w-6xl px-5 py-20">
       <Reveal className="mx-auto max-w-2xl text-center">
-        <span className="text-sm font-semibold uppercase tracking-wider text-ultra-blue">
+        <span className="text-sm font-semibold uppercase tracking-wider text-lp-orange">
           Recursos
         </span>
         <h2 className="mt-3 text-3xl font-bold tracking-tight text-foreground md:text-4xl">
@@ -324,7 +324,7 @@ function Features() {
       <div className="mt-14 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
         {FEATURES.map((f, i) => (
           <Reveal key={f.title} delay={(i % 3) * 90}>
-            <article className="group h-full rounded-3xl border border-border bg-card p-7 shadow-soft transition-all duration-300 hover:-translate-y-1.5 hover:border-ultra-mint/40 hover:shadow-elevated">
+            <article className="group h-full rounded-3xl border border-border bg-card p-7 shadow-soft transition-all duration-300 hover:-translate-y-1.5 hover:border-lp-orange-light/40 hover:shadow-elevated">
               <span className="grid h-12 w-12 place-items-center rounded-2xl bg-gradient-brand text-primary-foreground shadow-soft transition-transform group-hover:scale-110">
                 <f.icon className="h-6 w-6" />
               </span>
@@ -365,33 +365,33 @@ function HowItWorks() {
       className="relative isolate overflow-hidden bg-[#02140f] py-24"
     >
       {/* Background glows */}
-      <div className="pointer-events-none absolute -left-40 -top-40 h-96 w-96 rounded-full bg-ultra-mint/10 blur-[120px]" />
-      <div className="pointer-events-none absolute -bottom-40 -right-40 h-96 w-96 rounded-full bg-ultra-mint/[0.06] blur-[120px]" />
+      <div className="pointer-events-none absolute -left-40 -top-40 h-96 w-96 rounded-full bg-lp-orange-light/10 blur-[120px]" />
+      <div className="pointer-events-none absolute -bottom-40 -right-40 h-96 w-96 rounded-full bg-lp-orange-light/[0.06] blur-[120px]" />
 
       <div className="relative mx-auto max-w-6xl px-5">
         <Reveal className="mx-auto max-w-2xl text-center">
-          <span className="inline-block rounded-full border border-ultra-mint/20 bg-ultra-mint/10 px-4 py-1.5 text-xs font-extrabold uppercase tracking-widest text-ultra-mint">
+          <span className="inline-block rounded-full border border-lp-orange-light/20 bg-lp-orange-light/10 px-4 py-1.5 text-xs font-extrabold uppercase tracking-widest text-lp-orange-light">
             Como funciona
           </span>
           <h2 className="mt-4 text-3xl font-extrabold tracking-tight text-white md:text-5xl">
             Em três passos você já está{" "}
-            <span className="text-ultra-mint">operando</span>
+            <span className="text-lp-orange-light">operando</span>
           </h2>
         </Reveal>
 
         <div className="relative mt-16">
           {/* Connector line */}
-          <div className="absolute left-0 top-8 hidden h-px w-full -translate-y-4 bg-gradient-to-r from-transparent via-ultra-mint/30 to-transparent md:block" />
+          <div className="absolute left-0 top-8 hidden h-px w-full -translate-y-4 bg-gradient-to-r from-transparent via-lp-orange-light/30 to-transparent md:block" />
 
           <div className="relative z-10 grid gap-8 md:grid-cols-3">
             {STEPS.map((s, i) => (
               <Reveal key={s.title} delay={i * 120}>
                 <div className="group relative flex h-full flex-col items-center">
-                  <div className="mb-6 grid h-16 w-16 place-items-center rounded-2xl bg-ultra-mint text-[#02140f] shadow-[0_0_30px_rgba(45,212,168,0.3)] transition-all duration-500 group-hover:-translate-y-1 group-hover:shadow-[0_0_50px_rgba(45,212,168,0.5)]">
+                  <div className="mb-6 grid h-16 w-16 place-items-center rounded-2xl bg-lp-orange-light text-[#02140f] shadow-[0_0_30px_rgba(45,212,168,0.3)] transition-all duration-500 group-hover:-translate-y-1 group-hover:shadow-[0_0_50px_rgba(45,212,168,0.5)]">
                     <s.icon className="h-8 w-8" />
                   </div>
                   <div className="h-full w-full rounded-[2rem] border border-white/10 bg-white/5 p-8 text-center backdrop-blur-xl transition-all duration-500 hover:bg-white/[0.08]">
-                    <span className="mb-4 block text-[10px] font-black uppercase tracking-[0.2em] text-ultra-mint/60">
+                    <span className="mb-4 block text-[10px] font-black uppercase tracking-[0.2em] text-lp-orange-light/60">
                       Passo {i + 1}
                     </span>
                     <h3 className="mb-3 text-xl font-bold text-white">{s.title}</h3>
@@ -417,10 +417,10 @@ function GlobalTransfers() {
   ];
   return (
     <section id="global" className="relative isolate overflow-hidden py-20">
-      <div className="absolute inset-0 -z-10 bg-ultra-tint" />
+      <div className="absolute inset-0 -z-10 bg-lp-tint" />
       <div className="mx-auto grid max-w-6xl items-center gap-12 px-5 lg:grid-cols-[0.95fr_1.05fr]">
         <Reveal>
-          <span className="text-sm font-semibold uppercase tracking-wider text-ultra-blue">
+          <span className="text-sm font-semibold uppercase tracking-wider text-lp-orange">
             Alcance global
           </span>
           <h2 className="mt-3 text-3xl font-bold tracking-tight text-foreground md:text-4xl">
@@ -452,7 +452,7 @@ function GlobalTransfers() {
         </Reveal>
 
         <Reveal delay={120} className="relative flex justify-center">
-          <div className="pointer-events-none absolute inset-0 -z-10 rounded-full bg-ultra-mint/10 blur-3xl" />
+          <div className="pointer-events-none absolute inset-0 -z-10 rounded-full bg-lp-orange-light/10 blur-3xl" />
           <div className="relative aspect-square w-full max-w-[480px]">
             <Globe className="absolute inset-0" />
             <span className="pointer-events-none absolute bottom-3 left-1/2 -translate-x-1/2 rounded-full border border-border bg-background/70 px-3 py-1 text-xs font-medium text-muted-foreground backdrop-blur">
@@ -474,7 +474,7 @@ function ApiSection() {
     <section id="api" className="mx-auto max-w-6xl px-5 py-20">
       <div className="grid items-center gap-12 lg:grid-cols-2">
         <Reveal>
-          <span className="text-sm font-semibold uppercase tracking-wider text-ultra-blue">
+          <span className="text-sm font-semibold uppercase tracking-wider text-lp-orange">
             Para desenvolvedores
           </span>
           <h2 className="mt-3 text-3xl font-bold tracking-tight text-foreground md:text-4xl">
@@ -491,7 +491,7 @@ function ApiSection() {
               { icon: Zap, t: "Cobranças instantâneas", d: "Gere QR Codes via endpoint em milissegundos." },
             ].map((item) => (
               <li key={item.t} className="flex items-start gap-3">
-                <span className="mt-0.5 grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-accent text-ultra-blue">
+                <span className="mt-0.5 grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-accent text-lp-orange">
                   <item.icon className="h-5 w-5" />
                 </span>
                 <div>
@@ -504,29 +504,29 @@ function ApiSection() {
         </Reveal>
 
         <Reveal delay={120}>
-          <div className="overflow-hidden rounded-3xl border border-border bg-ultra-surface-deep shadow-elevated">
+          <div className="overflow-hidden rounded-3xl border border-border bg-lp-surface-deep shadow-elevated">
             <div className="flex items-center gap-2 border-b border-white/10 px-5 py-3.5">
               <span className="h-3 w-3 rounded-full bg-red-400/80" />
               <span className="h-3 w-3 rounded-full bg-yellow-400/80" />
-              <span className="h-3 w-3 rounded-full bg-ultra-mint" />
-              <span className="ml-3 text-xs text-ultra-muted">criar-cobranca.sh</span>
+              <span className="h-3 w-3 rounded-full bg-lp-orange-light" />
+              <span className="ml-3 text-xs text-lp-muted">criar-cobranca.sh</span>
             </div>
             <pre className="overflow-x-auto px-5 py-5 text-[13px] leading-relaxed">
-              <code className="font-mono text-ultra-foreground">
+              <code className="font-mono text-lp-foreground">
 {`curl -X POST https://api.ultrapay.com/v1/charges \\
-  -H "Authorization: Bearer `}<span className="text-ultra-mint">sk_live_•••</span>{`" \\
+  -H "Authorization: Bearer `}<span className="text-lp-orange-light">sk_live_•••</span>{`" \\
   -H "Content-Type: application/json" \\
   -d '{
-    `}<span className="text-ultra-mint">"amount_cents"</span>{`: 100000,
-    `}<span className="text-ultra-mint">"mode"</span>{`: "net",
-    `}<span className="text-ultra-mint">"description"</span>{`: "Pedido #1042"
+    `}<span className="text-lp-orange-light">"amount_cents"</span>{`: 100000,
+    `}<span className="text-lp-orange-light">"mode"</span>{`: "net",
+    `}<span className="text-lp-orange-light">"description"</span>{`: "Pedido #1042"
   }'
 
-`}<span className="text-ultra-muted">{`# 201 Created`}</span>{`
+`}<span className="text-lp-muted">{`# 201 Created`}</span>{`
 {
-  `}<span className="text-ultra-mint">"id"</span>{`: "chg_8Kd2",
-  `}<span className="text-ultra-mint">"status"</span>{`: "pending_payment",
-  `}<span className="text-ultra-mint">"qr_code"</span>{`: "00020126..."
+  `}<span className="text-lp-orange-light">"id"</span>{`: "chg_8Kd2",
+  `}<span className="text-lp-orange-light">"status"</span>{`: "pending_payment",
+  `}<span className="text-lp-orange-light">"qr_code"</span>{`: "00020126..."
 }`}
               </code>
             </pre>
@@ -605,8 +605,8 @@ function CTA() {
     <section id="cta" className="mx-auto max-w-6xl px-5 py-20">
       <Reveal>
         <div className="relative overflow-hidden rounded-[2rem] border border-border bg-card px-6 py-14 shadow-elevated md:px-12 md:py-16">
-          <div className="pointer-events-none absolute -right-16 -top-16 h-56 w-56 rounded-full bg-ultra-mint/20 blur-3xl" />
-          <div className="pointer-events-none absolute -bottom-16 -left-16 h-56 w-56 rounded-full bg-ultra-blue/10 blur-3xl" />
+          <div className="pointer-events-none absolute -right-16 -top-16 h-56 w-56 rounded-full bg-lp-orange-light/20 blur-3xl" />
+          <div className="pointer-events-none absolute -bottom-16 -left-16 h-56 w-56 rounded-full bg-lp-orange/10 blur-3xl" />
           <div className="relative grid items-center gap-12 lg:grid-cols-[1.1fr_0.9fr]">
             <div className="text-center lg:text-left">
               <h2 className="text-3xl font-bold tracking-tight text-foreground md:text-4xl">

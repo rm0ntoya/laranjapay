@@ -46,7 +46,7 @@ function GroupedBars({ reportData }: { reportData: { dia: string; entradas: numb
         return (
           <g key={d.dia}>
             <rect x={cx - barW - 2} y={PAD.top + innerH - hE} width={barW} height={hE} rx={3} fill="var(--success)" />
-            <rect x={cx + 2} y={PAD.top + innerH - hS} width={barW} height={hS} rx={3} fill="var(--ultra-blue)" />
+            <rect x={cx + 2} y={PAD.top + innerH - hS} width={barW} height={hS} rx={3} fill="var(--lp-orange)" />
             <text x={cx} y={H - 9} textAnchor="middle" fontSize={11} fill="var(--muted-foreground)">{d.dia}</text>
           </g>
         );
@@ -70,8 +70,8 @@ function AreaLine({ saldoData }: { saldoData: { dia: string; saldo: number }[] }
     <svg viewBox={`0 0 ${W} ${H}`} width="100%" height={H} preserveAspectRatio="none" role="img" aria-label="Gráfico de saldo ao longo do tempo">
       <defs>
         <linearGradient id="saldoFill" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor="var(--ultra-mint)" stopOpacity={0.5} />
-          <stop offset="100%" stopColor="var(--ultra-mint)" stopOpacity={0} />
+          <stop offset="0%" stopColor="var(--lp-orange-light)" stopOpacity={0.5} />
+          <stop offset="100%" stopColor="var(--lp-orange-light)" stopOpacity={0} />
         </linearGradient>
       </defs>
       {Array.from({ length: TICKS + 1 }).map((_, i) => {
@@ -140,7 +140,7 @@ function Relatorios() {
           <h2 className="text-base font-semibold text-foreground">Entradas × Saídas</h2>
           <div className="flex items-center gap-4 text-xs text-muted-foreground">
             <span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-sm bg-success" /> Entradas</span>
-            <span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-sm bg-ultra-blue" /> Saídas</span>
+            <span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-sm bg-lp-orange" /> Saídas</span>
           </div>
         </div>
         <GroupedBars reportData={reportData} />

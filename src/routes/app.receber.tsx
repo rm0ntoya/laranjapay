@@ -157,7 +157,7 @@ function Receber() {
               </div>
               <button
                 onClick={() => setPaid(true)}
-                className="mt-3 text-xs font-medium text-ultra-blue hover:underline"
+                className="mt-3 text-xs font-medium text-lp-orange hover:underline"
               >
                 (Simular pagamento recebido)
               </button>
@@ -194,7 +194,7 @@ function Receber() {
             value={valor}
             onChange={(e) => handleValorChange(e.target.value)}
             placeholder="0,00"
-            className="h-14 w-full rounded-xl border border-border bg-background pl-12 pr-4 text-2xl font-bold tabular-nums text-foreground outline-none focus:border-ultra-mint focus:ring-2 focus:ring-ultra-mint/40"
+            className="h-14 w-full rounded-xl border border-border bg-background pl-12 pr-4 text-2xl font-bold tabular-nums text-foreground outline-none focus:border-lp-orange-light focus:ring-2 focus:ring-lp-orange-light/40"
           />
         </div>
         {error && <p role="alert" className="mt-1.5 text-sm text-destructive">{error}</p>}
@@ -204,7 +204,7 @@ function Receber() {
           value={descricao}
           onChange={(e) => setDescricao(e.target.value)}
           placeholder="Ex.: Pedido #123"
-          className="h-11 w-full rounded-xl border border-border bg-background px-4 text-sm text-foreground outline-none focus:border-ultra-mint focus:ring-2 focus:ring-ultra-mint/40"
+          className="h-11 w-full rounded-xl border border-border bg-background px-4 text-sm text-foreground outline-none focus:border-lp-orange-light focus:ring-2 focus:ring-lp-orange-light/40"
         />
         <p className="mt-1 text-xs text-muted-foreground">Opcional — ajuda você a identificar esse recebimento depois.</p>
 

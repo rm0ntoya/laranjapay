@@ -16,7 +16,7 @@ export const Route = createFileRoute("/app/extrato/$id")({
   notFoundComponent: () => (
     <div className="mx-auto max-w-md py-16 text-center">
       <p className="text-sm text-muted-foreground">Transação não encontrada.</p>
-      <Link to="/app/extrato" className="mt-3 inline-block text-sm font-medium text-ultra-blue hover:underline">
+      <Link to="/app/extrato" className="mt-3 inline-block text-sm font-medium text-lp-orange hover:underline">
         Voltar ao extrato
       </Link>
     </div>
@@ -33,7 +33,7 @@ function ExtratoDetail() {
   const tipoLabel = tx.tipo === "recebido" ? "Recebido" : tx.tipo === "enviado" ? "Enviado" : "Taxa";
   const sign = tx.tipo === "recebido" ? "+" : "−";
   const Icon = tx.tipo === "recebido" ? ArrowDownLeft : tx.tipo === "enviado" ? ArrowUpRight : Minus;
-  const tint = tx.tipo === "recebido" ? "bg-success/15 text-success" : tx.tipo === "enviado" ? "bg-ultra-blue/15 text-ultra-blue-deep" : "bg-muted text-muted-foreground";
+  const tint = tx.tipo === "recebido" ? "bg-success/15 text-success" : tx.tipo === "enviado" ? "bg-lp-orange/15 text-lp-orange-deep" : "bg-muted text-muted-foreground";
 
   const rows: [string, string | undefined][] = [
     ["Data e hora", `${formatDate(tx.data)} às ${formatTime(tx.data)}`],
