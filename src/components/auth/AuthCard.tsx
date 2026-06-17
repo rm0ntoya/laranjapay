@@ -165,7 +165,7 @@ export default function AuthCard() {
         <div className="rounded-3xl border border-border bg-card/80 p-8 shadow-elevated backdrop-blur-xl">
           {/* Logo */}
           <Link to="/" className="mb-6 flex items-center justify-center gap-2.5">
-            <img src={laranjaPayLogo} alt="LaranjaPay" className="h-11 w-auto" />
+            <img src={laranjaPayLogo} alt="LaranjaPay" className="h-14 w-auto" />
           </Link>
 
           {/* Mode toggle */}

@@ -184,7 +184,7 @@ function Shell({ children }: { children: ReactNode }) {
             <img
               src={collapsed ? laranjaPayIcon : laranjaPayLogo}
               alt="LaranjaPay"
-              className={cn("w-auto", collapsed ? "h-8" : "h-9")}
+              className={cn("w-auto", collapsed ? "h-10" : "h-12")}
             />
           </Link>
           {!collapsed && (
