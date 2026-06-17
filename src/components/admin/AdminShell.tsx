@@ -1,0 +1,35 @@
+import { Link } from '@tanstack/react-router';
+import type { ReactNode } from 'react';
+import { LayoutDashboard, Users, Percent, Bell, ShieldCheck } from 'lucide-react';
+
+const NAV = [
+  { to: '/admin', label: 'Visão geral', icon: LayoutDashboard, enabled: true },
+  { to: '#', label: 'Usuários', icon: Users, enabled: false },
+  { to: '#', label: 'Taxas', icon: Percent, enabled: false },
+  { to: '#', label: 'Notificações', icon: Bell, enabled: false },
+  { to: '#', label: 'Auditoria', icon: ShieldCheck, enabled: false },
+];
+
+export function AdminShell({ children }: { children: ReactNode }) {
+  return (
+    <div className="min-h-dvh bg-muted/20">
+      <div className="mx-auto flex max-w-[1500px] gap-6 p-4 lg:p-8">
+        <aside className="hidden w-56 shrink-0 lg:block">
+          <p className="mb-4 px-2 text-lg font-bold text-foreground">UltraPay <span className="text-muted-foreground">Admin</span></p>
+          <nav className="space-y-1">
+            {NAV.map((n) => n.enabled ? (
+              <Link key={n.label} to={n.to} className="flex items-center gap-2 rounded-xl px-3 py-2 text-sm font-medium text-foreground hover:bg-muted">
+                <n.icon className="h-4 w-4" /> {n.label}
+              </Link>
+            ) : (
+              <span key={n.label} className="flex cursor-not-allowed items-center gap-2 rounded-xl px-3 py-2 text-sm text-muted-foreground/60">
+                <n.icon className="h-4 w-4" /> {n.label} <span className="ml-auto text-[10px]">em breve</span>
+              </span>
+            ))}
+          </nav>
+        </aside>
+        <main className="min-w-0 flex-1">{children}</main>
+      </div>
+    </div>
+  );
+}
