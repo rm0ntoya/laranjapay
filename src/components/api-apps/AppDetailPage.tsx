@@ -7,11 +7,11 @@ import { CredentialsRevealDialog } from './CredentialsRevealDialog';
 import type { ApiApp } from '@/db/schema';
 
 const SCOPES = [
-  { id: 'cashin', label: 'Receber PIX' },
-  { id: 'cashout', label: 'Enviar PIX' },
-  { id: 'balance', label: 'Consultar saldo' },
-  { id: 'transactions', label: 'Listar transações' },
-  { id: 'profile', label: 'Ver perfil' },
+  { id: 'pix.receive', label: 'Receber PIX' },
+  { id: 'pix.send', label: 'Enviar PIX' },
+  { id: 'balance.read', label: 'Consultar saldo' },
+  { id: 'transactions.read', label: 'Listar transações' },
+  { id: 'profile.read', label: 'Ver perfil' },
 ] as const;
 
 export function AppDetailPage({ app: initialApp }: { app: ApiApp }) {
@@ -39,7 +39,7 @@ export function AppDetailPage({ app: initialApp }: { app: ApiApp }) {
     setSaving(true);
     try {
       const updated = await updateAppFn({
-        data: { appId: app.id, name, webhookUrl: webhookUrl || null, scopes: scopes as ('cashin' | 'cashout' | 'balance' | 'transactions' | 'profile')[], ipWhitelist },
+        data: { appId: app.id, name, webhookUrl: webhookUrl || null, scopes: scopes as ('pix.receive' | 'pix.send' | 'balance.read' | 'transactions.read' | 'profile.read')[], ipWhitelist },
       });
       setApp(updated as ApiApp);
     } finally {

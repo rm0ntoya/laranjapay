@@ -2,12 +2,15 @@ import { createServerFn } from '@tanstack/react-start';
 import { z } from 'zod';
 import { authMiddleware } from '@/lib/auth-middleware';
 
-const scopeEnum = z.enum(['cashin', 'cashout', 'balance', 'transactions', 'profile']);
+const scopeEnum = z.enum(['pix.receive', 'pix.send', 'balance.read', 'transactions.read', 'profile.read']);
+const useCaseEnum = z.enum(['checkout', 'ecommerce', 'fintech', 'igaming', 'infoproduto', 'marketplace', 'saas', 'outro']).optional();
 
 export const createAppFn = createServerFn({ method: 'POST' })
   .middleware([authMiddleware])
   .inputValidator(z.object({
     name: z.string().min(1).max(80),
+    description: z.string().max(200).optional(),
+    useCase: useCaseEnum,
     scopes: z.array(scopeEnum),
     webhookUrl: z.string().url().optional(),
     ipWhitelist: z.array(z.string()).optional(),
@@ -31,6 +34,8 @@ export const updateAppFn = createServerFn({ method: 'POST' })
   .inputValidator(z.object({
     appId: z.string().uuid(),
     name: z.string().min(1).max(80).optional(),
+    description: z.string().max(200).nullable().optional(),
+    useCase: z.enum(['checkout', 'ecommerce', 'fintech', 'igaming', 'infoproduto', 'marketplace', 'saas', 'outro']).nullable().optional(),
     webhookUrl: z.string().url().nullable().optional(),
     ipWhitelist: z.array(z.string()).optional(),
     scopes: z.array(scopeEnum).optional(),

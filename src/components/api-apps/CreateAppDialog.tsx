@@ -5,11 +5,11 @@ import { Input } from '@/components/ui/input';
 import { createAppFn } from '@/lib/api/apps.functions';
 
 const SCOPES = [
-  { id: 'cashin', label: 'Receber PIX' },
-  { id: 'cashout', label: 'Enviar PIX' },
-  { id: 'balance', label: 'Consultar saldo' },
-  { id: 'transactions', label: 'Listar transações' },
-  { id: 'profile', label: 'Ver perfil' },
+  { id: 'pix.receive', label: 'Receber PIX' },
+  { id: 'pix.send', label: 'Enviar PIX' },
+  { id: 'balance.read', label: 'Consultar saldo' },
+  { id: 'transactions.read', label: 'Listar transações' },
+  { id: 'profile.read', label: 'Ver perfil' },
 ] as const;
 
 interface Props {
@@ -20,7 +20,7 @@ interface Props {
 
 export function CreateAppDialog({ open, onClose, onCreated }: Props) {
   const [name, setName] = useState('');
-  const [scopes, setScopes] = useState<string[]>(['cashin', 'balance']);
+  const [scopes, setScopes] = useState<string[]>(['pix.receive', 'balance.read']);
   const [webhookUrl, setWebhookUrl] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -34,7 +34,7 @@ export function CreateAppDialog({ open, onClose, onCreated }: Props) {
     setLoading(true);
     setError(null);
     try {
-      const result = await createAppFn({ data: { name, scopes: scopes as ('cashin' | 'cashout' | 'balance' | 'transactions' | 'profile')[], webhookUrl: webhookUrl || undefined } });
+      const result = await createAppFn({ data: { name, scopes: scopes as ('pix.receive' | 'pix.send' | 'balance.read' | 'transactions.read' | 'profile.read')[], webhookUrl: webhookUrl || undefined } });
       onCreated(result as { app: unknown; clientSecret: string; signingKey: string });
       setName(''); setScopes(['cashin', 'balance']); setWebhookUrl('');
       onClose();
