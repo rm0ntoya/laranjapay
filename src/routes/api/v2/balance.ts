@@ -1,0 +1,31 @@
+import { createFileRoute } from '@tanstack/react-router';
+import { verifyBearerToken, requireScope } from '@/lib/api-auth';
+import { apiError, makeRequestId } from '@/lib/api-response';
+import { db } from '@/db/client';
+import { eq } from 'drizzle-orm';
+import { contas } from '@/db/schema';
+
+export const Route = createFileRoute('/api/v2/balance')({
+  server: {
+    handlers: {
+      GET: async ({ request }) => {
+        const authed = await verifyBearerToken(db, request.headers.get('authorization'));
+        if (!authed) return apiError('UNAUTHORIZED', 'Token inválido.', 401);
+        if (!requireScope(authed.app, 'balance')) return apiError('FORBIDDEN', 'Scope balance necessário.', 403);
+
+        const [conta] = await db.select().from(contas).where(eq(contas.userId, authed.app.userId)).limit(1);
+
+        return new Response(JSON.stringify({
+          success: true,
+          data: {
+            available: (conta?.saldoDisponivelCents ?? 0) / 100,
+            pending: (conta?.saldoALiberarCents ?? 0) / 100,
+            currency: 'BRL',
+          },
+          request_id: makeRequestId(),
+          timestamp: new Date().toISOString(),
+        }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+      },
+    },
+  },
+});

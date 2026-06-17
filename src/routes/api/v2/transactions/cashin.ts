@@ -1,0 +1,70 @@
+import { createFileRoute } from '@tanstack/react-router';
+import { verifyBearerToken, requireScope } from '@/lib/api-auth';
+import { apiError, makeRequestId } from '@/lib/api-response';
+import { db } from '@/db/client';
+
+export const Route = createFileRoute('/api/v2/transactions/cashin')({
+  server: {
+    handlers: {
+      POST: async ({ request }) => {
+        const authed = await verifyBearerToken(db, request.headers.get('authorization'));
+        if (!authed) return apiError('UNAUTHORIZED', 'Token inválido ou expirado.', 401);
+        if (!requireScope(authed.app, 'cashin')) return apiError('FORBIDDEN', 'Scope cashin necessário.', 403);
+
+        let body: Record<string, unknown>;
+        try { body = await request.json(); } catch { return apiError('MISSING_REQUIRED_FIELD', 'Body JSON inválido.', 400); }
+
+        const amount = body.amount as number;
+        if (typeof amount !== 'number' || amount <= 0) {
+          return apiError('INVALID_AMOUNT', 'Campo amount obrigatório e positivo.', 422);
+        }
+        if (body.currency && body.currency !== 'BRL') {
+          return apiError('INVALID_CURRENCY', 'Apenas BRL suportado.', 422);
+        }
+
+        const amountCents = Math.round(amount * 100);
+        const { DomainError } = await import('@/lib/errors');
+        const { handleApiCashin } = await import('@/services/api-cashin');
+        const { bspay } = await import('@/lib/bspay/instance');
+
+        try {
+          const result = await handleApiCashin(db, bspay, {
+            userId: authed.app.userId,
+            apiAppId: authed.app.id,
+            amountCents,
+            externalId: typeof body.external_id === 'string' ? body.external_id : undefined,
+            descricao: typeof body.description === 'string' ? body.description : undefined,
+          });
+
+          return new Response(JSON.stringify({
+            success: true,
+            transaction_id: result.transactionId,
+            external_id: result.externalId,
+            currency: result.currency,
+            amount: result.amount,
+            fee: result.fee,
+            payment_method: result.paymentMethod,
+            payment_info: {
+              qrcode: result.paymentInfo.qrcode,
+              expiration: result.paymentInfo.expiration,
+              expires_at: result.paymentInfo.expiresAt,
+            },
+            status: result.status,
+            postback_url: null,
+            created_at: result.createdAt,
+            request_id: makeRequestId(),
+            timestamp: new Date().toISOString(),
+          }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+        } catch (err) {
+          if (err instanceof DomainError) {
+            const statusMap: Record<string, number> = {
+              INVALID_AMOUNT: 422, DUPLICATE_EXTERNAL_ID: 409, NOT_FOUND: 404,
+            };
+            return apiError(err.code, err.message, statusMap[err.code] ?? 422);
+          }
+          throw err;
+        }
+      },
+    },
+  },
+});

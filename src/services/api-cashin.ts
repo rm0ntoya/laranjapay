@@ -1,0 +1,105 @@
+import { eq, and } from 'drizzle-orm';
+import type { DB } from '@/db/client';
+import type { BspayClient } from '@/lib/bspay/types';
+
+import { cobrancas, users, type Cobranca } from '@/db/schema';
+import { cashInFace } from '@/domain/fee/fee-engine';
+import { DomainError } from '@/lib/errors';
+
+const COBRANCA_TTL_MS = 30 * 60 * 1000;
+
+export interface ApiCashinInput {
+  userId: string;
+  apiAppId: string;
+  amountCents: number;
+  externalId?: string;
+  descricao?: string;
+}
+
+export interface ApiCashinResult {
+  transactionId: string;
+  externalId: string | null;
+  currency: string;
+  amount: number;
+  fee: number;
+  paymentMethod: string;
+  paymentInfo: {
+    qrcode: string;
+    expiration: number;
+    expiresAt: string;
+  };
+  status: string;
+  createdAt: string;
+}
+
+export async function handleApiCashin(
+  db: DB,
+  bspay: BspayClient,
+  input: ApiCashinInput,
+): Promise<ApiCashinResult> {
+  if (!Number.isInteger(input.amountCents) || input.amountCents < 100) {
+    throw new DomainError('valor mínimo é R$ 1,00', 'INVALID_AMOUNT');
+  }
+
+  // Idempotência por external_id por app
+  if (input.externalId) {
+    const [existing] = await db.select().from(cobrancas).where(
+      and(eq(cobrancas.apiAppId, input.apiAppId), eq(cobrancas.externalId, input.externalId))
+    );
+    if (existing) return toResult(existing);
+  }
+
+  const { resolveFeeConfig } = await import('@/services/fee');
+  const feeCfg = await resolveFeeConfig(db, input.userId);
+  const { feeCents, netCreditCents } = cashInFace(input.amountCents, feeCfg.cashIn);
+
+  const [user] = await db.select({ fullName: users.fullName, cpf: users.cpf })
+    .from(users).where(eq(users.id, input.userId));
+  if (!user) throw new DomainError('usuário não encontrado', 'NOT_FOUND');
+
+  const expiresAt = new Date(Date.now() + COBRANCA_TTL_MS);
+
+  const [cob] = await db.insert(cobrancas).values({
+    userId: input.userId,
+    apiAppId: input.apiAppId,
+    externalId: input.externalId ?? null,
+    valorBaseCents: input.amountCents,
+    taxaCents: feeCents,
+    liquidoCents: netCreditCents,
+    descricao: input.descricao,
+    status: 'pending',
+    expiresAt,
+  }).returning();
+
+  const qr = await bspay.createQrCode({
+    amountCents: input.amountCents,
+    externalId: cob.id,
+    description: input.descricao,
+    payer: { name: user.fullName ?? 'Cliente LaranjaPay', document: user.cpf },
+  });
+
+  const [updated] = await db.update(cobrancas)
+    .set({ bspayRef: qr.bspayRef, qrCode: qr.copyPaste })
+    .where(eq(cobrancas.id, cob.id))
+    .returning();
+
+  return toResult(updated);
+}
+
+function toResult(cob: Cobranca): ApiCashinResult {
+  return {
+    transactionId: cob.id,
+    externalId: cob.externalId,
+    currency: 'BRL',
+    amount: cob.valorBaseCents / 100,
+    fee: cob.taxaCents / 100,
+    paymentMethod: 'pix',
+    paymentInfo: {
+      qrcode: cob.qrCode ?? '',
+      expiration: 1800,
+      expiresAt: cob.expiresAt.toISOString(),
+    },
+    status: cob.status === 'paid' ? 'paid' : cob.status === 'expired' ? 'expired' : 'pending',
+    createdAt: cob.createdAt.toISOString(),
+  };
+}

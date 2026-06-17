@@ -39,9 +39,15 @@ import { Route as AppExtratoIdRouteImport } from './routes/app.extrato.$id'
 import { Route as AppConfigSegurancaRouteImport } from './routes/app.config.seguranca'
 import { Route as ApiWebhookDiditRouteImport } from './routes/api/webhook/didit'
 import { Route as ApiWebhookBspayRouteImport } from './routes/api/webhook/bspay'
+import { Route as ApiV2ProfileRouteImport } from './routes/api/v2/profile'
+import { Route as ApiV2BalanceRouteImport } from './routes/api/v2/balance'
 import { Route as ApiLinkAssetIdRouteImport } from './routes/api/link-asset.$id'
 import { Route as AdminUsuariosUserIdRouteImport } from './routes/admin.usuarios.$userId'
 import { Route as ApiWebhookBspayTokenRouteImport } from './routes/api/webhook/bspay.$token'
+import { Route as ApiV2TransactionsCashoutRouteImport } from './routes/api/v2/transactions/cashout'
+import { Route as ApiV2TransactionsCashinRouteImport } from './routes/api/v2/transactions/cashin'
+import { Route as ApiV2OauthTokenRouteImport } from './routes/api/v2/oauth/token'
+import { Route as ApiV2AccountTransactionsListRouteImport } from './routes/api/v2/account/transactions/list'
 
 const TermosRoute = TermosRouteImport.update({
   id: '/termos',
@@ -193,6 +199,16 @@ const ApiWebhookBspayRoute = ApiWebhookBspayRouteImport.update({
   path: '/api/webhook/bspay',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiV2ProfileRoute = ApiV2ProfileRouteImport.update({
+  id: '/api/v2/profile',
+  path: '/api/v2/profile',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiV2BalanceRoute = ApiV2BalanceRouteImport.update({
+  id: '/api/v2/balance',
+  path: '/api/v2/balance',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiLinkAssetIdRoute = ApiLinkAssetIdRouteImport.update({
   id: '/api/link-asset/$id',
   path: '/api/link-asset/$id',
@@ -208,6 +224,28 @@ const ApiWebhookBspayTokenRoute = ApiWebhookBspayTokenRouteImport.update({
   path: '/$token',
   getParentRoute: () => ApiWebhookBspayRoute,
 } as any)
+const ApiV2TransactionsCashoutRoute =
+  ApiV2TransactionsCashoutRouteImport.update({
+    id: '/api/v2/transactions/cashout',
+    path: '/api/v2/transactions/cashout',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiV2TransactionsCashinRoute = ApiV2TransactionsCashinRouteImport.update({
+  id: '/api/v2/transactions/cashin',
+  path: '/api/v2/transactions/cashin',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiV2OauthTokenRoute = ApiV2OauthTokenRouteImport.update({
+  id: '/api/v2/oauth/token',
+  path: '/api/v2/oauth/token',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiV2AccountTransactionsListRoute =
+  ApiV2AccountTransactionsListRouteImport.update({
+    id: '/api/v2/account/transactions/list',
+    path: '/api/v2/account/transactions/list',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -234,6 +272,8 @@ export interface FileRoutesByFullPath {
   '/onboarding/': typeof OnboardingIndexRoute
   '/admin/usuarios/$userId': typeof AdminUsuariosUserIdRoute
   '/api/link-asset/$id': typeof ApiLinkAssetIdRoute
+  '/api/v2/balance': typeof ApiV2BalanceRoute
+  '/api/v2/profile': typeof ApiV2ProfileRoute
   '/api/webhook/bspay': typeof ApiWebhookBspayRouteWithChildren
   '/api/webhook/didit': typeof ApiWebhookDiditRoute
   '/app/config/seguranca': typeof AppConfigSegurancaRoute
@@ -242,7 +282,11 @@ export interface FileRoutesByFullPath {
   '/app/links/novo': typeof AppLinksNovoRoute
   '/admin/usuarios/': typeof AdminUsuariosIndexRoute
   '/app/links/': typeof AppLinksIndexRoute
+  '/api/v2/oauth/token': typeof ApiV2OauthTokenRoute
+  '/api/v2/transactions/cashin': typeof ApiV2TransactionsCashinRoute
+  '/api/v2/transactions/cashout': typeof ApiV2TransactionsCashoutRoute
   '/api/webhook/bspay/$token': typeof ApiWebhookBspayTokenRoute
+  '/api/v2/account/transactions/list': typeof ApiV2AccountTransactionsListRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -265,6 +309,8 @@ export interface FileRoutesByTo {
   '/onboarding': typeof OnboardingIndexRoute
   '/admin/usuarios/$userId': typeof AdminUsuariosUserIdRoute
   '/api/link-asset/$id': typeof ApiLinkAssetIdRoute
+  '/api/v2/balance': typeof ApiV2BalanceRoute
+  '/api/v2/profile': typeof ApiV2ProfileRoute
   '/api/webhook/bspay': typeof ApiWebhookBspayRouteWithChildren
   '/api/webhook/didit': typeof ApiWebhookDiditRoute
   '/app/config/seguranca': typeof AppConfigSegurancaRoute
@@ -273,7 +319,11 @@ export interface FileRoutesByTo {
   '/app/links/novo': typeof AppLinksNovoRoute
   '/admin/usuarios': typeof AdminUsuariosIndexRoute
   '/app/links': typeof AppLinksIndexRoute
+  '/api/v2/oauth/token': typeof ApiV2OauthTokenRoute
+  '/api/v2/transactions/cashin': typeof ApiV2TransactionsCashinRoute
+  '/api/v2/transactions/cashout': typeof ApiV2TransactionsCashoutRoute
   '/api/webhook/bspay/$token': typeof ApiWebhookBspayTokenRoute
+  '/api/v2/account/transactions/list': typeof ApiV2AccountTransactionsListRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -301,6 +351,8 @@ export interface FileRoutesById {
   '/onboarding/': typeof OnboardingIndexRoute
   '/admin/usuarios/$userId': typeof AdminUsuariosUserIdRoute
   '/api/link-asset/$id': typeof ApiLinkAssetIdRoute
+  '/api/v2/balance': typeof ApiV2BalanceRoute
+  '/api/v2/profile': typeof ApiV2ProfileRoute
   '/api/webhook/bspay': typeof ApiWebhookBspayRouteWithChildren
   '/api/webhook/didit': typeof ApiWebhookDiditRoute
   '/app/config/seguranca': typeof AppConfigSegurancaRoute
@@ -309,7 +361,11 @@ export interface FileRoutesById {
   '/app/links/novo': typeof AppLinksNovoRoute
   '/admin/usuarios/': typeof AdminUsuariosIndexRoute
   '/app/links/': typeof AppLinksIndexRoute
+  '/api/v2/oauth/token': typeof ApiV2OauthTokenRoute
+  '/api/v2/transactions/cashin': typeof ApiV2TransactionsCashinRoute
+  '/api/v2/transactions/cashout': typeof ApiV2TransactionsCashoutRoute
   '/api/webhook/bspay/$token': typeof ApiWebhookBspayTokenRoute
+  '/api/v2/account/transactions/list': typeof ApiV2AccountTransactionsListRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -338,6 +394,8 @@ export interface FileRouteTypes {
     | '/onboarding/'
     | '/admin/usuarios/$userId'
     | '/api/link-asset/$id'
+    | '/api/v2/balance'
+    | '/api/v2/profile'
     | '/api/webhook/bspay'
     | '/api/webhook/didit'
     | '/app/config/seguranca'
@@ -346,7 +404,11 @@ export interface FileRouteTypes {
     | '/app/links/novo'
     | '/admin/usuarios/'
     | '/app/links/'
+    | '/api/v2/oauth/token'
+    | '/api/v2/transactions/cashin'
+    | '/api/v2/transactions/cashout'
     | '/api/webhook/bspay/$token'
+    | '/api/v2/account/transactions/list'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -369,6 +431,8 @@ export interface FileRouteTypes {
     | '/onboarding'
     | '/admin/usuarios/$userId'
     | '/api/link-asset/$id'
+    | '/api/v2/balance'
+    | '/api/v2/profile'
     | '/api/webhook/bspay'
     | '/api/webhook/didit'
     | '/app/config/seguranca'
@@ -377,7 +441,11 @@ export interface FileRouteTypes {
     | '/app/links/novo'
     | '/admin/usuarios'
     | '/app/links'
+    | '/api/v2/oauth/token'
+    | '/api/v2/transactions/cashin'
+    | '/api/v2/transactions/cashout'
     | '/api/webhook/bspay/$token'
+    | '/api/v2/account/transactions/list'
   id:
     | '__root__'
     | '/'
@@ -404,6 +472,8 @@ export interface FileRouteTypes {
     | '/onboarding/'
     | '/admin/usuarios/$userId'
     | '/api/link-asset/$id'
+    | '/api/v2/balance'
+    | '/api/v2/profile'
     | '/api/webhook/bspay'
     | '/api/webhook/didit'
     | '/app/config/seguranca'
@@ -412,7 +482,11 @@ export interface FileRouteTypes {
     | '/app/links/novo'
     | '/admin/usuarios/'
     | '/app/links/'
+    | '/api/v2/oauth/token'
+    | '/api/v2/transactions/cashin'
+    | '/api/v2/transactions/cashout'
     | '/api/webhook/bspay/$token'
+    | '/api/v2/account/transactions/list'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -427,8 +501,14 @@ export interface RootRouteChildren {
   PaySlugRoute: typeof PaySlugRoute
   OnboardingIndexRoute: typeof OnboardingIndexRoute
   ApiLinkAssetIdRoute: typeof ApiLinkAssetIdRoute
+  ApiV2BalanceRoute: typeof ApiV2BalanceRoute
+  ApiV2ProfileRoute: typeof ApiV2ProfileRoute
   ApiWebhookBspayRoute: typeof ApiWebhookBspayRouteWithChildren
   ApiWebhookDiditRoute: typeof ApiWebhookDiditRoute
+  ApiV2OauthTokenRoute: typeof ApiV2OauthTokenRoute
+  ApiV2TransactionsCashinRoute: typeof ApiV2TransactionsCashinRoute
+  ApiV2TransactionsCashoutRoute: typeof ApiV2TransactionsCashoutRoute
+  ApiV2AccountTransactionsListRoute: typeof ApiV2AccountTransactionsListRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -643,6 +723,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiWebhookBspayRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/v2/profile': {
+      id: '/api/v2/profile'
+      path: '/api/v2/profile'
+      fullPath: '/api/v2/profile'
+      preLoaderRoute: typeof ApiV2ProfileRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/v2/balance': {
+      id: '/api/v2/balance'
+      path: '/api/v2/balance'
+      fullPath: '/api/v2/balance'
+      preLoaderRoute: typeof ApiV2BalanceRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/link-asset/$id': {
       id: '/api/link-asset/$id'
       path: '/api/link-asset/$id'
@@ -663,6 +757,34 @@ declare module '@tanstack/react-router' {
       fullPath: '/api/webhook/bspay/$token'
       preLoaderRoute: typeof ApiWebhookBspayTokenRouteImport
       parentRoute: typeof ApiWebhookBspayRoute
+    }
+    '/api/v2/transactions/cashout': {
+      id: '/api/v2/transactions/cashout'
+      path: '/api/v2/transactions/cashout'
+      fullPath: '/api/v2/transactions/cashout'
+      preLoaderRoute: typeof ApiV2TransactionsCashoutRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/v2/transactions/cashin': {
+      id: '/api/v2/transactions/cashin'
+      path: '/api/v2/transactions/cashin'
+      fullPath: '/api/v2/transactions/cashin'
+      preLoaderRoute: typeof ApiV2TransactionsCashinRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/v2/oauth/token': {
+      id: '/api/v2/oauth/token'
+      path: '/api/v2/oauth/token'
+      fullPath: '/api/v2/oauth/token'
+      preLoaderRoute: typeof ApiV2OauthTokenRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/v2/account/transactions/list': {
+      id: '/api/v2/account/transactions/list'
+      path: '/api/v2/account/transactions/list'
+      fullPath: '/api/v2/account/transactions/list'
+      preLoaderRoute: typeof ApiV2AccountTransactionsListRouteImport
+      parentRoute: typeof rootRouteImport
     }
   }
 }
@@ -775,19 +897,15 @@ const rootRouteChildren: RootRouteChildren = {
   PaySlugRoute: PaySlugRoute,
   OnboardingIndexRoute: OnboardingIndexRoute,
   ApiLinkAssetIdRoute: ApiLinkAssetIdRoute,
+  ApiV2BalanceRoute: ApiV2BalanceRoute,
+  ApiV2ProfileRoute: ApiV2ProfileRoute,
   ApiWebhookBspayRoute: ApiWebhookBspayRouteWithChildren,
   ApiWebhookDiditRoute: ApiWebhookDiditRoute,
+  ApiV2OauthTokenRoute: ApiV2OauthTokenRoute,
+  ApiV2TransactionsCashinRoute: ApiV2TransactionsCashinRoute,
+  ApiV2TransactionsCashoutRoute: ApiV2TransactionsCashoutRoute,
+  ApiV2AccountTransactionsListRoute: ApiV2AccountTransactionsListRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
   ._addFileTypes<FileRouteTypes>()
-
-import type { getRouter } from './router.tsx'
-import type { startInstance } from './start.ts'
-declare module '@tanstack/react-start' {
-  interface Register {
-    ssr: true
-    router: Awaited<ReturnType<typeof getRouter>>
-    config: Awaited<ReturnType<typeof startInstance.getOptions>>
-  }
-}

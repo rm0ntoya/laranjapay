@@ -1,0 +1,40 @@
+import { createFileRoute } from '@tanstack/react-router';
+import { verifyBearerToken, requireScope } from '@/lib/api-auth';
+import { apiError, makeRequestId } from '@/lib/api-response';
+import { db } from '@/db/client';
+
+export const Route = createFileRoute('/api/v2/account/transactions/list')({
+  server: {
+    handlers: {
+      POST: async ({ request }) => {
+        const authed = await verifyBearerToken(db, request.headers.get('authorization'));
+        if (!authed) return apiError('UNAUTHORIZED', 'Token inválido.', 401);
+        if (!requireScope(authed.app, 'transactions')) return apiError('FORBIDDEN', 'Scope transactions necessário.', 403);
+
+        let body: Record<string, unknown> = {};
+        try { body = await request.json(); } catch { /* empty body ok */ }
+
+        const { listApiTransactions } = await import('@/services/api-transactions');
+        const result = await listApiTransactions(db, {
+          userId: authed.app.userId,
+          page: typeof body.page === 'number' ? body.page : undefined,
+          pageSize: typeof body.page_size === 'number' ? body.page_size : undefined,
+          status: typeof body.status === 'string' ? body.status : undefined,
+          type: body.type === 'cashin' || body.type === 'cashout' ? body.type : undefined,
+          fromDate: typeof body.from_date === 'string' ? body.from_date : undefined,
+          toDate: typeof body.to_date === 'string' ? body.to_date : undefined,
+          transactionId: typeof body.transaction_id === 'string' ? body.transaction_id : undefined,
+          externalId: typeof body.external_id === 'string' ? body.external_id : undefined,
+        });
+
+        return new Response(JSON.stringify({
+          success: true,
+          data: result.data,
+          pagination: result.pagination,
+          request_id: makeRequestId(),
+          timestamp: new Date().toISOString(),
+        }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+      },
+    },
+  },
+});
