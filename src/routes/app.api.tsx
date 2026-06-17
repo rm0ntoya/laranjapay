@@ -1,4 +1,4 @@
-import { createFileRoute } from '@tanstack/react-router';
+import { createFileRoute, Outlet, useLocation } from '@tanstack/react-router';
 import { useState } from 'react';
 import { Plus, KeyRound } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -14,6 +14,9 @@ export const Route = createFileRoute('/app/api')({
 });
 
 function ApiAppsPage() {
+  const { pathname } = useLocation();
+  if (pathname !== '/app/api') return <Outlet />;
+
   const initialApps = Route.useLoaderData() as ApiApp[];
   const [apps, setApps] = useState(initialApps);
   const [createOpen, setCreateOpen] = useState(false);
