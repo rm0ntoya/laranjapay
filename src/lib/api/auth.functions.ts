@@ -53,7 +53,12 @@ export const loginFn = createServerFn({ method: "POST" })
     const { recordLoginEvent } = await import("@/services/admin/login-events");
     const db = getDb();
     const u = await login(db, data.identifier, data.password);
-    await recordLoginEvent(db, { userId: u?.id ?? null, identifier: data.identifier, ip, userAgent, success: !!u });
+    // best-effort: registrar o evento nunca pode quebrar o login (ex.: tabela ainda não migrada).
+    try {
+      await recordLoginEvent(db, { userId: u?.id ?? null, identifier: data.identifier, ip, userAgent, success: !!u });
+    } catch (err) {
+      console.error('[login] recordLoginEvent falhou', String(err));
+    }
     if (!u) return { ok: false as const };
     await setSession(u.id);
     return { ok: true as const, userId: u.id };
