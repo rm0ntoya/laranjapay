@@ -617,12 +617,12 @@ function CTA() {
                 palma da mão.
               </p>
               <div className="mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row lg:justify-start">
-                <a
-                  href="#"
+                <Link
+                  to="/auth"
                   className="inline-flex items-center justify-center gap-2 rounded-full bg-gradient-brand px-8 py-3.5 text-base font-semibold text-primary-foreground shadow-elevated transition-transform hover:scale-[1.03]"
                 >
                   Criar conta grátis <ArrowRight className="h-5 w-5" />
-                </a>
+                </Link>
                 <a
                   href="#api"
                   className="inline-flex items-center justify-center gap-2 rounded-full border border-border bg-background px-8 py-3.5 text-base font-semibold text-foreground transition-colors hover:bg-muted"
