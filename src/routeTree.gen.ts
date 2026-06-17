@@ -48,6 +48,7 @@ import { Route as ApiV2TransactionsCashoutRouteImport } from './routes/api/v2/tr
 import { Route as ApiV2TransactionsCashinRouteImport } from './routes/api/v2/transactions/cashin'
 import { Route as ApiV2OauthTokenRouteImport } from './routes/api/v2/oauth/token'
 import { Route as ApiV2AccountTransactionsListRouteImport } from './routes/api/v2/account/transactions/list'
+import { Route as ApiCronDeliverWebhooksRouteImport } from './routes/api/cron/deliver-webhooks'
 
 const TermosRoute = TermosRouteImport.update({
   id: '/termos',
@@ -246,6 +247,11 @@ const ApiV2AccountTransactionsListRoute =
     path: '/api/v2/account/transactions/list',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiCronDeliverWebhooksRoute = ApiCronDeliverWebhooksRouteImport.update({
+  id: '/api/cron/deliver-webhooks',
+  path: '/api/cron/deliver-webhooks',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -287,6 +293,7 @@ export interface FileRoutesByFullPath {
   '/api/v2/transactions/cashout': typeof ApiV2TransactionsCashoutRoute
   '/api/webhook/bspay/$token': typeof ApiWebhookBspayTokenRoute
   '/api/v2/account/transactions/list': typeof ApiV2AccountTransactionsListRoute
+  '/api/cron/deliver-webhooks': typeof ApiCronDeliverWebhooksRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -324,6 +331,7 @@ export interface FileRoutesByTo {
   '/api/v2/transactions/cashout': typeof ApiV2TransactionsCashoutRoute
   '/api/webhook/bspay/$token': typeof ApiWebhookBspayTokenRoute
   '/api/v2/account/transactions/list': typeof ApiV2AccountTransactionsListRoute
+  '/api/cron/deliver-webhooks': typeof ApiCronDeliverWebhooksRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -366,6 +374,7 @@ export interface FileRoutesById {
   '/api/v2/transactions/cashout': typeof ApiV2TransactionsCashoutRoute
   '/api/webhook/bspay/$token': typeof ApiWebhookBspayTokenRoute
   '/api/v2/account/transactions/list': typeof ApiV2AccountTransactionsListRoute
+  '/api/cron/deliver-webhooks': typeof ApiCronDeliverWebhooksRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -409,6 +418,7 @@ export interface FileRouteTypes {
     | '/api/v2/transactions/cashout'
     | '/api/webhook/bspay/$token'
     | '/api/v2/account/transactions/list'
+    | '/api/cron/deliver-webhooks'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -446,6 +456,7 @@ export interface FileRouteTypes {
     | '/api/v2/transactions/cashout'
     | '/api/webhook/bspay/$token'
     | '/api/v2/account/transactions/list'
+    | '/api/cron/deliver-webhooks'
   id:
     | '__root__'
     | '/'
@@ -487,6 +498,7 @@ export interface FileRouteTypes {
     | '/api/v2/transactions/cashout'
     | '/api/webhook/bspay/$token'
     | '/api/v2/account/transactions/list'
+    | '/api/cron/deliver-webhooks'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -509,6 +521,7 @@ export interface RootRouteChildren {
   ApiV2TransactionsCashinRoute: typeof ApiV2TransactionsCashinRoute
   ApiV2TransactionsCashoutRoute: typeof ApiV2TransactionsCashoutRoute
   ApiV2AccountTransactionsListRoute: typeof ApiV2AccountTransactionsListRoute
+  ApiCronDeliverWebhooksRoute: typeof ApiCronDeliverWebhooksRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -786,6 +799,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiV2AccountTransactionsListRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/cron/deliver-webhooks': {
+      id: '/api/cron/deliver-webhooks'
+      path: '/api/cron/deliver-webhooks'
+      fullPath: '/api/cron/deliver-webhooks'
+      preLoaderRoute: typeof ApiCronDeliverWebhooksRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -905,6 +925,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiV2TransactionsCashinRoute: ApiV2TransactionsCashinRoute,
   ApiV2TransactionsCashoutRoute: ApiV2TransactionsCashoutRoute,
   ApiV2AccountTransactionsListRoute: ApiV2AccountTransactionsListRoute,
+  ApiCronDeliverWebhooksRoute: ApiCronDeliverWebhooksRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

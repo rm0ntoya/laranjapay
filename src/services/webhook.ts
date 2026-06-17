@@ -1,8 +1,9 @@
 import { eq } from 'drizzle-orm';
 import type { DB } from '@/db/client';
-import { webhookEventos, transacoes } from '@/db/schema';
+import { webhookEventos, transacoes, apiApps } from '@/db/schema';
 import { creditCashIn, completeCashOut, reverseCashOut } from '@/services/ledger';
 import { criarNotificacao } from '@/services/notificacoes';
+import { enqueueWebhook } from '@/services/webhook-delivery';
 import { DomainError } from '@/lib/errors';
 import { formatBRL } from '@/domain/money';
 
@@ -31,6 +32,29 @@ export async function processPaymentEvent(db: DB, ev: PaymentEvent): Promise<{ p
       titulo: 'PIX recebido',
       mensagem: `Você recebeu um PIX de ${formatBRL(ev.valorBaseCents)}.`,
     });
+
+    // Enqueue webhook for API app if this cash-in belongs to one
+    const [txRow] = await tx.select({
+      apiAppId: transacoes.apiAppId,
+      externalId: transacoes.externalId,
+      valorBaseCents: transacoes.valorBaseCents,
+      liquidoCents: transacoes.liquidoCents,
+    }).from(transacoes).where(eq(transacoes.idempotencyKey, ev.idempotencyKey));
+
+    if (txRow?.apiAppId) {
+      const [app] = await tx.select({ webhookUrl: apiApps.webhookUrl })
+        .from(apiApps).where(eq(apiApps.id, txRow.apiAppId));
+      if (app?.webhookUrl) {
+        await enqueueWebhook(tx as unknown as DB, txRow.apiAppId, 'cashin.confirmed', {
+          externalId: txRow.externalId,
+          valorBaseCents: txRow.valorBaseCents,
+          liquidoCents: txRow.liquidoCents,
+          contraparte: ev.contraparte,
+          bspayRef: ev.bspayRef,
+        }, app.webhookUrl);
+      }
+    }
+
     return { processed: true };
   });
 }
@@ -48,7 +72,13 @@ export async function processTransferEvent(db: DB, ev: TransferEvent): Promise<{
       .returning();
     if (dedupe.length === 0) return { processed: false };
 
-    const [transacao] = await tx.select({ userId: transacoes.userId }).from(transacoes).where(eq(transacoes.id, ev.transacaoId));
+    const [transacao] = await tx.select({
+      userId: transacoes.userId,
+      apiAppId: transacoes.apiAppId,
+      externalId: transacoes.externalId,
+      valorBaseCents: transacoes.valorBaseCents,
+      liquidoCents: transacoes.liquidoCents,
+    }).from(transacoes).where(eq(transacoes.id, ev.transacaoId));
     if (!transacao) throw new DomainError('transação não encontrada', 'TRANSACAO_NOT_FOUND');
 
     if (ev.status === 'success') {
@@ -66,6 +96,24 @@ export async function processTransferEvent(db: DB, ev: TransferEvent): Promise<{
         mensagem: 'Seu PIX não pôde ser concluído. O valor foi devolvido ao seu saldo.',
       });
     }
+
+    // Enqueue webhook for API app if this cash-out belongs to one
+    if (transacao.apiAppId) {
+      const [app] = await tx.select({ webhookUrl: apiApps.webhookUrl })
+        .from(apiApps).where(eq(apiApps.id, transacao.apiAppId));
+      if (app?.webhookUrl) {
+        const event = ev.status === 'success' ? 'cashout.confirmed' : 'cashout.failed';
+        await enqueueWebhook(tx as unknown as DB, transacao.apiAppId, event, {
+          transacaoId: ev.transacaoId,
+          externalId: transacao.externalId,
+          valorBaseCents: transacao.valorBaseCents,
+          liquidoCents: transacao.liquidoCents,
+          bspayRef: ev.bspayRef,
+          status: ev.status,
+        }, app.webhookUrl);
+      }
+    }
+
     return { processed: true };
   });
 }
