@@ -1,0 +1,23 @@
+import { pgTable, text, integer, uuid, timestamp } from 'drizzle-orm/pg-core';
+import { users } from './users';
+
+export const feeConfig = pgTable('fee_config', {
+  id: text('id').primaryKey().default('global'),
+  cashInPercentBps: integer('cash_in_percent_bps').notNull(),
+  cashInFixedCents: integer('cash_in_fixed_cents').notNull(),
+  cashOutPercentBps: integer('cash_out_percent_bps').notNull(),
+  cashOutFixedCents: integer('cash_out_fixed_cents').notNull(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const userFees = pgTable('user_fees', {
+  userId: uuid('user_id').notNull().references(() => users.id).primaryKey(),
+  cashInPercentBps: integer('cash_in_percent_bps'),
+  cashInFixedCents: integer('cash_in_fixed_cents'),
+  cashOutPercentBps: integer('cash_out_percent_bps'),
+  cashOutFixedCents: integer('cash_out_fixed_cents'),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+export type FeeConfigRow = typeof feeConfig.$inferSelect;
+export type UserFeesRow = typeof userFees.$inferSelect;
