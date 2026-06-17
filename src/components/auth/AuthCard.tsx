@@ -165,7 +165,7 @@ export default function AuthCard() {
         <div className="rounded-3xl border border-border bg-card/80 p-8 shadow-elevated backdrop-blur-xl">
           {/* Logo */}
           <Link to="/" className="mb-6 flex items-center justify-center gap-2.5">
-            <img src={laranjaPayLogo} alt="UltraPay" className="h-11 w-auto" />
+            <img src={laranjaPayLogo} alt="LaranjaPay" className="h-11 w-auto" />
           </Link>
 
           {/* Mode toggle */}
@@ -198,8 +198,8 @@ export default function AuthCard() {
             </h1>
             <p className="mt-1 text-sm text-foreground/60">
               {isRegister
-                ? "Preencha seus dados para começar a usar a UltraPay"
-                : "Entre para acessar sua conta UltraPay"}
+                ? "Preencha seus dados para começar a usar a LaranjaPay"
+                : "Entre para acessar sua conta LaranjaPay"}
             </p>
           </div>
 
@@ -314,7 +314,7 @@ export default function AuthCard() {
                   <Link to="/privacidade" className="font-medium text-ultra-blue hover:underline">
                     Política de Privacidade
                   </Link>{" "}
-                  da UltraPay.
+                  da LaranjaPay.
                 </span>
               </label>
             )}

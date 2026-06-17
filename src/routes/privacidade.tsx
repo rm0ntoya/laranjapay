@@ -7,16 +7,16 @@ import laranjaPayLogo from "@/assets/laranajapay-logo.png";
 export const Route = createFileRoute("/privacidade")({
   head: () => ({
     meta: [
-      { title: "Política de Privacidade — UltraPay" },
+      { title: "Política de Privacidade — LaranjaPay" },
       {
         name: "description",
         content:
-          "Política de Privacidade da UltraPay em conformidade com a LGPD: quais dados coletamos, finalidades, bases legais, compartilhamento, segurança e direitos do titular.",
+          "Política de Privacidade da LaranjaPay em conformidade com a LGPD: quais dados coletamos, finalidades, bases legais, compartilhamento, segurança e direitos do titular.",
       },
-      { property: "og:title", content: "Política de Privacidade — UltraPay" },
+      { property: "og:title", content: "Política de Privacidade — LaranjaPay" },
       {
         property: "og:description",
-        content: "Como a UltraPay coleta, usa, compartilha e protege seus dados pessoais, em conformidade com a LGPD.",
+        content: "Como a LaranjaPay coleta, usa, compartilha e protege seus dados pessoais, em conformidade com a LGPD.",
       },
     ],
   }),
@@ -40,7 +40,7 @@ function PrivacyPage() {
             Voltar
           </Link>
           <Link to="/">
-            <img src={laranjaPayLogo} alt="UltraPay" className="h-8 w-auto" />
+            <img src={laranjaPayLogo} alt="LaranjaPay" className="h-8 w-auto" />
           </Link>
         </div>
 
@@ -52,7 +52,7 @@ function PrivacyPage() {
           <h1 className="text-3xl font-bold tracking-tight text-foreground sm:text-4xl">
             Política de Privacidade
           </h1>
-          <p className="mt-2 text-sm text-foreground/60">UltraPay — Instituição e Intermediadora de Pagamentos S.A.</p>
+          <p className="mt-2 text-sm text-foreground/60">LaranjaPay — Instituição e Intermediadora de Pagamentos S.A.</p>
         </header>
 
         {/* Índice de tópicos */}

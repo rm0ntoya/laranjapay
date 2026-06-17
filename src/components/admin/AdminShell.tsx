@@ -15,7 +15,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
     <div className="min-h-dvh bg-muted/20">
       <div className="mx-auto flex max-w-[1500px] gap-6 p-4 lg:p-8">
         <aside className="hidden w-56 shrink-0 lg:block">
-          <p className="mb-4 px-2 text-lg font-bold text-foreground">UltraPay <span className="text-muted-foreground">Admin</span></p>
+          <p className="mb-4 px-2 text-lg font-bold text-foreground">LaranjaPay <span className="text-muted-foreground">Admin</span></p>
           <nav className="space-y-1">
             {NAV.map((n) => n.enabled ? (
               <Link key={n.label} to={n.to} className="flex items-center gap-2 rounded-xl px-3 py-2 text-sm font-medium text-foreground hover:bg-muted">

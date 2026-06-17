@@ -489,7 +489,7 @@ function SendModal({ open, onClose }: { open: boolean; onClose: () => void }) {
           {/* Comprovante */}
           <div className="rounded-2xl border border-border bg-card">
             <div className="flex flex-col items-center gap-2 border-b border-border px-6 pb-5 pt-6 text-center">
-              <img src={logoUrl} alt="UltraPay" className="h-7 w-auto" />
+              <img src={logoUrl} alt="LaranjaPay" className="h-7 w-auto" />
               <div className="mt-1 grid h-12 w-12 place-items-center rounded-full bg-success/15">
                 <CheckCircle2 className="h-7 w-7 text-success" />
               </div>
@@ -754,7 +754,7 @@ function ReceiveModal({ open, onClose }: { open: boolean; onClose: () => void })
                   <img src={qrImage} alt="QR Code PIX" width={200} height={200} />
                 </div>
               ) : (
-                <PseudoQR seed={qrCode || "ultrapay"} />
+                <PseudoQR seed={qrCode || "laranajapay"} />
               )}
             </div>
             <div className="mt-4 text-left">

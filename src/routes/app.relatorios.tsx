@@ -5,7 +5,7 @@ import { cn } from "@/lib/utils";
 import { getRelatoriosFn } from "@/lib/api/relatorios.functions";
 
 export const Route = createFileRoute("/app/relatorios")({
-  head: () => ({ meta: [{ title: "Relatórios — UltraPay" }] }),
+  head: () => ({ meta: [{ title: "Relatórios — LaranjaPay" }] }),
   loader: () => getRelatoriosFn(),
   component: Relatorios,
 });

@@ -7,7 +7,7 @@ import { listarProdutosFn, criarProdutoFn, arquivarProdutoFn } from "@/lib/api/p
 import { centsToReais } from "@/adapters/money";
 
 export const Route = createFileRoute("/app/produtos")({
-  head: () => ({ meta: [{ title: "Produtos — UltraPay" }] }),
+  head: () => ({ meta: [{ title: "Produtos — LaranjaPay" }] }),
   component: ProdutosPage,
 });
 

@@ -16,7 +16,7 @@ describe('usernameDisponivel', () => {
   it('false p/ reservado e p/ já usado, true p/ livre', async () => {
     const { user } = await createUser();
     await setUsername(user.id, 'ocupado');
-    expect(await usernameDisponivel(testDb, 'ultrapay')).toBe(false);
+    expect(await usernameDisponivel(testDb, 'admin')).toBe(false);
     expect(await usernameDisponivel(testDb, 'ocupado')).toBe(false);
     expect(await usernameDisponivel(testDb, 'livre_99')).toBe(true);
   });

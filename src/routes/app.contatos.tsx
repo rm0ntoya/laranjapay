@@ -7,7 +7,7 @@ import { cn } from "@/lib/utils";
 import { listarContatosFn, criarContatoFn, removerContatoFn } from "@/lib/api/contatos.functions";
 
 export const Route = createFileRoute("/app/contatos")({
-  head: () => ({ meta: [{ title: "Contatos — UltraPay" }] }),
+  head: () => ({ meta: [{ title: "Contatos — LaranjaPay" }] }),
   component: Contatos,
   loader: () => listarContatosFn(),
 });

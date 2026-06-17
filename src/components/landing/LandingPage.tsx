@@ -41,7 +41,7 @@ function Logo() {
     <a href="#top" className="flex items-center gap-2.5">
       <img
         src={laranjaPayLogo}
-        alt="UltraPay"
+        alt="LaranjaPay"
         className="h-12 w-auto"
         loading="eager"
       />
@@ -428,7 +428,7 @@ function GlobalTransfers() {
             <span className="text-gradient-brand">segundos</span>
           </h2>
           <p className="mt-4 max-w-xl text-muted-foreground">
-            Envie e receba dinheiro sem fronteiras. A UltraPay conecta sua conta a uma rede global
+            Envie e receba dinheiro sem fronteiras. A LaranjaPay conecta sua conta a uma rede global
             para liquidar pagamentos quase instantaneamente, onde quer que o destino esteja.
           </p>
 
@@ -633,7 +633,7 @@ function CTA() {
             </div>
             <div className="flex justify-center lg:justify-end">
               <GlassCard
-                title="UltraPay"
+                title="LaranjaPay"
                 subtitle="Junte-se a milhares de negócios que já movimentam dinheiro com taxa única e liquidação instantânea."
                 ctaLabel="Conhecer"
               />
@@ -697,7 +697,7 @@ function Footer() {
           </div>
         </div>
         <div className="mt-10 flex flex-col items-center justify-between gap-3 border-t border-border pt-6 text-sm text-muted-foreground sm:flex-row">
-          <p>© {new Date().getFullYear()} UltraPay. Todos os direitos reservados.</p>
+          <p>© {new Date().getFullYear()} LaranjaPay. Todos os direitos reservados.</p>
           <p>Feito com PIX no Brasil 🇧🇷</p>
         </div>
       </div>

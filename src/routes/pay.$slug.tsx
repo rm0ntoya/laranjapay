@@ -6,7 +6,7 @@ import { Loader2, Copy, Check, CheckCircle2, ShieldCheck } from "lucide-react";
 import { getCheckoutFn, criarCheckoutCobrancaFn, getCheckoutStatusFn } from "@/lib/api/payment-link.functions";
 
 export const Route = createFileRoute("/pay/$slug")({
-  head: () => ({ meta: [{ title: "Pagamento — UltraPay" }] }),
+  head: () => ({ meta: [{ title: "Pagamento — LaranjaPay" }] }),
   component: CheckoutPage,
 });
 
@@ -116,7 +116,7 @@ function CheckoutPage() {
           )}
 
           <p className="flex items-center justify-center gap-1.5 pt-2 text-[11px] text-muted-foreground">
-            <ShieldCheck className="h-3.5 w-3.5" /> Pagamento seguro via UltraPay
+            <ShieldCheck className="h-3.5 w-3.5" /> Pagamento seguro via LaranjaPay
           </p>
         </div>
       </div>

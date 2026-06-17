@@ -1,4 +1,4 @@
-// Mock data + pt-BR formatters for the UltraPay demo app (frontend only).
+// Mock data + pt-BR formatters for the LaranjaPay demo app (frontend only).
 
 export const formatBRL = (value: number) =>
   new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(value);
@@ -43,7 +43,7 @@ export const transacoes: Transacao[] = [
   { id: "TX-90281", tipo: "recebido", status: "concluido", contraparte: "Mercado São João", banco: "Banco do Brasil", documento: "***.***.123-45", descricao: "Venda balcão", valor: 184.9, data: "2026-06-15T09:12:00" },
   { id: "TX-90255", tipo: "enviado", status: "concluido", contraparte: "Carlos Mendes", banco: "Nubank", documento: "***.***.998-12", descricao: "Aluguel garagem", valor: 350.0, data: "2026-06-15T08:01:00" },
   { id: "TX-90233", tipo: "recebido", status: "concluido", contraparte: "Loja Aurora", banco: "Inter", descricao: "Pedido #4821", valor: 1290.0, data: "2026-06-14T18:45:00" },
-  { id: "TX-90210", tipo: "taxa", status: "concluido", contraparte: "UltraPay", descricao: "Taxa de transferência", valor: 2.7, data: "2026-06-14T18:45:00" },
+  { id: "TX-90210", tipo: "taxa", status: "concluido", contraparte: "LaranjaPay", descricao: "Taxa de transferência", valor: 2.7, data: "2026-06-14T18:45:00" },
   { id: "TX-90188", tipo: "enviado", status: "concluido", contraparte: "Fornecedora Vega", banco: "Itaú", descricao: "Insumos", valor: 820.0, data: "2026-06-13T15:20:00" },
   { id: "TX-90150", tipo: "recebido", status: "pendente", contraparte: "Pedro Lima", banco: "Caixa", valor: 95.0, data: "2026-06-13T11:03:00" },
   { id: "TX-90122", tipo: "enviado", status: "falhou", contraparte: "Studio Norte", banco: "Santander", descricao: "Saldo insuficiente", valor: 1500.0, data: "2026-06-12T20:10:00" },
@@ -106,7 +106,7 @@ export const faqs = [
   { categoria: "Segurança", pergunta: "O que é a chave de segurança?", resposta: "É uma senha de 6 dígitos, diferente da senha de login, exigida para confirmar cada transferência PIX." },
   { categoria: "Segurança", pergunta: "Como meus dados são protegidos?", resposta: "Usamos criptografia de ponta a ponta e verificação de identidade em conformidade com o Banco Central." },
   { categoria: "Conta", pergunta: "Como verifico minha identidade?", resposta: "No primeiro acesso, enviamos você ao fluxo de verificação com documento e selfie. Leva cerca de 2 minutos." },
-  { categoria: "Conta", pergunta: "Posso ter mais de uma conta?", resposta: "Cada CPF pode ter apenas uma conta UltraPay ativa." },
+  { categoria: "Conta", pergunta: "Posso ter mais de uma conta?", resposta: "Cada CPF pode ter apenas uma conta LaranjaPay ativa." },
 ];
 
 // ----- Onboarding ("Primeiros passos") -----

@@ -6,7 +6,7 @@ import { cn } from "@/lib/utils";
 import { criarEnvioFn } from "@/lib/api/envio.functions";
 
 export const Route = createFileRoute("/app/enviar")({
-  head: () => ({ meta: [{ title: "Enviar via PIX — UltraPay" }] }),
+  head: () => ({ meta: [{ title: "Enviar via PIX — LaranjaPay" }] }),
   component: Enviar,
 });
 

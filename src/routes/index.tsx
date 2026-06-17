@@ -4,13 +4,13 @@ import { LandingPage } from "@/components/landing/LandingPage";
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
-      { title: "UltraPay — Gateway de pagamentos PIX com taxa única" },
+      { title: "LaranjaPay — Gateway de pagamentos PIX com taxa única" },
       {
         name: "description",
         content:
-          "Receba e envie PIX com liquidação instantânea, QR Code, saques protegidos e API de revenda. Crie sua conta grátis na UltraPay.",
+          "Receba e envie PIX com liquidação instantânea, QR Code, saques protegidos e API de revenda. Crie sua conta grátis na LaranjaPay.",
       },
-      { property: "og:title", content: "UltraPay — Gateway de pagamentos PIX" },
+      { property: "og:title", content: "LaranjaPay — Gateway de pagamentos PIX" },
       {
         property: "og:description",
         content:

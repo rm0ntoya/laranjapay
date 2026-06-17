@@ -6,7 +6,7 @@ import { StatusBadge } from "@/components/app/TransactionRow";
 import { obterTransacaoFn } from "@/lib/api/extrato.functions";
 
 export const Route = createFileRoute("/app/extrato/$id")({
-  head: () => ({ meta: [{ title: "Detalhe da transação — UltraPay" }] }),
+  head: () => ({ meta: [{ title: "Detalhe da transação — LaranjaPay" }] }),
   loader: async ({ params }) => {
     const tx = await obterTransacaoFn({ data: { id: params.id } });
     if (!tx) throw notFound();

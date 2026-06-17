@@ -6,7 +6,7 @@ import { definirPinFn, statusSegurancaFn } from "@/lib/api/seguranca.functions";
 import { EmBreveOverlay } from "@/components/common/EmBreveOverlay";
 
 export const Route = createFileRoute("/app/config/seguranca")({
-  head: () => ({ meta: [{ title: "Segurança — UltraPay" }] }),
+  head: () => ({ meta: [{ title: "Segurança — LaranjaPay" }] }),
   component: Seguranca,
   loader: () => statusSegurancaFn(),
 });

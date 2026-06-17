@@ -8,7 +8,7 @@ import { cn } from "@/lib/utils";
 import { criarTicketFn, listarTicketsFn } from "@/lib/api/suporte.functions";
 
 export const Route = createFileRoute("/app/ajuda")({
-  head: () => ({ meta: [{ title: "Ajuda — UltraPay" }] }),
+  head: () => ({ meta: [{ title: "Ajuda — LaranjaPay" }] }),
   component: Ajuda,
 });
 

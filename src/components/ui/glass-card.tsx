@@ -28,7 +28,7 @@ const GlassCard = React.forwardRef<HTMLDivElement, GlassCardProps>(
   (
     {
       className,
-      title = "UltraPay",
+      title = "LaranjaPay",
       subtitle = "Receba, envie e escale seus pagamentos PIX com uma plataforma feita para crescer junto com você.",
       ctaLabel = "Ver mais",
       ...props

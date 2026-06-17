@@ -8,7 +8,7 @@ import { cn } from "@/lib/utils";
 import { criarCobrancaFn } from "@/lib/api/cobranca.functions";
 
 export const Route = createFileRoute("/app/receber")({
-  head: () => ({ meta: [{ title: "Receber via PIX — UltraPay" }] }),
+  head: () => ({ meta: [{ title: "Receber via PIX — LaranjaPay" }] }),
   component: Receber,
 });
 
@@ -132,7 +132,7 @@ function Receber() {
                     <img src={qrImage} alt="QR Code PIX" width={220} height={220} />
                   </div>
                 ) : (
-                  <PseudoQR seed={qrCode || "ultrapay"} />
+                  <PseudoQR seed={qrCode || "laranajapay"} />
                 )}
               </div>
               <div className="mt-5 text-left">

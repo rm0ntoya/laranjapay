@@ -16,8 +16,8 @@ export interface PrivacySection {
 }
 
 export const PRIVACY_INTRO = [
-  "Sua privacidade é levada a sério no UltraPay.",
-  'Esta Política de Privacidade ("Política") descreve, de forma transparente, como o UltraPay Instituição e Intermediadora de Pagamentos S.A. ("UltraPay", "Nós", "Plataforma") coleta, utiliza, armazena, compartilha e protege os dados pessoais do Usuário ("Você", "Titular"), em estrita observância à Lei Geral de Proteção de Dados Pessoais (Lei nº 13.709/2018 — LGPD), ao Marco Civil da Internet (Lei nº 12.965/2014) e às regulações do Banco Central do Brasil (BACEN).',
+  "Sua privacidade é levada a sério no LaranjaPay.",
+  'Esta Política de Privacidade ("Política") descreve, de forma transparente, como o LaranjaPay Instituição e Intermediadora de Pagamentos S.A. ("LaranjaPay", "Nós", "Plataforma") coleta, utiliza, armazena, compartilha e protege os dados pessoais do Usuário ("Você", "Titular"), em estrita observância à Lei Geral de Proteção de Dados Pessoais (Lei nº 13.709/2018 — LGPD), ao Marco Civil da Internet (Lei nº 12.965/2014) e às regulações do Banco Central do Brasil (BACEN).',
   "Esta Política é parte integrante e complementar aos Termos e Condições Gerais de Uso. Ao utilizar nossa infraestrutura, criar uma conta, submeter-se à validação de identidade ou movimentar valores, Você declara estar ciente e de acordo com as práticas de tratamento de dados aqui descritas. Em razão da natureza financeira regulada do nosso serviço, determinados tratamentos de dados são imprescindíveis e não podem ser dispensados sem inviabilizar a prestação dos Serviços.",
 ];
 
@@ -33,7 +33,7 @@ export const PRIVACY_SECTIONS: PrivacySection[] = [
       {
         id: "1.1",
         heading: "1.1. Quem é o Controlador dos Dados",
-        text: "O UltraPay Instituição e Intermediadora de Pagamentos S.A. atua como Controlador dos dados pessoais tratados no âmbito da sua relação com a Plataforma, sendo responsável pelas decisões referentes ao tratamento desses dados, conforme definido no Art. 5º, VI, da LGPD. Em determinadas operações de roteamento e liquidação financeira, instituições processadoras e arranjos de pagamento parceiros podem atuar como controladores ou operadores independentes, observadas suas próprias políticas e obrigações regulatórias.",
+        text: "O LaranjaPay Instituição e Intermediadora de Pagamentos S.A. atua como Controlador dos dados pessoais tratados no âmbito da sua relação com a Plataforma, sendo responsável pelas decisões referentes ao tratamento desses dados, conforme definido no Art. 5º, VI, da LGPD. Em determinadas operações de roteamento e liquidação financeira, instituições processadoras e arranjos de pagamento parceiros podem atuar como controladores ou operadores independentes, observadas suas próprias políticas e obrigações regulatórias.",
       },
       {
         id: "1.2",

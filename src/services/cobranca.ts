@@ -20,7 +20,7 @@ export interface CriarCobrancaInput {
 async function getPayerInfo(db: DB, userId: string): Promise<{ name: string; document: string }> {
   const [user] = await db.select({ fullName: users.fullName, cpf: users.cpf }).from(users).where(eq(users.id, userId));
   if (!user) throw new NotFoundError('usuário não encontrado');
-  return { name: user.fullName ?? 'Cliente UltraPay', document: user.cpf };
+  return { name: user.fullName ?? 'Cliente LaranjaPay', document: user.cpf };
 }
 
 export async function criarCobranca(db: DB, bspay: BspayClient, input: CriarCobrancaInput): Promise<Cobranca> {

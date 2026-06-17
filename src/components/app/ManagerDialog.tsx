@@ -5,7 +5,7 @@ export function ManagerDialog({ open, onClose }: { open: boolean; onClose: () =>
   if (!open) return null;
 
   const waLink = `https://wa.me/${gerente.whatsapp}?text=${encodeURIComponent(
-    "Olá! Preciso de ajuda com minha conta UltraPay.",
+    "Olá! Preciso de ajuda com minha conta LaranjaPay.",
   )}`;
 
   return (

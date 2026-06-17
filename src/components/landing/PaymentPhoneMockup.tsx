@@ -99,7 +99,7 @@ export function PaymentPhoneMockup({
             <div className="absolute left-1/2 top-4 h-6 w-24 -translate-x-1/2 rounded-full bg-ultra-surface" />
             <div className="ultra-screen-glare pointer-events-none absolute inset-0 z-30" />
             <div className="flex items-center justify-between">
-              <p className="text-xs uppercase tracking-[0.24em] text-ultra-muted">UltraPay</p>
+              <p className="text-xs uppercase tracking-[0.24em] text-ultra-muted">LaranjaPay</p>
               <span className="rounded-full bg-ultra-mint/15 px-2 py-0.5 text-[10px] font-medium text-ultra-mint">
                 Online
               </span>

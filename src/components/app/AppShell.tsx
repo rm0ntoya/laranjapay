@@ -152,7 +152,7 @@ const NAV_ITEM_ACTIVE =
 
 function Shell({ children }: { children: ReactNode }) {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
-  const title = PAGE_TITLES[pathname] ?? "UltraPay";
+  const title = PAGE_TITLES[pathname] ?? "LaranjaPay";
   const { dark, toggle } = useTheme();
   const { openSend, openReceive } = useTransfer();
   const [moreOpen, setMoreOpen] = useState(false);
@@ -183,7 +183,7 @@ function Shell({ children }: { children: ReactNode }) {
           <Link to="/app" className="flex items-center gap-2">
             <img
               src={collapsed ? laranjaPayIcon : laranjaPayLogo}
-              alt="UltraPay"
+              alt="LaranjaPay"
               className={cn("w-auto", collapsed ? "h-8" : "h-9")}
             />
           </Link>
@@ -268,7 +268,7 @@ function Shell({ children }: { children: ReactNode }) {
         )}
       >
         <div className="flex items-center gap-2 lg:pl-4">
-          <img src={laranjaPayLogo} alt="UltraPay" className="h-7 w-auto lg:hidden" />
+          <img src={laranjaPayLogo} alt="LaranjaPay" className="h-7 w-auto lg:hidden" />
           <h1 className="text-lg font-semibold text-foreground">{title}</h1>
         </div>
         <div className="flex items-center gap-1">

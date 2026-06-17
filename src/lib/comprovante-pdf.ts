@@ -30,7 +30,7 @@ async function carregarLogo(): Promise<string> {
   });
 }
 
-/** Gera e baixa um comprovante PIX em PDF, com a marca UltraPay. */
+/** Gera e baixa um comprovante PIX em PDF, com a marca LaranjaPay. */
 export async function gerarComprovantePdf(d: ComprovanteDados): Promise<void> {
   const doc = new jsPDF({ unit: "mm", format: "a4" });
   const W = doc.internal.pageSize.getWidth();
@@ -50,7 +50,7 @@ export async function gerarComprovantePdf(d: ComprovanteDados): Promise<void> {
     y += lh + 8;
   } catch {
     doc.setFontSize(22).setTextColor(...green).setFont("helvetica", "bold");
-    doc.text("UltraPay", W / 2, y, { align: "center" });
+    doc.text("LaranjaPay", W / 2, y, { align: "center" });
     y += 10;
   }
 
@@ -94,7 +94,7 @@ export async function gerarComprovantePdf(d: ComprovanteDados): Promise<void> {
   y += 8;
   doc.setFont("helvetica", "normal").setFontSize(8).setTextColor(...muted);
   doc.text(
-    "Comprovante gerado por UltraPay. Guarde para sua segurança.",
+    "Comprovante gerado por LaranjaPay. Guarde para sua segurança.",
     W / 2, y, { align: "center" },
   );
 

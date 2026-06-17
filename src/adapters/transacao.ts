@@ -17,7 +17,7 @@ export function toTxView(t: Transacao): TxView {
     id: t.id,
     tipo: t.direcao === 'cash_in' ? 'recebido' : 'enviado',
     status: STATUS[t.estado] ?? 'pendente',
-    contraparte: t.contraparte ?? 'UltraPay',
+    contraparte: t.contraparte ?? 'LaranjaPay',
     valor: centsToReais(t.valorBaseCents),
     data: t.createdAt.toISOString(),
   };

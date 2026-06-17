@@ -46,7 +46,7 @@ import { useTransfer } from "@/components/app/TransferModals";
 import { getDashboardFn } from "@/lib/api/dashboard.functions";
 
 export const Route = createFileRoute("/app/")({
-  head: () => ({ meta: [{ title: "Início — UltraPay" }] }),
+  head: () => ({ meta: [{ title: "Início — LaranjaPay" }] }),
   loader: () => getDashboardFn(),
   component: Dashboard,
 });

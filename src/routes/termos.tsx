@@ -7,16 +7,16 @@ import laranjaPayLogo from "@/assets/laranajapay-logo.png";
 export const Route = createFileRoute("/termos")({
   head: () => ({
     meta: [
-      { title: "Termos e Condições Gerais de Uso — UltraPay" },
+      { title: "Termos e Condições Gerais de Uso — LaranjaPay" },
       {
         name: "description",
         content:
-          "Leia na íntegra os Termos e Condições Gerais de Uso da UltraPay, organizados por tópicos: serviços, KYC, PLD/FT, antifraude, segurança, tarifas e mais.",
+          "Leia na íntegra os Termos e Condições Gerais de Uso da LaranjaPay, organizados por tópicos: serviços, KYC, PLD/FT, antifraude, segurança, tarifas e mais.",
       },
-      { property: "og:title", content: "Termos e Condições Gerais de Uso — UltraPay" },
+      { property: "og:title", content: "Termos e Condições Gerais de Uso — LaranjaPay" },
       {
         property: "og:description",
-        content: "Termos e Condições Gerais de Uso da UltraPay, organizados por tópicos.",
+        content: "Termos e Condições Gerais de Uso da LaranjaPay, organizados por tópicos.",
       },
     ],
   }),
@@ -40,7 +40,7 @@ function TermsPage() {
             Voltar
           </Link>
           <Link to="/">
-            <img src={laranjaPayLogo} alt="UltraPay" className="h-8 w-auto" />
+            <img src={laranjaPayLogo} alt="LaranjaPay" className="h-8 w-auto" />
           </Link>
         </div>
 
@@ -52,7 +52,7 @@ function TermsPage() {
           <h1 className="text-3xl font-bold tracking-tight text-foreground sm:text-4xl">
             Termos e Condições Gerais de Uso
           </h1>
-          <p className="mt-2 text-sm text-foreground/60">UltraPay — Instituição e Intermediadora de Pagamentos S.A.</p>
+          <p className="mt-2 text-sm text-foreground/60">LaranjaPay — Instituição e Intermediadora de Pagamentos S.A.</p>
         </header>
 
         {/* Índice de tópicos */}

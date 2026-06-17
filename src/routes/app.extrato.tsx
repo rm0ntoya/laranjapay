@@ -7,7 +7,7 @@ import { cn } from "@/lib/utils";
 import { listarTransacoesFn } from "@/lib/api/extrato.functions";
 
 export const Route = createFileRoute("/app/extrato")({
-  head: () => ({ meta: [{ title: "Extrato — UltraPay" }] }),
+  head: () => ({ meta: [{ title: "Extrato — LaranjaPay" }] }),
   loader: () => listarTransacoesFn(),
   component: Extrato,
 });

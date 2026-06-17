@@ -6,7 +6,7 @@ import { listarLinksFn, pausarLinkFn, ativarLinkFn } from "@/lib/api/payment-lin
 import { centsToReais } from "@/adapters/money";
 
 export const Route = createFileRoute("/app/links/")({
-  head: () => ({ meta: [{ title: "Link de pagamento — UltraPay" }] }),
+  head: () => ({ meta: [{ title: "Link de pagamento — LaranjaPay" }] }),
   component: LinksPage,
 });
 

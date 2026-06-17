@@ -13,7 +13,7 @@ export function dossiePdf(dossie: Dossie): void {
     if (y > 280) { doc.addPage(); y = 16; }
   };
   const c = dossie.cadastro;
-  line('Dossiê do Usuário — UltraPay', 16, true); y += 2;
+  line('Dossiê do Usuário — LaranjaPay', 16, true); y += 2;
   line(`Gerado em ${dt(dossie.geradoEm)}`, 9); y += 2;
   line('Cadastro', 12, true);
   line(`Nome: ${c.fullName ?? '—'}  |  Usuário: ${c.username ?? '—'}`);

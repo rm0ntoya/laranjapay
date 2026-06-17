@@ -5,7 +5,7 @@ import { getLinkFn } from "@/lib/api/payment-link.functions";
 import { centsToReais } from "@/adapters/money";
 
 export const Route = createFileRoute("/app/links/$linkId")({
-  head: () => ({ meta: [{ title: "Editar link — UltraPay" }] }),
+  head: () => ({ meta: [{ title: "Editar link — LaranjaPay" }] }),
   component: EditarLink,
 });
 
