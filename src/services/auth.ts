@@ -72,7 +72,9 @@ export async function login(db: DB, identifier: string, password: string): Promi
     return null;
   }
   const ok = await verifyPassword(u.passwordHash, password);
-  return ok ? u : null;
+  if (!ok) return null;
+  if (u.status === 'suspended') return null; // conta suspensa: trata como credencial inválida
+  return u;
 }
 
 /** Troca a senha do usuário. Exige a senha atual correta; nova senha deve ter >= 8 caracteres e ser diferente da atual. */

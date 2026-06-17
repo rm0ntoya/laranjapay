@@ -89,6 +89,13 @@ d2('login', () => {
   i2('returns null for unknown username', async () => {
     e2(await login(testDb, 'nao_existe_user', 'qualquer')).toBeNull();
   });
+
+  it('login rejeita usuário suspenso mesmo com senha correta', async () => {
+    const hash = await hashPassword('senha12345');
+    const [u] = await testDb.insert(users).values({ email: 'sus@test.com', cpf: '98765432100', passwordHash: hash, status: 'suspended', kycStatus: 'approved' }).returning();
+    await testDb.insert(contas).values({ userId: u.id });
+    expect(await login(testDb, 'sus@test.com', 'senha12345')).toBeNull();
+  });
 });
 
 describe('changePassword', () => {

@@ -40,7 +40,9 @@ export const loginFn = createServerFn({ method: "POST" })
     const { getRequestHeaders } = await import("@tanstack/react-start/server");
     const { checkRateLimit, clientIpFrom } = await import("@/lib/server/rate-limit");
     const { DomainError } = await import("@/lib/errors");
-    const ip = clientIpFrom(getRequestHeaders());
+    const headers = getRequestHeaders();
+    const ip = clientIpFrom(headers);
+    const userAgent = String((headers as unknown as Record<string, string | undefined>)['user-agent'] ?? '');
     if (!checkRateLimit(`login:${ip}`, { limit: 10, windowMs: 60_000 })) {
       throw new DomainError("muitas tentativas, tente novamente em instantes", "RATE_LIMITED");
     }
@@ -48,7 +50,10 @@ export const loginFn = createServerFn({ method: "POST" })
     const { getDb } = await import("@/lib/server/db.server");
     const { login } = await import("@/services/auth");
     const { setSession } = await import("@/lib/session");
-    const u = await login(getDb(), data.identifier, data.password);
+    const { recordLoginEvent } = await import("@/services/admin/login-events");
+    const db = getDb();
+    const u = await login(db, data.identifier, data.password);
+    await recordLoginEvent(db, { userId: u?.id ?? null, identifier: data.identifier, ip, userAgent, success: !!u });
     if (!u) return { ok: false as const };
     await setSession(u.id);
     return { ok: true as const, userId: u.id };
