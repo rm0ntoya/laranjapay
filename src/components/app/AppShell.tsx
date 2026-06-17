@@ -29,6 +29,7 @@ import { useTheme } from "@/hooks/use-theme";
 import { TransferProvider, useTransfer } from "@/components/app/TransferModals";
 import { ManagerDialog } from "@/components/app/ManagerDialog";
 import laranjaPayLogo from "@/assets/laranajapay-logo.png";
+import laranjaPayLogoDark from "@/assets/laranajapay-logo-dark.png";
 import laranjaPayIcon from "@/assets/laranajapay-icon.png";
 
 type NavAction = "send" | "receive";
@@ -182,9 +183,9 @@ function Shell({ children }: { children: ReactNode }) {
         <div className={cn("flex items-center px-3 py-5", collapsed ? "justify-center" : "justify-between pl-5")}>
           <Link to="/app" className="flex items-center gap-2">
             <img
-              src={collapsed ? laranjaPayIcon : laranjaPayLogo}
+              src={collapsed ? laranjaPayIcon : dark ? laranjaPayLogoDark : laranjaPayLogo}
               alt="LaranjaPay"
-              className={cn("w-auto", collapsed ? "h-10" : "h-12")}
+              className={cn("w-auto", collapsed ? "h-9" : "h-10")}
             />
           </Link>
           {!collapsed && (
