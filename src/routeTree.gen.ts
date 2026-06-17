@@ -29,6 +29,7 @@ import { Route as AppExtratoRouteImport } from './routes/app.extrato'
 import { Route as AppEnviarRouteImport } from './routes/app.enviar'
 import { Route as AppContatosRouteImport } from './routes/app.contatos'
 import { Route as AppAjudaRouteImport } from './routes/app.ajuda'
+import { Route as AdminUsuariosRouteImport } from './routes/admin.usuarios'
 import { Route as AppLinksIndexRouteImport } from './routes/app.links.index'
 import { Route as AppLinksNovoRouteImport } from './routes/app.links.novo'
 import { Route as AppLinksLinkIdRouteImport } from './routes/app.links.$linkId'
@@ -37,6 +38,7 @@ import { Route as AppConfigSegurancaRouteImport } from './routes/app.config.segu
 import { Route as ApiWebhookDiditRouteImport } from './routes/api/webhook/didit'
 import { Route as ApiWebhookBspayRouteImport } from './routes/api/webhook/bspay'
 import { Route as ApiLinkAssetIdRouteImport } from './routes/api/link-asset.$id'
+import { Route as AdminUsuariosUserIdRouteImport } from './routes/admin.usuarios.$userId'
 import { Route as ApiWebhookBspayTokenRouteImport } from './routes/api/webhook/bspay.$token'
 
 const TermosRoute = TermosRouteImport.update({
@@ -139,6 +141,11 @@ const AppAjudaRoute = AppAjudaRouteImport.update({
   path: '/ajuda',
   getParentRoute: () => AppRoute,
 } as any)
+const AdminUsuariosRoute = AdminUsuariosRouteImport.update({
+  id: '/usuarios',
+  path: '/usuarios',
+  getParentRoute: () => AdminRoute,
+} as any)
 const AppLinksIndexRoute = AppLinksIndexRouteImport.update({
   id: '/',
   path: '/',
@@ -179,6 +186,11 @@ const ApiLinkAssetIdRoute = ApiLinkAssetIdRouteImport.update({
   path: '/api/link-asset/$id',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AdminUsuariosUserIdRoute = AdminUsuariosUserIdRouteImport.update({
+  id: '/$userId',
+  path: '/$userId',
+  getParentRoute: () => AdminUsuariosRoute,
+} as any)
 const ApiWebhookBspayTokenRoute = ApiWebhookBspayTokenRouteImport.update({
   id: '/$token',
   path: '/$token',
@@ -193,6 +205,7 @@ export interface FileRoutesByFullPath {
   '/privacidade': typeof PrivacidadeRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/termos': typeof TermosRoute
+  '/admin/usuarios': typeof AdminUsuariosRouteWithChildren
   '/app/ajuda': typeof AppAjudaRoute
   '/app/contatos': typeof AppContatosRoute
   '/app/enviar': typeof AppEnviarRoute
@@ -206,6 +219,7 @@ export interface FileRoutesByFullPath {
   '/admin/': typeof AdminIndexRoute
   '/app/': typeof AppIndexRoute
   '/onboarding/': typeof OnboardingIndexRoute
+  '/admin/usuarios/$userId': typeof AdminUsuariosUserIdRoute
   '/api/link-asset/$id': typeof ApiLinkAssetIdRoute
   '/api/webhook/bspay': typeof ApiWebhookBspayRouteWithChildren
   '/api/webhook/didit': typeof ApiWebhookDiditRoute
@@ -222,6 +236,7 @@ export interface FileRoutesByTo {
   '/privacidade': typeof PrivacidadeRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/termos': typeof TermosRoute
+  '/admin/usuarios': typeof AdminUsuariosRouteWithChildren
   '/app/ajuda': typeof AppAjudaRoute
   '/app/contatos': typeof AppContatosRoute
   '/app/enviar': typeof AppEnviarRoute
@@ -234,6 +249,7 @@ export interface FileRoutesByTo {
   '/admin': typeof AdminIndexRoute
   '/app': typeof AppIndexRoute
   '/onboarding': typeof OnboardingIndexRoute
+  '/admin/usuarios/$userId': typeof AdminUsuariosUserIdRoute
   '/api/link-asset/$id': typeof ApiLinkAssetIdRoute
   '/api/webhook/bspay': typeof ApiWebhookBspayRouteWithChildren
   '/api/webhook/didit': typeof ApiWebhookDiditRoute
@@ -253,6 +269,7 @@ export interface FileRoutesById {
   '/privacidade': typeof PrivacidadeRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/termos': typeof TermosRoute
+  '/admin/usuarios': typeof AdminUsuariosRouteWithChildren
   '/app/ajuda': typeof AppAjudaRoute
   '/app/contatos': typeof AppContatosRoute
   '/app/enviar': typeof AppEnviarRoute
@@ -266,6 +283,7 @@ export interface FileRoutesById {
   '/admin/': typeof AdminIndexRoute
   '/app/': typeof AppIndexRoute
   '/onboarding/': typeof OnboardingIndexRoute
+  '/admin/usuarios/$userId': typeof AdminUsuariosUserIdRoute
   '/api/link-asset/$id': typeof ApiLinkAssetIdRoute
   '/api/webhook/bspay': typeof ApiWebhookBspayRouteWithChildren
   '/api/webhook/didit': typeof ApiWebhookDiditRoute
@@ -286,6 +304,7 @@ export interface FileRouteTypes {
     | '/privacidade'
     | '/sitemap.xml'
     | '/termos'
+    | '/admin/usuarios'
     | '/app/ajuda'
     | '/app/contatos'
     | '/app/enviar'
@@ -299,6 +318,7 @@ export interface FileRouteTypes {
     | '/admin/'
     | '/app/'
     | '/onboarding/'
+    | '/admin/usuarios/$userId'
     | '/api/link-asset/$id'
     | '/api/webhook/bspay'
     | '/api/webhook/didit'
@@ -315,6 +335,7 @@ export interface FileRouteTypes {
     | '/privacidade'
     | '/sitemap.xml'
     | '/termos'
+    | '/admin/usuarios'
     | '/app/ajuda'
     | '/app/contatos'
     | '/app/enviar'
@@ -327,6 +348,7 @@ export interface FileRouteTypes {
     | '/admin'
     | '/app'
     | '/onboarding'
+    | '/admin/usuarios/$userId'
     | '/api/link-asset/$id'
     | '/api/webhook/bspay'
     | '/api/webhook/didit'
@@ -345,6 +367,7 @@ export interface FileRouteTypes {
     | '/privacidade'
     | '/sitemap.xml'
     | '/termos'
+    | '/admin/usuarios'
     | '/app/ajuda'
     | '/app/contatos'
     | '/app/enviar'
@@ -358,6 +381,7 @@ export interface FileRouteTypes {
     | '/admin/'
     | '/app/'
     | '/onboarding/'
+    | '/admin/usuarios/$userId'
     | '/api/link-asset/$id'
     | '/api/webhook/bspay'
     | '/api/webhook/didit'
@@ -527,6 +551,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppAjudaRouteImport
       parentRoute: typeof AppRoute
     }
+    '/admin/usuarios': {
+      id: '/admin/usuarios'
+      path: '/usuarios'
+      fullPath: '/admin/usuarios'
+      preLoaderRoute: typeof AdminUsuariosRouteImport
+      parentRoute: typeof AdminRoute
+    }
     '/app/links/': {
       id: '/app/links/'
       path: '/'
@@ -583,6 +614,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiLinkAssetIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/admin/usuarios/$userId': {
+      id: '/admin/usuarios/$userId'
+      path: '/$userId'
+      fullPath: '/admin/usuarios/$userId'
+      preLoaderRoute: typeof AdminUsuariosUserIdRouteImport
+      parentRoute: typeof AdminUsuariosRoute
+    }
     '/api/webhook/bspay/$token': {
       id: '/api/webhook/bspay/$token'
       path: '/$token'
@@ -593,11 +631,25 @@ declare module '@tanstack/react-router' {
   }
 }
 
+interface AdminUsuariosRouteChildren {
+  AdminUsuariosUserIdRoute: typeof AdminUsuariosUserIdRoute
+}
+
+const AdminUsuariosRouteChildren: AdminUsuariosRouteChildren = {
+  AdminUsuariosUserIdRoute: AdminUsuariosUserIdRoute,
+}
+
+const AdminUsuariosRouteWithChildren = AdminUsuariosRoute._addFileChildren(
+  AdminUsuariosRouteChildren,
+)
+
 interface AdminRouteChildren {
+  AdminUsuariosRoute: typeof AdminUsuariosRouteWithChildren
   AdminIndexRoute: typeof AdminIndexRoute
 }
 
 const AdminRouteChildren: AdminRouteChildren = {
+  AdminUsuariosRoute: AdminUsuariosRouteWithChildren,
   AdminIndexRoute: AdminIndexRoute,
 }
 

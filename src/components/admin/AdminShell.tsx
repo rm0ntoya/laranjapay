@@ -4,7 +4,7 @@ import { LayoutDashboard, Users, Percent, Bell, ShieldCheck } from 'lucide-react
 
 const NAV = [
   { to: '/admin', label: 'Visão geral', icon: LayoutDashboard, enabled: true },
-  { to: '#', label: 'Usuários', icon: Users, enabled: false },
+  { to: '/admin/usuarios', label: 'Usuários', icon: Users, enabled: true },
   { to: '#', label: 'Taxas', icon: Percent, enabled: false },
   { to: '#', label: 'Notificações', icon: Bell, enabled: false },
   { to: '#', label: 'Auditoria', icon: ShieldCheck, enabled: false },
