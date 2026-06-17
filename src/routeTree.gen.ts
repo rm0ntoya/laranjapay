@@ -18,6 +18,7 @@ import { Route as AdminRouteImport } from './routes/admin'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as OnboardingIndexRouteImport } from './routes/onboarding.index'
 import { Route as AppIndexRouteImport } from './routes/app.index'
+import { Route as AdminIndexRouteImport } from './routes/admin.index'
 import { Route as PaySlugRouteImport } from './routes/pay.$slug'
 import { Route as OnboardingRetornoRouteImport } from './routes/onboarding.retorno'
 import { Route as AppRelatoriosRouteImport } from './routes/app.relatorios'
@@ -82,6 +83,11 @@ const AppIndexRoute = AppIndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => AppRoute,
+} as any)
+const AdminIndexRoute = AdminIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => AdminRoute,
 } as any)
 const PaySlugRoute = PaySlugRouteImport.update({
   id: '/pay/$slug',
@@ -181,7 +187,7 @@ const ApiWebhookBspayTokenRoute = ApiWebhookBspayTokenRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
-  '/admin': typeof AdminRoute
+  '/admin': typeof AdminRouteWithChildren
   '/app': typeof AppRouteWithChildren
   '/auth': typeof AuthRoute
   '/privacidade': typeof PrivacidadeRoute
@@ -197,6 +203,7 @@ export interface FileRoutesByFullPath {
   '/app/relatorios': typeof AppRelatoriosRoute
   '/onboarding/retorno': typeof OnboardingRetornoRoute
   '/pay/$slug': typeof PaySlugRoute
+  '/admin/': typeof AdminIndexRoute
   '/app/': typeof AppIndexRoute
   '/onboarding/': typeof OnboardingIndexRoute
   '/api/link-asset/$id': typeof ApiLinkAssetIdRoute
@@ -211,7 +218,6 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
-  '/admin': typeof AdminRoute
   '/auth': typeof AuthRoute
   '/privacidade': typeof PrivacidadeRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
@@ -225,6 +231,7 @@ export interface FileRoutesByTo {
   '/app/relatorios': typeof AppRelatoriosRoute
   '/onboarding/retorno': typeof OnboardingRetornoRoute
   '/pay/$slug': typeof PaySlugRoute
+  '/admin': typeof AdminIndexRoute
   '/app': typeof AppIndexRoute
   '/onboarding': typeof OnboardingIndexRoute
   '/api/link-asset/$id': typeof ApiLinkAssetIdRoute
@@ -240,7 +247,7 @@ export interface FileRoutesByTo {
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
-  '/admin': typeof AdminRoute
+  '/admin': typeof AdminRouteWithChildren
   '/app': typeof AppRouteWithChildren
   '/auth': typeof AuthRoute
   '/privacidade': typeof PrivacidadeRoute
@@ -256,6 +263,7 @@ export interface FileRoutesById {
   '/app/relatorios': typeof AppRelatoriosRoute
   '/onboarding/retorno': typeof OnboardingRetornoRoute
   '/pay/$slug': typeof PaySlugRoute
+  '/admin/': typeof AdminIndexRoute
   '/app/': typeof AppIndexRoute
   '/onboarding/': typeof OnboardingIndexRoute
   '/api/link-asset/$id': typeof ApiLinkAssetIdRoute
@@ -288,6 +296,7 @@ export interface FileRouteTypes {
     | '/app/relatorios'
     | '/onboarding/retorno'
     | '/pay/$slug'
+    | '/admin/'
     | '/app/'
     | '/onboarding/'
     | '/api/link-asset/$id'
@@ -302,7 +311,6 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
-    | '/admin'
     | '/auth'
     | '/privacidade'
     | '/sitemap.xml'
@@ -316,6 +324,7 @@ export interface FileRouteTypes {
     | '/app/relatorios'
     | '/onboarding/retorno'
     | '/pay/$slug'
+    | '/admin'
     | '/app'
     | '/onboarding'
     | '/api/link-asset/$id'
@@ -346,6 +355,7 @@ export interface FileRouteTypes {
     | '/app/relatorios'
     | '/onboarding/retorno'
     | '/pay/$slug'
+    | '/admin/'
     | '/app/'
     | '/onboarding/'
     | '/api/link-asset/$id'
@@ -361,7 +371,7 @@ export interface FileRouteTypes {
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
-  AdminRoute: typeof AdminRoute
+  AdminRoute: typeof AdminRouteWithChildren
   AppRoute: typeof AppRouteWithChildren
   AuthRoute: typeof AuthRoute
   PrivacidadeRoute: typeof PrivacidadeRoute
@@ -439,6 +449,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/app/'
       preLoaderRoute: typeof AppIndexRouteImport
       parentRoute: typeof AppRoute
+    }
+    '/admin/': {
+      id: '/admin/'
+      path: '/'
+      fullPath: '/admin/'
+      preLoaderRoute: typeof AdminIndexRouteImport
+      parentRoute: typeof AdminRoute
     }
     '/pay/$slug': {
       id: '/pay/$slug'
@@ -576,6 +593,16 @@ declare module '@tanstack/react-router' {
   }
 }
 
+interface AdminRouteChildren {
+  AdminIndexRoute: typeof AdminIndexRoute
+}
+
+const AdminRouteChildren: AdminRouteChildren = {
+  AdminIndexRoute: AdminIndexRoute,
+}
+
+const AdminRouteWithChildren = AdminRoute._addFileChildren(AdminRouteChildren)
+
 interface AppExtratoRouteChildren {
   AppExtratoIdRoute: typeof AppExtratoIdRoute
 }
@@ -646,7 +673,7 @@ const ApiWebhookBspayRouteWithChildren = ApiWebhookBspayRoute._addFileChildren(
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
-  AdminRoute: AdminRoute,
+  AdminRoute: AdminRouteWithChildren,
   AppRoute: AppRouteWithChildren,
   AuthRoute: AuthRoute,
   PrivacidadeRoute: PrivacidadeRoute,
