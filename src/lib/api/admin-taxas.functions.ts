@@ -1,0 +1,60 @@
+import { createServerFn } from '@tanstack/react-start';
+import { z } from 'zod';
+import { adminMiddleware } from './admin.functions';
+
+const schedule = z.object({ percentBps: z.number().int().min(0).max(9999), fixedCents: z.number().int().min(0) });
+const config = z.object({ cashIn: schedule, cashOut: schedule });
+
+async function audit(context: { adminUserId: string; ip: string; userAgent: string }, action: string, resource: string) {
+  const { getDb } = await import('@/lib/server/db.server');
+  const { adminAudit } = await import('@/services/admin/access');
+  await adminAudit(getDb(), { actorUserId: context.adminUserId, action, resource, ip: context.ip, userAgent: context.userAgent, result: 'success' });
+}
+
+export const getTaxasFn = createServerFn({ method: 'GET' }).middleware([adminMiddleware]).handler(async () => {
+  const { getDb } = await import('@/lib/server/db.server');
+  const { getGlobalFeeConfig } = await import('@/services/fee');
+  return { global: await getGlobalFeeConfig(getDb()) };
+});
+
+export const setTaxaGlobalFn = createServerFn({ method: 'POST' }).middleware([adminMiddleware]).inputValidator(config)
+  .handler(async ({ context, data }) => {
+    const { getDb } = await import('@/lib/server/db.server');
+    const { setGlobalFeeConfig } = await import('@/services/fee');
+    await setGlobalFeeConfig(getDb(), data);
+    await audit(context, 'admin.fees.global', 'global');
+    return { ok: true as const };
+  });
+
+const patch = z.object({
+  cashInPercentBps: z.number().int().min(0).max(9999).nullable().optional(),
+  cashInFixedCents: z.number().int().min(0).nullable().optional(),
+  cashOutPercentBps: z.number().int().min(0).max(9999).nullable().optional(),
+  cashOutFixedCents: z.number().int().min(0).nullable().optional(),
+});
+
+export const getUserFeesFn = createServerFn({ method: 'GET' }).middleware([adminMiddleware]).inputValidator(z.object({ userId: z.string().uuid() }))
+  .handler(async ({ data }) => {
+    const { getDb } = await import('@/lib/server/db.server');
+    const { getUserFees } = await import('@/services/fee');
+    return getUserFees(getDb(), data.userId);
+  });
+
+export const setUserFeesFn = createServerFn({ method: 'POST' }).middleware([adminMiddleware]).inputValidator(z.object({ userId: z.string().uuid() }).and(patch))
+  .handler(async ({ context, data }) => {
+    const { userId, ...rest } = data;
+    const { getDb } = await import('@/lib/server/db.server');
+    const { setUserFees } = await import('@/services/fee');
+    await setUserFees(getDb(), userId, rest);
+    await audit(context, 'admin.fees.user', userId);
+    return { ok: true as const };
+  });
+
+export const clearUserFeesFn = createServerFn({ method: 'POST' }).middleware([adminMiddleware]).inputValidator(z.object({ userId: z.string().uuid() }))
+  .handler(async ({ context, data }) => {
+    const { getDb } = await import('@/lib/server/db.server');
+    const { clearUserFees } = await import('@/services/fee');
+    await clearUserFees(getDb(), data.userId);
+    await audit(context, 'admin.fees.user.clear', data.userId);
+    return { ok: true as const };
+  });
