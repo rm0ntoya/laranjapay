@@ -1,0 +1,75 @@
+import { createServerFn } from '@tanstack/react-start';
+import { z } from 'zod';
+import { authMiddleware } from '@/lib/auth-middleware';
+
+export const resolveUsernameFn = createServerFn({ method: 'GET' })
+  .middleware([authMiddleware])
+  .inputValidator(z.object({ username: z.string().min(1) }))
+  .handler(async ({ data, context }) => {
+    const { getDb } = await import('@/lib/server/db.server');
+    const { buscarPorUsername } = await import('@/services/username');
+    const db = getDb();
+    const found = await buscarPorUsername(db, data.username);
+    if (!found || found.id === context.userId) return null;
+    return { id: found.id, username: found.username, nome: found.nome, iniciais: found.iniciais };
+  });
+
+export const criarTransferenciaInternaFn = createServerFn({ method: 'POST' })
+  .middleware([authMiddleware])
+  .inputValidator(z.object({
+    toUserId: z.string().uuid(),
+    toUsername: z.string().min(1),
+    valorReais: z.number().positive(),
+    securityKey: z.string().length(6),
+    idempotencyKey: z.string().uuid(),
+  }))
+  .handler(async ({ data, context }) => {
+    const { checkRateLimit } = await import('@/lib/server/rate-limit');
+    const { DomainError } = await import('@/lib/errors');
+
+    if (!checkRateLimit(`transferencia:${context.userId}`, { limit: 10, windowMs: 60_000 })) {
+      throw new DomainError('muitas tentativas, tente novamente em instantes', 'RATE_LIMITED');
+    }
+
+    const { getDb } = await import('@/lib/server/db.server');
+    const { verifySecurityKey } = await import('@/services/security-key');
+    const { transferirInterno } = await import('@/services/transferencia-interna');
+    const { assertKycApproved } = await import('@/services/gating');
+    const { buscarPorUsername } = await import('@/services/username');
+    const { reaisToCents, centsToReais } = await import('@/adapters/money');
+
+    const db = getDb();
+
+    await assertKycApproved(db, context.userId);
+
+    const ok = await verifySecurityKey(db, context.userId, data.securityKey);
+    if (!ok) {
+      const { SecurityKeyError } = await import('@/lib/errors');
+      throw new SecurityKeyError();
+    }
+
+    const recipient = await buscarPorUsername(db, data.toUsername);
+    if (!recipient || recipient.id !== data.toUserId) {
+      throw new DomainError('destinatário não encontrado ou inativo', 'RECIPIENT_NOT_FOUND');
+    }
+
+    const { users } = await import('@/db/schema');
+    const { eq } = await import('drizzle-orm');
+    const [senderRow] = await db.select({ username: users.username }).from(users).where(eq(users.id, context.userId));
+    const fromUsername = senderRow?.username ?? context.userId;
+
+    const result = await transferirInterno(db, {
+      fromUserId: context.userId,
+      toUserId: data.toUserId,
+      fromUsername,
+      toUsername: recipient.username,
+      amountCents: reaisToCents(data.valorReais),
+      idempotencyKey: data.idempotencyKey,
+    });
+
+    return {
+      outTxId: result.outTxId,
+      valor: centsToReais(reaisToCents(data.valorReais)),
+      duplicate: result.duplicate,
+    };
+  });
