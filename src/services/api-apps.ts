@@ -2,7 +2,7 @@ import { eq, and, lt } from 'drizzle-orm';
 import { randomBytes } from 'node:crypto';
 import { argon2id, argon2Verify } from 'hash-wasm';
 import type { DB } from '@/db/client';
-import { apiApps, apiTokens, apiNonces, type ApiApp } from '@/db/schema';
+import { apiApps, apiTokens, apiNonces, type ApiApp, type UseCase } from '@/db/schema';
 import { generateSecret, generateClientId, hashToken, encryptSigningKey } from '@/lib/api-signature';
 import { DomainError } from '@/lib/errors';
 
@@ -21,6 +21,8 @@ export interface CreateAppInput {
   userId: string;
   name: string;
   scopes: string[];
+  description?: string;
+  useCase?: string;
   webhookUrl?: string;
   ipWhitelist?: string[];
 }
@@ -31,7 +33,7 @@ export interface CreateAppResult {
   signingKey: string;
 }
 
-const VALID_SCOPES = new Set(['cashin', 'cashout', 'balance', 'transactions', 'profile']);
+const VALID_SCOPES = new Set(['pix.receive', 'pix.send', 'balance.read', 'transactions.read', 'profile.read']);
 
 export async function createApp(db: DB, input: CreateAppInput): Promise<CreateAppResult> {
   if (!input.name.trim()) throw new DomainError('nome do aplicativo é obrigatório', 'INVALID_NAME');
@@ -52,6 +54,8 @@ export async function createApp(db: DB, input: CreateAppInput): Promise<CreateAp
     secretHash: await hashSecret(clientSecret),
     signingKeyHash: await encryptSigningKey(signingKey, encKey),
     scopes: input.scopes,
+    description: input.description?.trim() || null,
+    useCase: (input.useCase || null) as UseCase | null,
     webhookUrl: input.webhookUrl ?? null,
     ipWhitelist: input.ipWhitelist ?? [],
   }).returning();
@@ -73,14 +77,21 @@ export async function updateApp(
   db: DB,
   appId: string,
   userId: string,
-  patch: { name?: string; webhookUrl?: string | null; ipWhitelist?: string[]; scopes?: string[] },
+  patch: { name?: string; description?: string | null; useCase?: string | null; webhookUrl?: string | null; ipWhitelist?: string[]; scopes?: string[] },
 ): Promise<ApiApp> {
   if (patch.scopes) {
     const invalid = patch.scopes.filter(s => !VALID_SCOPES.has(s));
     if (invalid.length > 0) throw new DomainError(`scopes inválidos: ${invalid.join(', ')}`, 'INVALID_SCOPE');
   }
+  const updates: Record<string, unknown> = { updatedAt: new Date() };
+  if (patch.name !== undefined) updates.name = patch.name;
+  if (patch.webhookUrl !== undefined) updates.webhookUrl = patch.webhookUrl;
+  if (patch.ipWhitelist !== undefined) updates.ipWhitelist = patch.ipWhitelist;
+  if (patch.scopes !== undefined) updates.scopes = patch.scopes;
+  if (patch.useCase !== undefined) updates.useCase = patch.useCase;
+  if (patch.description !== undefined) updates.description = patch.description;
   const [updated] = await db.update(apiApps)
-    .set({ ...patch, updatedAt: new Date() })
+    .set(updates)
     .where(and(eq(apiApps.id, appId), eq(apiApps.userId, userId)))
     .returning();
   if (!updated) throw new DomainError('aplicativo não encontrado', 'NOT_FOUND');
