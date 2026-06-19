@@ -75,3 +75,22 @@ describe('validateAddress', () => {
     expect(validateAddress('1A1zP1eP5QGefi2DMPTfTL5SLmv7DivfNa', a)).toBe(true);
   });
 });
+
+import { quickAddFor } from '@/lib/crypto/assets';
+
+describe('quickAddFor', () => {
+  it('BTC: incrementos pequenos', () => {
+    expect(quickAddFor(getAsset('BTC', 'bitcoin')!)).toEqual(['0.00001', '0.00005', '0.0001', '0.0005']);
+  });
+  it('USDT: incrementos inteiros', () => {
+    expect(quickAddFor(getAsset('USDT', 'tron')!)).toEqual(['1', '5', '10', '50']);
+  });
+  it('ETH: incrementos médios', () => {
+    expect(quickAddFor(getAsset('ETH', 'ethereum')!)).toEqual(['0.001', '0.005', '0.01', '0.05']);
+  });
+  it('ativo genérico usa fallback', () => {
+    const out = quickAddFor(getAsset('SOL', 'solana')!);
+    expect(out).toHaveLength(4);
+    expect(out.every((s) => /^\d+(\.\d+)?$/.test(s))).toBe(true);
+  });
+});

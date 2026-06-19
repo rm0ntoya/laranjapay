@@ -80,3 +80,19 @@ export function fromBaseUnits(base: bigint, asset: CryptoAsset): string {
 export function validateAddress(address: string, asset: CryptoAsset): boolean {
   return asset.addressRegex.test(address.trim());
 }
+
+const QUICK_ADD: Record<string, string[]> = {
+  BTC: ['0.00001', '0.00005', '0.0001', '0.0005'],
+  ETH: ['0.001', '0.005', '0.01', '0.05'],
+  BNB: ['0.01', '0.05', '0.1', '0.5'],
+  SOL: ['0.1', '0.5', '1', '5'],
+  POL: ['1', '5', '10', '50'],
+  TRX: ['10', '50', '100', '500'],
+  AVAX: ['0.1', '0.5', '1', '5'],
+  USDT: ['1', '5', '10', '50'],
+  USDC: ['1', '5', '10', '50'],
+};
+
+export function quickAddFor(asset: CryptoAsset): string[] {
+  return QUICK_ADD[asset.symbol] ?? ['1', '5', '10', '50'];
+}
