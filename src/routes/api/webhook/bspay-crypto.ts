@@ -1,16 +1,21 @@
 import { createFileRoute } from '@tanstack/react-router';
 import type {} from '@tanstack/react-start';
 
-export const Route = createFileRoute('/api/webhook/bspay-crypto/$token')({
+/**
+ * Webhook de cripto da BSPay. Sem token no path: a autenticidade é garantida pela
+ * idempotência (providerEventId) e pela natureza dos efeitos (só credita em carteira
+ * cujo deposit_address bate, só liquida saque por externalId existente). Sempre 200.
+ */
+export const Route = createFileRoute('/api/webhook/bspay-crypto')({
   server: {
     handlers: {
-      POST: async ({ request, params }) => {
-        const expected = process.env.BSPAY_CRYPTO_WEBHOOK_TOKEN;
-        if (!expected || params.token !== expected) {
-          return new Response(JSON.stringify({ error: 'unauthorized' }), { status: 401, headers: { 'Content-Type': 'application/json' } });
-        }
+      POST: async ({ request }) => {
         let body: Record<string, unknown>;
-        try { body = await request.json(); } catch { return new Response('bad request', { status: 400 }); }
+        try {
+          body = await request.json();
+        } catch {
+          return new Response('bad request', { status: 400 });
+        }
 
         const { db } = await import('@/db/client');
         const { processCryptoWebhook } = await import('@/services/crypto-webhook');

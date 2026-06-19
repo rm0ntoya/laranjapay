@@ -38,11 +38,11 @@ describe('createApp', () => {
     const result = await createApp(testDb, {
       userId: user.id,
       name: 'My App',
-      scopes: ['cashin', 'balance'],
+      scopes: ['pix.receive', 'balance.read'],
     });
 
     expect(result.app.name).toBe('My App');
-    expect(result.app.scopes).toEqual(['cashin', 'balance']);
+    expect(result.app.scopes).toEqual(['pix.receive', 'balance.read']);
     expect(result.clientSecret).toHaveLength(64);
     expect(result.signingKey).toHaveLength(64);
     // Stored hash must not be the raw secret
@@ -66,7 +66,7 @@ describe('createApp', () => {
     const { app } = await createApp(testDb, {
       userId: user.id,
       name: 'Hook App',
-      scopes: ['cashin'],
+      scopes: ['pix.receive'],
       webhookUrl: 'https://example.com/hook',
       ipWhitelist: ['1.2.3.4'],
     });
@@ -108,7 +108,7 @@ describe('getApp', () => {
 
   it('returns the app for the correct owner', async () => {
     const { user } = await createUser();
-    const { app } = await createApp(testDb, { userId: user.id, name: 'My App', scopes: ['balance'] });
+    const { app } = await createApp(testDb, { userId: user.id, name: 'My App', scopes: ['balance.read'] });
 
     const fetched = await getApp(testDb, app.id, user.id);
     expect(fetched?.id).toBe(app.id);
