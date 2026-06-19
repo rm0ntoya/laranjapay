@@ -29,16 +29,22 @@ import { Route as AppProdutosRouteImport } from './routes/app.produtos'
 import { Route as AppLinksRouteImport } from './routes/app.links'
 import { Route as AppExtratoRouteImport } from './routes/app.extrato'
 import { Route as AppEnviarRouteImport } from './routes/app.enviar'
+import { Route as AppCriptoRouteImport } from './routes/app.cripto'
 import { Route as AppContatosRouteImport } from './routes/app.contatos'
 import { Route as AppApiRouteImport } from './routes/app.api'
 import { Route as AppAjudaRouteImport } from './routes/app.ajuda'
 import { Route as AdminUsuariosRouteImport } from './routes/admin.usuarios'
 import { Route as AdminTaxasRouteImport } from './routes/admin.taxas'
 import { Route as AppLinksIndexRouteImport } from './routes/app.links.index'
+import { Route as AppCriptoIndexRouteImport } from './routes/app.cripto.index'
 import { Route as AdminUsuariosIndexRouteImport } from './routes/admin.usuarios.index'
 import { Route as AppLinksNovoRouteImport } from './routes/app.links.novo'
 import { Route as AppLinksLinkIdRouteImport } from './routes/app.links.$linkId'
 import { Route as AppExtratoIdRouteImport } from './routes/app.extrato.$id'
+import { Route as AppCriptoReceberRouteImport } from './routes/app.cripto.receber'
+import { Route as AppCriptoEnviarRouteImport } from './routes/app.cripto.enviar'
+import { Route as AppCriptoConverterRouteImport } from './routes/app.cripto.converter'
+import { Route as AppCriptoIdRouteImport } from './routes/app.cripto.$id'
 import { Route as AppConfigSegurancaRouteImport } from './routes/app.config.seguranca'
 import { Route as AppApiAppIdRouteImport } from './routes/app.api.$appId'
 import { Route as ApiWebhookDiditRouteImport } from './routes/api/webhook/didit'
@@ -155,6 +161,11 @@ const AppEnviarRoute = AppEnviarRouteImport.update({
   path: '/enviar',
   getParentRoute: () => AppRoute,
 } as any)
+const AppCriptoRoute = AppCriptoRouteImport.update({
+  id: '/cripto',
+  path: '/cripto',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppContatosRoute = AppContatosRouteImport.update({
   id: '/contatos',
   path: '/contatos',
@@ -185,6 +196,11 @@ const AppLinksIndexRoute = AppLinksIndexRouteImport.update({
   path: '/',
   getParentRoute: () => AppLinksRoute,
 } as any)
+const AppCriptoIndexRoute = AppCriptoIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => AppCriptoRoute,
+} as any)
 const AdminUsuariosIndexRoute = AdminUsuariosIndexRouteImport.update({
   id: '/',
   path: '/',
@@ -204,6 +220,26 @@ const AppExtratoIdRoute = AppExtratoIdRouteImport.update({
   id: '/$id',
   path: '/$id',
   getParentRoute: () => AppExtratoRoute,
+} as any)
+const AppCriptoReceberRoute = AppCriptoReceberRouteImport.update({
+  id: '/receber',
+  path: '/receber',
+  getParentRoute: () => AppCriptoRoute,
+} as any)
+const AppCriptoEnviarRoute = AppCriptoEnviarRouteImport.update({
+  id: '/enviar',
+  path: '/enviar',
+  getParentRoute: () => AppCriptoRoute,
+} as any)
+const AppCriptoConverterRoute = AppCriptoConverterRouteImport.update({
+  id: '/converter',
+  path: '/converter',
+  getParentRoute: () => AppCriptoRoute,
+} as any)
+const AppCriptoIdRoute = AppCriptoIdRouteImport.update({
+  id: '/$id',
+  path: '/$id',
+  getParentRoute: () => AppCriptoRoute,
 } as any)
 const AppConfigSegurancaRoute = AppConfigSegurancaRouteImport.update({
   id: '/config/seguranca',
@@ -298,6 +334,7 @@ export interface FileRoutesByFullPath {
   '/app/ajuda': typeof AppAjudaRoute
   '/app/api': typeof AppApiRouteWithChildren
   '/app/contatos': typeof AppContatosRoute
+  '/app/cripto': typeof AppCriptoRouteWithChildren
   '/app/enviar': typeof AppEnviarRoute
   '/app/extrato': typeof AppExtratoRouteWithChildren
   '/app/links': typeof AppLinksRouteWithChildren
@@ -319,10 +356,15 @@ export interface FileRoutesByFullPath {
   '/api/webhook/didit': typeof ApiWebhookDiditRoute
   '/app/api/$appId': typeof AppApiAppIdRoute
   '/app/config/seguranca': typeof AppConfigSegurancaRoute
+  '/app/cripto/$id': typeof AppCriptoIdRoute
+  '/app/cripto/converter': typeof AppCriptoConverterRoute
+  '/app/cripto/enviar': typeof AppCriptoEnviarRoute
+  '/app/cripto/receber': typeof AppCriptoReceberRoute
   '/app/extrato/$id': typeof AppExtratoIdRoute
   '/app/links/$linkId': typeof AppLinksLinkIdRoute
   '/app/links/novo': typeof AppLinksNovoRoute
   '/admin/usuarios/': typeof AdminUsuariosIndexRoute
+  '/app/cripto/': typeof AppCriptoIndexRoute
   '/app/links/': typeof AppLinksIndexRoute
   '/api/v2/oauth/token': typeof ApiV2OauthTokenRoute
   '/api/v2/transactions/cashin': typeof ApiV2TransactionsCashinRoute
@@ -362,10 +404,15 @@ export interface FileRoutesByTo {
   '/api/webhook/didit': typeof ApiWebhookDiditRoute
   '/app/api/$appId': typeof AppApiAppIdRoute
   '/app/config/seguranca': typeof AppConfigSegurancaRoute
+  '/app/cripto/$id': typeof AppCriptoIdRoute
+  '/app/cripto/converter': typeof AppCriptoConverterRoute
+  '/app/cripto/enviar': typeof AppCriptoEnviarRoute
+  '/app/cripto/receber': typeof AppCriptoReceberRoute
   '/app/extrato/$id': typeof AppExtratoIdRoute
   '/app/links/$linkId': typeof AppLinksLinkIdRoute
   '/app/links/novo': typeof AppLinksNovoRoute
   '/admin/usuarios': typeof AdminUsuariosIndexRoute
+  '/app/cripto': typeof AppCriptoIndexRoute
   '/app/links': typeof AppLinksIndexRoute
   '/api/v2/oauth/token': typeof ApiV2OauthTokenRoute
   '/api/v2/transactions/cashin': typeof ApiV2TransactionsCashinRoute
@@ -389,6 +436,7 @@ export interface FileRoutesById {
   '/app/ajuda': typeof AppAjudaRoute
   '/app/api': typeof AppApiRouteWithChildren
   '/app/contatos': typeof AppContatosRoute
+  '/app/cripto': typeof AppCriptoRouteWithChildren
   '/app/enviar': typeof AppEnviarRoute
   '/app/extrato': typeof AppExtratoRouteWithChildren
   '/app/links': typeof AppLinksRouteWithChildren
@@ -410,10 +458,15 @@ export interface FileRoutesById {
   '/api/webhook/didit': typeof ApiWebhookDiditRoute
   '/app/api/$appId': typeof AppApiAppIdRoute
   '/app/config/seguranca': typeof AppConfigSegurancaRoute
+  '/app/cripto/$id': typeof AppCriptoIdRoute
+  '/app/cripto/converter': typeof AppCriptoConverterRoute
+  '/app/cripto/enviar': typeof AppCriptoEnviarRoute
+  '/app/cripto/receber': typeof AppCriptoReceberRoute
   '/app/extrato/$id': typeof AppExtratoIdRoute
   '/app/links/$linkId': typeof AppLinksLinkIdRoute
   '/app/links/novo': typeof AppLinksNovoRoute
   '/admin/usuarios/': typeof AdminUsuariosIndexRoute
+  '/app/cripto/': typeof AppCriptoIndexRoute
   '/app/links/': typeof AppLinksIndexRoute
   '/api/v2/oauth/token': typeof ApiV2OauthTokenRoute
   '/api/v2/transactions/cashin': typeof ApiV2TransactionsCashinRoute
@@ -438,6 +491,7 @@ export interface FileRouteTypes {
     | '/app/ajuda'
     | '/app/api'
     | '/app/contatos'
+    | '/app/cripto'
     | '/app/enviar'
     | '/app/extrato'
     | '/app/links'
@@ -459,10 +513,15 @@ export interface FileRouteTypes {
     | '/api/webhook/didit'
     | '/app/api/$appId'
     | '/app/config/seguranca'
+    | '/app/cripto/$id'
+    | '/app/cripto/converter'
+    | '/app/cripto/enviar'
+    | '/app/cripto/receber'
     | '/app/extrato/$id'
     | '/app/links/$linkId'
     | '/app/links/novo'
     | '/admin/usuarios/'
+    | '/app/cripto/'
     | '/app/links/'
     | '/api/v2/oauth/token'
     | '/api/v2/transactions/cashin'
@@ -502,10 +561,15 @@ export interface FileRouteTypes {
     | '/api/webhook/didit'
     | '/app/api/$appId'
     | '/app/config/seguranca'
+    | '/app/cripto/$id'
+    | '/app/cripto/converter'
+    | '/app/cripto/enviar'
+    | '/app/cripto/receber'
     | '/app/extrato/$id'
     | '/app/links/$linkId'
     | '/app/links/novo'
     | '/admin/usuarios'
+    | '/app/cripto'
     | '/app/links'
     | '/api/v2/oauth/token'
     | '/api/v2/transactions/cashin'
@@ -528,6 +592,7 @@ export interface FileRouteTypes {
     | '/app/ajuda'
     | '/app/api'
     | '/app/contatos'
+    | '/app/cripto'
     | '/app/enviar'
     | '/app/extrato'
     | '/app/links'
@@ -549,10 +614,15 @@ export interface FileRouteTypes {
     | '/api/webhook/didit'
     | '/app/api/$appId'
     | '/app/config/seguranca'
+    | '/app/cripto/$id'
+    | '/app/cripto/converter'
+    | '/app/cripto/enviar'
+    | '/app/cripto/receber'
     | '/app/extrato/$id'
     | '/app/links/$linkId'
     | '/app/links/novo'
     | '/admin/usuarios/'
+    | '/app/cripto/'
     | '/app/links/'
     | '/api/v2/oauth/token'
     | '/api/v2/transactions/cashin'
@@ -729,6 +799,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppEnviarRouteImport
       parentRoute: typeof AppRoute
     }
+    '/app/cripto': {
+      id: '/app/cripto'
+      path: '/cripto'
+      fullPath: '/app/cripto'
+      preLoaderRoute: typeof AppCriptoRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/app/contatos': {
       id: '/app/contatos'
       path: '/contatos'
@@ -771,6 +848,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppLinksIndexRouteImport
       parentRoute: typeof AppLinksRoute
     }
+    '/app/cripto/': {
+      id: '/app/cripto/'
+      path: '/'
+      fullPath: '/app/cripto/'
+      preLoaderRoute: typeof AppCriptoIndexRouteImport
+      parentRoute: typeof AppCriptoRoute
+    }
     '/admin/usuarios/': {
       id: '/admin/usuarios/'
       path: '/'
@@ -798,6 +882,34 @@ declare module '@tanstack/react-router' {
       fullPath: '/app/extrato/$id'
       preLoaderRoute: typeof AppExtratoIdRouteImport
       parentRoute: typeof AppExtratoRoute
+    }
+    '/app/cripto/receber': {
+      id: '/app/cripto/receber'
+      path: '/receber'
+      fullPath: '/app/cripto/receber'
+      preLoaderRoute: typeof AppCriptoReceberRouteImport
+      parentRoute: typeof AppCriptoRoute
+    }
+    '/app/cripto/enviar': {
+      id: '/app/cripto/enviar'
+      path: '/enviar'
+      fullPath: '/app/cripto/enviar'
+      preLoaderRoute: typeof AppCriptoEnviarRouteImport
+      parentRoute: typeof AppCriptoRoute
+    }
+    '/app/cripto/converter': {
+      id: '/app/cripto/converter'
+      path: '/converter'
+      fullPath: '/app/cripto/converter'
+      preLoaderRoute: typeof AppCriptoConverterRouteImport
+      parentRoute: typeof AppCriptoRoute
+    }
+    '/app/cripto/$id': {
+      id: '/app/cripto/$id'
+      path: '/$id'
+      fullPath: '/app/cripto/$id'
+      preLoaderRoute: typeof AppCriptoIdRouteImport
+      parentRoute: typeof AppCriptoRoute
     }
     '/app/config/seguranca': {
       id: '/app/config/seguranca'
@@ -946,6 +1058,26 @@ const AppApiRouteChildren: AppApiRouteChildren = {
 const AppApiRouteWithChildren =
   AppApiRoute._addFileChildren(AppApiRouteChildren)
 
+interface AppCriptoRouteChildren {
+  AppCriptoIdRoute: typeof AppCriptoIdRoute
+  AppCriptoConverterRoute: typeof AppCriptoConverterRoute
+  AppCriptoEnviarRoute: typeof AppCriptoEnviarRoute
+  AppCriptoReceberRoute: typeof AppCriptoReceberRoute
+  AppCriptoIndexRoute: typeof AppCriptoIndexRoute
+}
+
+const AppCriptoRouteChildren: AppCriptoRouteChildren = {
+  AppCriptoIdRoute: AppCriptoIdRoute,
+  AppCriptoConverterRoute: AppCriptoConverterRoute,
+  AppCriptoEnviarRoute: AppCriptoEnviarRoute,
+  AppCriptoReceberRoute: AppCriptoReceberRoute,
+  AppCriptoIndexRoute: AppCriptoIndexRoute,
+}
+
+const AppCriptoRouteWithChildren = AppCriptoRoute._addFileChildren(
+  AppCriptoRouteChildren,
+)
+
 interface AppExtratoRouteChildren {
   AppExtratoIdRoute: typeof AppExtratoIdRoute
 }
@@ -978,6 +1110,7 @@ interface AppRouteChildren {
   AppAjudaRoute: typeof AppAjudaRoute
   AppApiRoute: typeof AppApiRouteWithChildren
   AppContatosRoute: typeof AppContatosRoute
+  AppCriptoRoute: typeof AppCriptoRouteWithChildren
   AppEnviarRoute: typeof AppEnviarRoute
   AppExtratoRoute: typeof AppExtratoRouteWithChildren
   AppLinksRoute: typeof AppLinksRouteWithChildren
@@ -993,6 +1126,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppAjudaRoute: AppAjudaRoute,
   AppApiRoute: AppApiRouteWithChildren,
   AppContatosRoute: AppContatosRoute,
+  AppCriptoRoute: AppCriptoRouteWithChildren,
   AppEnviarRoute: AppEnviarRoute,
   AppExtratoRoute: AppExtratoRouteWithChildren,
   AppLinksRoute: AppLinksRouteWithChildren,

@@ -23,6 +23,7 @@ import {
   Headset,
   Package,
   Code2,
+  Coins,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { listarNotificacoesFn, marcarLidaFn } from "@/lib/api/notificacoes.functions";
@@ -53,6 +54,7 @@ const NAV: {
   { to: "/app/extrato", label: "Extrato", icon: Receipt },
   { to: "/app/relatorios", label: "Relatórios", icon: BarChart3 },
   { to: "/app/contatos", label: "Contatos", icon: Users },
+  { to: "/app/cripto", label: "Cripto", icon: Coins },
   { to: "/app/api", label: "API", icon: Code2 },
   { to: "/app/config/seguranca", label: "Segurança", icon: ShieldCheck },
   { to: "/app/ajuda", label: "Ajuda", icon: HelpCircle },
@@ -68,6 +70,7 @@ const PAGE_TITLES: Record<string, string> = {
   "/app/extrato": "Extrato",
   "/app/relatorios": "Relatórios",
   "/app/contatos": "Contatos",
+  "/app/cripto": "Cripto",
   "/app/api": "API",
   "/app/config/seguranca": "Segurança",
   "/app/ajuda": "Ajuda",
