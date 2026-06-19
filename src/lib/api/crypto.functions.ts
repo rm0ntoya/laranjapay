@@ -8,19 +8,26 @@ export const listWalletsFn = createServerFn({ method: 'GET' }).handler(async () 
   const { cryptoWallets } = await import('@/db/schema');
   const { eq } = await import('drizzle-orm');
   const { fromBaseUnits, getAsset, listAssets } = await import('@/lib/crypto/assets');
-  const rows = await getDb().select().from(cryptoWallets).where(eq(cryptoWallets.userId, userId));
-  const wallets = rows.map((w) => {
-    const a = getAsset(w.asset, w.network);
-    return {
-      id: w.id,
-      asset: w.asset,
-      network: w.network,
-      label: a?.label ?? `${w.asset} (${w.network})`,
-      saldo: a ? fromBaseUnits(w.saldoBaseUnits, a) : String(w.saldoBaseUnits),
-      pending: a ? fromBaseUnits(w.saldoPendingBaseUnits, a) : String(w.saldoPendingBaseUnits),
-      depositAddress: w.depositAddress,
-    };
-  });
+  // assets = config puro (sempre disponível). wallets = best-effort: se a tabela ainda não
+  // existe (migration pendente) ou a query falha, devolve lista vazia em vez de derrubar a tela.
+  let wallets: Array<{ id: string; asset: string; network: string; label: string; saldo: string; pending: string; depositAddress: string | null }> = [];
+  try {
+    const rows = await getDb().select().from(cryptoWallets).where(eq(cryptoWallets.userId, userId));
+    wallets = rows.map((w) => {
+      const a = getAsset(w.asset, w.network);
+      return {
+        id: w.id,
+        asset: w.asset,
+        network: w.network,
+        label: a?.label ?? `${w.asset} (${w.network})`,
+        saldo: a ? fromBaseUnits(w.saldoBaseUnits, a) : String(w.saldoBaseUnits),
+        pending: a ? fromBaseUnits(w.saldoPendingBaseUnits, a) : String(w.saldoPendingBaseUnits),
+        depositAddress: w.depositAddress,
+      };
+    });
+  } catch (err) {
+    console.error('[crypto] listWallets: falha ao consultar carteiras (migration pendente?)', String(err));
+  }
   return {
     wallets,
     assets: listAssets().map((a) => ({ symbol: a.symbol, network: a.network, label: a.label })),
