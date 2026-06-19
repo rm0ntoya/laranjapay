@@ -85,6 +85,13 @@
       "when": 1781885771347,
       "tag": "0011_ambiguous_polaris",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1781906732612,
+      "tag": "0012_burly_sunspot",
+      "breakpoints": true
     }
   ]
 }

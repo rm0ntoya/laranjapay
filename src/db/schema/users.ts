@@ -13,6 +13,8 @@ export const users = pgTable('users', {
   username: text('username').unique(),
   usernameChanged: boolean('username_changed').notNull().default(false),
   kycStatus: kycStatus('kyc_status').notNull().default('pending'),
+  emailVerified: boolean('email_verified').notNull().default(false),
+  emailVerifiedAt: timestamp('email_verified_at', { withTimezone: true }),
   status: userStatus('status').notNull().default('active'),
   role: userRole('role').notNull().default('user'),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),

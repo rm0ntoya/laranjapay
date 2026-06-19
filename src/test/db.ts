@@ -26,7 +26,7 @@ export async function ensureMigrated() {
 export async function truncateAll() {
   await testDb.execute(sql`
     TRUNCATE TABLE
-      audit_log, webhook_eventos,
+      audit_log, webhook_eventos, verification_codes,
       crypto_ledger_entries, crypto_transactions, crypto_wallets,
       ledger_entries, transacoes,
       contatos, tickets, notificacoes, security_keys, contas, users,
