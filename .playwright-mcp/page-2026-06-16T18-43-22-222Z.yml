@@ -1,0 +1,89 @@
+- generic [ref=e2]:
+  - complementary [ref=e3]:
+    - generic [ref=e4]:
+      - link "UltraPay" [ref=e5] [cursor=pointer]:
+        - /url: /app
+        - img "UltraPay" [ref=e6]
+      - button "Recolher menu" [ref=e7]:
+        - img [ref=e8]
+    - navigation [ref=e11]:
+      - link "Início" [ref=e12] [cursor=pointer]:
+        - /url: /app
+        - img [ref=e13]
+        - text: Início
+      - button "Receber" [ref=e16]:
+        - img [ref=e17]
+        - text: Receber
+      - button "Enviar" [ref=e20]:
+        - img [ref=e21]
+        - text: Enviar
+      - link "Link de pagamento" [ref=e24] [cursor=pointer]:
+        - /url: /app/links
+        - img [ref=e25]
+        - text: Link de pagamento
+      - link "Produtos" [ref=e28] [cursor=pointer]:
+        - /url: /app/produtos
+        - img [ref=e29]
+        - text: Produtos
+      - link "Extrato" [ref=e33] [cursor=pointer]:
+        - /url: /app/extrato
+        - img [ref=e34]
+        - text: Extrato
+      - link "Relatórios" [ref=e37] [cursor=pointer]:
+        - /url: /app/relatorios
+        - img [ref=e38]
+        - text: Relatórios
+      - link "Contatos" [ref=e40] [cursor=pointer]:
+        - /url: /app/contatos
+        - img [ref=e41]
+        - text: Contatos
+      - link "Segurança" [ref=e46] [cursor=pointer]:
+        - /url: /app/config/seguranca
+        - img [ref=e47]
+        - text: Segurança
+      - link "Ajuda" [ref=e50] [cursor=pointer]:
+        - /url: /app/ajuda
+        - img [ref=e51]
+        - text: Ajuda
+    - generic [ref=e54]:
+      - button "Falar com gerente" [ref=e55]:
+        - img [ref=e56]
+        - text: Falar com gerente
+      - button "Sair" [ref=e59]:
+        - img [ref=e60]
+        - text: Sair
+  - banner [ref=e63]:
+    - heading "Enviar" [level=1] [ref=e65]
+    - generic [ref=e66]:
+      - button "Alternar tema" [ref=e67]:
+        - img [ref=e68]
+      - button "Notificações" [ref=e71]:
+        - img [ref=e72]
+  - main [ref=e75]:
+    - generic [ref=e78]:
+      - generic [ref=e79]:
+        - img [ref=e81]
+        - generic [ref=e84]:
+          - heading "Enviar via PIX" [level=2] [ref=e85]
+          - paragraph [ref=e86]: Passo 1 de 3
+      - generic [ref=e91]:
+        - generic [ref=e92]:
+          - generic [ref=e93]: Chave PIX
+          - textbox "CPF, e-mail, telefone..." [ref=e94]
+          - paragraph [ref=e95]: CPF, CNPJ, e-mail, telefone ou chave aleatória
+        - generic [ref=e96]:
+          - paragraph [ref=e97]: Favoritos
+          - generic [ref=e98]:
+            - button "CM Carlos" [ref=e99]:
+              - generic [ref=e100]: CM
+              - generic [ref=e101]: Carlos
+            - button "MS Marina" [ref=e102]:
+              - generic [ref=e103]: MS
+              - generic [ref=e104]: Marina
+            - button "FV Fornecedora" [ref=e105]:
+              - generic [ref=e106]: FV
+              - generic [ref=e107]: Fornecedora
+            - button "LA Loja" [ref=e108]:
+              - generic [ref=e109]: LA
+              - generic [ref=e110]: Loja
+        - button "Continuar" [disabled] [ref=e111]

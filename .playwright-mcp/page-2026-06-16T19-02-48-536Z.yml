@@ -1,0 +1,170 @@
+- generic [ref=e2]:
+  - complementary [ref=e3]:
+    - generic [ref=e4]:
+      - link "UltraPay" [ref=e5] [cursor=pointer]:
+        - /url: /app
+        - img "UltraPay" [ref=e6]
+      - button "Recolher menu" [ref=e7]:
+        - img [ref=e8]
+    - navigation [ref=e11]:
+      - link "Início" [ref=e12] [cursor=pointer]:
+        - /url: /app
+        - img [ref=e13]
+        - text: Início
+      - button "Receber" [ref=e16]:
+        - img [ref=e17]
+        - text: Receber
+      - button "Enviar" [ref=e20]:
+        - img [ref=e21]
+        - text: Enviar
+      - link "Link de pagamento" [ref=e24] [cursor=pointer]:
+        - /url: /app/links
+        - img [ref=e25]
+        - text: Link de pagamento
+      - link "Produtos" [ref=e28] [cursor=pointer]:
+        - /url: /app/produtos
+        - img [ref=e29]
+        - text: Produtos
+      - link "Extrato" [ref=e33] [cursor=pointer]:
+        - /url: /app/extrato
+        - img [ref=e34]
+        - text: Extrato
+      - link "Relatórios" [ref=e37] [cursor=pointer]:
+        - /url: /app/relatorios
+        - img [ref=e38]
+        - text: Relatórios
+      - link "Contatos" [ref=e40] [cursor=pointer]:
+        - /url: /app/contatos
+        - img [ref=e41]
+        - text: Contatos
+      - link "Segurança" [ref=e46] [cursor=pointer]:
+        - /url: /app/config/seguranca
+        - img [ref=e47]
+        - text: Segurança
+      - link "Ajuda" [ref=e50] [cursor=pointer]:
+        - /url: /app/ajuda
+        - img [ref=e51]
+        - text: Ajuda
+    - generic [ref=e54]:
+      - button "Falar com gerente" [ref=e55]:
+        - img [ref=e56]
+        - text: Falar com gerente
+      - button "Sair" [ref=e59]:
+        - img [ref=e60]
+        - text: Sair
+  - banner [ref=e63]:
+    - heading "Extrato" [level=1] [ref=e65]
+    - generic [ref=e66]:
+      - button "Alternar tema" [ref=e67]:
+        - img [ref=e68]
+      - button "Notificações" [ref=e71]:
+        - img [ref=e72]
+  - main [ref=e75]:
+    - generic [ref=e77]:
+      - generic [ref=e78]:
+        - button "Todos" [ref=e79]
+        - button "Recebidos" [ref=e80]
+        - button "Enviados" [ref=e81]
+        - generic [ref=e82]:
+          - img [ref=e83]
+          - textbox "Buscar" [ref=e86]
+      - generic [ref=e88]:
+        - paragraph [ref=e89]: Hoje
+        - generic [ref=e90]:
+          - link "Carlos Mendes Enviado · 18:59 − R$ 3,00 Falhou" [ref=e91] [cursor=pointer]:
+            - /url: /app/extrato/9afccf1c-88a4-4727-8e6b-f5757705a5ca
+            - img [ref=e93]
+            - generic [ref=e96]:
+              - paragraph [ref=e97]: Carlos Mendes
+              - paragraph [ref=e98]: Enviado · 18:59
+            - generic [ref=e99]:
+              - paragraph [ref=e100]: − R$ 3,00
+              - generic [ref=e101]: Falhou
+          - link "Carlos Mendes Enviado · 18:58 − R$ 3,00 Falhou" [ref=e102] [cursor=pointer]:
+            - /url: /app/extrato/41521c44-343f-4aef-8926-524d5c93137c
+            - img [ref=e104]
+            - generic [ref=e107]:
+              - paragraph [ref=e108]: Carlos Mendes
+              - paragraph [ref=e109]: Enviado · 18:58
+            - generic [ref=e110]:
+              - paragraph [ref=e111]: − R$ 3,00
+              - generic [ref=e112]: Falhou
+          - link "Carlos Mendes Enviado · 18:57 − R$ 3,00 Falhou" [ref=e113] [cursor=pointer]:
+            - /url: /app/extrato/36ced2f4-4071-45ae-b170-dff1d49164b1
+            - img [ref=e115]
+            - generic [ref=e118]:
+              - paragraph [ref=e119]: Carlos Mendes
+              - paragraph [ref=e120]: Enviado · 18:57
+            - generic [ref=e121]:
+              - paragraph [ref=e122]: − R$ 3,00
+              - generic [ref=e123]: Falhou
+          - link "Carlos Mendes Enviado · 18:50 − R$ 3,00 Falhou" [ref=e124] [cursor=pointer]:
+            - /url: /app/extrato/18e4e7b3-118e-4a5c-8574-d3d275744490
+            - img [ref=e126]
+            - generic [ref=e129]:
+              - paragraph [ref=e130]: Carlos Mendes
+              - paragraph [ref=e131]: Enviado · 18:50
+            - generic [ref=e132]:
+              - paragraph [ref=e133]: − R$ 3,00
+              - generic [ref=e134]: Falhou
+          - link "Carlos Mendes Enviado · 18:48 − R$ 3,00 Falhou" [ref=e135] [cursor=pointer]:
+            - /url: /app/extrato/e04f5c6e-0340-4c0b-b797-12fd74298d96
+            - img [ref=e137]
+            - generic [ref=e140]:
+              - paragraph [ref=e141]: Carlos Mendes
+              - paragraph [ref=e142]: Enviado · 18:48
+            - generic [ref=e143]:
+              - paragraph [ref=e144]: − R$ 3,00
+              - generic [ref=e145]: Falhou
+          - link "Carlos Mendes Enviado · 18:47 − R$ 3,00 Falhou" [ref=e146] [cursor=pointer]:
+            - /url: /app/extrato/63717076-748a-4f73-97f3-4e8827a51f5c
+            - img [ref=e148]
+            - generic [ref=e151]:
+              - paragraph [ref=e152]: Carlos Mendes
+              - paragraph [ref=e153]: Enviado · 18:47
+            - generic [ref=e154]:
+              - paragraph [ref=e155]: − R$ 3,00
+              - generic [ref=e156]: Falhou
+          - link "Carlos Mendes Enviado · 18:43 − R$ 3,00 Falhou" [ref=e157] [cursor=pointer]:
+            - /url: /app/extrato/ca585cde-486b-4381-a0d2-8456e0f21813
+            - img [ref=e159]
+            - generic [ref=e162]:
+              - paragraph [ref=e163]: Carlos Mendes
+              - paragraph [ref=e164]: Enviado · 18:43
+            - generic [ref=e165]:
+              - paragraph [ref=e166]: − R$ 3,00
+              - generic [ref=e167]: Falhou
+          - link "Carlos Mendes Enviado · 18:42 − R$ 3,00 Falhou" [ref=e168] [cursor=pointer]:
+            - /url: /app/extrato/cb560597-5873-4676-a519-3fb64c7b26f8
+            - img [ref=e170]
+            - generic [ref=e173]:
+              - paragraph [ref=e174]: Carlos Mendes
+              - paragraph [ref=e175]: Enviado · 18:42
+            - generic [ref=e176]:
+              - paragraph [ref=e177]: − R$ 3,00
+              - generic [ref=e178]: Falhou
+          - link "Carlos Mendes Enviado · 18:42 − R$ 3,00 Falhou" [ref=e179] [cursor=pointer]:
+            - /url: /app/extrato/11dd3060-680c-46f1-a9e1-cd0dcb838000
+            - img [ref=e181]
+            - generic [ref=e184]:
+              - paragraph [ref=e185]: Carlos Mendes
+              - paragraph [ref=e186]: Enviado · 18:42
+            - generic [ref=e187]:
+              - paragraph [ref=e188]: − R$ 3,00
+              - generic [ref=e189]: Falhou
+          - link "ruan Pablo Enviado · 18:36 − R$ 3,00 Falhou" [ref=e190] [cursor=pointer]:
+            - /url: /app/extrato/c3e74e2e-0a7b-48ed-8b46-701842b1705e
+            - img [ref=e192]
+            - generic [ref=e195]:
+              - paragraph [ref=e196]: ruan Pablo
+              - paragraph [ref=e197]: Enviado · 18:36
+            - generic [ref=e198]:
+              - paragraph [ref=e199]: − R$ 3,00
+              - generic [ref=e200]: Falhou
+          - link "RUAN PABLO SILVA PINTO Recebido · 04:14 + R$ 1,00" [ref=e201] [cursor=pointer]:
+            - /url: /app/extrato/d22da87a-0445-44ed-a8d7-921690bf20b4
+            - img [ref=e203]
+            - generic [ref=e206]:
+              - paragraph [ref=e207]: RUAN PABLO SILVA PINTO
+              - paragraph [ref=e208]: Recebido · 04:14
+            - paragraph [ref=e210]: + R$ 1,00

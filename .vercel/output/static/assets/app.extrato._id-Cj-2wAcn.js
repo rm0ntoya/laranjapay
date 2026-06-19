@@ -1,0 +1,1 @@
+import{j as o}from"./index-EGlVoSP-.js";const t=()=>o.jsx("div",{className:"mx-auto max-w-md py-16 text-center text-sm text-muted-foreground",children:"Não foi possível carregar a transação."});export{t as errorComponent};

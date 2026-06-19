@@ -1,0 +1,507 @@
+- generic [ref=e2]:
+  - banner [ref=e3]:
+    - navigation [ref=e4]:
+      - generic [ref=e5]:
+        - link "LaranjaPay" [ref=e6] [cursor=pointer]:
+          - /url: /
+          - img "LaranjaPay" [ref=e7]
+        - generic [ref=e8]: API Reference
+      - generic [ref=e9]:
+        - button "EN" [ref=e10]
+        - button [ref=e11]:
+          - img [ref=e12]
+        - link "Criar conta" [ref=e14] [cursor=pointer]:
+          - /url: /auth
+          - text: Criar conta
+          - img [ref=e15]
+  - generic [ref=e18]:
+    - complementary [ref=e19]:
+      - generic [ref=e20]:
+        - paragraph [ref=e21]: Referência
+        - link "Introdução" [ref=e22] [cursor=pointer]:
+          - /url: "#intro"
+          - img [ref=e23]
+          - text: Introdução
+        - link "Autenticação" [ref=e25] [cursor=pointer]:
+          - /url: "#auth"
+          - text: Autenticação
+        - link "Saldo" [ref=e26] [cursor=pointer]:
+          - /url: "#balance"
+          - text: Saldo
+        - link "Perfil" [ref=e27] [cursor=pointer]:
+          - /url: "#profile"
+          - text: Perfil
+        - link "Cobrar PIX" [ref=e28] [cursor=pointer]:
+          - /url: "#cashin"
+          - text: Cobrar PIX
+        - link "Enviar PIX" [ref=e29] [cursor=pointer]:
+          - /url: "#cashout"
+          - text: Enviar PIX
+        - link "Transações" [ref=e30] [cursor=pointer]:
+          - /url: "#transactions"
+          - text: Transações
+        - link "Webhooks" [ref=e31] [cursor=pointer]:
+          - /url: "#webhooks"
+          - text: Webhooks
+        - link "Erros" [ref=e32] [cursor=pointer]:
+          - /url: "#errors"
+          - text: Erros
+        - link "Escopos" [ref=e33] [cursor=pointer]:
+          - /url: "#scopes"
+          - text: Escopos
+    - generic [ref=e34]:
+      - heading "Introdução" [level=2] [ref=e35]
+      - paragraph [ref=e36]: A API LaranjaPay permite que você integre pagamentos PIX à sua plataforma de forma programática. Todas as requisições são feitas via HTTPS e retornam JSON.
+      - generic [ref=e37]:
+        - generic [ref=e38]:
+          - paragraph [ref=e39]: Base URL
+          - code [ref=e40]: https://api.laranajapay.com/v2
+        - generic [ref=e41]:
+          - paragraph [ref=e42]: Version
+          - code [ref=e43]: v2
+        - generic [ref=e44]:
+          - paragraph [ref=e45]: Autenticação
+          - code [ref=e46]: OAuth2 Bearer
+      - heading "Autenticação" [level=2] [ref=e48]
+      - paragraph [ref=e49]: A API usa OAuth2 com o fluxo client_credentials. Use seu Client ID e Client Secret para obter um access token. O token expira em 1 hora.
+      - generic [ref=e50]:
+        - paragraph [ref=e51]: Obter token de acesso
+        - generic [ref=e52]:
+          - generic [ref=e53]: POST
+          - code [ref=e54]: /v2/oauth/token
+      - table [ref=e56]:
+        - rowgroup [ref=e57]:
+          - row "Header Valor" [ref=e58]:
+            - columnheader "Header" [ref=e59]
+            - columnheader "Valor" [ref=e60]
+        - rowgroup [ref=e61]:
+          - 'row "Authorization Basic {base64(client_id:client_secret)}" [ref=e62]':
+            - cell "Authorization" [ref=e63]:
+              - code [ref=e64]: Authorization
+            - 'cell "Basic {base64(client_id:client_secret)}" [ref=e65]'
+          - row "Content-Type application/x-www-form-urlencoded" [ref=e66]:
+            - cell "Content-Type" [ref=e67]:
+              - code [ref=e68]: Content-Type
+            - cell "application/x-www-form-urlencoded" [ref=e69]
+      - generic [ref=e70]:
+        - generic [ref=e75]: auth.sh
+        - generic [ref=e76]: "curl -X POST https://api.laranajapay.com/v2/oauth/token \\ -H \"Authorization: Basic czBtZUNsaWVudElk...\" \\ -H \"Content-Type: application/x-www-form-urlencoded\" \\ -d 'grant_type=client_credentials' # 200 OK { \"access_token\": \"eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...\", \"expires_in\": 3600 }"
+      - paragraph [ref=e77]: "Use o token retornado no header Authorization: Bearer {token} em todas as requisições subsequentes."
+      - heading "Saldo" [level=2] [ref=e79]
+      - paragraph [ref=e80]: Consulte o saldo disponível e o saldo a liberar da sua conta.
+      - generic [ref=e81]:
+        - paragraph [ref=e82]: Consultar saldo
+        - generic [ref=e83]:
+          - generic [ref=e84]: GET
+          - code [ref=e85]: /v2/balance
+      - generic [ref=e86]:
+        - generic [ref=e87]: "Escopo necessário:"
+        - code [ref=e88]: balance.read
+      - generic [ref=e89]:
+        - generic [ref=e94]: balance.sh
+        - generic [ref=e95]: "curl -X GET https://api.laranajapay.com/v2/balance \\ -H \"Authorization: Bearer sk_live_•••\" # 200 OK { \"success\": true, \"data\": { \"available\": 1250.00, \"pending\": 320.00, \"currency\": \"BRL\" }, \"request_id\": \"req_8xK2mNpQ\", \"timestamp\": \"2026-06-17T14:30:00.000Z\" }"
+      - table [ref=e97]:
+        - rowgroup [ref=e98]:
+          - row "Campo Tipo Descrição" [ref=e99]:
+            - columnheader "Campo" [ref=e100]
+            - columnheader "Tipo" [ref=e101]
+            - columnheader "Descrição" [ref=e102]
+        - rowgroup [ref=e103]:
+          - row "data.available number Saldo disponível para saque (R$)" [ref=e104]:
+            - cell "data.available" [ref=e105]:
+              - code [ref=e106]: data.available
+            - cell "number" [ref=e107]:
+              - code [ref=e108]: number
+            - cell "Saldo disponível para saque (R$)" [ref=e109]
+          - row "data.pending number Saldo aguardando liberação (R$)" [ref=e110]:
+            - cell "data.pending" [ref=e111]:
+              - code [ref=e112]: data.pending
+            - cell "number" [ref=e113]:
+              - code [ref=e114]: number
+            - cell "Saldo aguardando liberação (R$)" [ref=e115]
+          - row "data.currency string Sempre \"BRL\"" [ref=e116]:
+            - cell "data.currency" [ref=e117]:
+              - code [ref=e118]: data.currency
+            - cell "string" [ref=e119]:
+              - code [ref=e120]: string
+            - cell "Sempre \"BRL\"" [ref=e121]
+      - heading "Perfil" [level=2] [ref=e123]
+      - paragraph [ref=e124]: Retorna os dados cadastrais do titular da conta. O CPF é retornado mascarado por segurança.
+      - generic [ref=e125]:
+        - paragraph [ref=e126]: Consultar perfil
+        - generic [ref=e127]:
+          - generic [ref=e128]: GET
+          - code [ref=e129]: /v2/profile
+      - generic [ref=e130]:
+        - generic [ref=e131]: "Escopo necessário:"
+        - code [ref=e132]: profile.read
+      - generic [ref=e133]:
+        - generic [ref=e138]: profile.sh
+        - generic [ref=e139]: "curl -X GET https://api.laranajapay.com/v2/profile \\ -H \"Authorization: Bearer sk_live_•••\" # 200 OK { \"success\": true, \"data\": { \"name\": \"João Silva\", \"document\": \"***.456.789-**\", \"email\": \"joao@exemplo.com.br\", \"status\": \"active\", \"kyc_status\": \"approved\" }, \"request_id\": \"req_3pLxNrQv\", \"timestamp\": \"2026-06-17T14:30:00.000Z\" }"
+      - heading "Cobrar PIX" [level=2] [ref=e141]
+      - paragraph [ref=e142]: Cria uma cobrança PIX (QR Code dinâmico). O pagador escaneia o QR Code para realizar o pagamento. Após a confirmação, um webhook é disparado.
+      - generic [ref=e143]:
+        - paragraph [ref=e144]: Criar cobrança PIX
+        - generic [ref=e145]:
+          - generic [ref=e146]: POST
+          - code [ref=e147]: /v2/transactions/cashin
+      - generic [ref=e148]:
+        - generic [ref=e149]: "Escopo necessário:"
+        - code [ref=e150]: pix.receive
+      - table [ref=e152]:
+        - rowgroup [ref=e153]:
+          - row "Campo Tipo Obrigatório Descrição" [ref=e154]:
+            - columnheader "Campo" [ref=e155]
+            - columnheader "Tipo" [ref=e156]
+            - columnheader "Obrigatório" [ref=e157]
+            - columnheader "Descrição" [ref=e158]
+        - rowgroup [ref=e159]:
+          - 'row "amount number required Valor em reais (ex: 100.00)" [ref=e160]':
+            - cell "amount" [ref=e161]:
+              - code [ref=e162]: amount
+            - cell "number" [ref=e163]:
+              - code [ref=e164]: number
+            - cell "required" [ref=e165]
+            - 'cell "Valor em reais (ex: 100.00)" [ref=e166]'
+          - row "external_id string optional ID único da cobrança no seu sistema (idempotência)" [ref=e167]:
+            - cell "external_id" [ref=e168]:
+              - code [ref=e169]: external_id
+            - cell "string" [ref=e170]:
+              - code [ref=e171]: string
+            - cell "optional" [ref=e172]
+            - cell "ID único da cobrança no seu sistema (idempotência)" [ref=e173]
+          - row "description string optional Descrição exibida ao pagador" [ref=e174]:
+            - cell "description" [ref=e175]:
+              - code [ref=e176]: description
+            - cell "string" [ref=e177]:
+              - code [ref=e178]: string
+            - cell "optional" [ref=e179]
+            - cell "Descrição exibida ao pagador" [ref=e180]
+          - row "currency string optional Sempre \"BRL\" (padrão)" [ref=e181]:
+            - cell "currency" [ref=e182]:
+              - code [ref=e183]: currency
+            - cell "string" [ref=e184]:
+              - code [ref=e185]: string
+            - cell "optional" [ref=e186]
+            - cell "Sempre \"BRL\" (padrão)" [ref=e187]
+      - generic [ref=e188]:
+        - generic [ref=e193]: criar-cobranca.sh
+        - generic [ref=e194]: "curl -X POST https://api.laranajapay.com/v2/transactions/cashin \\ -H \"Authorization: Bearer sk_live_•••\" \\ -H \"Content-Type: application/json\" \\ -d '{ \"amount\": 250.00, \"external_id\": \"pedido_1042\", \"description\": \"Pedido #1042 — Loja ABC\" }' # 200 OK { \"success\": true, \"transaction_id\": \"txn_9Km3xPqR\", \"external_id\": \"pedido_1042\", \"amount\": 250.00, \"fee\": 2.49, \"currency\": \"BRL\", \"payment_method\": \"pix\", \"payment_info\": { \"qrcode\": \"00020126580014br.gov.bcb.pix...\", \"expiration\": 3600, \"expires_at\": \"2026-06-17T15:30:00.000Z\" }, \"status\": \"pending_payment\", \"created_at\": \"2026-06-17T14:30:00.000Z\" }"
+      - heading "Enviar PIX" [level=2] [ref=e196]
+      - paragraph [ref=e197]: Envia um PIX para uma chave de destino. Esta operação requer assinatura HMAC para maior segurança. O cashout é processado de forma assíncrona e retorna 202 Accepted.
+      - generic [ref=e198]:
+        - paragraph [ref=e199]: Assinatura obrigatória
+        - paragraph [ref=e200]: Cashouts exigem os headers X-Signature (HMAC-SHA256), X-Timestamp (Unix) e X-Nonce (UUID único por requisição). Veja a seção de Segurança abaixo.
+      - generic [ref=e201]:
+        - paragraph [ref=e202]: Enviar PIX para chave
+        - generic [ref=e203]:
+          - generic [ref=e204]: POST
+          - code [ref=e205]: /v2/transactions/cashout
+      - generic [ref=e206]:
+        - generic [ref=e207]: "Escopo necessário:"
+        - code [ref=e208]: pix.send
+      - table [ref=e210]:
+        - rowgroup [ref=e211]:
+          - row "Campo Tipo Obrigatório Descrição" [ref=e212]:
+            - columnheader "Campo" [ref=e213]
+            - columnheader "Tipo" [ref=e214]
+            - columnheader "Obrigatório" [ref=e215]
+            - columnheader "Descrição" [ref=e216]
+        - rowgroup [ref=e217]:
+          - row "external_id string required ID único da transferência no seu sistema" [ref=e218]:
+            - cell "external_id" [ref=e219]:
+              - code [ref=e220]: external_id
+            - cell "string" [ref=e221]:
+              - code [ref=e222]: string
+            - cell "required" [ref=e223]
+            - cell "ID único da transferência no seu sistema" [ref=e224]
+          - 'row "amount number required Valor em reais (ex: 50.00)" [ref=e225]':
+            - cell "amount" [ref=e226]:
+              - code [ref=e227]: amount
+            - cell "number" [ref=e228]:
+              - code [ref=e229]: number
+            - cell "required" [ref=e230]
+            - 'cell "Valor em reais (ex: 50.00)" [ref=e231]'
+          - row "key string required Chave PIX do destinatário (CPF, e-mail, telefone ou aleatória)" [ref=e232]:
+            - cell "key" [ref=e233]:
+              - code [ref=e234]: key
+            - cell "string" [ref=e235]:
+              - code [ref=e236]: string
+            - cell "required" [ref=e237]
+            - cell "Chave PIX do destinatário (CPF, e-mail, telefone ou aleatória)" [ref=e238]
+          - 'row "key_type string optional Tipo da chave: cpf, email, phone, random (padrão: random)" [ref=e239]':
+            - cell "key_type" [ref=e240]:
+              - code [ref=e241]: key_type
+            - cell "string" [ref=e242]:
+              - code [ref=e243]: string
+            - cell "optional" [ref=e244]
+            - 'cell "Tipo da chave: cpf, email, phone, random (padrão: random)" [ref=e245]'
+          - row "name string required Nome do destinatário" [ref=e246]:
+            - cell "name" [ref=e247]:
+              - code [ref=e248]: name
+            - cell "string" [ref=e249]:
+              - code [ref=e250]: string
+            - cell "required" [ref=e251]
+            - cell "Nome do destinatário" [ref=e252]
+          - row "description string optional Descrição do pagamento" [ref=e253]:
+            - cell "description" [ref=e254]:
+              - code [ref=e255]: description
+            - cell "string" [ref=e256]:
+              - code [ref=e257]: string
+            - cell "optional" [ref=e258]
+            - cell "Descrição do pagamento" [ref=e259]
+      - table [ref=e261]:
+        - rowgroup [ref=e262]:
+          - row "Header Descrição" [ref=e263]:
+            - columnheader "Header" [ref=e264]
+            - columnheader "Descrição" [ref=e265]
+        - rowgroup [ref=e266]:
+          - row "X-Signature HMAC-SHA256 do payload assinado com sua signing key" [ref=e267]:
+            - cell "X-Signature" [ref=e268]:
+              - code [ref=e269]: X-Signature
+            - cell "HMAC-SHA256 do payload assinado com sua signing key" [ref=e270]
+          - row "X-Timestamp Unix timestamp (segundos) da requisição" [ref=e271]:
+            - cell "X-Timestamp" [ref=e272]:
+              - code [ref=e273]: X-Timestamp
+            - cell "Unix timestamp (segundos) da requisição" [ref=e274]
+          - row "X-Nonce UUID único por requisição (evita replay attacks)" [ref=e275]:
+            - cell "X-Nonce" [ref=e276]:
+              - code [ref=e277]: X-Nonce
+            - cell "UUID único por requisição (evita replay attacks)" [ref=e278]
+      - generic [ref=e279]:
+        - generic [ref=e284]: enviar-pix.sh
+        - generic [ref=e285]: "TIMESTAMP=$(date +%s) NONCE=$(uuidgen) PAYLOAD='{\"external_id\":\"saque_001\",\"amount\":50.00,\"key\":\"joao@email.com\",\"key_type\":\"email\",\"name\":\"João Silva\"}' SIG=$(echo -n \"${TIMESTAMP}.${NONCE}.${PAYLOAD}\" | \\ openssl dgst -sha256 -hmac \"$SIGNING_KEY\" -hex | awk '{print $2}') curl -X POST https://api.laranajapay.com/v2/transactions/cashout \\ -H \"Authorization: Bearer sk_live_•••\" \\ -H \"Content-Type: application/json\" \\ -H \"X-Signature: $SIG\" \\ -H \"X-Timestamp: $TIMESTAMP\" \\ -H \"X-Nonce: $NONCE\" \\ -d '$PAYLOAD' # 202 Accepted { \"transaction_id\": \"txn_7NpXqRmL\", \"external_id\": \"saque_001\", \"amount\": 50.00, \"fee\": 1.99, \"currency\": \"BRL\", \"status\": \"processing\", \"created_at\": \"2026-06-17T14:30:00.000Z\" }"
+      - heading "Transações" [level=2] [ref=e287]
+      - paragraph [ref=e288]: Lista o histórico de transações com suporte a filtros, paginação e busca por ID.
+      - generic [ref=e289]:
+        - paragraph [ref=e290]: Listar transações
+        - generic [ref=e291]:
+          - generic [ref=e292]: POST
+          - code [ref=e293]: /v2/account/transactions/list
+      - generic [ref=e294]:
+        - generic [ref=e295]: "Escopo necessário:"
+        - code [ref=e296]: transactions.read
+      - table [ref=e298]:
+        - rowgroup [ref=e299]:
+          - row "Campo Tipo Obrigatório Descrição" [ref=e300]:
+            - columnheader "Campo" [ref=e301]
+            - columnheader "Tipo" [ref=e302]
+            - columnheader "Obrigatório" [ref=e303]
+            - columnheader "Descrição" [ref=e304]
+        - rowgroup [ref=e305]:
+          - 'row "page number optional Número da página (padrão: 1)" [ref=e306]':
+            - cell "page" [ref=e307]:
+              - code [ref=e308]: page
+            - cell "number" [ref=e309]:
+              - code [ref=e310]: number
+            - cell "optional" [ref=e311]
+            - 'cell "Número da página (padrão: 1)" [ref=e312]'
+          - 'row "page_size number optional Itens por página: máx 100 (padrão: 20)" [ref=e313]':
+            - cell "page_size" [ref=e314]:
+              - code [ref=e315]: page_size
+            - cell "number" [ref=e316]:
+              - code [ref=e317]: number
+            - cell "optional" [ref=e318]
+            - 'cell "Itens por página: máx 100 (padrão: 20)" [ref=e319]'
+          - row "type string optional \"cashin\" ou \"cashout\"" [ref=e320]:
+            - cell "type" [ref=e321]:
+              - code [ref=e322]: type
+            - cell "string" [ref=e323]:
+              - code [ref=e324]: string
+            - cell "optional" [ref=e325]
+            - cell "\"cashin\" ou \"cashout\"" [ref=e326]
+          - 'row "status string optional Filtro por status (ex: confirmed, processing, failed)" [ref=e327]':
+            - cell "status" [ref=e328]:
+              - code [ref=e329]: status
+            - cell "string" [ref=e330]:
+              - code [ref=e331]: string
+            - cell "optional" [ref=e332]
+            - 'cell "Filtro por status (ex: confirmed, processing, failed)" [ref=e333]'
+          - 'row "from_date string optional Data inicial ISO 8601 (ex: 2026-01-01)" [ref=e334]':
+            - cell "from_date" [ref=e335]:
+              - code [ref=e336]: from_date
+            - cell "string" [ref=e337]:
+              - code [ref=e338]: string
+            - cell "optional" [ref=e339]
+            - 'cell "Data inicial ISO 8601 (ex: 2026-01-01)" [ref=e340]'
+          - row "to_date string optional Data final ISO 8601" [ref=e341]:
+            - cell "to_date" [ref=e342]:
+              - code [ref=e343]: to_date
+            - cell "string" [ref=e344]:
+              - code [ref=e345]: string
+            - cell "optional" [ref=e346]
+            - cell "Data final ISO 8601" [ref=e347]
+          - row "transaction_id string optional Busca por ID interno da transação" [ref=e348]:
+            - cell "transaction_id" [ref=e349]:
+              - code [ref=e350]: transaction_id
+            - cell "string" [ref=e351]:
+              - code [ref=e352]: string
+            - cell "optional" [ref=e353]
+            - cell "Busca por ID interno da transação" [ref=e354]
+          - row "external_id string optional Busca pelo seu ID externo" [ref=e355]:
+            - cell "external_id" [ref=e356]:
+              - code [ref=e357]: external_id
+            - cell "string" [ref=e358]:
+              - code [ref=e359]: string
+            - cell "optional" [ref=e360]
+            - cell "Busca pelo seu ID externo" [ref=e361]
+      - generic [ref=e362]:
+        - generic [ref=e367]: listar-transacoes.sh
+        - generic [ref=e368]: "curl -X POST https://api.laranajapay.com/v2/account/transactions/list \\ -H \"Authorization: Bearer sk_live_•••\" \\ -H \"Content-Type: application/json\" \\ -d '{ \"page\": 1, \"page_size\": 10, \"type\": \"cashin\", \"status\": \"confirmed\", \"from_date\": \"2026-06-01\" }' # 200 OK { \"success\": true, \"data\": [ { \"id\": \"txn_9Km3xPqR\", \"type\": \"cashin\", \"amount\": 250.00, \"fee\": 2.49, \"status\": \"confirmed\", \"external_id\": \"pedido_1042\", \"created_at\": \"2026-06-17T14:30:00.000Z\" } ], \"pagination\": { \"page\": 1, \"page_size\": 10, \"total\": 47, \"total_pages\": 5 } }"
+      - heading "Webhooks" [level=2] [ref=e370]
+      - paragraph [ref=e371]: A LaranjaPay envia notificações HTTP para o webhook_url configurado no seu aplicativo quando eventos importantes ocorrem.
+      - generic [ref=e372]:
+        - generic [ref=e373]:
+          - code [ref=e374]: cashin.confirmed
+          - generic [ref=e375]: PIX recebido e confirmado
+        - generic [ref=e376]:
+          - code [ref=e377]: cashin.expired
+          - generic [ref=e378]: Cobrança expirou sem pagamento
+        - generic [ref=e379]:
+          - code [ref=e380]: cashout.confirmed
+          - generic [ref=e381]: Transferência PIX processada com sucesso
+        - generic [ref=e382]:
+          - code [ref=e383]: cashout.failed
+          - generic [ref=e384]: Transferência falhou ou foi rejeitada
+      - generic [ref=e385]:
+        - generic [ref=e390]: webhook-payload.json
+        - generic [ref=e391]: "{ \"event\": \"cashin.confirmed\", \"transaction_id\": \"txn_9Km3xPqR\", \"external_id\": \"pedido_1042\", \"amount\": 250.00, \"fee\": 2.49, \"net\": 247.51, \"currency\": \"BRL\", \"status\": \"confirmed\", \"confirmed_at\": \"2026-06-17T14:35:12.000Z\" }"
+      - paragraph [ref=e392]: Seu servidor deve retornar HTTP 200 para confirmar o recebimento. Sem confirmação, a LaranjaPay tentará novamente até 5 vezes com backoff exponencial.
+      - heading "Erros" [level=2] [ref=e394]
+      - paragraph [ref=e395]: Erros retornam um objeto JSON com code e message. Use o campo code para tratamento programático.
+      - generic [ref=e396]:
+        - generic [ref=e401]: erro.json
+        - generic [ref=e402]: "{ \"success\": false, \"error\": { \"code\": \"INSUFFICIENT_FUNDS\", \"message\": \"Saldo insuficiente para realizar o saque.\" }, \"request_id\": \"req_4xVpQnRm\" }"
+      - table [ref=e404]:
+        - rowgroup [ref=e405]:
+          - row "HTTP Code Descrição" [ref=e406]:
+            - columnheader "HTTP" [ref=e407]
+            - columnheader "Code" [ref=e408]
+            - columnheader "Descrição" [ref=e409]
+        - rowgroup [ref=e410]:
+          - row "401 UNAUTHORIZED Token inválido ou expirado" [ref=e411]:
+            - cell "401" [ref=e412]
+            - cell "UNAUTHORIZED" [ref=e413]:
+              - code [ref=e414]: UNAUTHORIZED
+            - cell "Token inválido ou expirado" [ref=e415]
+          - row "403 FORBIDDEN Escopo insuficiente ou IP não permitido" [ref=e416]:
+            - cell "403" [ref=e417]
+            - cell "FORBIDDEN" [ref=e418]:
+              - code [ref=e419]: FORBIDDEN
+            - cell "Escopo insuficiente ou IP não permitido" [ref=e420]
+          - row "401 MISSING_SIGNATURE Headers de assinatura ausentes" [ref=e421]:
+            - cell "401" [ref=e422]
+            - cell "MISSING_SIGNATURE" [ref=e423]:
+              - code [ref=e424]: MISSING_SIGNATURE
+            - cell "Headers de assinatura ausentes" [ref=e425]
+          - row "401 INVALID_SIGNATURE Assinatura HMAC inválida" [ref=e426]:
+            - cell "401" [ref=e427]
+            - cell "INVALID_SIGNATURE" [ref=e428]:
+              - code [ref=e429]: INVALID_SIGNATURE
+            - cell "Assinatura HMAC inválida" [ref=e430]
+          - row "401 REPLAY_DETECTED Nonce já utilizado (replay attack)" [ref=e431]:
+            - cell "401" [ref=e432]
+            - cell "REPLAY_DETECTED" [ref=e433]:
+              - code [ref=e434]: REPLAY_DETECTED
+            - cell "Nonce já utilizado (replay attack)" [ref=e435]
+          - row "401 INVALID_TIMESTAMP Timestamp fora do intervalo de ±5 min" [ref=e436]:
+            - cell "401" [ref=e437]
+            - cell "INVALID_TIMESTAMP" [ref=e438]:
+              - code [ref=e439]: INVALID_TIMESTAMP
+            - cell "Timestamp fora do intervalo de ±5 min" [ref=e440]
+          - row "400 MISSING_REQUIRED_FIELD Campo obrigatório ausente ou inválido" [ref=e441]:
+            - cell "400" [ref=e442]
+            - cell "MISSING_REQUIRED_FIELD" [ref=e443]:
+              - code [ref=e444]: MISSING_REQUIRED_FIELD
+            - cell "Campo obrigatório ausente ou inválido" [ref=e445]
+          - row "422 INVALID_AMOUNT Valor inválido ou negativo" [ref=e446]:
+            - cell "422" [ref=e447]
+            - cell "INVALID_AMOUNT" [ref=e448]:
+              - code [ref=e449]: INVALID_AMOUNT
+            - cell "Valor inválido ou negativo" [ref=e450]
+          - row "422 INSUFFICIENT_FUNDS Saldo insuficiente" [ref=e451]:
+            - cell "422" [ref=e452]
+            - cell "INSUFFICIENT_FUNDS" [ref=e453]:
+              - code [ref=e454]: INSUFFICIENT_FUNDS
+            - cell "Saldo insuficiente" [ref=e455]
+          - row "409 DUPLICATE_EXTERNAL_ID external_id já utilizado" [ref=e456]:
+            - cell "409" [ref=e457]
+            - cell "DUPLICATE_EXTERNAL_ID" [ref=e458]:
+              - code [ref=e459]: DUPLICATE_EXTERNAL_ID
+            - cell "external_id já utilizado" [ref=e460]
+          - row "422 INVALID_PIX_KEY Chave PIX inválida ou não encontrada" [ref=e461]:
+            - cell "422" [ref=e462]
+            - cell "INVALID_PIX_KEY" [ref=e463]:
+              - code [ref=e464]: INVALID_PIX_KEY
+            - cell "Chave PIX inválida ou não encontrada" [ref=e465]
+          - row "403 NOT_VERIFIED Conta sem KYC aprovado" [ref=e466]:
+            - cell "403" [ref=e467]
+            - cell "NOT_VERIFIED" [ref=e468]:
+              - code [ref=e469]: NOT_VERIFIED
+            - cell "Conta sem KYC aprovado" [ref=e470]
+          - row "422 PAYMENT_REJECTED Pagamento rejeitado pelo PSP" [ref=e471]:
+            - cell "422" [ref=e472]
+            - cell "PAYMENT_REJECTED" [ref=e473]:
+              - code [ref=e474]: PAYMENT_REJECTED
+            - cell "Pagamento rejeitado pelo PSP" [ref=e475]
+          - row "502 PAYMENT_PROVIDER_ERROR Erro na instituição financeira" [ref=e476]:
+            - cell "502" [ref=e477]
+            - cell "PAYMENT_PROVIDER_ERROR" [ref=e478]:
+              - code [ref=e479]: PAYMENT_PROVIDER_ERROR
+            - cell "Erro na instituição financeira" [ref=e480]
+      - heading "Escopos" [level=2] [ref=e482]
+      - paragraph [ref=e483]: Cada aplicativo tem um conjunto de escopos que determinam quais operações ele pode executar. Configure os escopos ao criar o aplicativo no painel.
+      - table [ref=e485]:
+        - rowgroup [ref=e486]:
+          - row "Escopo Permissão Endpoints" [ref=e487]:
+            - columnheader "Escopo" [ref=e488]
+            - columnheader "Permissão" [ref=e489]
+            - columnheader "Endpoints" [ref=e490]
+        - rowgroup [ref=e491]:
+          - row "balance.read Consultar saldo GET /v2/balance" [ref=e492]:
+            - cell "balance.read" [ref=e493]:
+              - code [ref=e494]: balance.read
+            - cell "Consultar saldo" [ref=e495]
+            - cell "GET /v2/balance" [ref=e496]:
+              - code [ref=e497]: GET /v2/balance
+          - row "profile.read Consultar perfil GET /v2/profile" [ref=e498]:
+            - cell "profile.read" [ref=e499]:
+              - code [ref=e500]: profile.read
+            - cell "Consultar perfil" [ref=e501]
+            - cell "GET /v2/profile" [ref=e502]:
+              - code [ref=e503]: GET /v2/profile
+          - row "pix.receive Criar cobranças PIX POST /v2/transactions/cashin" [ref=e504]:
+            - cell "pix.receive" [ref=e505]:
+              - code [ref=e506]: pix.receive
+            - cell "Criar cobranças PIX" [ref=e507]
+            - cell "POST /v2/transactions/cashin" [ref=e508]:
+              - code [ref=e509]: POST /v2/transactions/cashin
+          - row "pix.send Enviar PIX POST /v2/transactions/cashout" [ref=e510]:
+            - cell "pix.send" [ref=e511]:
+              - code [ref=e512]: pix.send
+            - cell "Enviar PIX" [ref=e513]
+            - cell "POST /v2/transactions/cashout" [ref=e514]:
+              - code [ref=e515]: POST /v2/transactions/cashout
+          - row "transactions.read Listar transações POST /v2/account/transactions/list" [ref=e516]:
+            - cell "transactions.read" [ref=e517]:
+              - code [ref=e518]: transactions.read
+            - cell "Listar transações" [ref=e519]
+            - cell "POST /v2/account/transactions/list" [ref=e520]:
+              - code [ref=e521]: POST /v2/account/transactions/list
+      - generic [ref=e522]:
+        - paragraph [ref=e523]: Pronto para começar?
+        - paragraph [ref=e524]: Crie sua conta, gere suas credenciais de API e comece a integrar em minutos.
+        - link "Criar conta grátis" [ref=e525] [cursor=pointer]:
+          - /url: /auth
+          - text: Criar conta grátis
+          - img [ref=e526]
+  - contentinfo [ref=e528]:
+    - generic [ref=e529]:
+      - paragraph [ref=e530]: © 2026 LaranjaPay. Todos os direitos reservados.
+      - generic [ref=e531]:
+        - link "Termos" [ref=e532] [cursor=pointer]:
+          - /url: /termos
+        - link "Privacidade" [ref=e533] [cursor=pointer]:
+          - /url: /privacidade
+        - link "Início" [ref=e534] [cursor=pointer]:
+          - /url: /
