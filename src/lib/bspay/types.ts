@@ -17,9 +17,22 @@ export interface BalanceResult {
   totalCents: number;
 }
 
+export interface CryptoDepositResult { bspayRef: string; depositAddress: string; expiresAt: string | null; }
+export interface StaticWalletResult { depositAddress: string; }
+export interface SendCryptoResult { bspayRef: string; status: 'accepted' | 'pending' | 'rejected'; }
+export interface ConversionRateResult { rate: string; estimatedAmount: string; }
+export interface ConversionSimulateResult { fromAmount: string; toAmount: string; rate: string; spread: string; fee: string; expiresAt: string; }
+export interface ConversionExecuteResult { conversionId: string; amountTo: string; rate: string; fee: string; }
+
 /** Contrato que o adapter real implementa contra https://dev.bspay.co (API v2). */
 export interface BspayClient {
   createQrCode(input: CreateQrCodeInput): Promise<CreateQrCodeResult>;
   makePayment(input: MakePaymentInput): Promise<MakePaymentResult>;
   getBalance(): Promise<BalanceResult>;
+  createCryptoDeposit(input: { asset: string; network: string; externalId: string }): Promise<CryptoDepositResult>;
+  createStaticWallet(input: { asset: string; network: string }): Promise<StaticWalletResult>;
+  sendCrypto(input: { asset: string; network: string; address: string; amount: string; externalId: string }): Promise<SendCryptoResult>;
+  getConversionRate(input: { base: string; dest: string; amount: string }): Promise<ConversionRateResult>;
+  simulateConversion(input: { base: string; dest: string; amount: string }): Promise<ConversionSimulateResult>;
+  executeConversion(input: { base: string; dest: string; amount: string; externalId: string }): Promise<ConversionExecuteResult>;
 }
