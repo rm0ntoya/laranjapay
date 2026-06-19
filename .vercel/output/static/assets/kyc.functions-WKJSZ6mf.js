@@ -1,1 +1,0 @@
-import{d as e,e as a,f as c}from"./index-EGlVoSP-.js";const t=e({method:"POST"}).middleware([a]).handler(c("72e9e1fcc402949852d00e2a351f5594c9c3f52cd19ac10110f589a9d0bfcd48")),r=e({method:"GET"}).middleware([a]).handler(c("541511e452cf8c35a9f77a635286e51997da5a5a5a8e030f178c4f711fe7be57"));export{r as k,t as s};
