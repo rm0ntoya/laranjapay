@@ -238,3 +238,21 @@ describe('createRealBspay - cripto', () => {
     expect(r.depositAddress).toBe('Taddr123');
   });
 });
+
+describe('createRealBspay - cripto cobrança (amount)', () => {
+  it('inclui amount no corpo do cashin quando fornecido', async () => {
+    const calls: { url: string; init?: RequestInit }[] = [];
+    const fetchImpl = vi.fn(async (url: string | URL | Request, init?: RequestInit) => {
+      calls.push({ url: String(url), init });
+      if (String(url).endsWith('/oauth/token')) return jsonResponse({ access_token: 'tok', expires_in: 3600 });
+      return jsonResponse({ data: { transaction_id: 'dep1', deposit_address: 'Taddr', expires_at: null } });
+    });
+    const client = createRealBspay({ ...cfg, fetchImpl: fetchImpl as unknown as typeof fetch });
+    await client.createCryptoDeposit({ asset: 'BTC', network: 'bitcoin', externalId: 'e1', amount: '0.001' });
+    const cashinCall = calls.find((c) => c.url.endsWith('/transactions/cashin'))!;
+    const body = JSON.parse((cashinCall.init as any).body);
+    expect(body.amount).toBe('0.001');
+    expect(body.currency).toBe('BTC');
+    expect(body.chain).toBe('bitcoin');
+  });
+});

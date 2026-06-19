@@ -29,7 +29,7 @@ export interface BspayClient {
   createQrCode(input: CreateQrCodeInput): Promise<CreateQrCodeResult>;
   makePayment(input: MakePaymentInput): Promise<MakePaymentResult>;
   getBalance(): Promise<BalanceResult>;
-  createCryptoDeposit(input: { asset: string; network: string; externalId: string }): Promise<CryptoDepositResult>;
+  createCryptoDeposit(input: { asset: string; network: string; externalId: string; amount?: string }): Promise<CryptoDepositResult>;
   createStaticWallet(input: { asset: string; network: string }): Promise<StaticWalletResult>;
   sendCrypto(input: { asset: string; network: string; address: string; amount: string; externalId: string }): Promise<SendCryptoResult>;
   getConversionRate(input: { base: string; dest: string; amount: string }): Promise<ConversionRateResult>;

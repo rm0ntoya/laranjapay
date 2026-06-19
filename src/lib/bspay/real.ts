@@ -213,9 +213,10 @@ export function createRealBspay(cfg: RealBspayConfig): BspayClient {
       };
     },
 
-    async createCryptoDeposit({ asset, network, externalId }): Promise<CryptoDepositResult> {
+    async createCryptoDeposit({ asset, network, externalId, amount }): Promise<CryptoDepositResult> {
       const { status, json } = await authedFetch('/transactions/cashin', {
         currency: asset, chain: network, external_id: externalId, postback_url: cfg.postbackUrl,
+        ...(amount ? { amount } : {}),
       });
       if (status < 200 || status >= 300) throw new Error(`bspay: cashin cripto falhou (${status})`);
       const data = (json.data ?? json) as Record<string, unknown>;
