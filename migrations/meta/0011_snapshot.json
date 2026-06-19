@@ -1,5 +1,5 @@
 {
-  "id": "34f48f9c-6a65-4447-97f5-18586e4d7a6e",
+  "id": "0990692a-310d-4c29-9f1f-1180942efd27",
   "prevId": "e5134ba4-0fd8-40d5-bfed-60bfe0350a15",
   "version": "7",
   "dialect": "postgresql",
@@ -2768,14 +2768,14 @@
           "type": "bigint",
           "primaryKey": false,
           "notNull": true,
-          "default": 0
+          "default": "0"
         },
         "custo_bspay_base_units": {
           "name": "custo_bspay_base_units",
           "type": "bigint",
           "primaryKey": false,
           "notNull": true,
-          "default": 0
+          "default": "0"
         },
         "asset": {
           "name": "asset",
@@ -2948,14 +2948,14 @@
           "type": "bigint",
           "primaryKey": false,
           "notNull": true,
-          "default": 0
+          "default": "0"
         },
         "saldo_pending_base_units": {
           "name": "saldo_pending_base_units",
           "type": "bigint",
           "primaryKey": false,
           "notNull": true,
-          "default": 0
+          "default": "0"
         },
         "deposit_address": {
           "name": "deposit_address",
