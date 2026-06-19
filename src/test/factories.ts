@@ -1,5 +1,5 @@
 import { testDb } from './db';
-import { users, contas } from '@/db/schema';
+import { users, contas, cryptoWallets } from '@/db/schema';
 
 let n = 0;
 export async function createUser(overrides: Partial<{
@@ -24,4 +24,18 @@ export async function createUser(overrides: Partial<{
     dailyLimitCents: overrides.dailyLimit ?? 500000,
   }).returning();
   return { user: u, conta: c };
+}
+
+export async function createCryptoWallet(userId: string, overrides: Partial<{
+  asset: string; network: string; saldo: bigint; pending: bigint; depositAddress: string;
+}> = {}) {
+  const [w] = await testDb.insert(cryptoWallets).values({
+    userId,
+    asset: overrides.asset ?? 'USDT',
+    network: overrides.network ?? 'tron',
+    saldoBaseUnits: overrides.saldo ?? 0n,
+    saldoPendingBaseUnits: overrides.pending ?? 0n,
+    depositAddress: overrides.depositAddress ?? null,
+  }).returning();
+  return w;
 }
