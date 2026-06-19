@@ -102,3 +102,34 @@ describe('conversão cripto->BRL', () => {
     expect(c.saldoDisponivelCents).toBeGreaterThan(0);
   });
 });
+
+import { requestCryptoCharge } from '@/services/crypto-wallet';
+import { cryptoTransactions } from '@/db/schema';
+
+describe('requestCryptoCharge', () => {
+  beforeAll(async () => { await ensureMigrated(); });
+  beforeEach(async () => { await truncateAll(); });
+
+  it('gera endereço com valor esperado e persiste tx pending', async () => {
+    const { user } = await createUser();
+    const bspay = createMockBspay();
+    const r = await requestCryptoCharge(testDb, bspay, {
+      userId: user.id, asset: 'BTC', network: 'bitcoin', amountHuman: '0.001', descricao: 'Pedido 1',
+    });
+    expect(r.address).toBeTruthy();
+    expect(r.amountHuman).toBe('0.001');
+    const [tx] = await testDb.select().from(cryptoTransactions).where(eq(cryptoTransactions.userId, user.id));
+    expect(tx.direcao).toBe('deposit');
+    expect(tx.estado).toBe('pending');
+    expect(tx.amountBaseUnits).toBe(100_000n);
+    expect(tx.address).toBe(r.address);
+  });
+
+  it('rejeita valor <= 0', async () => {
+    const { user } = await createUser();
+    const bspay = createMockBspay();
+    await expect(requestCryptoCharge(testDb, bspay, {
+      userId: user.id, asset: 'BTC', network: 'bitcoin', amountHuman: '0', descricao: '',
+    })).rejects.toThrow();
+  });
+});

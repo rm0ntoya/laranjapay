@@ -2,7 +2,7 @@ import { and, eq } from 'drizzle-orm';
 import { nanoid } from 'nanoid';
 import type { DB } from '@/db/client';
 import type { BspayClient } from '@/lib/bspay/types';
-import { cryptoWallets, type CryptoWallet } from '@/db/schema';
+import { cryptoWallets, cryptoTransactions, type CryptoWallet } from '@/db/schema';
 import { getAsset, toBaseUnits, validateAddress } from '@/lib/crypto/assets';
 import { computeCryptoFee, resolveCryptoFeeConfig } from '@/services/fee';
 import { debitWithdraw, reverseWithdraw, setWithdrawBspayRef, applyConversion } from '@/services/crypto-ledger';
@@ -99,4 +99,28 @@ export async function convertExecute(db: DB, bspay: BspayClient, args: ConvertAr
     feeBaseUnits: 0n, bspayRef: exec.conversionId,
   });
   return { conversionId: exec.conversionId };
+}
+
+export interface RequestCryptoChargeArgs {
+  userId: string; asset: string; network: string; amountHuman: string; descricao?: string; externalId?: string;
+}
+
+export async function requestCryptoCharge(db: DB, bspay: BspayClient, args: RequestCryptoChargeArgs): Promise<{ address: string; amountHuman: string; bspayRef: string }> {
+  const asset = getAsset(args.asset, args.network);
+  if (!asset) throw new DomainError('ativo/rede não suportado', 'UNSUPPORTED_ASSET');
+  const amount = toBaseUnits(args.amountHuman, asset);
+  if (amount <= 0n) throw new DomainError('valor inválido', 'INVALID_AMOUNT');
+
+  const wallet = await getOrCreateWallet(db, args.userId, args.asset, args.network);
+  const externalId = args.externalId ?? nanoid();
+
+  const dep = await bspay.createCryptoDeposit({ asset: args.asset, network: args.network, externalId, amount: args.amountHuman });
+
+  await db.insert(cryptoTransactions).values({
+    walletId: wallet.id, userId: args.userId, direcao: 'deposit', estado: 'pending',
+    amountBaseUnits: amount, asset: args.asset, network: args.network,
+    address: dep.depositAddress, bspayRef: dep.bspayRef, externalId, idempotencyKey: externalId,
+  }).onConflictDoNothing({ target: cryptoTransactions.idempotencyKey });
+
+  return { address: dep.depositAddress, amountHuman: args.amountHuman, bspayRef: dep.bspayRef };
 }
