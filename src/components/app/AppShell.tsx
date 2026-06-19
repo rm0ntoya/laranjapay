@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useState, useCallback, type ReactNode } from "react";
 import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import {
@@ -28,6 +28,7 @@ import { cn } from "@/lib/utils";
 import { listarNotificacoesFn, marcarLidaFn } from "@/lib/api/notificacoes.functions";
 import { logoutFn } from "@/lib/api/auth.functions";
 import { useTheme } from "@/hooks/use-theme";
+import { useIdleTimeout, clearRememberMe } from "@/hooks/useIdleTimeout";
 import { TransferProvider, useTransfer } from "@/components/app/TransferModals";
 import { ManagerDialog } from "@/components/app/ManagerDialog";
 import laranjaPayLogo from "@/assets/laranajapay-logo.png";
@@ -169,10 +170,19 @@ function Shell({ children }: { children: ReactNode }) {
 
   const runAction = (action: NavAction) => (action === "send" ? openSend() : openReceive());
 
-  const handleLogout = async () => {
+  const handleLogout = useCallback(async () => {
+    clearRememberMe();
     await logoutFn();
     navigate({ to: "/" });
-  };
+  }, [navigate]);
+
+  const handleIdleLogout = useCallback(async () => {
+    clearRememberMe();
+    await logoutFn();
+    navigate({ to: "/auth" });
+  }, [navigate]);
+
+  useIdleTimeout(handleIdleLogout);
 
   const sidebarW = collapsed ? "lg:w-[4.75rem]" : "lg:w-60";
   const contentPad = collapsed ? "lg:pl-[4.75rem]" : "lg:pl-60";

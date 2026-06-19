@@ -1,7 +1,14 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, redirect } from "@tanstack/react-router";
 import AuthCard from "@/components/auth/AuthCard";
+import { getUserIdFn } from "@/lib/api/auth.functions";
 
 export const Route = createFileRoute("/auth")({
+  beforeLoad: async () => {
+    const { userId, kycStatus } = await getUserIdFn();
+    if (userId) {
+      throw redirect({ to: kycStatus === "approved" ? "/app" : "/onboarding" });
+    }
+  },
   head: () => ({
     meta: [
       { title: "Entrar ou criar conta — LaranjaPay" },

@@ -292,7 +292,7 @@ function Footer({ lang }: { lang: Lang }) {
 /* ─── Content ────────────────────────────────────────────────────────── */
 function Content({ lang }: { lang: Lang }) {
   const pt = lang === 'pt';
-  const BASE = 'https://api.laranajapay.com/v2';
+  const BASE = 'https://api.laranja.site/v2';
 
   return (
     <div className="min-w-0 flex-1 space-y-0">
@@ -334,7 +334,7 @@ function Content({ lang }: { lang: Lang }) {
 
       <EndpointTitle
         method="POST"
-        path={`${BASE.replace('https://api.laranajapay.com', '')}/oauth/token`}
+        path={`${BASE.replace('https://api.laranja.site', '')}/oauth/token`}
         title={pt ? 'Obter token de acesso' : 'Get access token'}
       />
 

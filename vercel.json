@@ -2,7 +2,18 @@
   "crons": [
     {
       "path": "/api/cron/deliver-webhooks",
-      "schedule": "*/1 * * * *"
+      "schedule": "0 0 * * *"
     }
+  ],
+  "redirects": [
+    {
+      "source": "/",
+      "has": [{ "type": "host", "value": "api.laranja.site" }],
+      "destination": "https://api.laranja.site/docs",
+      "permanent": false
+    }
+  ],
+  "rewrites": [
+    { "source": "/v2/:path*", "destination": "/api/v2/:path*" }
   ]
 }

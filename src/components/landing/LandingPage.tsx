@@ -502,6 +502,24 @@ function ApiSection() {
               </li>
             ))}
           </ul>
+
+          <div className="mt-8 flex items-center gap-3">
+            <Link
+              to="/docs"
+              className="inline-flex items-center gap-2 rounded-full bg-gradient-brand px-6 py-2.5 text-sm font-semibold text-primary-foreground shadow-soft transition-transform hover:scale-[1.03]"
+            >
+              Ver documentação <ArrowRight className="h-4 w-4" />
+            </Link>
+            <a
+              href="https://api.laranja.site"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1.5 rounded-full border border-border px-5 py-2.5 text-sm font-medium text-foreground/70 transition-colors hover:border-lp-orange/50 hover:text-lp-orange"
+            >
+              <Code2 className="h-3.5 w-3.5" />
+              api.laranja.site
+            </a>
+          </div>
         </Reveal>
 
         <Reveal delay={120}>
@@ -514,7 +532,7 @@ function ApiSection() {
             </div>
             <pre className="overflow-x-auto px-5 py-5 text-[13px] leading-relaxed">
               <code className="font-mono text-lp-foreground">
-{`curl -X POST https://api.ultrapay.com/v1/charges \\
+{`curl -X POST https://api.laranja.site/v1/charges \\
   -H "Authorization: Bearer `}<span className="text-lp-orange-light">sk_live_•••</span>{`" \\
   -H "Content-Type: application/json" \\
   -d '{
@@ -612,121 +630,58 @@ const ROTATING_NAMES = [
   "Delta Fintechs",
 ];
 
-function AnonymousMask() {
+function QRCodeVisual({ seed }: { seed: number }) {
+  const SIZE = 21;
+  const lcg = (s: number) => {
+    let x = (s * 1664525 + 1013904223) >>> 0;
+    return () => {
+      x = (x * 1664525 + 1013904223) >>> 0;
+      return x / 0xffffffff;
+    };
+  };
+  const rand = lcg(seed * 9973 + 1234);
+
+  const finder = (r: number, c: number) => {
+    if (r === 0 || r === 6 || c === 0 || c === 6) return true;
+    if (r === 1 || r === 5 || c === 1 || c === 5) return false;
+    return true;
+  };
+
+  const cells: { r: number; c: number; dark: boolean }[] = [];
+  for (let r = 0; r < SIZE; r++) {
+    for (let c = 0; c < SIZE; c++) {
+      const inTL = r < 7 && c < 7;
+      const inTR = r < 7 && c >= SIZE - 7;
+      const inBL = r >= SIZE - 7 && c < 7;
+      let dark = false;
+      if (inTL) dark = finder(r, c);
+      else if (inTR) dark = finder(r, c - (SIZE - 7));
+      else if (inBL) dark = finder(r - (SIZE - 7), c);
+      else if (r === 6 || c === 6) dark = (r + c) % 2 === 0;
+      else if ((r < 8 && c < 8) || (r < 8 && c >= SIZE - 8) || (r >= SIZE - 8 && c < 8)) dark = false;
+      else dark = rand() > 0.48;
+      cells.push({ r, c, dark });
+    }
+  }
+
+  const M = 4;
+  const PAD = 4;
+  const total = SIZE * M + PAD * 2;
   return (
-    <svg viewBox="0 0 200 240" fill="none" xmlns="http://www.w3.org/2000/svg" className="w-full h-full">
-      {/* Glow behind mask */}
-      <ellipse cx="100" cy="120" rx="88" ry="105" fill="url(#maskGlow)" opacity="0.18" />
-
-      {/* Face oval */}
-      <ellipse cx="100" cy="118" rx="80" ry="98" fill="#f0ece4" />
-      <ellipse cx="100" cy="118" rx="80" ry="98" stroke="#1a1a1a" strokeWidth="2.5" />
-
-      {/* Left eye — diamond */}
-      <path d="M58 108 L72 98 L86 108 L72 118 Z" fill="#111" />
-      <path d="M61 108 L72 100.5 L83 108 L72 115.5 Z" fill="#1a1a1a" />
-      <circle cx="72" cy="108" r="3.5" fill="white" opacity="0.15" />
-
-      {/* Right eye — diamond */}
-      <path d="M114 108 L128 98 L142 108 L128 118 Z" fill="#111" />
-      <path d="M117 108 L128 100.5 L139 108 L128 115.5 Z" fill="#1a1a1a" />
-      <circle cx="128" cy="108" r="3.5" fill="white" opacity="0.15" />
-
-      {/* Left eyebrow — arched, dramatic */}
-      <path d="M48 88 Q68 72 86 82" stroke="#111" strokeWidth="3" strokeLinecap="round" fill="none" />
-
-      {/* Right eyebrow */}
-      <path d="M114 82 Q132 72 152 88" stroke="#111" strokeWidth="3" strokeLinecap="round" fill="none" />
-
-      {/* Rosy cheeks */}
-      <ellipse cx="62" cy="142" rx="14" ry="8" fill="#e87a5a" opacity="0.3" />
-      <ellipse cx="138" cy="142" rx="14" ry="8" fill="#e87a5a" opacity="0.3" />
-
-      {/* Smile line */}
-      <path d="M78 148 Q100 162 122 148" stroke="#111" strokeWidth="2" strokeLinecap="round" fill="none" />
-
-      {/* Mustache left curl */}
-      <path d="M78 158 Q88 152 100 158" stroke="#111" strokeWidth="2.5" strokeLinecap="round" fill="none" />
-      {/* Mustache right curl */}
-      <path d="M100 158 Q112 152 122 158" stroke="#111" strokeWidth="2.5" strokeLinecap="round" fill="none" />
-
-      {/* Chin beard — pointed */}
-      <path d="M88 190 Q100 215 112 190 Q100 200 88 190 Z" fill="#111" opacity="0.85" />
-      <path d="M90 188 Q100 210 110 188" stroke="#111" strokeWidth="1.5" fill="none" />
-
-      {/* Forehead detail lines */}
-      <path d="M85 88 Q100 82 115 88" stroke="#c0bab0" strokeWidth="1" strokeLinecap="round" fill="none" opacity="0.5" />
-
-      {/* Gradient def */}
-      <defs>
-        <radialGradient id="maskGlow" cx="50%" cy="50%" r="50%">
-          <stop offset="0%" stopColor="#E25A12" />
-          <stop offset="100%" stopColor="transparent" />
-        </radialGradient>
-      </defs>
+    <svg viewBox={`0 0 ${total} ${total}`} xmlns="http://www.w3.org/2000/svg" className="w-full h-full">
+      <rect width={total} height={total} fill="white" />
+      {cells.filter((x) => x.dark).map(({ r, c }) => (
+        <rect
+          key={`${r}-${c}`}
+          x={c * M + PAD}
+          y={r * M + PAD}
+          width={M - 0.5}
+          height={M - 0.5}
+          rx={0.4}
+          fill="#0d0d0d"
+        />
+      ))}
     </svg>
-  );
-}
-
-function PixNameMockup({ name }: { name: string }) {
-  return (
-    <div className="relative mx-auto w-64 rounded-3xl border border-white/10 bg-[#1a1a1a] p-1 shadow-2xl">
-      {/* Phone notch */}
-      <div className="mx-auto mb-3 mt-2 h-1.5 w-16 rounded-full bg-white/10" />
-
-      {/* PIX Screen */}
-      <div className="rounded-2xl bg-[#0d0d0d] px-5 py-6">
-        <p className="text-center text-[10px] font-medium uppercase tracking-widest text-white/30 mb-4">
-          Pagamento PIX
-        </p>
-
-        {/* QR code placeholder */}
-        <div className="mx-auto mb-5 h-32 w-32 rounded-xl bg-white p-2">
-          <div className="h-full w-full rounded-lg bg-[#0d0d0d] grid grid-cols-6 grid-rows-6 gap-0.5 p-1">
-            {Array.from({ length: 36 }).map((_, i) => (
-              <div
-                key={i}
-                className="rounded-[1px]"
-                style={{
-                  backgroundColor: [0,1,2,6,7,8,12,13,14,3,9,15,5,11,17,18,24,30,19,25,31,20,26,32,21,27,33,22,28,34,23,29,35].includes(i)
-                    ? '#0d0d0d'
-                    : 'white',
-                  opacity: Math.random() > 0.3 ? 1 : 0.6,
-                }}
-              />
-            ))}
-          </div>
-        </div>
-
-        <div className="space-y-2 text-center">
-          <p className="text-xs text-white/30">Favorecido</p>
-          <div className="min-h-[28px] flex items-center justify-center">
-            <AnimatePresence mode="wait">
-              <motion.p
-                key={name}
-                initial={{ opacity: 0, filter: "blur(8px)", y: 6 }}
-                animate={{ opacity: 1, filter: "blur(0px)", y: 0 }}
-                exit={{ opacity: 0, filter: "blur(8px)", y: -6 }}
-                transition={{ duration: 0.4, ease: "easeOut" }}
-                className="text-sm font-semibold text-white"
-              >
-                {name}
-              </motion.p>
-            </AnimatePresence>
-          </div>
-          <div className="mt-3 rounded-full bg-[#E25A12]/15 border border-[#E25A12]/30 px-3 py-1">
-            <span className="text-xs font-bold text-[#E25A12]">R$ 250,00</span>
-          </div>
-        </div>
-
-        <button className="mt-5 w-full rounded-xl bg-[#E25A12] py-2.5 text-xs font-bold text-white">
-          Pagar agora
-        </button>
-      </div>
-
-      {/* Home bar */}
-      <div className="mx-auto mt-2 mb-1 h-1 w-20 rounded-full bg-white/15" />
-    </div>
   );
 }
 
@@ -863,23 +818,54 @@ function AnonymitySection() {
             </div>
           </div>
 
-          {/* Right — visual */}
-          <div className="flex items-center justify-center gap-8 lg:justify-end">
-            {/* Mask */}
-            <div className="relative hidden md:block">
-              {/* Glow behind mask */}
-              <div className="absolute inset-0 scale-110 rounded-full bg-[#E25A12] opacity-10 blur-3xl" />
-              <div className="relative w-40 opacity-90 drop-shadow-[0_0_40px_rgba(226,90,18,0.3)]">
-                <AnonymousMask />
-              </div>
-            </div>
-
-            {/* Phone mockup */}
+          {/* Right — QR card */}
+          <div className="flex items-center justify-center lg:justify-end">
             <div className="relative">
-              {/* Glow */}
-              <div className="absolute -inset-4 rounded-3xl bg-[#E25A12]/10 blur-2xl" />
-              <div className="relative">
-                <PixNameMockup name={currentName} />
+              <div className="absolute -inset-10 rounded-3xl bg-[#E25A12]/8 blur-3xl" />
+              <div className="relative w-72 rounded-3xl border border-white/10 bg-[#111] px-8 py-8 shadow-2xl">
+                <p className="text-center text-[10px] font-medium uppercase tracking-widest text-white/25 mb-6">
+                  Pagamento PIX
+                </p>
+
+                {/* QR code */}
+                <div className="mx-auto mb-6 h-52 w-52 rounded-2xl bg-white p-3 shadow-lg overflow-hidden">
+                  <AnimatePresence mode="wait">
+                    <motion.div
+                      key={nameIndex}
+                      initial={{ opacity: 0, filter: "blur(6px)" }}
+                      animate={{ opacity: 1, filter: "blur(0px)" }}
+                      exit={{ opacity: 0, filter: "blur(6px)" }}
+                      transition={{ duration: 0.35 }}
+                      className="h-full w-full"
+                    >
+                      <QRCodeVisual seed={nameIndex} />
+                    </motion.div>
+                  </AnimatePresence>
+                </div>
+
+                <p className="text-center text-xs text-white/30 mb-2">Favorecido</p>
+                <div className="min-h-[34px] flex items-center justify-center">
+                  <AnimatePresence mode="wait">
+                    <motion.p
+                      key={currentName}
+                      initial={{ opacity: 0, filter: "blur(8px)", y: 6 }}
+                      animate={{ opacity: 1, filter: "blur(0px)", y: 0 }}
+                      exit={{ opacity: 0, filter: "blur(8px)", y: -6 }}
+                      transition={{ duration: 0.4, ease: "easeOut" }}
+                      className="text-lg font-bold text-white text-center"
+                    >
+                      {currentName}
+                    </motion.p>
+                  </AnimatePresence>
+                </div>
+
+                <div className="mt-4 rounded-full bg-[#E25A12]/15 border border-[#E25A12]/30 px-4 py-2 text-center">
+                  <span className="text-sm font-bold text-[#E25A12]">R$ 250,00</span>
+                </div>
+
+                <button className="mt-4 w-full rounded-xl bg-[#E25A12] py-2.5 text-xs font-bold text-white">
+                  Pagar agora
+                </button>
               </div>
             </div>
           </div>

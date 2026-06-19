@@ -150,10 +150,10 @@ export const dashboardStats = [
 
 // ----- Gerente de contas -----
 export const gerente = {
-  nome: "Bruno Carvalho",
+  nome: "Ruan Pablo",
   cargo: "Gerente de contas",
   horario: "Segunda a sexta, 9h às 18h",
-  whatsapp: "5511999999999",
+  whatsapp: "5511952029464"
 };
 
 // ----- Links de pagamento -----

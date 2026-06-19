@@ -7,7 +7,8 @@ import { Link, useNavigate } from "@tanstack/react-router";
 import { cn } from "@/lib/utils";
 import laranjaPayLogo from "@/assets/laranajapay-logo.png";
 import TermsAcceptDialog from "@/components/terms/TermsAcceptDialog";
-import { BrandLoader } from "@/components/ui/brand-loader";
+import { ButtonLoadingContent } from "@/components/ui/animated-loader";
+import { setRememberMe } from "@/hooks/useIdleTimeout";
 import { loginFn, signupFn } from "@/lib/api/auth.functions";
 
 type Mode = "login" | "register";
@@ -84,6 +85,7 @@ export default function AuthCard() {
   const [acceptedTerms, setAcceptedTerms] = useState(false);
   const [termsOpen, setTermsOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [rememberMe, setRememberMeState] = useState(false);
 
   const mouseX = useMotionValue(0);
   const mouseY = useMotionValue(0);
@@ -123,12 +125,14 @@ export default function AuthCard() {
           data: { email, cpf, password: senha, username: usuario, aceiteTermos: true },
         });
         if (res.ok) {
+          setRememberMe(false);
           navigate({ to: "/onboarding" });
           return;
         }
       } else {
         const res = await loginFn({ data: { identifier: usuario, password: senha } });
         if (res.ok) {
+          setRememberMe(rememberMe);
           navigate({ to: "/app" });
           return;
         }
@@ -288,7 +292,12 @@ export default function AuthCard() {
             {!isRegister && (
               <div className="flex items-center justify-between text-sm">
                 <label className="flex cursor-pointer items-center gap-2 text-foreground/60">
-                  <input type="checkbox" className="h-4 w-4 rounded border-border accent-lp-orange-light" />
+                  <input
+                    type="checkbox"
+                    checked={rememberMe}
+                    onChange={(e) => setRememberMeState(e.target.checked)}
+                    className="h-4 w-4 rounded border-border accent-lp-orange-light"
+                  />
                   Lembrar de mim
                 </label>
                 <a href="#" className="font-medium text-lp-orange hover:underline">
@@ -325,7 +334,7 @@ export default function AuthCard() {
               className="mt-2 flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-gradient-brand text-sm font-semibold text-primary-foreground shadow-soft transition-transform hover:scale-[1.02] disabled:cursor-not-allowed disabled:opacity-70 disabled:hover:scale-100"
             >
               {isLoading ? (
-                <BrandLoader size={28} />
+                <ButtonLoadingContent text={isRegister ? "Criando conta" : "Entrando"} />
               ) : (
                 <>
                   {isRegister ? "Criar conta" : "Entrar"}

@@ -21,8 +21,8 @@ function CopyField({ label, value }: { label: string; value: string }) {
   return (
     <div className="space-y-1">
       <p className="text-xs font-medium text-foreground/60">{label}</p>
-      <div className="flex items-center gap-2 rounded-xl border border-border bg-muted/50 px-3 py-2">
-        <code className="flex-1 overflow-hidden text-ellipsis text-xs font-mono text-foreground">{value}</code>
+      <div className="flex items-center gap-2 rounded-xl border border-border bg-muted/50 px-3 py-2 min-w-0">
+        <code className="flex-1 min-w-0 truncate text-xs font-mono text-foreground">{value}</code>
         <button onClick={copy} className="shrink-0 text-foreground/40 hover:text-foreground transition-colors">
           {copied ? <Check className="h-4 w-4 text-green-500" /> : <Copy className="h-4 w-4" />}
         </button>
