@@ -1,6 +1,6 @@
 import { request as httpsRequest } from 'node:https';
 import { HttpsProxyAgent } from 'https-proxy-agent';
-import type { BalanceResult, BspayClient, CreateQrCodeInput, CreateQrCodeResult, MakePaymentInput, MakePaymentResult } from './types';
+import type { BalanceResult, BspayClient, ConversionExecuteResult, ConversionRateResult, ConversionSimulateResult, CreateQrCodeInput, CreateQrCodeResult, CryptoDepositResult, MakePaymentInput, MakePaymentResult, SendCryptoResult, StaticWalletResult } from './types';
 import { newNonce, signCashoutRequest } from './sign';
 
 /** Resposta mínima compatível com os usos (.status/.ok/.json()/.text()). */
@@ -210,6 +210,89 @@ export function createRealBspay(cfg: RealBspayConfig): BspayClient {
         blockedCents: toCents(brl.blocked),
         pendingCents: toCents(brl.pending),
         totalCents: toCents(brl.total),
+      };
+    },
+
+    async createCryptoDeposit({ asset, network, externalId }): Promise<CryptoDepositResult> {
+      const { status, json } = await authedFetch('/transactions/cashin', {
+        currency: asset, chain: network, external_id: externalId, postback_url: cfg.postbackUrl,
+      });
+      if (status < 200 || status >= 300) throw new Error(`bspay: cashin cripto falhou (${status})`);
+      const data = (json.data ?? json) as Record<string, unknown>;
+      return {
+        bspayRef: String(data.transaction_id ?? ''),
+        depositAddress: String(data.deposit_address ?? ''),
+        expiresAt: data.expires_at ? String(data.expires_at) : null,
+      };
+    },
+
+    async createStaticWallet({ asset, network }): Promise<StaticWalletResult> {
+      const { status, json } = await authedFetch('/transactions/wallet', { currency: asset, chain: network });
+      if (status < 200 || status >= 300) throw new Error(`bspay: static wallet falhou (${status})`);
+      const data = (json.data ?? json) as Record<string, unknown>;
+      return { depositAddress: String(data.deposit_address ?? '') };
+    },
+
+    async sendCrypto({ asset, network, address, amount, externalId }): Promise<SendCryptoResult> {
+      const token = await getToken();
+      const rawBody = JSON.stringify({ external_id: externalId, amount, currency: asset, network, key: address });
+      const headers: Record<string, string> = { Authorization: `Bearer ${token}`, 'content-type': 'application/json' };
+      if (cfg.cashoutSigningKey) {
+        const timestamp = Math.floor(Date.now() / 1000);
+        const nonce = newNonce();
+        headers['X-Signature'] = signCashoutRequest(timestamp, nonce, rawBody, cfg.cashoutSigningKey);
+        headers['X-Timestamp'] = String(timestamp);
+        headers['X-Nonce'] = nonce;
+      }
+      const res = await doFetch(`${cfg.baseUrl}/transactions/cashout`, { method: 'POST', headers, body: rawBody });
+      const text = await res.text();
+      if (res.status !== 200 && res.status !== 202) throw new Error(`bspay: sendCrypto falhou (${res.status}): ${text.slice(0, 300)}`);
+      const json = (text ? JSON.parse(text) : {}) as Record<string, unknown>;
+      const data = (json.data ?? json) as Record<string, unknown>;
+      const statusRaw = String(data.status ?? '');
+      const status: SendCryptoResult['status'] = statusRaw === 'pending' ? 'pending'
+        : statusRaw === 'paid' || statusRaw === 'confirmed' || statusRaw === 'completed' ? 'accepted'
+        : statusRaw === '' ? 'pending' : 'rejected';
+      return { bspayRef: String(data.transaction_id ?? ''), status };
+    },
+
+    async getConversionRate({ base, dest, amount }): Promise<ConversionRateResult> {
+      const { status, json } = await authedFetch('/conversions/rate', { base_currency: base, destination_currency: dest, amount });
+      if (status < 200 || status >= 300) throw new Error(`bspay: rate falhou (${status})`);
+      const data = (json.data ?? json) as Record<string, unknown>;
+      return { rate: String(data.rate ?? ''), estimatedAmount: String(data.estimated_amount ?? '') };
+    },
+
+    async simulateConversion({ base, dest, amount }): Promise<ConversionSimulateResult> {
+      const { status, json } = await authedFetch('/conversions/simulate', { base_currency: base, destination_currency: dest, amount });
+      if (status < 200 || status >= 300) throw new Error(`bspay: simulate falhou (${status})`);
+      const data = (json.data ?? json) as Record<string, unknown>;
+      return {
+        fromAmount: String(data.from_amount ?? amount), toAmount: String(data.to_amount ?? ''),
+        rate: String(data.rate ?? ''), spread: String(data.spread ?? '0'), fee: String(data.fee ?? '0'),
+        expiresAt: String(data.expires_at ?? ''),
+      };
+    },
+
+    async executeConversion({ base, dest, amount, externalId }): Promise<ConversionExecuteResult> {
+      const token = await getToken();
+      const rawBody = JSON.stringify({ base_currency: base, destination_currency: dest, amount, external_id: externalId });
+      const headers: Record<string, string> = { Authorization: `Bearer ${token}`, 'content-type': 'application/json' };
+      if (cfg.cashoutSigningKey) {
+        const timestamp = Math.floor(Date.now() / 1000);
+        const nonce = newNonce();
+        headers['X-Signature'] = signCashoutRequest(timestamp, nonce, rawBody, cfg.cashoutSigningKey);
+        headers['X-Timestamp'] = String(timestamp);
+        headers['X-Nonce'] = nonce;
+      }
+      const res = await doFetch(`${cfg.baseUrl}/conversions/new`, { method: 'POST', headers, body: rawBody });
+      const text = await res.text();
+      if (res.status < 200 || res.status >= 300) throw new Error(`bspay: executeConversion falhou (${res.status}): ${text.slice(0, 300)}`);
+      const json = (text ? JSON.parse(text) : {}) as Record<string, unknown>;
+      const data = (json.data ?? json) as Record<string, unknown>;
+      return {
+        conversionId: String(data.conversion_id ?? ''), amountTo: String(data.amount_to ?? ''),
+        rate: String(data.rate ?? ''), fee: String(data.fee ?? '0'),
       };
     },
   };

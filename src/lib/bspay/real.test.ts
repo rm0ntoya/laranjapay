@@ -195,3 +195,46 @@ describe('createRealBspay - makePayment (cashout)', () => {
     })).rejects.toThrow(/cashout/);
   });
 });
+
+describe('createRealBspay - cripto', () => {
+  it('sendCrypto assina com HMAC quando cashoutSigningKey presente', async () => {
+    const calls: { url: string; init?: RequestInit }[] = [];
+    const fetchImpl = vi.fn(async (url: string | URL | Request, init?: RequestInit) => {
+      calls.push({ url: String(url), init });
+      if (String(url).endsWith('/oauth/token')) return jsonResponse({ access_token: 'tok', expires_in: 3600 });
+      return jsonResponse({ data: { transaction_id: 'tx1', status: 'pending' } });
+    });
+    const client = createRealBspay({ ...cfg, cashoutSigningKey: 'signkey', fetchImpl: fetchImpl as unknown as typeof fetch });
+    const r = await client.sendCrypto({ asset: 'USDT', network: 'tron', address: 'Tdest', amount: '10', externalId: 'ext1' });
+    expect(r.bspayRef).toBe('tx1');
+    expect(r.status).toBe('pending');
+    const sendCall = calls.find((c) => c.url.endsWith('/transactions/cashout'))!;
+    const headers = sendCall.init?.headers as Record<string, string>;
+    expect(headers['X-Signature']).toBeTruthy();
+    expect(headers['X-Timestamp']).toBeTruthy();
+    expect(headers['X-Nonce']).toBeTruthy();
+  });
+
+  it('simulateConversion faz POST em /conversions/simulate e parseia campos', async () => {
+    const fetchImpl = vi.fn(async (url: string | URL | Request) => {
+      if (String(url).endsWith('/oauth/token')) return jsonResponse({ access_token: 'tok', expires_in: 3600 });
+      return jsonResponse({ data: { from_amount: '10', to_amount: '52', rate: '5.2', spread: '0.01', fee: '0.5', expires_at: '2026-06-17T00:00:30Z' } });
+    });
+    const client = createRealBspay({ ...cfg, fetchImpl: fetchImpl as unknown as typeof fetch });
+    const r = await client.simulateConversion({ base: 'USDT', dest: 'BRL', amount: '10' });
+    expect(r.toAmount).toBe('52');
+    expect(r.rate).toBe('5.2');
+    expect(r.expiresAt).toBe('2026-06-17T00:00:30Z');
+  });
+
+  it('createCryptoDeposit retorna endereço de depósito', async () => {
+    const fetchImpl = vi.fn(async (url: string | URL | Request) => {
+      if (String(url).endsWith('/oauth/token')) return jsonResponse({ access_token: 'tok', expires_in: 3600 });
+      return jsonResponse({ data: { transaction_id: 'dep1', deposit_address: 'Taddr123', expires_at: null } });
+    });
+    const client = createRealBspay({ ...cfg, fetchImpl: fetchImpl as unknown as typeof fetch });
+    const r = await client.createCryptoDeposit({ asset: 'USDT', network: 'tron', externalId: 'e1' });
+    expect(r.bspayRef).toBe('dep1');
+    expect(r.depositAddress).toBe('Taddr123');
+  });
+});
