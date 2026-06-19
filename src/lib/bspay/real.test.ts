@@ -251,7 +251,7 @@ describe('createRealBspay - cripto cobrança (amount)', () => {
     await client.createCryptoDeposit({ asset: 'BTC', network: 'bitcoin', externalId: 'e1', amount: '0.001' });
     const cashinCall = calls.find((c) => c.url.endsWith('/transactions/cashin'))!;
     const body = JSON.parse((cashinCall.init as any).body);
-    expect(body.amount).toBe('0.001');
+    expect(body.amount).toBe(0.001);
     expect(body.currency).toBe('BTC');
     expect(body.chain).toBe('bitcoin');
   });

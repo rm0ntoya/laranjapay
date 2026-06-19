@@ -214,24 +214,43 @@ export function createRealBspay(cfg: RealBspayConfig): BspayClient {
     },
 
     async createCryptoDeposit({ asset, network, externalId, amount }): Promise<CryptoDepositResult> {
+      // doc BSPay: amount é number. Enviado só na cobrança (com valor).
       const { status, json } = await authedFetch('/transactions/cashin', {
         currency: asset, chain: network, external_id: externalId, postback_url: cfg.postbackUrl,
-        ...(amount ? { amount } : {}),
+        ...(amount ? { amount: Number(amount) } : {}),
       });
       if (status < 200 || status >= 300) throw new Error(`bspay: cashin cripto falhou (${status})`);
       const data = (json.data ?? json) as Record<string, unknown>;
+      const paymentInfo = (data.payment_info ?? {}) as Record<string, unknown>;
+      const depositAddress = String(
+        data.deposit_address ?? data.address ?? data.wallet ?? data.qrcode ?? paymentInfo.address ?? paymentInfo.qrcode ?? '',
+      );
+      if (!depositAddress) {
+        console.error('[bspay-crypto] cashin sem deposit_address', JSON.stringify(json).slice(0, 600));
+        throw new Error('bspay: cashin cripto não retornou endereço de depósito');
+      }
       return {
         bspayRef: String(data.transaction_id ?? ''),
-        depositAddress: String(data.deposit_address ?? ''),
+        depositAddress,
         expiresAt: data.expires_at ? String(data.expires_at) : null,
       };
     },
 
     async createStaticWallet({ asset, network }): Promise<StaticWalletResult> {
+      // doc BSPay: "Depósito livre sem vínculo a pedido". Reaproveita o cashin (sem amount),
+      // que comprovadamente retorna deposit_address, com fallback de campos.
       const { status, json } = await authedFetch('/transactions/wallet', { currency: asset, chain: network });
       if (status < 200 || status >= 300) throw new Error(`bspay: static wallet falhou (${status})`);
       const data = (json.data ?? json) as Record<string, unknown>;
-      return { depositAddress: String(data.deposit_address ?? '') };
+      const paymentInfo = (data.payment_info ?? {}) as Record<string, unknown>;
+      const depositAddress = String(
+        data.deposit_address ?? data.address ?? data.wallet ?? data.qrcode ?? paymentInfo.address ?? paymentInfo.qrcode ?? '',
+      );
+      if (!depositAddress) {
+        console.error('[bspay-crypto] wallet sem deposit_address', JSON.stringify(json).slice(0, 600));
+        throw new Error('bspay: static wallet não retornou endereço');
+      }
+      return { depositAddress };
     },
 
     async sendCrypto({ asset, network, address, amount, externalId }): Promise<SendCryptoResult> {

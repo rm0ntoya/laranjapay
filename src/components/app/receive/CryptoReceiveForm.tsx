@@ -38,13 +38,15 @@ export function CryptoReceiveForm({ asset, network }: { asset: string; network: 
     try {
       if (tipo === 'fixa') {
         const r = await requestDepositFn({ data: { asset, network: net } });
+        if (!r.depositAddress) throw new Error('empty');
         setResult({ address: r.depositAddress });
       } else {
         const r = await requestCryptoChargeFn({ data: { asset, network: net, amountHuman: amount, descricao: descricao || undefined } });
+        if (!r.address) throw new Error('empty');
         setResult({ address: r.address, amountHuman: r.amountHuman });
       }
     } catch {
-      setError('Não foi possível gerar. Verifique se as carteiras estão habilitadas.');
+      setError('Não foi possível gerar o endereço. Confirme que sua conta BSPay tem cripto habilitado e que a moeda/rede está ativa.');
     } finally {
       setLoading(false);
     }
