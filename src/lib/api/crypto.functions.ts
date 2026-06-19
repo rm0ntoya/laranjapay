@@ -45,6 +45,24 @@ export const requestDepositFn = createServerFn({ method: 'POST' })
     return requestDeposit(getDb(), bspay, { userId, asset: data.asset, network: data.network });
   });
 
+export const requestCryptoChargeFn = createServerFn({ method: 'POST' })
+  .inputValidator(
+    z.object({
+      asset: z.string(),
+      network: z.string(),
+      amountHuman: z.string().min(1),
+      descricao: z.string().optional(),
+    }),
+  )
+  .handler(async ({ data }) => {
+    const { requireUserId } = await import('@/lib/session');
+    const userId = await requireUserId();
+    const { getDb } = await import('@/lib/server/db.server');
+    const { bspay } = await import('@/lib/bspay/instance');
+    const { requestCryptoCharge } = await import('@/services/crypto-wallet');
+    return requestCryptoCharge(getDb(), bspay, { userId, ...data });
+  });
+
 export const requestWithdrawFn = createServerFn({ method: 'POST' })
   .inputValidator(
     z.object({
