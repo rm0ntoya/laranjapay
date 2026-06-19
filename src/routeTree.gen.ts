@@ -49,6 +49,7 @@ import { Route as ApiLinkAssetIdRouteImport } from './routes/api/link-asset.$id'
 import { Route as ApiCronDeliverWebhooksRouteImport } from './routes/api/cron/deliver-webhooks'
 import { Route as AdminUsuariosUserIdRouteImport } from './routes/admin.usuarios.$userId'
 import { Route as ApiWebhookBspayTokenRouteImport } from './routes/api/webhook/bspay.$token'
+import { Route as ApiWebhookBspayCryptoTokenRouteImport } from './routes/api/webhook/bspay-crypto.$token'
 import { Route as ApiV2TransactionsCashoutRouteImport } from './routes/api/v2/transactions/cashout'
 import { Route as ApiV2TransactionsCashinRouteImport } from './routes/api/v2/transactions/cashin'
 import { Route as ApiV2OauthTokenRouteImport } from './routes/api/v2/oauth/token'
@@ -254,6 +255,12 @@ const ApiWebhookBspayTokenRoute = ApiWebhookBspayTokenRouteImport.update({
   path: '/$token',
   getParentRoute: () => ApiWebhookBspayRoute,
 } as any)
+const ApiWebhookBspayCryptoTokenRoute =
+  ApiWebhookBspayCryptoTokenRouteImport.update({
+    id: '/api/webhook/bspay-crypto/$token',
+    path: '/api/webhook/bspay-crypto/$token',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiV2TransactionsCashoutRoute =
   ApiV2TransactionsCashoutRouteImport.update({
     id: '/api/v2/transactions/cashout',
@@ -320,6 +327,7 @@ export interface FileRoutesByFullPath {
   '/api/v2/oauth/token': typeof ApiV2OauthTokenRoute
   '/api/v2/transactions/cashin': typeof ApiV2TransactionsCashinRoute
   '/api/v2/transactions/cashout': typeof ApiV2TransactionsCashoutRoute
+  '/api/webhook/bspay-crypto/$token': typeof ApiWebhookBspayCryptoTokenRoute
   '/api/webhook/bspay/$token': typeof ApiWebhookBspayTokenRoute
   '/api/v2/account/transactions/list': typeof ApiV2AccountTransactionsListRoute
 }
@@ -362,6 +370,7 @@ export interface FileRoutesByTo {
   '/api/v2/oauth/token': typeof ApiV2OauthTokenRoute
   '/api/v2/transactions/cashin': typeof ApiV2TransactionsCashinRoute
   '/api/v2/transactions/cashout': typeof ApiV2TransactionsCashoutRoute
+  '/api/webhook/bspay-crypto/$token': typeof ApiWebhookBspayCryptoTokenRoute
   '/api/webhook/bspay/$token': typeof ApiWebhookBspayTokenRoute
   '/api/v2/account/transactions/list': typeof ApiV2AccountTransactionsListRoute
 }
@@ -409,6 +418,7 @@ export interface FileRoutesById {
   '/api/v2/oauth/token': typeof ApiV2OauthTokenRoute
   '/api/v2/transactions/cashin': typeof ApiV2TransactionsCashinRoute
   '/api/v2/transactions/cashout': typeof ApiV2TransactionsCashoutRoute
+  '/api/webhook/bspay-crypto/$token': typeof ApiWebhookBspayCryptoTokenRoute
   '/api/webhook/bspay/$token': typeof ApiWebhookBspayTokenRoute
   '/api/v2/account/transactions/list': typeof ApiV2AccountTransactionsListRoute
 }
@@ -457,6 +467,7 @@ export interface FileRouteTypes {
     | '/api/v2/oauth/token'
     | '/api/v2/transactions/cashin'
     | '/api/v2/transactions/cashout'
+    | '/api/webhook/bspay-crypto/$token'
     | '/api/webhook/bspay/$token'
     | '/api/v2/account/transactions/list'
   fileRoutesByTo: FileRoutesByTo
@@ -499,6 +510,7 @@ export interface FileRouteTypes {
     | '/api/v2/oauth/token'
     | '/api/v2/transactions/cashin'
     | '/api/v2/transactions/cashout'
+    | '/api/webhook/bspay-crypto/$token'
     | '/api/webhook/bspay/$token'
     | '/api/v2/account/transactions/list'
   id:
@@ -545,6 +557,7 @@ export interface FileRouteTypes {
     | '/api/v2/oauth/token'
     | '/api/v2/transactions/cashin'
     | '/api/v2/transactions/cashout'
+    | '/api/webhook/bspay-crypto/$token'
     | '/api/webhook/bspay/$token'
     | '/api/v2/account/transactions/list'
   fileRoutesById: FileRoutesById
@@ -570,6 +583,7 @@ export interface RootRouteChildren {
   ApiV2OauthTokenRoute: typeof ApiV2OauthTokenRoute
   ApiV2TransactionsCashinRoute: typeof ApiV2TransactionsCashinRoute
   ApiV2TransactionsCashoutRoute: typeof ApiV2TransactionsCashoutRoute
+  ApiWebhookBspayCryptoTokenRoute: typeof ApiWebhookBspayCryptoTokenRoute
   ApiV2AccountTransactionsListRoute: typeof ApiV2AccountTransactionsListRoute
 }
 
@@ -855,6 +869,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiWebhookBspayTokenRouteImport
       parentRoute: typeof ApiWebhookBspayRoute
     }
+    '/api/webhook/bspay-crypto/$token': {
+      id: '/api/webhook/bspay-crypto/$token'
+      path: '/api/webhook/bspay-crypto/$token'
+      fullPath: '/api/webhook/bspay-crypto/$token'
+      preLoaderRoute: typeof ApiWebhookBspayCryptoTokenRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/v2/transactions/cashout': {
       id: '/api/v2/transactions/cashout'
       path: '/api/v2/transactions/cashout'
@@ -1018,6 +1039,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiV2OauthTokenRoute: ApiV2OauthTokenRoute,
   ApiV2TransactionsCashinRoute: ApiV2TransactionsCashinRoute,
   ApiV2TransactionsCashoutRoute: ApiV2TransactionsCashoutRoute,
+  ApiWebhookBspayCryptoTokenRoute: ApiWebhookBspayCryptoTokenRoute,
   ApiV2AccountTransactionsListRoute: ApiV2AccountTransactionsListRoute,
 }
 export const routeTree = rootRouteImport
