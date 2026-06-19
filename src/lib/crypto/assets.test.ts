@@ -53,3 +53,25 @@ describe('listAssets', () => {
     expect(all.every((a) => a.enabled)).toBe(true);
   });
 });
+
+import { validateAddress } from '@/lib/crypto/assets';
+
+describe('validateAddress', () => {
+  it('aceita endereço Tron válido', () => {
+    const a = getAsset('USDT', 'tron')!;
+    expect(validateAddress('TJYeasTPa6gpEEfYqW8aQurPDoZyz5GbWr', a)).toBe(true);
+  });
+  it('rejeita endereço EVM numa carteira Tron (erro de rede)', () => {
+    const a = getAsset('USDT', 'tron')!;
+    expect(validateAddress('0x52908400098527886E0F7030069857D2E4169EE7', a)).toBe(false);
+  });
+  it('aceita endereço EVM válido na Polygon', () => {
+    const a = getAsset('USDT', 'polygon')!;
+    expect(validateAddress('0x52908400098527886E0F7030069857D2E4169EE7', a)).toBe(true);
+  });
+  it('aceita BTC bech32 e legacy', () => {
+    const a = getAsset('BTC', 'bitcoin')!;
+    expect(validateAddress('bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4', a)).toBe(true);
+    expect(validateAddress('1A1zP1eP5QGefi2DMPTfTL5SLmv7DivfNa', a)).toBe(true);
+  });
+});
