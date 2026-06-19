@@ -11,3 +11,5 @@ coverage/
 .superpowers/
 *.tsbuildinfo
 next-env.d.ts
+.vercel
+.tanstack
