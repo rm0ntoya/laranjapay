@@ -84,52 +84,6 @@ function Dashboard() {
 
       <PrimeirosPassos />
 
-      {/* Onboarding "Primeiros passos" */}
-      {pendingSteps > 0 && (
-        <div className="relative overflow-hidden rounded-3xl border border-border bg-card p-5 shadow-soft">
-          <div className="pointer-events-none absolute -right-12 -top-12 h-44 w-44 rounded-full bg-lp-orange-light/10 blur-3xl" />
-          <div className="relative">
-            <h2 className="text-base font-bold text-foreground">Primeiros passos</h2>
-            <p className="mt-0.5 text-sm text-muted-foreground">
-              Conclua seu perfil para liberar todos os recursos. Seu progresso fica salvo.
-            </p>
-            <div className="mt-4 space-y-2.5">
-              {onboardingSteps.map((s) => {
-                const Icon = stepIcons[s.icon];
-                const step = (
-                  <div className="flex items-center gap-3 rounded-2xl border border-border/70 bg-muted/30 p-3">
-                    <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-lp-orange-light/15 text-lp-orange-deep">
-                      <Icon className="h-5 w-5" />
-                    </span>
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate text-sm font-semibold text-foreground">{s.titulo}</p>
-                      <p className="truncate text-xs text-muted-foreground">{s.descricao}</p>
-                    </div>
-                    {s.concluido ? (
-                      <span className="inline-flex items-center gap-1 rounded-full bg-success/15 px-2.5 py-1 text-xs font-semibold text-success">
-                        <Check className="h-3.5 w-3.5" /> Concluído
-                      </span>
-                    ) : (
-                      <Link
-                        to="/app/config/seguranca"
-                        className="rounded-full bg-gradient-brand px-3.5 py-1.5 text-xs font-semibold text-primary-foreground shadow-soft transition-transform hover:-translate-y-0.5"
-                      >
-                        Configurar
-                      </Link>
-                    )}
-                  </div>
-                );
-                return (
-                  <div key={s.id}>
-                    {s.icon === "2fa" ? <EmBreveOverlay>{step}</EmBreveOverlay> : step}
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-        </div>
-      )}
-
       <div className="grid gap-4 lg:grid-cols-[1.4fr_1fr]">
         {/* Balance card */}
         <div className="relative overflow-hidden rounded-3xl bg-gradient-brand p-6 text-primary-foreground shadow-glow-mint">

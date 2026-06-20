@@ -45,8 +45,15 @@ export function CryptoReceiveForm({ asset, network }: { asset: string; network: 
         if (!r.address) throw new Error('empty');
         setResult({ address: r.address, amountHuman: r.amountHuman });
       }
-    } catch {
-      setError('Não foi possível gerar o endereço. Confirme que sua conta BSPay tem cripto habilitado e que a moeda/rede está ativa.');
+    } catch (err: any) {
+      const raw = String(err?.message ?? err ?? '');
+      if (raw.includes('NOT_VERIFIED') || /verifique seu email/i.test(raw)) {
+        setError('Verifique seu email e documentos para gerar endereços cripto.');
+      } else if (raw === 'empty' || /não retornou endereço/i.test(raw)) {
+        setError('A BSPay não retornou endereço para esta moeda/rede. Confirme que cripto está habilitado na sua conta BSPay.');
+      } else {
+        setError(raw ? `Falha ao gerar: ${raw.slice(0, 180)}` : 'Não foi possível gerar o endereço.');
+      }
     } finally {
       setLoading(false);
     }
