@@ -31,6 +31,7 @@ import { Route as AppExtratoRouteImport } from './routes/app.extrato'
 import { Route as AppEnviarRouteImport } from './routes/app.enviar'
 import { Route as AppCriptoRouteImport } from './routes/app.cripto'
 import { Route as AppContatosRouteImport } from './routes/app.contatos'
+import { Route as AppConquistasRouteImport } from './routes/app.conquistas'
 import { Route as AppApiRouteImport } from './routes/app.api'
 import { Route as AppAjudaRouteImport } from './routes/app.ajuda'
 import { Route as AdminUsuariosRouteImport } from './routes/admin.usuarios'
@@ -169,6 +170,11 @@ const AppCriptoRoute = AppCriptoRouteImport.update({
 const AppContatosRoute = AppContatosRouteImport.update({
   id: '/contatos',
   path: '/contatos',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppConquistasRoute = AppConquistasRouteImport.update({
+  id: '/conquistas',
+  path: '/conquistas',
   getParentRoute: () => AppRoute,
 } as any)
 const AppApiRoute = AppApiRouteImport.update({
@@ -332,6 +338,7 @@ export interface FileRoutesByFullPath {
   '/admin/usuarios': typeof AdminUsuariosRouteWithChildren
   '/app/ajuda': typeof AppAjudaRoute
   '/app/api': typeof AppApiRouteWithChildren
+  '/app/conquistas': typeof AppConquistasRoute
   '/app/contatos': typeof AppContatosRoute
   '/app/cripto': typeof AppCriptoRouteWithChildren
   '/app/enviar': typeof AppEnviarRoute
@@ -382,6 +389,7 @@ export interface FileRoutesByTo {
   '/admin/taxas': typeof AdminTaxasRoute
   '/app/ajuda': typeof AppAjudaRoute
   '/app/api': typeof AppApiRouteWithChildren
+  '/app/conquistas': typeof AppConquistasRoute
   '/app/contatos': typeof AppContatosRoute
   '/app/enviar': typeof AppEnviarRoute
   '/app/extrato': typeof AppExtratoRouteWithChildren
@@ -434,6 +442,7 @@ export interface FileRoutesById {
   '/admin/usuarios': typeof AdminUsuariosRouteWithChildren
   '/app/ajuda': typeof AppAjudaRoute
   '/app/api': typeof AppApiRouteWithChildren
+  '/app/conquistas': typeof AppConquistasRoute
   '/app/contatos': typeof AppContatosRoute
   '/app/cripto': typeof AppCriptoRouteWithChildren
   '/app/enviar': typeof AppEnviarRoute
@@ -489,6 +498,7 @@ export interface FileRouteTypes {
     | '/admin/usuarios'
     | '/app/ajuda'
     | '/app/api'
+    | '/app/conquistas'
     | '/app/contatos'
     | '/app/cripto'
     | '/app/enviar'
@@ -539,6 +549,7 @@ export interface FileRouteTypes {
     | '/admin/taxas'
     | '/app/ajuda'
     | '/app/api'
+    | '/app/conquistas'
     | '/app/contatos'
     | '/app/enviar'
     | '/app/extrato'
@@ -590,6 +601,7 @@ export interface FileRouteTypes {
     | '/admin/usuarios'
     | '/app/ajuda'
     | '/app/api'
+    | '/app/conquistas'
     | '/app/contatos'
     | '/app/cripto'
     | '/app/enviar'
@@ -810,6 +822,13 @@ declare module '@tanstack/react-router' {
       path: '/contatos'
       fullPath: '/app/contatos'
       preLoaderRoute: typeof AppContatosRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/app/conquistas': {
+      id: '/app/conquistas'
+      path: '/conquistas'
+      fullPath: '/app/conquistas'
+      preLoaderRoute: typeof AppConquistasRouteImport
       parentRoute: typeof AppRoute
     }
     '/app/api': {
@@ -1108,6 +1127,7 @@ const AppLinksRouteWithChildren = AppLinksRoute._addFileChildren(
 interface AppRouteChildren {
   AppAjudaRoute: typeof AppAjudaRoute
   AppApiRoute: typeof AppApiRouteWithChildren
+  AppConquistasRoute: typeof AppConquistasRoute
   AppContatosRoute: typeof AppContatosRoute
   AppCriptoRoute: typeof AppCriptoRouteWithChildren
   AppEnviarRoute: typeof AppEnviarRoute
@@ -1124,6 +1144,7 @@ interface AppRouteChildren {
 const AppRouteChildren: AppRouteChildren = {
   AppAjudaRoute: AppAjudaRoute,
   AppApiRoute: AppApiRouteWithChildren,
+  AppConquistasRoute: AppConquistasRoute,
   AppContatosRoute: AppContatosRoute,
   AppCriptoRoute: AppCriptoRouteWithChildren,
   AppEnviarRoute: AppEnviarRoute,
