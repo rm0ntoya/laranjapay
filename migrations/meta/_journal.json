@@ -92,6 +92,13 @@
       "when": 1781906732612,
       "tag": "0012_burly_sunspot",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1781920000000,
+      "tag": "0014_checkout_campos_coletados",
+      "breakpoints": true
     }
   ]
 }

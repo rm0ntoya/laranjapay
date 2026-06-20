@@ -9,6 +9,7 @@ export const feeMode = pgEnum('fee_mode', ['absorb', 'pass']);
 export const linkStatus = pgEnum('link_status', ['active', 'paused']);
 export const discountType = pgEnum('discount_type', ['percent', 'fixed']);
 export const linkPaymentStatus = pgEnum('link_payment_status', ['pending', 'paid', 'expired']);
+export const fieldMode = pgEnum('field_mode', ['off', 'optional', 'required']);
 
 export const paymentLinks = pgTable('payment_links', {
   id: uuid('id').defaultRandom().primaryKey(),
@@ -25,7 +26,9 @@ export const paymentLinks = pgTable('payment_links', {
   bannerAssetId: uuid('banner_asset_id').references(() => linkAssets.id),
   primaryColor: text('primary_color').notNull().default('#10b981'),
   accentColor: text('accent_color').notNull().default('#0ea5e9'),
-  collectPayerName: boolean('collect_payer_name').notNull().default(true),
+  nameFieldMode: fieldMode('name_field_mode').notNull().default('required'),
+  emailFieldMode: fieldMode('email_field_mode').notNull().default('off'),
+  cpfFieldMode: fieldMode('cpf_field_mode').notNull().default('off'),
   expiresAt: timestamp('expires_at', { withTimezone: true }),
   maxUses: integer('max_uses'),
   usedCount: integer('used_count').notNull().default(0),
@@ -59,6 +62,8 @@ export const linkPayments = pgTable('link_payments', {
   cobrancaId: uuid('cobranca_id').notNull().references(() => cobrancas.id).unique(),
   couponId: uuid('coupon_id').references(() => coupons.id),
   payerName: text('payer_name'),
+  payerEmail: text('payer_email'),
+  payerCpf: text('payer_cpf'),
   grossAmountCents: bigint('gross_amount_cents', { mode: 'number' }).notNull(),
   discountCents: bigint('discount_cents', { mode: 'number' }).notNull().default(0),
   status: linkPaymentStatus('status').notNull().default('pending'),
