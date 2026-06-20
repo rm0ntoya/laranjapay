@@ -23,6 +23,8 @@ export const criarEnvioFn = createServerFn({ method: 'POST' })
     const { bspay } = await import('@/lib/bspay/instance');
     const { criarEnvio } = await import('@/services/envio');
     const { reaisToCents, centsToReais } = await import('@/adapters/money');
+    const { assertVerified } = await import('@/services/verification');
+    await assertVerified(getDb(), context.userId);
 
     const r = await criarEnvio(getDb(), bspay, {
       userId: context.userId,

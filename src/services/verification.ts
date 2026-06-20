@@ -73,3 +73,11 @@ export async function confirmPasswordReset(db: DB, email: string, code: string, 
   await db.update(users).set({ passwordHash: await hashPassword(newPassword) }).where(eq(users.id, u.id));
   return { ok: true };
 }
+
+import { requireVerified } from '@/lib/verification-gate';
+
+/** Busca o usuário e lança NOT_VERIFIED se email+KYC não estiverem completos. Use nas ações de dinheiro. */
+export async function assertVerified(db: DB, userId: string): Promise<void> {
+  const [u] = await db.select({ emailVerified: users.emailVerified, kycStatus: users.kycStatus }).from(users).where(eq(users.id, userId));
+  requireVerified({ emailVerified: !!u?.emailVerified, kycStatus: (u?.kycStatus ?? 'pending') as any });
+}

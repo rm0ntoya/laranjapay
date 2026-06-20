@@ -42,6 +42,8 @@ export const requestDepositFn = createServerFn({ method: 'POST' })
     const { getDb } = await import('@/lib/server/db.server');
     const { bspay } = await import('@/lib/bspay/instance');
     const { requestDeposit } = await import('@/services/crypto-wallet');
+    const { assertVerified } = await import('@/services/verification');
+    await assertVerified(getDb(), userId);
     return requestDeposit(getDb(), bspay, { userId, asset: data.asset, network: data.network });
   });
 
@@ -60,6 +62,8 @@ export const requestCryptoChargeFn = createServerFn({ method: 'POST' })
     const { getDb } = await import('@/lib/server/db.server');
     const { bspay } = await import('@/lib/bspay/instance');
     const { requestCryptoCharge } = await import('@/services/crypto-wallet');
+    const { assertVerified } = await import('@/services/verification');
+    await assertVerified(getDb(), userId);
     return requestCryptoCharge(getDb(), bspay, { userId, ...data });
   });
 
@@ -78,6 +82,8 @@ export const requestWithdrawFn = createServerFn({ method: 'POST' })
     const { getDb } = await import('@/lib/server/db.server');
     const { bspay } = await import('@/lib/bspay/instance');
     const { requestWithdraw } = await import('@/services/crypto-wallet');
+    const { assertVerified } = await import('@/services/verification');
+    await assertVerified(getDb(), userId);
     return requestWithdraw(getDb(), bspay, { userId, ...data });
   });
 
@@ -114,6 +120,8 @@ export const convertExecuteFn = createServerFn({ method: 'POST' })
     const { getDb } = await import('@/lib/server/db.server');
     const { bspay } = await import('@/lib/bspay/instance');
     const { convertExecute } = await import('@/services/crypto-wallet');
+    const { assertVerified } = await import('@/services/verification');
+    await assertVerified(getDb(), userId);
     return convertExecute(getDb(), bspay, { userId, ...data });
   });
 

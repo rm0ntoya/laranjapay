@@ -26,6 +26,14 @@ export const signupFn = createServerFn({ method: "POST" })
     const { aceiteTermos, ...signupData } = data;
     const u = await signup(getDb(), signupData);
     await setSession(u.id);
+    try {
+      const { requestEmailCode } = await import("@/services/verification");
+      const { sendVerificationEmail } = await import("@/lib/email/send");
+      const { code } = await requestEmailCode(getDb(), u.id);
+      await sendVerificationEmail(u.email, code);
+    } catch (err) {
+      console.error("[signup] falha ao enviar email de verificação", String(err));
+    }
     return { ok: true as const, userId: u.id };
   });
 
@@ -73,15 +81,15 @@ export const logoutFn = createServerFn({ method: "POST" }).handler(async () => {
 export const getUserIdFn = createServerFn({ method: "GET" }).handler(async () => {
   const { getUserId } = await import("@/lib/session");
   const userId = (await getUserId()) ?? null;
-  if (!userId) return { userId: null, kycStatus: null as string | null };
+  if (!userId) return { userId: null, kycStatus: null as string | null, emailVerified: false };
 
   // kycStatus resolvido no servidor — base do gate de acesso ao /app.
   const { getDb } = await import("@/lib/server/db.server");
   const { users } = await import("@/db/schema");
   const { eq } = await import("drizzle-orm");
   const [u] = await getDb()
-    .select({ kycStatus: users.kycStatus })
+    .select({ kycStatus: users.kycStatus, emailVerified: users.emailVerified })
     .from(users)
     .where(eq(users.id, userId));
-  return { userId, kycStatus: (u?.kycStatus ?? null) as string | null };
+  return { userId, kycStatus: (u?.kycStatus ?? null) as string | null, emailVerified: !!u?.emailVerified };
 });

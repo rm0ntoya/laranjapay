@@ -10,6 +10,8 @@ export const criarCobrancaFn = createServerFn({ method: 'POST' })
     const { bspay } = await import('@/lib/bspay/instance');
     const { criarCobranca } = await import('@/services/cobranca');
     const { reaisToCents, centsToReais } = await import('@/adapters/money');
+    const { assertVerified } = await import('@/services/verification');
+    await assertVerified(getDb(), context.userId);
 
     const cob = await criarCobranca(getDb(), bspay, {
       userId: context.userId,
