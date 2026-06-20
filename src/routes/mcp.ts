@@ -1,0 +1,94 @@
+import { createFileRoute } from '@tanstack/react-router';
+import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
+import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js';
+import { z } from 'zod';
+import { listEndpoints, getEndpoint } from '@/lib/api-docs/endpoints';
+import { getErrorCodes } from '@/lib/api-docs/errors';
+import { getSecurityGuide } from '@/lib/api-docs/security';
+import { getBestPractices } from '@/lib/api-docs/best-practices';
+
+function buildServer(): McpServer {
+  const server = new McpServer({ name: 'laranjapay-api-docs', version: '1.0.0' });
+
+  server.registerTool(
+    'list_endpoints',
+    {
+      title: 'List API Endpoints',
+      description: 'Lista todos os endpoints da API pública LaranjaPay (método, path, scope, resumo).',
+    },
+    async () => ({
+      content: [{ type: 'text', text: JSON.stringify(listEndpoints(), null, 2) }],
+    }),
+  );
+
+  server.registerTool(
+    'get_endpoint',
+    {
+      title: 'Get Endpoint Details',
+      description: 'Detalhes completos de um endpoint: request/response, exemplo curl, scope, erros possíveis. Nomes válidos: oauth_token, balance, profile, cashin, cashout, transactions_list.',
+      inputSchema: { name: z.string() },
+    },
+    async ({ name }) => {
+      const endpoint = getEndpoint(name);
+      if (!endpoint) {
+        return {
+          content: [{ type: 'text', text: `Endpoint "${name}" não encontrado. Use list_endpoints pra ver os nomes válidos.` }],
+          isError: true,
+        };
+      }
+      return { content: [{ type: 'text', text: JSON.stringify(endpoint, null, 2) }] };
+    },
+  );
+
+  server.registerTool(
+    'get_error_codes',
+    {
+      title: 'Get Error Codes',
+      description: 'Tabela de todos os códigos de erro da API: código, status HTTP, descrição, em qual endpoint ocorre.',
+    },
+    async () => ({
+      content: [{ type: 'text', text: JSON.stringify(getErrorCodes(), null, 2) }],
+    }),
+  );
+
+  server.registerTool(
+    'get_security_guide',
+    {
+      title: 'Get Security Guide',
+      description: 'Guia de segurança: HMAC-SHA256, nonce anti-replay, IP whitelist, tolerância de timestamp — como assinar requisições de cashout.',
+    },
+    async () => ({
+      content: [{ type: 'text', text: getSecurityGuide() }],
+    }),
+  );
+
+  server.registerTool(
+    'get_best_practices',
+    {
+      title: 'Get Best Practices',
+      description: 'Boas práticas: idempotência via external_id, nunca logar secrets, validação de webhook, assincronia do cashout, decimal vs centavos.',
+    },
+    async () => ({
+      content: [{ type: 'text', text: getBestPractices() }],
+    }),
+  );
+
+  return server;
+}
+
+async function handleMcpRequest(request: Request): Promise<Response> {
+  const server = buildServer();
+  const transport = new WebStandardStreamableHTTPServerTransport({ enableJsonResponse: true });
+  await server.connect(transport);
+  return transport.handleRequest(request);
+}
+
+export const Route = createFileRoute('/mcp')({
+  server: {
+    handlers: {
+      GET: async ({ request }) => handleMcpRequest(request),
+      POST: async ({ request }) => handleMcpRequest(request),
+      DELETE: async ({ request }) => handleMcpRequest(request),
+    },
+  },
+});
