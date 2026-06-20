@@ -78,4 +78,38 @@ describe('checkout transacional', () => {
     const r = await criarCheckoutCobranca(testDb, bspay, { slug: l.slug, payerName: 'J', postbackUrl: POSTBACK });
     expect((await getCheckoutStatus(testDb, r.cobrancaId)).status).toBe('pending');
   });
+
+  it('rejeita quando email é required e não foi enviado', async () => {
+    const { user } = await createUser({});
+    const l = await criarLink(testDb, { userId: user.id, title: 'X', priceMode: 'fixed', amountCents: 1000, emailFieldMode: 'required' });
+    await expect(criarCheckoutCobranca(testDb, bspay, { slug: l.slug, payerName: 'J', postbackUrl: POSTBACK })).rejects.toThrow('email obrigatório');
+  });
+
+  it('rejeita CPF com checksum inválido mesmo quando opcional', async () => {
+    const { user } = await createUser({});
+    const l = await criarLink(testDb, { userId: user.id, title: 'X', priceMode: 'fixed', amountCents: 1000, cpfFieldMode: 'optional' });
+    await expect(criarCheckoutCobranca(testDb, bspay, { slug: l.slug, payerName: 'J', payerCpf: '111.111.111-11', postbackUrl: POSTBACK })).rejects.toThrow('CPF inválido');
+  });
+
+  it('persiste payerEmail e payerCpf normalizados quando válidos', async () => {
+    const { user } = await createUser({});
+    const l = await criarLink(testDb, {
+      userId: user.id, title: 'X', priceMode: 'fixed', amountCents: 1000,
+      emailFieldMode: 'required', cpfFieldMode: 'required',
+    });
+    const r = await criarCheckoutCobranca(testDb, bspay, {
+      slug: l.slug, payerName: 'J', payerEmail: 'j@example.com', payerCpf: '529.982.247-25', postbackUrl: POSTBACK,
+    });
+    const [lp] = await testDb.select().from(linkPayments).where(eq(linkPayments.cobrancaId, r.cobrancaId));
+    expect(lp.payerEmail).toBe('j@example.com');
+    expect(lp.payerCpf).toBe('52998224725');
+  });
+
+  it('campo off é ignorado mesmo se enviado no payload', async () => {
+    const { user } = await createUser({});
+    const l = await criarLink(testDb, { userId: user.id, title: 'X', priceMode: 'fixed', amountCents: 1000 }); // emailFieldMode default 'off'
+    const r = await criarCheckoutCobranca(testDb, bspay, { slug: l.slug, payerName: 'J', payerEmail: 'should-be-dropped@x.com', postbackUrl: POSTBACK });
+    const [lp] = await testDb.select().from(linkPayments).where(eq(linkPayments.cobrancaId, r.cobrancaId));
+    expect(lp.payerEmail).toBeNull();
+  });
 });

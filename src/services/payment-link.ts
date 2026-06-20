@@ -6,6 +6,7 @@ import { generateSlug, isValidHexColor, resolveBasePriceCents, type PriceMode } 
 import { cashInFace, cashInNet } from '@/domain/fee/fee-engine';
 import { validateCoupon } from '@/services/coupon';
 import { DomainError, NotFoundError } from '@/lib/errors';
+import { effectiveFieldModes, validateCheckoutFields, type FieldMode } from '@/domain/checkout-fields';
 
 export interface CriarLinkArgs {
   userId: string;
@@ -20,7 +21,9 @@ export interface CriarLinkArgs {
   bannerAssetId?: string | null;
   primaryColor?: string;
   accentColor?: string;
-  collectPayerName?: boolean;
+  nameFieldMode?: FieldMode;
+  emailFieldMode?: FieldMode;
+  cpfFieldMode?: FieldMode;
   expiresAt?: Date | null;
   maxUses?: number | null;
 }
@@ -60,7 +63,9 @@ export async function criarLink(db: DB, args: CriarLinkArgs): Promise<PaymentLin
         amountCents: args.amountCents ?? null, minAmountCents: args.minAmountCents ?? null, maxAmountCents: args.maxAmountCents ?? null,
         feeMode: args.feeMode ?? 'absorb', bannerAssetId: args.bannerAssetId ?? null,
         primaryColor: args.primaryColor ?? '#10b981', accentColor: args.accentColor ?? '#0ea5e9',
-        collectPayerName: args.collectPayerName ?? true,
+        nameFieldMode: args.nameFieldMode ?? 'required',
+        emailFieldMode: args.emailFieldMode ?? 'off',
+        cpfFieldMode: args.cpfFieldMode ?? 'off',
         expiresAt: args.expiresAt ?? null, maxUses: args.maxUses ?? null,
       }).returning();
       return row;
@@ -102,7 +107,9 @@ export async function atualizarLink(db: DB, args: AtualizarLinkArgs): Promise<Pa
     bannerAssetId: args.bannerAssetId === undefined ? existing.bannerAssetId : args.bannerAssetId,
     primaryColor: args.primaryColor ?? existing.primaryColor,
     accentColor: args.accentColor ?? existing.accentColor,
-    collectPayerName: args.collectPayerName ?? existing.collectPayerName,
+    nameFieldMode: args.nameFieldMode ?? existing.nameFieldMode,
+    emailFieldMode: args.emailFieldMode ?? existing.emailFieldMode,
+    cpfFieldMode: args.cpfFieldMode ?? existing.cpfFieldMode,
     expiresAt: args.expiresAt === undefined ? existing.expiresAt : args.expiresAt,
     maxUses: args.maxUses === undefined ? existing.maxUses : args.maxUses,
     updatedAt: new Date(),
@@ -134,7 +141,7 @@ export interface CheckoutView {
   bannerAssetId: string | null;
   primaryColor: string;
   accentColor: string;
-  collectPayerName: boolean;
+  fields: { name: FieldMode; email: FieldMode; cpf: FieldMode };
   expired: boolean;
   paused: boolean;
   exhausted: boolean;
@@ -153,7 +160,11 @@ export async function getCheckoutView(db: DB, slug: string): Promise<CheckoutVie
     slug: l.slug, title: l.title, description: l.description,
     priceMode: l.priceMode, amountCents, minAmountCents: l.minAmountCents, maxAmountCents: l.maxAmountCents,
     feeMode: l.feeMode, bannerAssetId: l.bannerAssetId,
-    primaryColor: l.primaryColor, accentColor: l.accentColor, collectPayerName: l.collectPayerName,
+    primaryColor: l.primaryColor, accentColor: l.accentColor,
+    fields: effectiveFieldModes({
+      nameFieldMode: l.nameFieldMode, emailFieldMode: l.emailFieldMode, cpfFieldMode: l.cpfFieldMode,
+      hasDigitalDelivery: false,
+    }),
     expired: !!l.expiresAt && l.expiresAt.getTime() <= Date.now(),
     paused: l.status === 'paused',
     exhausted: l.maxUses != null && l.usedCount >= l.maxUses,
@@ -167,6 +178,8 @@ const COBRANCA_TTL_MS = 30 * 60 * 1000;
 export interface CriarCheckoutArgs {
   slug: string;
   payerName?: string;
+  payerEmail?: string;
+  payerCpf?: string;
   amountCents?: number;     // só modo open
   couponCode?: string;
   postbackUrl: string;
@@ -187,6 +200,14 @@ export async function criarCheckoutCobranca(db: DB, bspay: BspayClient, args: Cr
     if (l.status !== 'active') throw new DomainError('link indisponível', 'LINK_PAUSED');
     if (l.expiresAt && l.expiresAt.getTime() <= Date.now()) throw new DomainError('link expirado', 'LINK_EXPIRED');
     if (l.maxUses != null && l.usedCount >= l.maxUses) throw new DomainError('link esgotado', 'LINK_EXHAUSTED');
+
+    const modes = effectiveFieldModes({
+      nameFieldMode: l.nameFieldMode, emailFieldMode: l.emailFieldMode, cpfFieldMode: l.cpfFieldMode,
+      hasDigitalDelivery: false,
+    });
+    const payer = validateCheckoutFields(modes, {
+      payerName: args.payerName, payerEmail: args.payerEmail, payerCpf: args.payerCpf,
+    });
 
     let productPriceCents: number | null = l.amountCents;
     if (l.priceMode === 'product' && l.productId) {
@@ -233,14 +254,16 @@ export async function criarCheckoutCobranca(db: DB, bspay: BspayClient, args: Cr
 
     await tx.insert(linkPayments).values({
       paymentLinkId: l.id, cobrancaId: cob.id, couponId,
-      payerName: args.payerName ?? null,
+      payerName: payer.payerName,
+      payerEmail: payer.payerEmail,
+      payerCpf: payer.payerCpf,
       grossAmountCents: result.payerPaysCents, discountCents,
     });
 
     return {
       cobrancaId: cob.id,
       payerPaysCents: result.payerPaysCents,
-      payerName: args.payerName ?? seller?.name ?? 'Cliente',
+      payerName: payer.payerName ?? seller?.name ?? 'Cliente',
       payerDoc: seller?.cpf ?? '',
       externalId: cob.id,
     };
