@@ -10,6 +10,7 @@ import TermsAcceptDialog from "@/components/terms/TermsAcceptDialog";
 import { ButtonLoadingContent } from "@/components/ui/animated-loader";
 import { setRememberMe } from "@/hooks/useIdleTimeout";
 import { loginFn, signupFn } from "@/lib/api/auth.functions";
+import { requestPasswordResetFn, confirmPasswordResetFn } from "@/lib/api/verification.functions";
 
 type Mode = "login" | "register";
 
@@ -86,6 +87,12 @@ export default function AuthCard() {
   const [termsOpen, setTermsOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [rememberMe, setRememberMeState] = useState(false);
+  const [forgot, setForgot] = useState(false);
+  const [fpStep, setFpStep] = useState<"email" | "reset">("email");
+  const [fpEmail, setFpEmail] = useState("");
+  const [fpCode, setFpCode] = useState("");
+  const [fpNew, setFpNew] = useState("");
+  const [fpMsg, setFpMsg] = useState("");
 
   const mouseX = useMotionValue(0);
   const mouseY = useMotionValue(0);
@@ -172,6 +179,77 @@ export default function AuthCard() {
             <img src={laranjaPayLogo} alt="LaranjaPay" className="h-14 w-auto" />
           </Link>
 
+          {forgot ? (
+            <div className="space-y-3.5">
+              <h1 className="text-2xl font-bold text-foreground">Redefinir senha</h1>
+              {fpStep === "email" ? (
+                <>
+                  <p className="text-sm text-foreground/60">
+                    Informe seu email. Se houver conta, enviaremos um código de 6 dígitos.
+                  </p>
+                  <input
+                    value={fpEmail}
+                    onChange={(e) => setFpEmail(e.target.value)}
+                    type="email"
+                    placeholder="E-mail"
+                    className="h-11 w-full rounded-xl border border-border bg-background px-3 text-sm text-foreground outline-none focus:border-lp-orange-light"
+                  />
+                  <button
+                    onClick={async () => {
+                      await requestPasswordResetFn({ data: { email: fpEmail } });
+                      setFpStep("reset");
+                      setFpMsg("Se o email existir, o código foi enviado.");
+                    }}
+                    className="h-11 w-full rounded-xl bg-gradient-brand text-sm font-semibold text-primary-foreground"
+                  >
+                    Enviar código
+                  </button>
+                </>
+              ) : (
+                <>
+                  {fpMsg && <p className="text-sm text-foreground/60">{fpMsg}</p>}
+                  <input
+                    value={fpCode}
+                    onChange={(e) => setFpCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
+                    inputMode="numeric"
+                    placeholder="Código de 6 dígitos"
+                    className="h-11 w-full rounded-xl border border-border bg-background px-3 text-sm text-foreground outline-none focus:border-lp-orange-light"
+                  />
+                  <input
+                    value={fpNew}
+                    onChange={(e) => setFpNew(e.target.value)}
+                    type="password"
+                    placeholder="Nova senha (mín. 8)"
+                    className="h-11 w-full rounded-xl border border-border bg-background px-3 text-sm text-foreground outline-none focus:border-lp-orange-light"
+                  />
+                  <button
+                    onClick={async () => {
+                      const r = await confirmPasswordResetFn({ data: { email: fpEmail, code: fpCode, newPassword: fpNew } });
+                      if (r.ok) {
+                        setForgot(false);
+                        setMode("login");
+                        setError("Senha redefinida! Faça login.");
+                      } else {
+                        setFpMsg("Código inválido ou expirado.");
+                      }
+                    }}
+                    disabled={fpCode.length !== 6 || fpNew.length < 8}
+                    className="h-11 w-full rounded-xl bg-gradient-brand text-sm font-semibold text-primary-foreground disabled:opacity-60"
+                  >
+                    Redefinir senha
+                  </button>
+                </>
+              )}
+              <button
+                type="button"
+                onClick={() => { setForgot(false); setFpStep("email"); setFpMsg(""); }}
+                className="w-full text-center text-sm text-muted-foreground hover:text-foreground"
+              >
+                Voltar ao login
+              </button>
+            </div>
+          ) : (
+          <>
           {/* Mode toggle */}
           <div className="mb-6 grid grid-cols-2 gap-1 rounded-full border border-border bg-muted/50 p-1">
             {(["login", "register"] as Mode[]).map((m) => (
@@ -300,9 +378,13 @@ export default function AuthCard() {
                   />
                   Lembrar de mim
                 </label>
-                <a href="#" className="font-medium text-lp-orange hover:underline">
+                <button
+                  type="button"
+                  onClick={() => { setForgot(true); setFpStep("email"); setFpMsg(""); }}
+                  className="font-medium text-lp-orange hover:underline"
+                >
                   Esqueceu a senha?
-                </a>
+                </button>
               </div>
             )}
 
@@ -355,6 +437,8 @@ export default function AuthCard() {
               {isRegister ? "Entrar" : "Criar conta"}
             </button>
           </p>
+          </>
+          )}
         </div>
       </motion.div>
 
