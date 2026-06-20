@@ -28,8 +28,8 @@ export async function requestDeposit(db: DB, bspay: BspayClient, args: RequestDe
   if (wallet.depositAddress) {
     return { walletId: wallet.id, depositAddress: wallet.depositAddress, asset: args.asset, network: args.network };
   }
-  // Carteira fixa via cashin documentado (sem amount) — retorna deposit_address de forma confiável.
-  const { depositAddress } = await bspay.createCryptoDeposit({ asset: args.asset, network: args.network, externalId: nanoid() });
+  // Carteira fixa = endereço reutilizável SEM valor → endpoint /transactions/wallet (cashin exige amount).
+  const { depositAddress } = await bspay.createStaticWallet({ asset: args.asset, network: args.network });
   await db.update(cryptoWallets).set({ depositAddress, updatedAt: new Date() }).where(eq(cryptoWallets.id, wallet.id));
   return { walletId: wallet.id, depositAddress, asset: args.asset, network: args.network };
 }

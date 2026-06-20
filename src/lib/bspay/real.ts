@@ -219,7 +219,11 @@ export function createRealBspay(cfg: RealBspayConfig): BspayClient {
         currency: asset, chain: network, external_id: externalId, postback_url: cfg.postbackUrl,
         ...(amount ? { amount: Number(amount) } : {}),
       });
-      if (status < 200 || status >= 300) throw new Error(`bspay: cashin cripto falhou (${status})`);
+      if (status < 200 || status >= 300) {
+        const detail = JSON.stringify(json).slice(0, 300);
+        console.error('[bspay-crypto] cashin', status, detail);
+        throw new Error(`bspay: cashin cripto falhou (${status}): ${detail}`);
+      }
       const data = (json.data ?? json) as Record<string, unknown>;
       const paymentInfo = (data.payment_info ?? {}) as Record<string, unknown>;
       const depositAddress = String(
@@ -240,7 +244,11 @@ export function createRealBspay(cfg: RealBspayConfig): BspayClient {
       // doc BSPay: "Depósito livre sem vínculo a pedido". Reaproveita o cashin (sem amount),
       // que comprovadamente retorna deposit_address, com fallback de campos.
       const { status, json } = await authedFetch('/transactions/wallet', { currency: asset, chain: network });
-      if (status < 200 || status >= 300) throw new Error(`bspay: static wallet falhou (${status})`);
+      if (status < 200 || status >= 300) {
+        const detail = JSON.stringify(json).slice(0, 300);
+        console.error('[bspay-crypto] wallet', status, detail);
+        throw new Error(`bspay: static wallet falhou (${status}): ${detail}`);
+      }
       const data = (json.data ?? json) as Record<string, unknown>;
       const paymentInfo = (data.payment_info ?? {}) as Record<string, unknown>;
       const depositAddress = String(
