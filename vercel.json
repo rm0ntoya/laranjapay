@@ -14,6 +14,11 @@
     }
   ],
   "rewrites": [
-    { "source": "/v2/:path*", "destination": "/api/v2/:path*" }
+    { "source": "/v2/:path*", "destination": "/api/v2/:path*" },
+    {
+      "source": "/:path*",
+      "has": [{ "type": "host", "value": "mcp.laranja.site" }],
+      "destination": "/mcp"
+    }
   ]
 }
