@@ -24,6 +24,7 @@ import {
   Package,
   Code2,
   Coins,
+  Trophy,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { listarNotificacoesFn, marcarLidaFn } from "@/lib/api/notificacoes.functions";
@@ -33,6 +34,8 @@ import { useIdleTimeout, clearRememberMe } from "@/hooks/useIdleTimeout";
 import { VerificationBanner } from "@/components/app/VerificationBanner";
 import { TransferProvider, useTransfer } from "@/components/app/TransferModals";
 import { ManagerDialog } from "@/components/app/ManagerDialog";
+import { MetaWidget } from "@/components/app/MetaWidget";
+import { ProfileMenu } from "@/components/app/ProfileMenu";
 import laranjaPayLogo from "@/assets/laranajapay-logo.png";
 import laranjaPayLogoDark from "@/assets/laranajapay-logo-dark.png";
 import laranjaPayIcon from "@/assets/laranajapay-icon.png";
@@ -56,6 +59,7 @@ const NAV: {
   { to: "/app/relatorios", label: "Relatórios", icon: BarChart3 },
   { to: "/app/contatos", label: "Contatos", icon: Users },
   { to: "/app/cripto", label: "Cripto", icon: Coins },
+  { to: "/app/conquistas", label: "Conquistas", icon: Trophy },
   { to: "/app/api", label: "API", icon: Code2 },
   { to: "/app/config/seguranca", label: "Segurança", icon: ShieldCheck },
   { to: "/app/ajuda", label: "Ajuda", icon: HelpCircle },
@@ -72,6 +76,7 @@ const PAGE_TITLES: Record<string, string> = {
   "/app/relatorios": "Relatórios",
   "/app/contatos": "Contatos",
   "/app/cripto": "Cripto",
+  "/app/conquistas": "Conquistas",
   "/app/api": "API",
   "/app/config/seguranca": "Segurança",
   "/app/ajuda": "Ajuda",
@@ -292,7 +297,8 @@ function Shell({ children }: { children: ReactNode }) {
           <img src={laranjaPayLogo} alt="LaranjaPay" className="h-7 w-auto lg:hidden" />
           <h1 className="text-lg font-semibold text-foreground">{title}</h1>
         </div>
-        <div className="flex items-center gap-1">
+        <div className="flex items-center gap-2">
+          <MetaWidget />
           <button
             onClick={toggle}
             aria-label="Alternar tema"
@@ -301,6 +307,7 @@ function Shell({ children }: { children: ReactNode }) {
             {dark ? <Sun className="h-5 w-5" /> : <Moon className="h-5 w-5" />}
           </button>
           <NotificationBell />
+          <ProfileMenu />
         </div>
       </header>
 
