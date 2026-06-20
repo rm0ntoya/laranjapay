@@ -10,6 +10,7 @@ import { uploadAssetFn } from "@/lib/api/link-asset.functions";
 
 type PriceMode = "fixed" | "open" | "product";
 type FeeMode = "absorb" | "pass";
+type FieldMode = "off" | "optional" | "required";
 
 export interface LinkEditorInitial {
   id?: string;
@@ -24,7 +25,9 @@ export interface LinkEditorInitial {
   bannerAssetId?: string | null;
   primaryColor?: string;
   accentColor?: string;
-  collectPayerName?: boolean;
+  nameFieldMode?: "off" | "optional" | "required";
+  emailFieldMode?: "off" | "optional" | "required";
+  cpfFieldMode?: "off" | "optional" | "required";
   expiresAt?: string; // yyyy-mm-dd
   maxUses?: string;
 }
@@ -46,7 +49,9 @@ export function LinkEditor({ initial, mode }: { initial: LinkEditorInitial; mode
   const [bannerAssetId, setBannerAssetId] = useState<string | null>(initial.bannerAssetId ?? null);
   const [primaryColor, setPrimaryColor] = useState(initial.primaryColor ?? "#10b981");
   const [accentColor, setAccentColor] = useState(initial.accentColor ?? "#0ea5e9");
-  const [collectPayerName, setCollectPayerName] = useState(initial.collectPayerName ?? true);
+  const [nameFieldMode, setNameFieldMode] = useState<FieldMode>(initial.nameFieldMode ?? "required");
+  const [emailFieldMode, setEmailFieldMode] = useState<FieldMode>(initial.emailFieldMode ?? "off");
+  const [cpfFieldMode, setCpfFieldMode] = useState<FieldMode>(initial.cpfFieldMode ?? "off");
   const [expiresAt, setExpiresAt] = useState(initial.expiresAt ?? "");
   const [maxUses, setMaxUses] = useState(initial.maxUses ?? "");
   const [uploading, setUploading] = useState(false);
@@ -66,7 +71,9 @@ export function LinkEditor({ initial, mode }: { initial: LinkEditorInitial; mode
     bannerAssetId,
     primaryColor,
     accentColor,
-    collectPayerName,
+    nameFieldMode,
+    emailFieldMode,
+    cpfFieldMode,
     expiresAt: expiresAt ? new Date(expiresAt + "T23:59:59").toISOString() : null,
     maxUses: maxUses ? parseInt(maxUses, 10) : null,
   });
@@ -171,7 +178,29 @@ export function LinkEditor({ initial, mode }: { initial: LinkEditorInitial; mode
           <div className="space-y-4 rounded-2xl border border-border bg-card p-5">
             <label className="block text-sm">Validade (opcional)<input type="date" value={expiresAt} onChange={(e) => setExpiresAt(e.target.value)} className="mt-1 w-full rounded-xl border border-border bg-background px-4 py-2.5" /></label>
             <label className="block text-sm">Limite de pagamentos (opcional)<input value={maxUses} onChange={(e) => setMaxUses(e.target.value.replace(/\D/g, ""))} inputMode="numeric" placeholder="ilimitado" className="mt-1 w-full rounded-xl border border-border bg-background px-4 py-2.5" /></label>
-            <label className="flex items-center gap-3 text-sm"><input type="checkbox" checked={collectPayerName} onChange={(e) => setCollectPayerName(e.target.checked)} /> Pedir o nome do cliente no checkout</label>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+              <label className="block text-sm" htmlFor="field-mode-name">Nome
+                <select id="field-mode-name" aria-label="Nome" value={nameFieldMode} onChange={(e) => setNameFieldMode(e.target.value as FieldMode)} className="mt-1 w-full rounded-xl border border-border bg-background px-3 py-2 text-sm">
+                  <option value="off">Não coletar</option>
+                  <option value="optional">Opcional</option>
+                  <option value="required">Obrigatório</option>
+                </select>
+              </label>
+              <label className="block text-sm" htmlFor="field-mode-email">Email
+                <select id="field-mode-email" aria-label="Email" value={emailFieldMode} onChange={(e) => setEmailFieldMode(e.target.value as FieldMode)} className="mt-1 w-full rounded-xl border border-border bg-background px-3 py-2 text-sm">
+                  <option value="off">Não coletar</option>
+                  <option value="optional">Opcional</option>
+                  <option value="required">Obrigatório</option>
+                </select>
+              </label>
+              <label className="block text-sm" htmlFor="field-mode-cpf">CPF
+                <select id="field-mode-cpf" aria-label="CPF" value={cpfFieldMode} onChange={(e) => setCpfFieldMode(e.target.value as FieldMode)} className="mt-1 w-full rounded-xl border border-border bg-background px-3 py-2 text-sm">
+                  <option value="off">Não coletar</option>
+                  <option value="optional">Opcional</option>
+                  <option value="required">Obrigatório</option>
+                </select>
+              </label>
+            </div>
           </div>
         )}
 

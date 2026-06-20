@@ -5,7 +5,7 @@ export default defineConfig({
   test: {
     environment: 'node',
     globals: false,
-    include: ['src/**/*.test.ts', 'app/**/*.test.ts'],
+    include: ['src/**/*.test.ts', 'src/**/*.test.tsx', 'app/**/*.test.ts'],
     setupFiles: [],
     pool: 'forks', // isolamento por arquivo (importante para testes de DB)
     fileParallelism: false, // arquivos compartilham o mesmo banco de teste; truncateAll() de um arquivo não pode correr durante o teste de outro
