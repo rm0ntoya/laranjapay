@@ -30,6 +30,7 @@ import { listarNotificacoesFn, marcarLidaFn } from "@/lib/api/notificacoes.funct
 import { logoutFn } from "@/lib/api/auth.functions";
 import { useTheme } from "@/hooks/use-theme";
 import { useIdleTimeout, clearRememberMe } from "@/hooks/useIdleTimeout";
+import { VerificationBanner } from "@/components/app/VerificationBanner";
 import { TransferProvider, useTransfer } from "@/components/app/TransferModals";
 import { ManagerDialog } from "@/components/app/ManagerDialog";
 import laranjaPayLogo from "@/assets/laranajapay-logo.png";
@@ -304,6 +305,9 @@ function Shell({ children }: { children: ReactNode }) {
       </header>
 
       {/* Main content */}
+      <div className={cn("transition-[padding] duration-300", contentPad)}>
+        <VerificationBanner />
+      </div>
       <main className={cn("px-4 pb-28 pt-6 transition-[padding] duration-300 lg:pb-12", contentPad)}>
         <div className="mx-auto max-w-6xl lg:px-4">{children}</div>
       </main>

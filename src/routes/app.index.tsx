@@ -43,6 +43,7 @@ function buildOnboardingSteps(kycStatus: string, hasPin: boolean): PassoOnboardi
 import { EmBreveOverlay } from "@/components/common/EmBreveOverlay";
 import { TransactionRow } from "@/components/app/TransactionRow";
 import { useTransfer } from "@/components/app/TransferModals";
+import { PrimeirosPassos } from "@/components/app/PrimeirosPassos";
 import { getDashboardFn } from "@/lib/api/dashboard.functions";
 
 export const Route = createFileRoute("/app/")({
@@ -80,6 +81,8 @@ function Dashboard() {
         <p className="text-xl font-bold text-foreground">Olá, {user.primeiroNome}</p>
         <p className="text-sm text-muted-foreground">{hoje}</p>
       </div>
+
+      <PrimeirosPassos />
 
       {/* Onboarding "Primeiros passos" */}
       {pendingSteps > 0 && (
