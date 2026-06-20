@@ -11,8 +11,9 @@ describe('endpoints', () => {
       method: 'POST',
       path: '/v2/transactions/cashin',
       scope: 'pix.receive',
-      summary: cashin?.summary,
+      summary: 'Cria cobrança PIX (gera QR code) para receber pagamento.',
     });
+    expect(Object.keys(cashin!)).toEqual(['name', 'method', 'path', 'scope', 'summary']);
   });
 
   it('get_endpoint retorna detalhes completos do cashout, incluindo headers de assinatura', () => {
@@ -20,6 +21,7 @@ describe('endpoints', () => {
     expect(cashout).toBeDefined();
     expect(cashout!.scope).toBe('pix.send');
     expect(cashout!.auth).toContain('X-Signature');
+    expect(cashout!.auth).toContain('Bearer access_token');
     expect(cashout!.errors).toContain('INSUFFICIENT_FUNDS');
   });
 
