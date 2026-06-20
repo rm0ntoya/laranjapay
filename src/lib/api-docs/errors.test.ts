@@ -5,13 +5,33 @@ describe('errors', () => {
   it('inclui todos os códigos reais com status correto', () => {
     const codes = getErrorCodes();
     const byCode = Object.fromEntries(codes.map((c) => [c.code, c]));
-    expect(byCode.UNAUTHORIZED.status).toBe(401);
-    expect(byCode.FORBIDDEN.status).toBe(403);
-    expect(byCode.INVALID_AMOUNT.status).toBe(422);
-    expect(byCode.REPLAY_DETECTED.status).toBe(401);
-    expect(byCode.DUPLICATE_EXTERNAL_ID.status).toBe(409);
-    expect(byCode.RATE_LIMITED.status).toBe(429);
-    expect(byCode.PAYMENT_PROVIDER_ERROR.status).toBe(502);
+
+    // Validação explícita de todos os 19 status HTTP
+    const EXPECTED_STATUS: Record<string, number> = {
+      UNAUTHORIZED: 401,
+      FORBIDDEN: 403,
+      MISSING_REQUIRED_FIELD: 400,
+      INVALID_AMOUNT: 422,
+      INVALID_CURRENCY: 422,
+      MISSING_SIGNATURE: 401,
+      INVALID_TIMESTAMP: 401,
+      REPLAY_DETECTED: 401,
+      INVALID_SIGNATURE: 401,
+      CONFIGURATION_ERROR: 500,
+      DUPLICATE_EXTERNAL_ID: 409,
+      NOT_FOUND: 404,
+      INSUFFICIENT_FUNDS: 422,
+      DAILY_LIMIT_EXCEEDED: 409,
+      INVALID_PIX_KEY: 422,
+      NOT_VERIFIED: 403,
+      PAYMENT_PROVIDER_ERROR: 502,
+      PAYMENT_REJECTED: 422,
+      RATE_LIMITED: 429,
+    };
+
+    for (const [code, expectedStatus] of Object.entries(EXPECTED_STATUS)) {
+      expect(byCode[code].status).toBe(expectedStatus);
+    }
   });
 
   it('tem pelo menos 18 códigos documentados', () => {
