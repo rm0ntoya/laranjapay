@@ -1,0 +1,32 @@
+export function getBestPractices(): string {
+  return `# Boas Práticas — API LaranjaPay
+
+## Idempotência
+Sempre envie external_id em cashin e cashout. Se você reenviar a mesma requisição
+(ex: timeout de rede e retry), o mesmo external_id retorna DUPLICATE_EXTERNAL_ID (409)
+em vez de criar uma transação duplicada. Trate esse erro como "já processado", não como falha.
+
+## nunca logar segredos
+nunca logar client_secret, signing_key ou access_token em texto plano — nem em logs de erro,
+nem em ferramentas de observabilidade. Mascare ou omita esses campos.
+
+## Webhooks
+Sempre valide a assinatura do webhook antes de processar o payload. Não confie no payload
+só porque chegou no endpoint configurado — qualquer um pode enviar POST pra essa URL.
+
+## Cashout é assíncrono
+POST /v2/transactions/cashout retorna 202 (Accepted) imediatamente, com status inicial
+'pending'. Isso NÃO é confirmação de que o PIX foi enviado. O status final chega por
+webhook ou consultando POST /v2/account/transactions/list com o transaction_id.
+Não trate o 202 como sucesso definitivo.
+
+## Valores monetários: decimal vs centavos
+A API pública trabalha sempre em reais decimais (ex: amount: 10.50 = R$10,50).
+Internamente o sistema guarda em centavos — isso é detalhe de implementação, não afeta
+o que você envia/recebe pela API. Não multiplique nem divida por 100 ao chamar a API.
+
+## Rate limiting
+oauth_token tem rate limiting por client_id. Se receber RATE_LIMITED (429), espere antes
+de tentar de novo — não faça retry imediato em loop.
+`;
+}
