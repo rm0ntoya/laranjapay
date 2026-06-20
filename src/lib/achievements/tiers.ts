@@ -2,7 +2,7 @@
 export const TIERS_CENTS = [0, 1_000_000, 10_000_000, 50_000_000, 100_000_000, 500_000_000, 1_000_000_000] as const;
 
 export function tierAtual(totalCents: number): number {
-  let cur = TIERS_CENTS[0];
+  let cur: number = TIERS_CENTS[0];
   for (const t of TIERS_CENTS) if (totalCents >= t) cur = t;
   return cur;
 }
