@@ -6,7 +6,7 @@ describe('best practices', () => {
     const bp = getBestPractices();
     expect(bp).toContain('external_id');
     expect(bp).toContain('DUPLICATE_EXTERNAL_ID');
-    expect(bp).toContain('nunca logar');
+    expect(bp.toLowerCase()).toContain('nunca logar');
     expect(bp.toLowerCase()).toContain('webhook');
     expect(bp).toContain('202');
     expect(bp).toContain('centavos');

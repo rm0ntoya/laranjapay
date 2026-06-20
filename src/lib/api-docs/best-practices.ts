@@ -6,8 +6,8 @@ Sempre envie external_id em cashin e cashout. Se você reenviar a mesma requisi�
 (ex: timeout de rede e retry), o mesmo external_id retorna DUPLICATE_EXTERNAL_ID (409)
 em vez de criar uma transação duplicada. Trate esse erro como "já processado", não como falha.
 
-## nunca logar segredos
-nunca logar client_secret, signing_key ou access_token em texto plano — nem em logs de erro,
+## Nunca logar segredos
+Nunca logar client_secret, signing_key ou access_token em texto plano — nem em logs de erro,
 nem em ferramentas de observabilidade. Mascare ou omita esses campos.
 
 ## Webhooks
