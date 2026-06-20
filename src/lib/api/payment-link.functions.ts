@@ -14,7 +14,9 @@ const baseLinkInput = {
   bannerAssetId: z.string().uuid().nullable().optional(),
   primaryColor: z.string().optional(),
   accentColor: z.string().optional(),
-  collectPayerName: z.boolean().optional(),
+  nameFieldMode: z.enum(['off', 'optional', 'required']).optional(),
+  emailFieldMode: z.enum(['off', 'optional', 'required']).optional(),
+  cpfFieldMode: z.enum(['off', 'optional', 'required']).optional(),
   expiresAt: z.string().datetime().nullable().optional(),
   maxUses: z.number().int().nonnegative().nullable().optional(),
 };
@@ -94,6 +96,8 @@ export const criarCheckoutCobrancaFn = createServerFn({ method: 'POST' })
   .inputValidator(z.object({
     slug: z.string().min(1).max(64),
     payerName: z.string().max(120).optional(),
+    payerEmail: z.string().max(160).optional(),
+    payerCpf: z.string().max(20).optional(),
     amountCents: z.number().int().positive().optional(),
     couponCode: z.string().max(40).optional(),
   }))
@@ -103,7 +107,12 @@ export const criarCheckoutCobrancaFn = createServerFn({ method: 'POST' })
     const { criarCheckoutCobranca } = await import('@/services/payment-link');
     const { centsToReais } = await import('@/adapters/money');
     const r = await criarCheckoutCobranca(getDb(), bspay, {
-      slug: data.slug, payerName: data.payerName, amountCents: data.amountCents, couponCode: data.couponCode,
+      slug: data.slug,
+      payerName: data.payerName,
+      payerEmail: data.payerEmail,
+      payerCpf: data.payerCpf,
+      amountCents: data.amountCents,
+      couponCode: data.couponCode,
       postbackUrl: `${process.env.APP_URL}/api/webhook/bspay`,
     });
     return { cobrancaId: r.cobrancaId, qrCode: r.qrCode, valorExibicao: centsToReais(r.valorExibicaoCents) };
