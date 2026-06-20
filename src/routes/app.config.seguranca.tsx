@@ -3,7 +3,29 @@ import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Lock, KeyRound, LogOut, Eye, EyeOff, FileCheck2, ShieldCheck, ShieldAlert } from "lucide-react";
 import { definirPinFn, statusSegurancaFn } from "@/lib/api/seguranca.functions";
+import { changePasswordFn } from "@/lib/api/verification.functions";
+import { useMutation } from "@tanstack/react-query";
 import { EmBreveOverlay } from "@/components/common/EmBreveOverlay";
+
+function AlterarSenhaCard() {
+  const [cur, setCur] = useState("");
+  const [nova, setNova] = useState("");
+  const mut = useMutation({
+    mutationFn: () => changePasswordFn({ data: { current: cur, newPassword: nova } }),
+    onSuccess: () => { toast.success("Senha alterada!"); setCur(""); setNova(""); },
+    onError: () => toast.error("Senha atual incorreta."),
+  });
+  return (
+    <section className="rounded-2xl border border-border bg-card p-6">
+      <h2 className="mb-3 text-base font-semibold text-foreground">Alterar senha</h2>
+      <div className="space-y-3">
+        <input value={cur} onChange={(e) => setCur(e.target.value)} type="password" placeholder="Senha atual" className="h-11 w-full rounded-xl border border-border bg-background px-3 text-sm text-foreground outline-none focus:border-lp-orange-light" />
+        <input value={nova} onChange={(e) => setNova(e.target.value)} type="password" placeholder="Nova senha (mín. 8)" className="h-11 w-full rounded-xl border border-border bg-background px-3 text-sm text-foreground outline-none focus:border-lp-orange-light" />
+        <button disabled={!cur || nova.length < 8 || mut.isPending} onClick={() => mut.mutate()} className="h-11 rounded-xl bg-gradient-brand px-5 text-sm font-semibold text-primary-foreground disabled:opacity-60">Salvar</button>
+      </div>
+    </section>
+  );
+}
 
 export const Route = createFileRoute("/app/config/seguranca")({
   head: () => ({ meta: [{ title: "Segurança — LaranjaPay" }] }),
@@ -83,6 +105,7 @@ function Seguranca() {
 
   return (
     <div className="mx-auto max-w-md space-y-5">
+      <AlterarSenhaCard />
       {/* Status de segurança */}
       <section className="rounded-2xl border border-border bg-card p-6">
         <h2 className="mb-3 text-base font-semibold text-foreground">Status de segurança</h2>
