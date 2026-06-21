@@ -4,6 +4,7 @@ import { useQuery, useMutation } from "@tanstack/react-query";
 import QRCode from "qrcode";
 import { Loader2, Copy, Check, CheckCircle2, ShieldCheck } from "lucide-react";
 import { getCheckoutFn, criarCheckoutCobrancaFn, getCheckoutStatusFn } from "@/lib/api/payment-link.functions";
+import { isValidCPF } from "@/domain/cpf";
 
 export const Route = createFileRoute("/pay/$slug")({
   head: () => ({ meta: [{ title: "Pagamento — LaranjaPay" }] }),
@@ -17,6 +18,8 @@ function CheckoutPage() {
   const { data: view, isLoading } = useQuery({ queryKey: ["checkout", slug], queryFn: () => getCheckoutFn({ data: { slug } }) });
 
   const [payerName, setPayerName] = useState("");
+  const [payerEmail, setPayerEmail] = useState("");
+  const [payerCpf, setPayerCpf] = useState("");
   const [amount, setAmount] = useState("");
   const [coupon, setCoupon] = useState("");
   const [result, setResult] = useState<{ cobrancaId: string; qrCode: string; valor: number } | null>(null);
@@ -37,6 +40,8 @@ function CheckoutPage() {
     mutationFn: () => criarCheckoutCobrancaFn({ data: {
       slug,
       payerName: payerName || undefined,
+      payerEmail: payerEmail || undefined,
+      payerCpf: payerCpf || undefined,
       amountCents: view?.priceMode === "open" && amount ? Math.round(parseFloat(amount.replace(",", ".")) * 100) : undefined,
       couponCode: coupon || undefined,
     } }),
@@ -62,6 +67,13 @@ function CheckoutPage() {
   const banner = view.bannerAssetId
     ? `center/cover url(/api/link-asset/${view.bannerAssetId})`
     : `linear-gradient(135deg, ${view.primaryColor}, ${view.accentColor})`;
+
+  const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+  const nameOk = view.fields.name !== "required" || !!payerName.trim();
+  const emailOk = view.fields.email !== "required" ? (!payerEmail || EMAIL_RE.test(payerEmail)) : (!!payerEmail && EMAIL_RE.test(payerEmail));
+  const cpfOk = view.fields.cpf !== "required" ? (!payerCpf || isValidCPF(payerCpf)) : (!!payerCpf && isValidCPF(payerCpf));
+  const amountOk = view.priceMode !== "open" || !!amount;
+  const canSubmit = nameOk && emailOk && cpfOk && amountOk;
 
   return (
     <div className="min-h-dvh bg-muted/30 py-8">
@@ -103,13 +115,19 @@ function CheckoutPage() {
               {view.priceMode === "open" && (
                 <input value={amount} onChange={(e) => setAmount(e.target.value)} inputMode="decimal" placeholder="Valor (R$)" className="w-full rounded-xl border border-border bg-background px-4 py-3 text-sm" />
               )}
-              {view.collectPayerName && (
-                <input value={payerName} onChange={(e) => setPayerName(e.target.value)} placeholder="Seu nome" className="w-full rounded-xl border border-border bg-background px-4 py-3 text-sm" />
+              {view.fields.name !== "off" && (
+                <input value={payerName} onChange={(e) => setPayerName(e.target.value)} placeholder={view.fields.name === "required" ? "Seu nome *" : "Seu nome (opcional)"} className="w-full rounded-xl border border-border bg-background px-4 py-3 text-sm" />
+              )}
+              {view.fields.email !== "off" && (
+                <input value={payerEmail} onChange={(e) => setPayerEmail(e.target.value)} type="email" placeholder={view.fields.email === "required" ? "Seu email *" : "Seu email (opcional)"} className="w-full rounded-xl border border-border bg-background px-4 py-3 text-sm" />
+              )}
+              {view.fields.cpf !== "off" && (
+                <input value={payerCpf} onChange={(e) => setPayerCpf(e.target.value)} placeholder={view.fields.cpf === "required" ? "Seu CPF *" : "Seu CPF (opcional)"} className="w-full rounded-xl border border-border bg-background px-4 py-3 text-sm" />
               )}
               <input value={coupon} onChange={(e) => setCoupon(e.target.value.toUpperCase())} placeholder="Cupom de desconto (opcional)" className="w-full rounded-xl border border-border bg-background px-4 py-3 text-sm" />
               {view.feeMode === "pass" && <p className="text-xs text-muted-foreground">A taxa de processamento será somada ao valor.</p>}
               {criar.isError && <p className="text-sm text-destructive">{(criar.error as { message?: string })?.message ?? "Não foi possível gerar o pagamento."}</p>}
-              <button onClick={() => criar.mutate()} disabled={criar.isPending || (view.collectPayerName && !payerName) || (view.priceMode === "open" && !amount)} className="flex w-full items-center justify-center gap-2 rounded-xl py-3.5 text-sm font-semibold text-white disabled:opacity-60" style={{ background: primary }}>
+              <button onClick={() => criar.mutate()} disabled={criar.isPending || !canSubmit} className="flex w-full items-center justify-center gap-2 rounded-xl py-3.5 text-sm font-semibold text-white disabled:opacity-60" style={{ background: primary }}>
                 {criar.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : "Pagar com PIX"}
               </button>
             </div>
