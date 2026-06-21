@@ -37,9 +37,11 @@ import { Route as AppApiRouteImport } from './routes/app.api'
 import { Route as AppAjudaRouteImport } from './routes/app.ajuda'
 import { Route as AdminUsuariosRouteImport } from './routes/admin.usuarios'
 import { Route as AdminTaxasRouteImport } from './routes/admin.taxas'
+import { Route as AppProdutosIndexRouteImport } from './routes/app.produtos.index'
 import { Route as AppLinksIndexRouteImport } from './routes/app.links.index'
 import { Route as AppCriptoIndexRouteImport } from './routes/app.cripto.index'
 import { Route as AdminUsuariosIndexRouteImport } from './routes/admin.usuarios.index'
+import { Route as AppProdutosIdRouteImport } from './routes/app.produtos.$id'
 import { Route as AppLinksNovoRouteImport } from './routes/app.links.novo'
 import { Route as AppLinksLinkIdRouteImport } from './routes/app.links.$linkId'
 import { Route as AppExtratoIdRouteImport } from './routes/app.extrato.$id'
@@ -203,6 +205,11 @@ const AdminTaxasRoute = AdminTaxasRouteImport.update({
   path: '/taxas',
   getParentRoute: () => AdminRoute,
 } as any)
+const AppProdutosIndexRoute = AppProdutosIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => AppProdutosRoute,
+} as any)
 const AppLinksIndexRoute = AppLinksIndexRouteImport.update({
   id: '/',
   path: '/',
@@ -217,6 +224,11 @@ const AdminUsuariosIndexRoute = AdminUsuariosIndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => AdminUsuariosRoute,
+} as any)
+const AppProdutosIdRoute = AppProdutosIdRouteImport.update({
+  id: '/$id',
+  path: '/$id',
+  getParentRoute: () => AppProdutosRoute,
 } as any)
 const AppLinksNovoRoute = AppLinksNovoRouteImport.update({
   id: '/novo',
@@ -351,7 +363,7 @@ export interface FileRoutesByFullPath {
   '/app/enviar': typeof AppEnviarRoute
   '/app/extrato': typeof AppExtratoRouteWithChildren
   '/app/links': typeof AppLinksRouteWithChildren
-  '/app/produtos': typeof AppProdutosRoute
+  '/app/produtos': typeof AppProdutosRouteWithChildren
   '/app/receber': typeof AppReceberRoute
   '/app/relatorios': typeof AppRelatoriosRoute
   '/app/transferir': typeof AppTransferirRoute
@@ -377,9 +389,11 @@ export interface FileRoutesByFullPath {
   '/app/extrato/$id': typeof AppExtratoIdRoute
   '/app/links/$linkId': typeof AppLinksLinkIdRoute
   '/app/links/novo': typeof AppLinksNovoRoute
+  '/app/produtos/$id': typeof AppProdutosIdRoute
   '/admin/usuarios/': typeof AdminUsuariosIndexRoute
   '/app/cripto/': typeof AppCriptoIndexRoute
   '/app/links/': typeof AppLinksIndexRoute
+  '/app/produtos/': typeof AppProdutosIndexRoute
   '/api/v2/oauth/token': typeof ApiV2OauthTokenRoute
   '/api/v2/transactions/cashin': typeof ApiV2TransactionsCashinRoute
   '/api/v2/transactions/cashout': typeof ApiV2TransactionsCashoutRoute
@@ -401,7 +415,6 @@ export interface FileRoutesByTo {
   '/app/contatos': typeof AppContatosRoute
   '/app/enviar': typeof AppEnviarRoute
   '/app/extrato': typeof AppExtratoRouteWithChildren
-  '/app/produtos': typeof AppProdutosRoute
   '/app/receber': typeof AppReceberRoute
   '/app/relatorios': typeof AppRelatoriosRoute
   '/app/transferir': typeof AppTransferirRoute
@@ -427,9 +440,11 @@ export interface FileRoutesByTo {
   '/app/extrato/$id': typeof AppExtratoIdRoute
   '/app/links/$linkId': typeof AppLinksLinkIdRoute
   '/app/links/novo': typeof AppLinksNovoRoute
+  '/app/produtos/$id': typeof AppProdutosIdRoute
   '/admin/usuarios': typeof AdminUsuariosIndexRoute
   '/app/cripto': typeof AppCriptoIndexRoute
   '/app/links': typeof AppLinksIndexRoute
+  '/app/produtos': typeof AppProdutosIndexRoute
   '/api/v2/oauth/token': typeof ApiV2OauthTokenRoute
   '/api/v2/transactions/cashin': typeof ApiV2TransactionsCashinRoute
   '/api/v2/transactions/cashout': typeof ApiV2TransactionsCashoutRoute
@@ -457,7 +472,7 @@ export interface FileRoutesById {
   '/app/enviar': typeof AppEnviarRoute
   '/app/extrato': typeof AppExtratoRouteWithChildren
   '/app/links': typeof AppLinksRouteWithChildren
-  '/app/produtos': typeof AppProdutosRoute
+  '/app/produtos': typeof AppProdutosRouteWithChildren
   '/app/receber': typeof AppReceberRoute
   '/app/relatorios': typeof AppRelatoriosRoute
   '/app/transferir': typeof AppTransferirRoute
@@ -483,9 +498,11 @@ export interface FileRoutesById {
   '/app/extrato/$id': typeof AppExtratoIdRoute
   '/app/links/$linkId': typeof AppLinksLinkIdRoute
   '/app/links/novo': typeof AppLinksNovoRoute
+  '/app/produtos/$id': typeof AppProdutosIdRoute
   '/admin/usuarios/': typeof AdminUsuariosIndexRoute
   '/app/cripto/': typeof AppCriptoIndexRoute
   '/app/links/': typeof AppLinksIndexRoute
+  '/app/produtos/': typeof AppProdutosIndexRoute
   '/api/v2/oauth/token': typeof ApiV2OauthTokenRoute
   '/api/v2/transactions/cashin': typeof ApiV2TransactionsCashinRoute
   '/api/v2/transactions/cashout': typeof ApiV2TransactionsCashoutRoute
@@ -540,9 +557,11 @@ export interface FileRouteTypes {
     | '/app/extrato/$id'
     | '/app/links/$linkId'
     | '/app/links/novo'
+    | '/app/produtos/$id'
     | '/admin/usuarios/'
     | '/app/cripto/'
     | '/app/links/'
+    | '/app/produtos/'
     | '/api/v2/oauth/token'
     | '/api/v2/transactions/cashin'
     | '/api/v2/transactions/cashout'
@@ -564,7 +583,6 @@ export interface FileRouteTypes {
     | '/app/contatos'
     | '/app/enviar'
     | '/app/extrato'
-    | '/app/produtos'
     | '/app/receber'
     | '/app/relatorios'
     | '/app/transferir'
@@ -590,9 +608,11 @@ export interface FileRouteTypes {
     | '/app/extrato/$id'
     | '/app/links/$linkId'
     | '/app/links/novo'
+    | '/app/produtos/$id'
     | '/admin/usuarios'
     | '/app/cripto'
     | '/app/links'
+    | '/app/produtos'
     | '/api/v2/oauth/token'
     | '/api/v2/transactions/cashin'
     | '/api/v2/transactions/cashout'
@@ -645,9 +665,11 @@ export interface FileRouteTypes {
     | '/app/extrato/$id'
     | '/app/links/$linkId'
     | '/app/links/novo'
+    | '/app/produtos/$id'
     | '/admin/usuarios/'
     | '/app/cripto/'
     | '/app/links/'
+    | '/app/produtos/'
     | '/api/v2/oauth/token'
     | '/api/v2/transactions/cashin'
     | '/api/v2/transactions/cashout'
@@ -879,6 +901,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminTaxasRouteImport
       parentRoute: typeof AdminRoute
     }
+    '/app/produtos/': {
+      id: '/app/produtos/'
+      path: '/'
+      fullPath: '/app/produtos/'
+      preLoaderRoute: typeof AppProdutosIndexRouteImport
+      parentRoute: typeof AppProdutosRoute
+    }
     '/app/links/': {
       id: '/app/links/'
       path: '/'
@@ -899,6 +928,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/admin/usuarios/'
       preLoaderRoute: typeof AdminUsuariosIndexRouteImport
       parentRoute: typeof AdminUsuariosRoute
+    }
+    '/app/produtos/$id': {
+      id: '/app/produtos/$id'
+      path: '/$id'
+      fullPath: '/app/produtos/$id'
+      preLoaderRoute: typeof AppProdutosIdRouteImport
+      parentRoute: typeof AppProdutosRoute
     }
     '/app/links/novo': {
       id: '/app/links/novo'
@@ -1144,6 +1180,20 @@ const AppLinksRouteWithChildren = AppLinksRoute._addFileChildren(
   AppLinksRouteChildren,
 )
 
+interface AppProdutosRouteChildren {
+  AppProdutosIdRoute: typeof AppProdutosIdRoute
+  AppProdutosIndexRoute: typeof AppProdutosIndexRoute
+}
+
+const AppProdutosRouteChildren: AppProdutosRouteChildren = {
+  AppProdutosIdRoute: AppProdutosIdRoute,
+  AppProdutosIndexRoute: AppProdutosIndexRoute,
+}
+
+const AppProdutosRouteWithChildren = AppProdutosRoute._addFileChildren(
+  AppProdutosRouteChildren,
+)
+
 interface AppRouteChildren {
   AppAjudaRoute: typeof AppAjudaRoute
   AppApiRoute: typeof AppApiRouteWithChildren
@@ -1153,7 +1203,7 @@ interface AppRouteChildren {
   AppEnviarRoute: typeof AppEnviarRoute
   AppExtratoRoute: typeof AppExtratoRouteWithChildren
   AppLinksRoute: typeof AppLinksRouteWithChildren
-  AppProdutosRoute: typeof AppProdutosRoute
+  AppProdutosRoute: typeof AppProdutosRouteWithChildren
   AppReceberRoute: typeof AppReceberRoute
   AppRelatoriosRoute: typeof AppRelatoriosRoute
   AppTransferirRoute: typeof AppTransferirRoute
@@ -1170,7 +1220,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppEnviarRoute: AppEnviarRoute,
   AppExtratoRoute: AppExtratoRouteWithChildren,
   AppLinksRoute: AppLinksRouteWithChildren,
-  AppProdutosRoute: AppProdutosRoute,
+  AppProdutosRoute: AppProdutosRouteWithChildren,
   AppReceberRoute: AppReceberRoute,
   AppRelatoriosRoute: AppRelatoriosRoute,
   AppTransferirRoute: AppTransferirRoute,

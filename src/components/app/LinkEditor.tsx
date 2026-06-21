@@ -4,11 +4,11 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Upload, Loader2 } from "lucide-react";
 import { criarLinkFn, atualizarLinkFn } from "@/lib/api/payment-link.functions";
-import { listarProdutosFn } from "@/lib/api/product.functions";
+import { listarOfertasAtivasFn } from "@/lib/api/product.functions";
 import { listarCuponsFn, criarCupomFn, excluirCupomFn } from "@/lib/api/coupon.functions";
 import { uploadAssetFn } from "@/lib/api/link-asset.functions";
 
-type PriceMode = "fixed" | "open" | "product";
+type PriceMode = "fixed" | "open" | "offer";
 type FeeMode = "absorb" | "pass";
 type FieldMode = "off" | "optional" | "required";
 
@@ -17,7 +17,7 @@ export interface LinkEditorInitial {
   title?: string;
   description?: string;
   priceMode?: PriceMode;
-  productId?: string | null;
+  offerId?: string | null;
   amountReais?: string;
   minReais?: string;
   maxReais?: string;
@@ -41,7 +41,7 @@ export function LinkEditor({ initial, mode }: { initial: LinkEditorInitial; mode
   const [title, setTitle] = useState(initial.title ?? "");
   const [description, setDescription] = useState(initial.description ?? "");
   const [priceMode, setPriceMode] = useState<PriceMode>(initial.priceMode ?? "fixed");
-  const [productId, setProductId] = useState(initial.productId ?? "");
+  const [offerId, setOfferId] = useState(initial.offerId ?? "");
   const [amount, setAmount] = useState(initial.amountReais ?? "");
   const [min, setMin] = useState(initial.minReais ?? "");
   const [max, setMax] = useState(initial.maxReais ?? "");
@@ -57,13 +57,13 @@ export function LinkEditor({ initial, mode }: { initial: LinkEditorInitial; mode
   const [uploading, setUploading] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
 
-  const { data: produtos = [] } = useQuery({ queryKey: ["produtos"], queryFn: () => listarProdutosFn() });
+  const { data: ofertas = [] } = useQuery({ queryKey: ["ofertas-ativas"], queryFn: () => listarOfertasAtivasFn() });
 
   const buildPayload = () => ({
     title,
     description: description || undefined,
     priceMode,
-    productId: priceMode === "product" ? productId || null : null,
+    offerId: priceMode === "offer" ? offerId || null : null,
     amountCents: priceMode === "fixed" && amount ? reaisToCents(amount) : null,
     minAmountCents: priceMode === "open" && min ? reaisToCents(min) : null,
     maxAmountCents: priceMode === "open" && max ? reaisToCents(max) : null,
@@ -130,9 +130,9 @@ export function LinkEditor({ initial, mode }: { initial: LinkEditorInitial; mode
         {tab === "preco" && (
           <div className="space-y-4 rounded-2xl border border-border bg-card p-5">
             <div className="flex flex-wrap gap-2">
-              {(["fixed", "open", "product"] as PriceMode[]).map((m) => (
+              {(["fixed", "open", "offer"] as PriceMode[]).map((m) => (
                 <button key={m} onClick={() => setPriceMode(m)} className={priceMode === m ? "rounded-lg border-2 border-primary px-3 py-2 text-sm font-medium" : "rounded-lg border border-border px-3 py-2 text-sm text-muted-foreground"}>
-                  {m === "fixed" ? "Valor fixo" : m === "open" ? "Cliente escolhe" : "Produto"}
+                  {m === "fixed" ? "Valor fixo" : m === "open" ? "Cliente escolhe" : "Oferta de produto"}
                 </button>
               ))}
             </div>
@@ -145,11 +145,15 @@ export function LinkEditor({ initial, mode }: { initial: LinkEditorInitial; mode
                 <label className="block text-sm">Máximo (R$)<input value={max} onChange={(e) => setMax(e.target.value)} inputMode="decimal" placeholder="0,00" className="mt-1 w-full rounded-xl border border-border bg-background px-4 py-2.5" /></label>
               </div>
             )}
-            {priceMode === "product" && (
-              <label className="block text-sm">Produto<select value={productId} onChange={(e) => setProductId(e.target.value)} className="mt-1 w-full rounded-xl border border-border bg-background px-4 py-2.5">
-                <option value="">Selecione...</option>
-                {produtos.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-              </select></label>
+            {priceMode === "offer" && (
+              <label className="block text-sm font-medium text-foreground" htmlFor="link-offer-select">
+                Oferta
+                <select id="link-offer-select" value={offerId} onChange={(e) => setOfferId(e.target.value)} className="mt-1 w-full rounded-xl border border-border bg-background px-4 py-2.5 text-sm">
+                  <option value="">Selecione...</option>
+                  {ofertas.map((o) => <option key={o.id} value={o.id}>{o.productName} — {o.internalName}</option>)}
+                </select>
+                {ofertas.length === 0 && <span className="mt-1 block text-xs text-muted-foreground">Nenhuma oferta ativa. Crie um produto e defina um preço em "Produtos" primeiro.</span>}
+              </label>
             )}
             <label className="flex items-center gap-3 rounded-xl border border-border p-3 text-sm">
               <input type="checkbox" checked={feeMode === "pass"} onChange={(e) => setFeeMode(e.target.checked ? "pass" : "absorb")} />

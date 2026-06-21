@@ -22,7 +22,7 @@ function EditarLink() {
         title: link.title,
         description: link.description ?? "",
         priceMode: link.priceMode,
-        productId: link.productId,
+        offerId: link.offerId,
         amountReais: link.amountCents ? String(centsToReais(link.amountCents)) : "",
         minReais: link.minAmountCents ? String(centsToReais(link.minAmountCents)) : "",
         maxReais: link.maxAmountCents ? String(centsToReais(link.maxAmountCents)) : "",
