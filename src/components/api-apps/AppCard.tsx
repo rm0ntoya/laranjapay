@@ -19,7 +19,7 @@ export function AppCard({ app }: { app: ApiApp }) {
           <p className="font-semibold text-foreground">{app.name}</p>
           <p className="mt-0.5 font-mono text-xs text-foreground/50">{app.clientId}</p>
         </div>
-        <Badge variant={app.active ? 'default' : 'secondary'}>
+        <Badge variant={app.active ? 'success' : 'neutral'}>
           {app.active ? 'Ativo' : 'Inativo'}
         </Badge>
       </div>
