@@ -87,4 +87,10 @@ describe('product service', () => {
     expect(ativas).toHaveLength(1);
     expect(ativas[0].productName).toBe('Curso X');
   });
+
+  it('atualizarOferta rejeita ativar oferta sem preço', async () => {
+    const { user } = await createUser({});
+    const { defaultOffer } = await criarProduto(testDb, { userId: user.id, name: 'Curso' });
+    await expect(atualizarOferta(testDb, { userId: user.id, offerId: defaultOffer.id, isActive: true })).rejects.toThrow();
+  });
 });

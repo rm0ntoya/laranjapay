@@ -88,6 +88,9 @@ export async function atualizarOferta(db: DB, args: AtualizarOfertaArgs): Promis
   }
   const nextPriceCents = args.priceCents === undefined ? existing.offer.priceCents : args.priceCents;
   const nextIsActive = args.isActive !== undefined ? args.isActive : (nextPriceCents != null && nextPriceCents > 0);
+  if (nextIsActive && (nextPriceCents == null || nextPriceCents <= 0)) {
+    throw new DomainError('oferta sem preço não pode ser ativada', 'OFFER_PRICE_REQUIRED');
+  }
   const [row] = await db.update(offers).set({
     internalName: args.internalName?.trim() ?? existing.offer.internalName,
     priceCents: nextPriceCents,
