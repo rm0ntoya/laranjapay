@@ -982,14 +982,16 @@ git commit -m "feat(api): server functions de Offer (listar/criar/atualizar) e p
 
 ---
 
-### Task 4: UI — `app.produtos.tsx` (lista sem preço na criação)
+### Task 4: UI — `app.produtos.tsx` (lista sem preço na criação, sobre primitivos)
 
 **Files:**
 - Modify: `src/routes/app.produtos.tsx`
 
 **Interfaces:**
-- Consumes: `listarProdutosFn`, `criarProdutoFn({ name, description? })` (sem `priceCents` — Task 3), `arquivarProdutoFn` de `src/lib/api/product.functions.ts`. `Product` type (sem `priceCents`).
+- Consumes: `listarProdutosFn`, `criarProdutoFn({ name, description? })` (sem `priceCents` — Task 3), `arquivarProdutoFn` de `src/lib/api/product.functions.ts`. `Product` type (sem `priceCents`). Primitivos de UI: `PageHeader` (`@/components/ui/page-header`), `Field` (`@/components/ui/field`), `Input` (`@/components/ui/input`), `Textarea` (`@/components/ui/textarea`), `Button` (`@/components/ui/button`), `EmptyState` (`@/components/ui/empty-state`) — todos do kit de primitivos já implementado.
 - Produces: nada novo consumido por outra task — a navegação para a rota de detalhe (`/app/produtos/$id`, criada na Task 5) é um link `<Link>`, sem dependência de tipo.
+
+> **Contexto:** este arquivo já foi migrado para os primitivos (kit de primitivos, plano `2026-06-21-ui-primitives.md`, mas COM campo de preço). Esta task remove o campo de preço (preço agora é Offer) e adiciona navegação para a tela de detalhe — continuando sobre os primitivos.
 
 - [ ] **Step 1: Substituir o conteúdo completo do arquivo**
 
@@ -999,9 +1001,15 @@ Substitua `src/routes/app.produtos.tsx` por:
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { Package, Plus, Trash2, Loader2, ChevronRight, Clock } from "lucide-react";
+import { Package, Trash2, Loader2, ChevronRight } from "lucide-react";
 import { toast } from "sonner";
 import { listarProdutosFn, criarProdutoFn, arquivarProdutoFn } from "@/lib/api/product.functions";
+import { PageHeader } from "@/components/ui/page-header";
+import { Field } from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { Button } from "@/components/ui/button";
+import { EmptyState } from "@/components/ui/empty-state";
 
 export const Route = createFileRoute("/app/produtos")({
   head: () => ({ meta: [{ title: "Produtos — LaranjaPay" }] }),
@@ -1016,40 +1024,34 @@ function ProdutosPage() {
 
   const criar = useMutation({
     mutationFn: () => criarProdutoFn({ data: { name, description: description || undefined } }),
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ["produtos"] }); setName(""); setDescription(""); toast.success("Produto criado — defina o preço na próxima tela"); },
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ["produtos"] }); setName(""); setDescription(""); toast.success("Produto criado — defina o preço na tela do produto"); },
     onError: (e: unknown) => toast.error((e as { message?: string })?.message ?? "Falha ao criar"),
   });
   const arquivar = useMutation({ mutationFn: (id: string) => arquivarProdutoFn({ data: { id } }), onSuccess: () => qc.invalidateQueries({ queryKey: ["produtos"] }) });
 
   return (
     <div className="space-y-6">
+      <PageHeader title="Produtos" subtitle="Crie produtos e defina ofertas (preços) para vincular aos seus links." />
+
       <div className="rounded-2xl border border-border bg-card p-5">
-        <p className="mb-3 flex items-center gap-2 text-sm font-semibold"><Plus className="h-4 w-4" /> Novo produto</p>
-        <div className="grid gap-3 sm:grid-cols-[1fr_auto]">
-          <label className="block text-sm font-medium text-foreground" htmlFor="produto-nome">
-            Nome
-            <input id="produto-nome" value={name} onChange={(e) => setName(e.target.value)} placeholder="Ex.: Curso de Marketing Digital" className="mt-1 w-full rounded-xl border border-border bg-background px-4 py-2.5 text-sm" />
-          </label>
-          <div className="flex items-end">
-            <button onClick={() => criar.mutate()} disabled={!name || criar.isPending} className="inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-brand px-5 py-2.5 text-sm font-semibold text-primary-foreground disabled:opacity-60">
-              {criar.isPending && <Loader2 className="h-4 w-4 animate-spin" />} Criar produto
-            </button>
-          </div>
+        <div className="grid gap-4 sm:grid-cols-[1fr_auto] sm:items-end">
+          <Field label="Nome do produto" htmlFor="produto-nome">
+            <Input id="produto-nome" value={name} onChange={(e) => setName(e.target.value)} placeholder="Ex.: Curso de Marketing Digital" />
+          </Field>
+          <Button variant="brand" onClick={() => criar.mutate()} disabled={!name || criar.isPending}>
+            {criar.isPending && <Loader2 className="h-4 w-4 animate-spin" />} Criar produto
+          </Button>
         </div>
-        <label className="mt-3 block text-sm font-medium text-foreground" htmlFor="produto-descricao">
-          Descrição <span className="font-normal text-muted-foreground">(opcional)</span>
-          <textarea id="produto-descricao" value={description} onChange={(e) => setDescription(e.target.value)} rows={2} className="mt-1 w-full rounded-xl border border-border bg-background px-4 py-2.5 text-sm" />
-        </label>
+        <Field label="Descrição" optional htmlFor="produto-descricao" className="mt-4">
+          <Textarea id="produto-descricao" value={description} onChange={(e) => setDescription(e.target.value)} rows={2} />
+        </Field>
         <p className="mt-2 text-xs text-muted-foreground">O preço é definido na tela do produto, como uma Oferta — você pode criar mais de uma oferta por produto.</p>
       </div>
 
       {isLoading ? (
         <p className="text-sm text-muted-foreground">Carregando...</p>
       ) : produtos.length === 0 ? (
-        <div className="grid place-items-center gap-3 rounded-2xl border border-dashed border-border py-16 text-center">
-          <Package className="h-10 w-10 text-muted-foreground" />
-          <p className="text-sm text-muted-foreground">Nenhum produto ainda.</p>
-        </div>
+        <EmptyState icon={Package} title="Nenhum produto ainda" description="Crie seu primeiro produto acima." />
       ) : (
         <ul className="space-y-2">
           {produtos.map((p) => (
@@ -1074,25 +1076,18 @@ function ProdutosPage() {
 }
 ```
 
-(O badge "Pendente"/preço por produto foi movido pra dentro da tela de detalhe — Task 5 — já que com múltiplas Offers por produto não há "1 preço" único pra mostrar no card da lista; o ícone `Clock` é importado aqui para uso futuro consistente com o padrão de ícones do projeto, mas não usado nesta task — **remova o import de `Clock` se não for usado**, para não deixar import morto.)
+(Usa `PageHeader`/`Field`/`Input`/`Textarea`/`Button variant="brand"`/`EmptyState` do kit de primitivos. O badge "Pendente"/preço por produto fica na tela de detalhe — Task 5 — já que com múltiplas Offers não há "1 preço" único no card da lista.)
 
-- [ ] **Step 2: Remover o import não utilizado**
-
-Releia o arquivo após o Step 1: `Clock` não é referenciado no JSX. Remova `Clock` do import de `lucide-react`, deixando:
-```tsx
-import { Package, Plus, Trash2, Loader2, ChevronRight } from "lucide-react";
-```
-
-- [ ] **Step 3: Checar tipos**
+- [ ] **Step 2: Checar tipos**
 
 Run: `npx tsc --noEmit 2>&1 | grep -i "app.produtos.tsx" || echo "OK: sem erros"`
-Expected: `OK: sem erros` (a rota `/app/produtos/$id` ainda não existe — isso é esperado e resolvido na Task 5; o TanStack Router gera `routeTree.gen.ts` automaticamente quando a rota existir, então este `tsc` pode mostrar erro de rota inexistente até a Task 5 terminar — se aparecer erro referente a `to: "/app/produtos/$id"`, isso é esperado nesta task e será resolvido na Task 5; não bloqueia o commit desta task).
+Expected: `OK: sem erros` (a rota `/app/produtos/$id` ainda não existe — isso é esperado e resolvido na Task 5; se aparecer erro referente a `to: "/app/produtos/$id"` ou ao `routeTree.gen.ts`, é esperado nesta task e será resolvido na Task 5; não bloqueia o commit desta task).
 
-- [ ] **Step 4: Commit**
+- [ ] **Step 3: Commit**
 
 ```bash
 git add src/routes/app.produtos.tsx
-git commit -m "feat(ui): app.produtos perde campo de preço na criação (preço agora é Offer, definida na tela de detalhe)"
+git commit -m "feat(ui): app.produtos remove preço da criação (preço = Offer na tela de detalhe), sobre primitivos"
 ```
 
 ---
@@ -1113,10 +1108,15 @@ git commit -m "feat(ui): app.produtos perde campo de preço na criação (preço
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { Package, Plus, Loader2, ArrowLeft, CircleCheck, CircleDashed, LinkIcon } from "lucide-react";
+import { Package, Plus, Loader2, ArrowLeft, LinkIcon } from "lucide-react";
 import { toast } from "sonner";
 import { listarProdutosFn, atualizarProdutoFn, listarOfertasFn, criarOfertaFn, atualizarOfertaFn } from "@/lib/api/product.functions";
 import { centsToReais } from "@/adapters/money";
+import { Field } from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
 
 export const Route = createFileRoute("/app/produtos/$id")({
   head: () => ({ meta: [{ title: "Produto — LaranjaPay" }] }),
@@ -1172,53 +1172,49 @@ function ProdutoDetalhe() {
       <div className="rounded-2xl border border-border bg-card p-5">
         {editingInfo ? (
           <div className="space-y-3">
-            <label className="block text-sm font-medium text-foreground" htmlFor="edit-nome">
-              Nome
-              <input id="edit-nome" value={editName} onChange={(e) => setEditName(e.target.value)} className="mt-1 w-full rounded-xl border border-border bg-background px-4 py-2.5 text-sm" />
-            </label>
-            <label className="block text-sm font-medium text-foreground" htmlFor="edit-descricao">
-              Descrição
-              <textarea id="edit-descricao" value={editDescription} onChange={(e) => setEditDescription(e.target.value)} rows={2} className="mt-1 w-full rounded-xl border border-border bg-background px-4 py-2.5 text-sm" />
-            </label>
+            <Field label="Nome" htmlFor="edit-nome">
+              <Input id="edit-nome" value={editName} onChange={(e) => setEditName(e.target.value)} />
+            </Field>
+            <Field label="Descrição" optional htmlFor="edit-descricao">
+              <Textarea id="edit-descricao" value={editDescription} onChange={(e) => setEditDescription(e.target.value)} rows={2} />
+            </Field>
             <div className="flex gap-2">
-              <button onClick={() => salvarProduto.mutate()} disabled={salvarProduto.isPending} className="rounded-xl bg-gradient-brand px-4 py-2 text-sm font-semibold text-primary-foreground disabled:opacity-60">Salvar</button>
-              <button onClick={() => setEditingInfo(false)} className="rounded-xl border border-border px-4 py-2 text-sm">Cancelar</button>
+              <Button variant="brand" size="sm" onClick={() => salvarProduto.mutate()} disabled={salvarProduto.isPending}>Salvar</Button>
+              <Button variant="outline" size="sm" onClick={() => setEditingInfo(false)}>Cancelar</Button>
             </div>
           </div>
         ) : (
-          <div className="flex items-start justify-between">
+          <div className="flex items-start justify-between gap-4">
             <div className="flex items-center gap-3">
               <div className="grid h-12 w-12 place-items-center rounded-xl bg-muted text-muted-foreground"><Package className="h-6 w-6" /></div>
               <div>
-                <p className="text-lg font-bold text-foreground">{produto.name}</p>
+                <h1 className="font-display text-xl font-bold tracking-tight text-foreground">{produto.name}</h1>
                 {produto.description && <p className="text-sm text-muted-foreground">{produto.description}</p>}
               </div>
             </div>
-            <button onClick={() => { setEditName(produto.name); setEditDescription(produto.description ?? ""); setEditingInfo(true); }} className="rounded-lg border border-border px-3 py-1.5 text-xs font-medium text-muted-foreground hover:bg-muted">Editar</button>
+            <Button variant="outline" size="sm" onClick={() => { setEditName(produto.name); setEditDescription(produto.description ?? ""); setEditingInfo(true); }}>Editar</Button>
           </div>
         )}
       </div>
 
       <div className="flex items-center justify-between">
         <p className="text-sm font-semibold text-foreground">Ofertas</p>
-        <button onClick={() => setShowNovaOferta((v) => !v)} className="inline-flex items-center gap-2 rounded-xl border border-border px-3 py-1.5 text-xs font-medium text-foreground hover:bg-muted">
+        <Button variant="outline" size="sm" onClick={() => setShowNovaOferta((v) => !v)}>
           <Plus className="h-3.5 w-3.5" /> Nova oferta
-        </button>
+        </Button>
       </div>
 
       {showNovaOferta && (
         <div className="space-y-3 rounded-2xl border border-border bg-card p-5">
-          <label className="block text-sm font-medium text-foreground" htmlFor="nova-oferta-nome">
-            Nome interno
-            <input id="nova-oferta-nome" value={novaOfertaNome} onChange={(e) => setNovaOfertaNome(e.target.value)} placeholder="Ex.: Lançamento" className="mt-1 w-full rounded-xl border border-border bg-background px-4 py-2.5 text-sm" />
-          </label>
-          <label className="block text-sm font-medium text-foreground" htmlFor="nova-oferta-preco">
-            Preço (R$) <span className="font-normal text-muted-foreground">(opcional — pode preencher depois)</span>
-            <input id="nova-oferta-preco" value={novaOfertaPreco} onChange={(e) => setNovaOfertaPreco(e.target.value)} inputMode="decimal" placeholder="0,00" className="mt-1 w-full rounded-xl border border-border bg-background px-4 py-2.5 text-sm" />
-          </label>
-          <button onClick={() => criarOferta.mutate()} disabled={!novaOfertaNome || criarOferta.isPending} className="inline-flex items-center gap-2 rounded-xl bg-gradient-brand px-4 py-2 text-sm font-semibold text-primary-foreground disabled:opacity-60">
+          <Field label="Nome interno" htmlFor="nova-oferta-nome">
+            <Input id="nova-oferta-nome" value={novaOfertaNome} onChange={(e) => setNovaOfertaNome(e.target.value)} placeholder="Ex.: Lançamento" />
+          </Field>
+          <Field label="Preço (R$)" optional hint="Pode preencher depois — oferta sem preço fica pendente." htmlFor="nova-oferta-preco">
+            <Input id="nova-oferta-preco" value={novaOfertaPreco} onChange={(e) => setNovaOfertaPreco(e.target.value)} inputMode="decimal" placeholder="0,00" className="tabular-nums" />
+          </Field>
+          <Button variant="brand" onClick={() => criarOferta.mutate()} disabled={!novaOfertaNome || criarOferta.isPending}>
             {criarOferta.isPending && <Loader2 className="h-4 w-4 animate-spin" />} Criar oferta
-          </button>
+          </Button>
         </div>
       )}
 
@@ -1228,26 +1224,26 @@ function ProdutoDetalhe() {
         <ul className="space-y-2">
           {ofertas.map((o) => (
             <li key={o.id} className="rounded-2xl border border-border bg-card p-4">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-3">
-                  {o.isActive ? <CircleCheck className="h-5 w-5 text-emerald-500" /> : <CircleDashed className="h-5 w-5 text-muted-foreground" />}
-                  <div>
+              <div className="flex items-center justify-between gap-3">
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2">
                     <p className="font-semibold text-foreground">{o.internalName}</p>
-                    {editandoOfertaId === o.id ? (
-                      <div className="mt-1 flex items-center gap-2">
-                        <input value={precoEdit} onChange={(e) => setPrecoEdit(e.target.value)} inputMode="decimal" placeholder="0,00" className="w-28 rounded-lg border border-border bg-background px-2 py-1 text-sm" autoFocus />
-                        <button onClick={() => atualizarPreco.mutate(o.id)} disabled={atualizarPreco.isPending} className="rounded-lg bg-gradient-brand px-3 py-1 text-xs font-semibold text-primary-foreground disabled:opacity-60">Salvar</button>
-                        <button onClick={() => setEditandoOfertaId(null)} className="rounded-lg border border-border px-3 py-1 text-xs">Cancelar</button>
-                      </div>
-                    ) : (
-                      <button onClick={() => { setEditandoOfertaId(o.id); setPrecoEdit(o.priceCents ? String(centsToReais(o.priceCents)) : ""); }} className="text-sm text-muted-foreground hover:text-foreground">
-                        {o.priceCents ? brl(o.priceCents) : "Pendente — definir preço"}
-                      </button>
-                    )}
+                    <Badge variant={o.isActive ? "success" : "neutral"}>{o.isActive ? "Ativa" : "Pendente"}</Badge>
                   </div>
+                  {editandoOfertaId === o.id ? (
+                    <div className="mt-1.5 flex items-center gap-2">
+                      <Input value={precoEdit} onChange={(e) => setPrecoEdit(e.target.value)} inputMode="decimal" placeholder="0,00" className="h-9 w-32 tabular-nums" autoFocus />
+                      <Button variant="brand" size="sm" onClick={() => atualizarPreco.mutate(o.id)} disabled={atualizarPreco.isPending}>Salvar</Button>
+                      <Button variant="outline" size="sm" onClick={() => setEditandoOfertaId(null)}>Cancelar</Button>
+                    </div>
+                  ) : (
+                    <button onClick={() => { setEditandoOfertaId(o.id); setPrecoEdit(o.priceCents ? String(centsToReais(o.priceCents)) : ""); }} className="text-sm tabular-nums text-muted-foreground hover:text-foreground">
+                      {o.priceCents ? brl(o.priceCents) : "Pendente — definir preço"}
+                    </button>
+                  )}
                 </div>
                 {o.isActive && (
-                  <a href={`/app/links/novo?offerId=${o.id}`} className="inline-flex items-center gap-2 rounded-lg border border-border px-3 py-1.5 text-xs font-medium text-foreground hover:bg-muted">
+                  <a href={`/app/links/novo?offerId=${o.id}`} className="inline-flex shrink-0 items-center gap-2 rounded-xl border border-border px-3 py-1.5 text-xs font-medium text-foreground hover:bg-muted">
                     <LinkIcon className="h-3.5 w-3.5" /> Gerar link
                   </a>
                 )}
@@ -1261,7 +1257,7 @@ function ProdutoDetalhe() {
 }
 ```
 
-(O botão "Gerar link" navega pra `/app/links/novo?offerId=...` via `<a>` simples — a rota de criação de link já existente lê query params; se essa rota não ler `offerId` da query string hoje, isso é uma melhoria de UX que pode ser adicionada depois sem quebrar nada: o usuário sempre pode selecionar a Offer manualmente no dropdown do `LinkEditor`, Step 2 abaixo. Não é requisito bloqueante desta task.)
+(Usa `Field`/`Input`/`Textarea`/`Button`/`Badge` do kit de primitivos; status da oferta vira `Badge success`/`neutral` — `text-emerald-500` legado removido. O botão "Gerar link" navega pra `/app/links/novo?offerId=...` via `<a>` simples; se a rota de criação de link não ler `offerId` da query string hoje, é melhoria de UX não bloqueante — o usuário sempre seleciona a Offer manualmente no dropdown do `LinkEditor`, Step 2 abaixo.)
 
 - [ ] **Step 2: Atualizar `LinkEditor.tsx` — trocar seletor de Produto por seletor de Offer**
 
