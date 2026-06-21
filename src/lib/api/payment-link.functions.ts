@@ -5,8 +5,8 @@ import { authMiddleware } from '@/lib/auth-middleware';
 const baseLinkInput = {
   title: z.string().min(1).max(120),
   description: z.string().max(500).optional(),
-  priceMode: z.enum(['fixed', 'open', 'product']),
-  productId: z.string().uuid().nullable().optional(),
+  priceMode: z.enum(['fixed', 'open', 'offer']),
+  offerId: z.string().uuid().nullable().optional(),
   amountCents: z.number().int().positive().nullable().optional(),
   minAmountCents: z.number().int().positive().nullable().optional(),
   maxAmountCents: z.number().int().positive().nullable().optional(),
