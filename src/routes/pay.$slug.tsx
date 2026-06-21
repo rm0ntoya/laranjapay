@@ -2,7 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import QRCode from "qrcode";
-import { Loader2, Copy, Check, CheckCircle2, ShieldCheck } from "lucide-react";
+import { Loader2, Copy, Check, CheckCircle2, ShieldCheck, QrCode } from "lucide-react";
 import { getCheckoutFn, criarCheckoutCobrancaFn, getCheckoutStatusFn } from "@/lib/api/payment-link.functions";
 import { isValidCPF } from "@/domain/cpf";
 
@@ -75,16 +75,20 @@ function CheckoutPage() {
   const amountOk = view.priceMode !== "open" || !!amount;
   const canSubmit = nameOk && emailOk && cpfOk && amountOk;
 
+  const displayValue = view.priceMode === "fixed" && view.amountCents
+    ? brl(view.amountCents / 100)
+    : view.priceMode === "open"
+      ? "Você escolhe"
+      : view.amountCents
+        ? brl(view.amountCents / 100)
+        : "";
+
   return (
     <div className="min-h-dvh bg-muted/30 py-8">
       <div className="mx-auto max-w-md overflow-hidden rounded-3xl border border-border bg-card shadow-elevated">
-        <div className="h-28" style={{ background: banner }} />
-        <div className="space-y-5 p-6">
-          <div>
-            <h1 className="text-xl font-bold text-foreground">{view.title}</h1>
-            {view.description && <p className="mt-1 text-sm text-muted-foreground">{view.description}</p>}
-          </div>
+        <ProductHeader banner={banner} title={view.title} description={view.description} />
 
+        <div className="space-y-5 p-6">
           {paid ? (
             <div className="grid place-items-center gap-3 py-8 text-center">
               <CheckCircle2 className="h-14 w-14" style={{ color: primary }} />
@@ -93,6 +97,7 @@ function CheckoutPage() {
             </div>
           ) : result ? (
             <div className="space-y-4">
+              <PaymentMethodTab primary={primary} />
               <p className="text-center text-sm text-muted-foreground">Escaneie o QR ou copie o código PIX</p>
               {qrImage && (
                 <div className="grid place-items-center">
@@ -108,35 +113,92 @@ function CheckoutPage() {
               <p className="flex items-center justify-center gap-2 text-xs text-muted-foreground"><Loader2 className="h-3 w-3 animate-spin" /> Aguardando pagamento ({brl(result.valor)})</p>
             </div>
           ) : (
-            <div className="space-y-3">
-              <p className="text-3xl font-bold" style={{ color: primary }}>
-                {view.priceMode === "fixed" && view.amountCents ? brl(view.amountCents / 100) : view.priceMode === "open" ? "Você escolhe" : view.amountCents ? brl(view.amountCents / 100) : ""}
-              </p>
-              {view.priceMode === "open" && (
-                <input value={amount} onChange={(e) => setAmount(e.target.value)} inputMode="decimal" placeholder="Valor (R$)" className="w-full rounded-xl border border-border bg-background px-4 py-3 text-sm" />
-              )}
-              {view.fields.name !== "off" && (
-                <input value={payerName} onChange={(e) => setPayerName(e.target.value)} placeholder={view.fields.name === "required" ? "Seu nome *" : "Seu nome (opcional)"} className="w-full rounded-xl border border-border bg-background px-4 py-3 text-sm" />
-              )}
-              {view.fields.email !== "off" && (
-                <input value={payerEmail} onChange={(e) => setPayerEmail(e.target.value)} type="email" placeholder={view.fields.email === "required" ? "Seu email *" : "Seu email (opcional)"} className="w-full rounded-xl border border-border bg-background px-4 py-3 text-sm" />
-              )}
-              {view.fields.cpf !== "off" && (
-                <input value={payerCpf} onChange={(e) => setPayerCpf(e.target.value)} placeholder={view.fields.cpf === "required" ? "Seu CPF *" : "Seu CPF (opcional)"} className="w-full rounded-xl border border-border bg-background px-4 py-3 text-sm" />
-              )}
-              <input value={coupon} onChange={(e) => setCoupon(e.target.value.toUpperCase())} placeholder="Cupom de desconto (opcional)" className="w-full rounded-xl border border-border bg-background px-4 py-3 text-sm" />
-              {view.feeMode === "pass" && <p className="text-xs text-muted-foreground">A taxa de processamento será somada ao valor.</p>}
+            <div className="space-y-4">
+              <PaymentMethodTab primary={primary} />
+
+              <div className="space-y-3">
+                {view.priceMode === "open" && (
+                  <label className="block text-sm font-medium text-foreground" htmlFor="checkout-amount">
+                    Valor
+                    <input id="checkout-amount" value={amount} onChange={(e) => setAmount(e.target.value)} inputMode="decimal" placeholder="R$ 0,00" className="mt-1 w-full rounded-xl border border-border bg-background px-4 py-3 text-sm" />
+                  </label>
+                )}
+                {view.fields.name !== "off" && (
+                  <label className="block text-sm font-medium text-foreground" htmlFor="checkout-name">
+                    Nome {view.fields.name === "required" ? "*" : <span className="font-normal text-muted-foreground">(opcional)</span>}
+                    <input id="checkout-name" value={payerName} onChange={(e) => setPayerName(e.target.value)} placeholder="Seu nome completo" className="mt-1 w-full rounded-xl border border-border bg-background px-4 py-3 text-sm" />
+                  </label>
+                )}
+                {view.fields.email !== "off" && (
+                  <label className="block text-sm font-medium text-foreground" htmlFor="checkout-email">
+                    Email {view.fields.email === "required" ? "*" : <span className="font-normal text-muted-foreground">(opcional)</span>}
+                    <input id="checkout-email" value={payerEmail} onChange={(e) => setPayerEmail(e.target.value)} type="email" placeholder="seu@email.com" className="mt-1 w-full rounded-xl border border-border bg-background px-4 py-3 text-sm" />
+                  </label>
+                )}
+                {view.fields.cpf !== "off" && (
+                  <label className="block text-sm font-medium text-foreground" htmlFor="checkout-cpf">
+                    CPF {view.fields.cpf === "required" ? "*" : <span className="font-normal text-muted-foreground">(opcional)</span>}
+                    <input id="checkout-cpf" value={payerCpf} onChange={(e) => setPayerCpf(e.target.value)} placeholder="000.000.000-00" className="mt-1 w-full rounded-xl border border-border bg-background px-4 py-3 text-sm" />
+                  </label>
+                )}
+                <label className="block text-sm font-medium text-foreground" htmlFor="checkout-coupon">
+                  Cupom de desconto <span className="font-normal text-muted-foreground">(opcional)</span>
+                  <input id="checkout-coupon" value={coupon} onChange={(e) => setCoupon(e.target.value.toUpperCase())} placeholder="CUPOM10" className="mt-1 w-full rounded-xl border border-border bg-background px-4 py-3 text-sm" />
+                </label>
+                {view.feeMode === "pass" && <p className="text-xs text-muted-foreground">A taxa de processamento será somada ao valor.</p>}
+              </div>
+
+              <SummaryBox title={view.title} displayValue={displayValue} />
+
               {criar.isError && <p className="text-sm text-destructive">{(criar.error as { message?: string })?.message ?? "Não foi possível gerar o pagamento."}</p>}
-              <button onClick={() => criar.mutate()} disabled={criar.isPending || !canSubmit} className="flex w-full items-center justify-center gap-2 rounded-xl py-3.5 text-sm font-semibold text-white disabled:opacity-60" style={{ background: primary }}>
-                {criar.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : "Pagar com PIX"}
+
+              <button onClick={() => criar.mutate()} disabled={criar.isPending || !canSubmit} className="flex w-full items-center justify-center gap-2 rounded-xl py-4 text-sm font-bold text-white shadow-md disabled:opacity-60" style={{ background: primary }}>
+                {criar.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : "Pagar com Pix"}
               </button>
             </div>
           )}
 
-          <p className="flex items-center justify-center gap-1.5 pt-2 text-[11px] text-muted-foreground">
-            <ShieldCheck className="h-3.5 w-3.5" /> Pagamento seguro via LaranjaPay
+          <p className="flex items-center justify-center gap-1.5 border-t border-border pt-4 text-xs font-medium text-muted-foreground">
+            <ShieldCheck className="h-4 w-4" /> Pagamento 100% seguro e criptografado via LaranjaPay
           </p>
         </div>
+      </div>
+    </div>
+  );
+}
+
+function ProductHeader({ banner, title, description }: { banner: string; title: string; description: string | null }) {
+  return (
+    <div>
+      <div className="h-32" style={{ background: banner }} />
+      <div className="px-6 pt-5">
+        <h1 className="text-xl font-bold tracking-tight text-foreground">{title}</h1>
+        {description && <p className="mt-1 text-sm text-muted-foreground">{description}</p>}
+      </div>
+    </div>
+  );
+}
+
+function PaymentMethodTab({ primary }: { primary: string }) {
+  return (
+    <div className="flex gap-2">
+      <div className="flex flex-1 items-center justify-center gap-2 rounded-xl border-2 px-4 py-3 text-sm font-semibold" style={{ borderColor: primary, color: primary, background: `${primary}14` }}>
+        <QrCode className="h-4 w-4" /> Pix
+      </div>
+    </div>
+  );
+}
+
+function SummaryBox({ title, displayValue }: { title: string; displayValue: string }) {
+  return (
+    <div className="space-y-2 rounded-2xl border border-border bg-muted/40 p-4">
+      <div className="flex items-center justify-between text-sm text-muted-foreground">
+        <span>{title}</span>
+        <span>{displayValue}</span>
+      </div>
+      <div className="flex items-center justify-between border-t border-border pt-2 text-sm font-bold text-foreground">
+        <span>Total</span>
+        <span>{displayValue}</span>
       </div>
     </div>
   );
