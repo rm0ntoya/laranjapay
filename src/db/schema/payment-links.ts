@@ -1,10 +1,10 @@
 import { pgTable, uuid, text, bigint, integer, boolean, timestamp, pgEnum, index, unique } from 'drizzle-orm/pg-core';
 import { users } from './users';
-import { products } from './products';
+import { offers } from './offers';
 import { linkAssets } from './link-assets';
 import { cobrancas } from './cobrancas';
 
-export const priceMode = pgEnum('price_mode', ['fixed', 'open', 'product']);
+export const priceMode = pgEnum('price_mode', ['fixed', 'open', 'offer']);
 export const feeMode = pgEnum('fee_mode', ['absorb', 'pass']);
 export const linkStatus = pgEnum('link_status', ['active', 'paused']);
 export const discountType = pgEnum('discount_type', ['percent', 'fixed']);
@@ -18,7 +18,7 @@ export const paymentLinks = pgTable('payment_links', {
   title: text('title').notNull(),
   description: text('description'),
   priceMode: priceMode('price_mode').notNull(),
-  productId: uuid('product_id').references(() => products.id),
+  offerId: uuid('offer_id').references(() => offers.id),
   amountCents: bigint('amount_cents', { mode: 'number' }),
   minAmountCents: bigint('min_amount_cents', { mode: 'number' }),
   maxAmountCents: bigint('max_amount_cents', { mode: 'number' }),

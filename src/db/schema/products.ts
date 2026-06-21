@@ -1,4 +1,4 @@
-import { pgTable, uuid, text, bigint, boolean, timestamp, index } from 'drizzle-orm/pg-core';
+import { pgTable, uuid, text, boolean, timestamp, index } from 'drizzle-orm/pg-core';
 import { users } from './users';
 import { linkAssets } from './link-assets';
 
@@ -7,7 +7,6 @@ export const products = pgTable('products', {
   userId: uuid('user_id').notNull().references(() => users.id),
   name: text('name').notNull(),
   description: text('description'),
-  priceCents: bigint('price_cents', { mode: 'number' }).notNull(),
   imageAssetId: uuid('image_asset_id').references(() => linkAssets.id),
   active: boolean('active').notNull().default(true),
   archivedAt: timestamp('archived_at', { withTimezone: true }),

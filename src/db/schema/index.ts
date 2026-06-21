@@ -9,6 +9,7 @@ export * from './tickets';
 export * from './notificacoes';
 export * from './link-assets';
 export * from './products';
+export * from './offers';
 export * from './payment-links';
 export * from './login-events';
 export * from './fees';

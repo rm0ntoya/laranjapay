@@ -22,8 +22,8 @@ describe('resolveBasePriceCents', () => {
   it('modo fixed usa amountCents', () => {
     expect(resolveBasePriceCents({ priceMode: 'fixed', amountCents: 5000 })).toBe(5000);
   });
-  it('modo product usa productPriceCents', () => {
-    expect(resolveBasePriceCents({ priceMode: 'product', productPriceCents: 3000 })).toBe(3000);
+  it('modo offer usa offerPriceCents', () => {
+    expect(resolveBasePriceCents({ priceMode: 'offer', offerPriceCents: 3000 })).toBe(3000);
   });
   it('modo open usa o valor do comprador dentro da faixa', () => {
     expect(resolveBasePriceCents({ priceMode: 'open', buyerAmountCents: 2500, minAmountCents: 1000, maxAmountCents: 5000 })).toBe(2500);

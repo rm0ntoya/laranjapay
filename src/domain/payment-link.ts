@@ -12,12 +12,12 @@ export function isValidHexColor(s: string): boolean {
   return /^#[0-9a-fA-F]{6}$/.test(s);
 }
 
-export type PriceMode = 'fixed' | 'open' | 'product';
+export type PriceMode = 'fixed' | 'open' | 'offer';
 
 export interface ResolvePriceInput {
   priceMode: PriceMode;
   amountCents?: number | null;
-  productPriceCents?: number | null;
+  offerPriceCents?: number | null;
   buyerAmountCents?: number | null;
   minAmountCents?: number | null;
   maxAmountCents?: number | null;
@@ -27,8 +27,8 @@ export function resolveBasePriceCents(input: ResolvePriceInput): number {
   let base: number;
   if (input.priceMode === 'fixed') {
     base = input.amountCents ?? 0;
-  } else if (input.priceMode === 'product') {
-    base = input.productPriceCents ?? 0;
+  } else if (input.priceMode === 'offer') {
+    base = input.offerPriceCents ?? 0;
   } else {
     const v = input.buyerAmountCents ?? 0;
     const min = input.minAmountCents ?? 1;
