@@ -1,10 +1,16 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { Package, Plus, Trash2, Loader2 } from "lucide-react";
+import { Package, Trash2, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { listarProdutosFn, criarProdutoFn, arquivarProdutoFn } from "@/lib/api/product.functions";
 import { centsToReais } from "@/adapters/money";
+import { PageHeader } from "@/components/ui/page-header";
+import { Field } from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { Button } from "@/components/ui/button";
+import { EmptyState } from "@/components/ui/empty-state";
 
 export const Route = createFileRoute("/app/produtos")({
   head: () => ({ meta: [{ title: "Produtos — LaranjaPay" }] }),
@@ -29,32 +35,36 @@ function ProdutosPage() {
 
   return (
     <div className="space-y-6">
+      <PageHeader title="Produtos" subtitle="Crie produtos para vincular aos seus links de pagamento." />
+
       <div className="rounded-2xl border border-border bg-card p-5">
-        <p className="mb-3 flex items-center gap-2 text-sm font-semibold"><Plus className="h-4 w-4" /> Novo produto</p>
-        <div className="grid gap-3 sm:grid-cols-[1fr_140px_auto]">
-          <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Nome do produto" className="rounded-xl border border-border bg-background px-4 py-2.5 text-sm" />
-          <input value={price} onChange={(e) => setPrice(e.target.value)} inputMode="decimal" placeholder="Preço (R$)" className="rounded-xl border border-border bg-background px-4 py-2.5 text-sm" />
-          <button onClick={() => criar.mutate()} disabled={!name || !price || criar.isPending} className="inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-brand px-5 py-2.5 text-sm font-semibold text-primary-foreground disabled:opacity-60">
+        <div className="grid gap-4 sm:grid-cols-[1fr_160px_auto] sm:items-end">
+          <Field label="Nome do produto" htmlFor="produto-nome">
+            <Input id="produto-nome" value={name} onChange={(e) => setName(e.target.value)} placeholder="Ex.: Curso de Marketing" />
+          </Field>
+          <Field label="Preço (R$)" htmlFor="produto-preco">
+            <Input id="produto-preco" value={price} onChange={(e) => setPrice(e.target.value)} inputMode="decimal" placeholder="0,00" className="tabular-nums" />
+          </Field>
+          <Button variant="brand" onClick={() => criar.mutate()} disabled={!name || !price || criar.isPending}>
             {criar.isPending && <Loader2 className="h-4 w-4 animate-spin" />} Adicionar
-          </button>
+          </Button>
         </div>
-        <textarea value={description} onChange={(e) => setDescription(e.target.value)} placeholder="Descrição (opcional)" rows={2} className="mt-3 w-full rounded-xl border border-border bg-background px-4 py-2.5 text-sm" />
+        <Field label="Descrição" optional htmlFor="produto-descricao" className="mt-4">
+          <Textarea id="produto-descricao" value={description} onChange={(e) => setDescription(e.target.value)} rows={2} />
+        </Field>
       </div>
 
       {isLoading ? (
         <p className="text-sm text-muted-foreground">Carregando...</p>
       ) : produtos.length === 0 ? (
-        <div className="grid place-items-center gap-3 rounded-2xl border border-dashed border-border py-16 text-center">
-          <Package className="h-10 w-10 text-muted-foreground" />
-          <p className="text-sm text-muted-foreground">Nenhum produto ainda.</p>
-        </div>
+        <EmptyState icon={Package} title="Nenhum produto ainda" description="Crie seu primeiro produto acima." />
       ) : (
         <ul className="space-y-2">
           {produtos.map((p) => (
             <li key={p.id} className="flex items-center justify-between rounded-2xl border border-border bg-card p-4">
               <div><p className="font-semibold text-foreground">{p.name}</p>{p.description && <p className="text-xs text-muted-foreground">{p.description}</p>}</div>
               <div className="flex items-center gap-3">
-                <span className="font-semibold text-foreground">{brl(p.priceCents)}</span>
+                <span className="font-semibold tabular-nums text-foreground">{brl(p.priceCents)}</span>
                 <button onClick={() => arquivar.mutate(p.id)} className="grid h-9 w-9 place-items-center rounded-lg text-destructive hover:bg-muted" title="Excluir"><Trash2 className="h-4 w-4" /></button>
               </div>
             </li>
