@@ -45,6 +45,7 @@ import { TransactionRow } from "@/components/app/TransactionRow";
 import { useTransfer } from "@/components/app/TransferModals";
 import { PrimeirosPassos } from "@/components/app/PrimeirosPassos";
 import { getDashboardFn } from "@/lib/api/dashboard.functions";
+import { StatCard } from "@/components/ui/stat-card";
 
 export const Route = createFileRoute("/app/")({
   head: () => ({ meta: [{ title: "Início — LaranjaPay" }] }),
@@ -78,8 +79,8 @@ function Dashboard() {
   return (
     <div className="space-y-6">
       <div>
-        <p className="text-xl font-bold text-foreground">Olá, {user.primeiroNome}</p>
-        <p className="text-sm text-muted-foreground">{hoje}</p>
+        <h1 className="font-display text-2xl font-bold tracking-tight text-foreground">Olá, {user.primeiroNome}</h1>
+        <p className="mt-1 text-sm text-muted-foreground">{hoje}</p>
       </div>
 
       <PrimeirosPassos />
@@ -144,21 +145,9 @@ function Dashboard() {
 
       {/* Metric cards */}
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        {dashboardStats.map((s) => {
-          const Icon = statIcons[s.icon];
-          return (
-            <div key={s.label} className="rounded-2xl border border-border bg-card p-4 shadow-soft">
-              <div className="flex items-center justify-between">
-                <p className="text-xs font-medium text-muted-foreground">{s.label}</p>
-                <span className="grid h-9 w-9 place-items-center rounded-xl bg-lp-orange-light/15 text-lp-orange-deep">
-                  <Icon className="h-4 w-4" />
-                </span>
-              </div>
-              <p className="mt-2 text-xl font-bold tabular-nums text-foreground">{s.valor}</p>
-              <p className="mt-0.5 text-[11px] text-muted-foreground">{s.sub}</p>
-            </div>
-          );
-        })}
+        {dashboardStats.map((s) => (
+          <StatCard key={s.label} label={s.label} value={s.valor} sub={s.sub} icon={statIcons[s.icon]} />
+        ))}
       </div>
 
       <div className="grid gap-4 lg:grid-cols-2">
