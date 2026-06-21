@@ -1,11 +1,12 @@
 import { eq, and, desc, sql } from 'drizzle-orm';
 import type { DB } from '@/db/client';
 import type { BspayClient } from '@/lib/bspay/types';
-import { paymentLinks, products, cobrancas, linkPayments, users, type PaymentLink } from '@/db/schema';
+import { paymentLinks, products, offers, cobrancas, linkPayments, users, type PaymentLink } from '@/db/schema';
 import { generateSlug, isValidHexColor, resolveBasePriceCents, type PriceMode } from '@/domain/payment-link';
 import { cashInFace, cashInNet } from '@/domain/fee/fee-engine';
 import { validateCoupon } from '@/services/coupon';
 import { DomainError, NotFoundError } from '@/lib/errors';
+import { resolveCheckoutBySlug } from '@/services/checkout-resolver';
 import { effectiveFieldModes, validateCheckoutFields, type FieldMode } from '@/domain/checkout-fields';
 
 export interface CriarLinkArgs {
@@ -13,7 +14,7 @@ export interface CriarLinkArgs {
   title: string;
   description?: string;
   priceMode: PriceMode;
-  productId?: string | null;
+  offerId?: string | null;
   amountCents?: number | null;
   minAmountCents?: number | null;
   maxAmountCents?: number | null;
@@ -31,8 +32,8 @@ export interface CriarLinkArgs {
 function validatePricing(args: CriarLinkArgs): void {
   if (args.priceMode === 'fixed') {
     if (!args.amountCents || args.amountCents <= 0) throw new DomainError('informe o valor do link', 'INVALID_AMOUNT');
-  } else if (args.priceMode === 'product') {
-    if (!args.productId) throw new DomainError('selecione um produto', 'PRODUCT_REQUIRED');
+  } else if (args.priceMode === 'offer') {
+    if (!args.offerId) throw new DomainError('selecione uma oferta', 'OFFER_REQUIRED');
   } else {
     const min = args.minAmountCents ?? 0;
     const max = args.maxAmountCents ?? 0;
@@ -49,17 +50,18 @@ export async function criarLink(db: DB, args: CriarLinkArgs): Promise<PaymentLin
   if (!args.title.trim()) throw new DomainError('título obrigatório', 'INVALID_TITLE');
   validatePricing(args);
   validateColors(args);
-  if (args.priceMode === 'product' && args.productId) {
-    const [p] = await db.select({ id: products.id }).from(products)
-      .where(and(eq(products.id, args.productId), eq(products.userId, args.userId)));
-    if (!p) throw new NotFoundError('produto não encontrado');
+  if (args.priceMode === 'offer' && args.offerId) {
+    const [o] = await db.select({ id: offers.id }).from(offers)
+      .innerJoin(products, eq(offers.productId, products.id))
+      .where(and(eq(offers.id, args.offerId), eq(products.userId, args.userId)));
+    if (!o) throw new NotFoundError('oferta não encontrada');
   }
   // retry de slug em colisão (unique)
   for (let attempt = 0; attempt < 5; attempt++) {
     try {
       const [row] = await db.insert(paymentLinks).values({
         userId: args.userId, slug: generateSlug(), title: args.title.trim(), description: args.description,
-        priceMode: args.priceMode, productId: args.productId ?? null,
+        priceMode: args.priceMode, offerId: args.offerId ?? null,
         amountCents: args.amountCents ?? null, minAmountCents: args.minAmountCents ?? null, maxAmountCents: args.maxAmountCents ?? null,
         feeMode: args.feeMode ?? 'absorb', bannerAssetId: args.bannerAssetId ?? null,
         primaryColor: args.primaryColor ?? '#10b981', accentColor: args.accentColor ?? '#0ea5e9',
@@ -99,7 +101,7 @@ export async function atualizarLink(db: DB, args: AtualizarLinkArgs): Promise<Pa
     title: args.title?.trim() ?? existing.title,
     description: args.description ?? existing.description,
     priceMode: args.priceMode ?? existing.priceMode,
-    productId: args.productId === undefined ? existing.productId : args.productId,
+    offerId: args.offerId === undefined ? existing.offerId : args.offerId,
     amountCents: args.amountCents === undefined ? existing.amountCents : args.amountCents,
     minAmountCents: args.minAmountCents === undefined ? existing.minAmountCents : args.minAmountCents,
     maxAmountCents: args.maxAmountCents === undefined ? existing.maxAmountCents : args.maxAmountCents,
@@ -149,13 +151,14 @@ export interface CheckoutView {
 
 /** Dados públicos do checkout. NÃO expõe userId nem custo interno. */
 export async function getCheckoutView(db: DB, slug: string): Promise<CheckoutView | null> {
-  const [l] = await db.select().from(paymentLinks).where(eq(paymentLinks.slug, slug));
-  if (!l) return null;
-  let amountCents = l.amountCents;
-  if (l.priceMode === 'product' && l.productId) {
-    const [p] = await db.select({ price: products.priceCents }).from(products).where(eq(products.id, l.productId));
-    amountCents = p?.price ?? null;
+  let resolved;
+  try {
+    resolved = await resolveCheckoutBySlug(db, slug);
+  } catch {
+    return null;
   }
+  const { link: l, offer } = resolved;
+  const amountCents = l.priceMode === 'offer' ? (offer?.priceCents ?? null) : l.amountCents;
   return {
     slug: l.slug, title: l.title, description: l.description,
     priceMode: l.priceMode, amountCents, minAmountCents: l.minAmountCents, maxAmountCents: l.maxAmountCents,
@@ -209,15 +212,16 @@ export async function criarCheckoutCobranca(db: DB, bspay: BspayClient, args: Cr
       payerName: args.payerName, payerEmail: args.payerEmail, payerCpf: args.payerCpf,
     });
 
-    let productPriceCents: number | null = l.amountCents;
-    if (l.priceMode === 'product' && l.productId) {
-      const [p] = await tx.select({ price: products.priceCents }).from(products).where(eq(products.id, l.productId));
-      productPriceCents = p?.price ?? null;
+    let offerPriceCents: number | null = l.amountCents;
+    if (l.priceMode === 'offer' && l.offerId) {
+      const [o] = await tx.select({ price: offers.priceCents, isActive: offers.isActive }).from(offers).where(eq(offers.id, l.offerId));
+      if (!o || !o.isActive) throw new DomainError('oferta indisponível', 'OFFER_INACTIVE');
+      offerPriceCents = o.price ?? null;
     }
     const baseBefore = resolveBasePriceCents({
       priceMode: l.priceMode,
       amountCents: l.amountCents,
-      productPriceCents,
+      offerPriceCents,
       buyerAmountCents: args.amountCents,
       minAmountCents: l.minAmountCents,
       maxAmountCents: l.maxAmountCents,

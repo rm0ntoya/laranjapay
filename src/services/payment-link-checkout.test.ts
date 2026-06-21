@@ -5,6 +5,7 @@ import { createUser } from '@/test/factories';
 import { createMockBspay } from '@/lib/bspay/mock';
 import { criarLink, criarCheckoutCobranca, getCheckoutStatus } from './payment-link';
 import { criarCupom } from './coupon';
+import { criarProduto, atualizarOferta } from './product';
 import { cobrancas, linkPayments } from '@/db/schema';
 
 const bspay = createMockBspay();
@@ -111,5 +112,22 @@ describe('checkout transacional', () => {
     const r = await criarCheckoutCobranca(testDb, bspay, { slug: l.slug, payerName: 'J', payerEmail: 'should-be-dropped@x.com', postbackUrl: POSTBACK });
     const [lp] = await testDb.select().from(linkPayments).where(eq(linkPayments.cobrancaId, r.cobrancaId));
     expect(lp.payerEmail).toBeNull();
+  });
+
+  it('priceMode offer usa o preço da oferta ativa', async () => {
+    const { user } = await createUser({});
+    const { defaultOffer } = await criarProduto(testDb, { userId: user.id, name: 'Curso' });
+    await atualizarOferta(testDb, { userId: user.id, offerId: defaultOffer.id, priceCents: 7000 });
+    const l = await criarLink(testDb, { userId: user.id, title: 'X', priceMode: 'offer', offerId: defaultOffer.id });
+    const r = await criarCheckoutCobranca(testDb, bspay, { slug: l.slug, payerName: 'J', postbackUrl: POSTBACK });
+    const [cob] = await testDb.select().from(cobrancas).where(eq(cobrancas.id, r.cobrancaId));
+    expect(cob.valorBaseCents).toBe(7000);
+  });
+
+  it('priceMode offer com oferta inativa (pendente) rejeita o checkout', async () => {
+    const { user } = await createUser({});
+    const { defaultOffer } = await criarProduto(testDb, { userId: user.id, name: 'Curso' });
+    const l = await criarLink(testDb, { userId: user.id, title: 'X', priceMode: 'offer', offerId: defaultOffer.id });
+    await expect(criarCheckoutCobranca(testDb, bspay, { slug: l.slug, payerName: 'J', postbackUrl: POSTBACK })).rejects.toThrow('oferta indisponível');
   });
 });
