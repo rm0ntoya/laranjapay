@@ -30,7 +30,9 @@ function EditarLink() {
         bannerAssetId: link.bannerAssetId,
         primaryColor: link.primaryColor,
         accentColor: link.accentColor,
-        collectPayerName: link.collectPayerName,
+        nameFieldMode: link.nameFieldMode,
+        emailFieldMode: link.emailFieldMode,
+        cpfFieldMode: link.cpfFieldMode,
         expiresAt: link.expiresAt ? new Date(link.expiresAt).toISOString().slice(0, 10) : "",
         maxUses: link.maxUses != null ? String(link.maxUses) : "",
       }}
