@@ -45,8 +45,10 @@ export async function handleApiCashout(
   if (!input.recipientName.trim()) throw new DomainError('nome do destinatário obrigatório', 'MISSING_REQUIRED_FIELD');
 
   const { resolveFeeConfig } = await import('@/services/fee');
+  const { fee } = await import('@/domain/fee/fee-engine');
   const feeCfg = await resolveFeeConfig(db, input.userId);
   const { feeCents } = cashOut(input.amountCents, feeCfg.cashOut);
+  const custoBspayCents = fee(input.amountCents, feeCfg.supplierCashOut);
 
   // external_id prefixed with app to avoid collision with manual transfers
   const idempotencyKey = `api:${input.apiAppId}:${input.externalId}`;
@@ -56,7 +58,7 @@ export async function handleApiCashout(
     idempotencyKey,
     amountCents: input.amountCents,
     taxaCents: feeCents,
-    custoBspayCents: 0,
+    custoBspayCents,
     contraparte: input.recipientName,
   });
 

@@ -43,15 +43,17 @@ export async function criarEnvio(db: DB, bspay: BspayClient, input: CriarEnvioIn
   if (!ok) throw new SecurityKeyError();
 
   const { resolveFeeConfig } = await import('@/services/fee');
+  const { fee } = await import('@/domain/fee/fee-engine');
   const feeCfg = await resolveFeeConfig(db, input.userId);
   const { feeCents, totalDebitCents } = cashOut(input.amountCents, feeCfg.cashOut);
+  const custoBspayCents = fee(input.amountCents, feeCfg.supplierCashOut);
 
   const { transacaoId, duplicate } = await debitCashOut(db, {
     userId: input.userId,
     idempotencyKey: input.idempotencyKey,
     amountCents: input.amountCents,
     taxaCents: feeCents,
-    custoBspayCents: 0,
+    custoBspayCents,
     contraparte: input.recipientName,
   });
 

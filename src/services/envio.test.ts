@@ -8,6 +8,7 @@ import { transacoes } from '@/db/schema';
 import { createMockBspay } from '@/lib/bspay/mock';
 import type { BspayClient } from '@/lib/bspay/types';
 import { criarEnvio } from './envio';
+import { setGlobalFeeConfig } from '@/services/fee';
 import {
   InsufficientFundsError, SecurityKeyError, NotVerifiedError, DomainError,
 } from '@/lib/errors';
@@ -179,5 +180,33 @@ describe('criarEnvio', () => {
     const txs = await testDb.select().from(transacoes).where(eq(transacoes.userId, user.id));
     expect(txs).toHaveLength(1);
     expect(txs[0].estado).toBe('failed');
+  });
+
+  it('records actual supplier cost (custoBspayCents) from fee config', async () => {
+    const { user } = await createUser({ saldo: 100000 });
+    await setSecurityKey(testDb, user.id, '246810');
+    // Set distinct fees: client 450 bps, supplier 350 bps
+    await setGlobalFeeConfig(testDb, {
+      cashIn: { percentBps: 450, fixedCents: 0 },
+      cashOut: { percentBps: 450, fixedCents: 0 },
+      supplierCashIn: { percentBps: 350, fixedCents: 0 },
+      supplierCashOut: { percentBps: 350, fixedCents: 0 },
+    });
+    const bspay = createMockBspay();
+
+    const result = await criarEnvio(testDb, bspay, {
+      userId: user.id, amountCents: 50000, securityKey: '246810',
+      idempotencyKey: 'env-supplier-cost', ...RECIPIENT,
+    });
+
+    // client fee: 50000 * 450 / 10000 = 2250
+    expect(result.feeCents).toBe(2250);
+    // supplier cost: 50000 * 350 / 10000 = 1750
+    expect(result.status).toBe('completed');
+
+    const [tx] = await testDb.select().from(transacoes).where(eq(transacoes.id, result.transacaoId));
+    // Assert custoBspayCents is recorded and equals fee(amountCents, supplierCashOut)
+    expect(tx.custoBspayCents).toBe(1750);
+    expect(tx.custoBspayCents).not.toBe(0);
   });
 });
