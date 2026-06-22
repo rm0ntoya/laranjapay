@@ -35,6 +35,23 @@ describe('criarCobranca', () => {
     await expect(criarCobranca(testDb, bspay, { userId: user.id, valorCents: 0, postbackUrl: POSTBACK }))
       .rejects.toThrow();
   });
+
+  it('grava custoBspayCents = taxa do fornecedor sobre o valor', async () => {
+    const { setGlobalFeeConfig } = await import('./fee');
+    const { user } = await createUser({ saldo: 0 });
+    const bspay = createMockBspay();
+    await setGlobalFeeConfig(testDb, {
+      cashIn: { percentBps: 450, fixedCents: 0 }, cashOut: { percentBps: 450, fixedCents: 0 },
+      supplierCashIn: { percentBps: 350, fixedCents: 0 }, supplierCashOut: { percentBps: 350, fixedCents: 0 },
+    });
+
+    const cob = await criarCobranca(testDb, bspay, { userId: user.id, valorCents: 10000, postbackUrl: POSTBACK });
+    const [row] = await testDb.select().from(cobrancas).where(eq(cobrancas.id, cob.id));
+
+    expect(row.custoBspayCents).toBe(350); // 3,5% de 10000
+    expect(row.taxaCents).toBe(450);       // 4,5% de 10000
+    // margem = 450 - 350 = 100
+  });
 });
 
 describe('getCobranca', () => {

@@ -2,7 +2,7 @@ import { eq, and, sql } from 'drizzle-orm';
 import type { DB } from '@/db/client';
 import type { BspayClient } from '@/lib/bspay/types';
 import { cobrancas, transacoes, users, webhookEventos, paymentLinks, coupons, linkPayments, apiApps, type Cobranca } from '@/db/schema';
-import { cashInFace } from '@/domain/fee/fee-engine';
+import { cashInFace, fee } from '@/domain/fee/fee-engine';
 import { creditCashIn } from '@/services/ledger';
 import { enqueueWebhook } from '@/services/webhook-delivery';
 import { NotFoundError, DomainError } from '@/lib/errors';
@@ -31,6 +31,7 @@ export async function criarCobranca(db: DB, bspay: BspayClient, input: CriarCobr
   const { resolveFeeConfig } = await import('@/services/fee');
   const feeCfg = await resolveFeeConfig(db, input.userId);
   const { feeCents, netCreditCents } = cashInFace(input.valorCents, feeCfg.cashIn);
+  const custoBspayCents = fee(input.valorCents, feeCfg.supplierCashIn);
   const payer = await getPayerInfo(db, input.userId);
 
   const [cob] = await db.insert(cobrancas).values({
@@ -38,6 +39,7 @@ export async function criarCobranca(db: DB, bspay: BspayClient, input: CriarCobr
     valorBaseCents: input.valorCents,
     taxaCents: feeCents,
     liquidoCents: netCreditCents,
+    custoBspayCents,
     descricao: input.descricao,
     status: 'pending',
     expiresAt: new Date(Date.now() + COBRANCA_TTL_MS),

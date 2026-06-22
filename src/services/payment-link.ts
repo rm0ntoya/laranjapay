@@ -3,7 +3,7 @@ import type { DB } from '@/db/client';
 import type { BspayClient } from '@/lib/bspay/types';
 import { paymentLinks, products, offers, cobrancas, linkPayments, users, type PaymentLink } from '@/db/schema';
 import { generateSlug, isValidHexColor, resolveBasePriceCents, type PriceMode } from '@/domain/payment-link';
-import { cashInFace, cashInNet } from '@/domain/fee/fee-engine';
+import { cashInFace, cashInNet, fee } from '@/domain/fee/fee-engine';
 import { validateCoupon } from '@/services/coupon';
 import { DomainError, NotFoundError } from '@/lib/errors';
 import { resolveCheckoutBySlug } from '@/services/checkout-resolver';
@@ -242,6 +242,7 @@ export async function criarCheckoutCobranca(db: DB, bspay: BspayClient, args: Cr
     const result = l.feeMode === 'pass'
       ? cashInNet(base, feeCfg.cashIn)
       : cashInFace(base, feeCfg.cashIn);
+    const custoBspayCents = fee(result.payerPaysCents, feeCfg.supplierCashIn);
 
     const [seller] = await tx.select({ name: users.fullName, cpf: users.cpf }).from(users).where(eq(users.id, l.userId));
 
@@ -250,6 +251,7 @@ export async function criarCheckoutCobranca(db: DB, bspay: BspayClient, args: Cr
       valorBaseCents: result.payerPaysCents,
       taxaCents: result.feeCents,
       liquidoCents: result.netCreditCents,
+      custoBspayCents,
       descricao: l.title,
       status: 'pending',
       expiresAt: new Date(Date.now() + COBRANCA_TTL_MS),
