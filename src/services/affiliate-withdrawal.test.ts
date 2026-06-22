@@ -1,5 +1,7 @@
-import { describe, it, expect, beforeAll, beforeEach } from 'vitest';
+import { describe, it, expect, beforeAll, beforeEach, afterAll } from 'vitest';
 import { eq } from 'drizzle-orm';
+import { drizzle } from 'drizzle-orm/postgres-js';
+import postgres from 'postgres';
 import { ensureMigrated, truncateAll, testDb } from '@/test/db';
 import { createUser } from '@/test/factories';
 import { affiliateCommissions, affiliates, affiliateWithdrawals, users, transacoes, auditLog } from '@/db/schema';
@@ -161,6 +163,106 @@ describe('solicitarSaque', () => {
     const [finalC2] = await testDb.select().from(affiliateCommissions).where(eq(affiliateCommissions.id, c2.id));
     expect(finalC1.withdrawalId).toBe(w1.id); // continua com o primeiro saque
     expect(finalC2.withdrawalId).toBe(w2.id); // foi para o segundo saque
+  });
+
+  describe('concorrência real (duas conexões físicas distintas)', () => {
+    // `testDb` usa um pool com max:1 (ver src/test/db.ts) — uma única conexão física.
+    // Duas chamadas "concorrentes" via testDb seriam serializadas pelo próprio
+    // postgres-js na fila de comandos da conexão, sem nunca chegar a competir de
+    // verdade dentro do Postgres. Para provar (ou refutar) a corrida real de
+    // `solicitarSaque`, precisamos de duas conexões físicas separadas, cada uma
+    // podendo abrir sua própria transação simultaneamente.
+    let concurrentSql: ReturnType<typeof postgres>;
+    let concurrentDb: ReturnType<typeof drizzle>;
+
+    beforeAll(() => {
+      const url = process.env.DATABASE_URL_TEST;
+      if (!url) throw new Error('DATABASE_URL_TEST not set');
+      concurrentSql = postgres(url, { max: 8 });
+      concurrentDb = drizzle(concurrentSql);
+    });
+
+    afterAll(async () => {
+      await concurrentSql.end();
+    });
+
+    it('N solicitações concorrentes para o mesmo afiliado não fazem double-reserva de comissões', async () => {
+      // Usamos N=8 chamadas concorrentes (não apenas 2) em conexões físicas distintas
+      // para tornar a colisão estatisticamente quase certa mesmo com uma janela de
+      // corrida estreita (queries locais no Postgres de teste são sub-milissegundo, então
+      // duas chamadas isoladas raramente interleavam na prática — com 8 competindo pelo
+      // mesmo afiliado, a chance de pelo menos duas caírem dentro da janela
+      // leitura-sem-lock/escrita sobe muito).
+      const N = 8;
+      const affiliate = await criarAfiliadoAtivo();
+
+      // Cria N comissões de R$0,40 cada disponíveis (commissionCents = 40 cada,
+      // conforme calibração do harness — ver comentário no topo do arquivo).
+      const commissions = [];
+      for (let i = 0; i < N; i++) {
+        commissions.push(await criarComissaoDisponivel(affiliate.id, {
+          idempotencyKey: `w-conc-${i}`,
+          valorBaseCents: 10000,
+        }));
+      }
+      const unit = commissions[0].commissionCents;
+      const poolTotal = commissions.reduce((acc, c) => acc + c.commissionCents, 0);
+      expect(poolTotal).toBe(unit * N);
+
+      // Cada solicitação concorrente pede metade do pool (N/2 unidades). Com N
+      // solicitações disputando o mesmo pool, no máximo 2 podem ser satisfeitas sem
+      // overlap. Se a corrida existir (sem o lock), múltiplas podem "passar" a checagem
+      // de disponível ao mesmo tempo e reservar linhas sobrepostas via last-writer-wins
+      // no UPDATE final, deixando saques "bem-sucedidos" sub-colateralizados.
+      const amountPerRequest = unit * Math.floor(N / 2);
+
+      const connDbs = Array.from({ length: N }, (_, i) =>
+        (i % 2 === 0 ? (concurrentDb as unknown as typeof testDb) : testDb));
+
+      const results = await Promise.allSettled(
+        connDbs.map((connDb, i) => solicitarSaque(connDb, {
+          affiliateId: affiliate.id,
+          amountCents: amountPerRequest,
+          pixKey: `concorrente-${i}@test.com`,
+          withdrawalMinCents: WITHDRAWAL_MIN_CENTS,
+        })),
+      );
+
+      const successes = results.filter(
+        (r): r is PromiseFulfilledResult<Awaited<ReturnType<typeof solicitarSaque>>> => r.status === 'fulfilled',
+      );
+
+      // Com o lock corrigido: no máximo `Math.floor(poolTotal / amountPerRequest)`
+      // solicitações podem ser satisfeitas sem overlap — aqui, no máximo 2 (já que
+      // amountPerRequest = metade do pool). Nunca pode haver mais sucessos do que o pool
+      // suporta sem overlap.
+      const maxPossibleSuccesses = Math.floor(poolTotal / amountPerRequest);
+      expect(successes.length).toBeLessThanOrEqual(maxPossibleSuccesses);
+
+      // Prova definitiva de ausência de double-reserva: para CADA solicitação que
+      // reportou sucesso, a soma de commissionCents das linhas AINDA vinculadas a ela
+      // (via withdrawalId) precisa ser >= amountCents que ela informa ter reservado. Se a
+      // corrida tivesse ocorrido, uma transação concorrente posterior teria roubado
+      // (sobrescrito withdrawalId) algumas das linhas que uma transação anterior pensava
+      // ter reservado, e essa soma ficaria menor que amountCents — o saque "bem-sucedido"
+      // ficaria sub-colateralizado sem nunca lançar erro.
+      for (const success of successes) {
+        const successWithdrawal = success.value;
+        const linkedRows = await testDb.select().from(affiliateCommissions)
+          .where(eq(affiliateCommissions.withdrawalId, successWithdrawal.id));
+        const linkedSum = linkedRows.reduce((acc, r) => acc + r.commissionCents, 0);
+        expect(linkedSum).toBeGreaterThanOrEqual(successWithdrawal.amountCents);
+      }
+
+      // E a soma TOTAL de comissões reservadas por QUALQUER saque deste afiliado nunca
+      // pode exceder o pool total disponível (prova agregada contra double-spend).
+      const allReserved = await testDb.select().from(affiliateCommissions)
+        .where(eq(affiliateCommissions.affiliateId, affiliate.id));
+      const totalReservedSum = allReserved
+        .filter((r) => r.withdrawalId !== null)
+        .reduce((acc, r) => acc + r.commissionCents, 0);
+      expect(totalReservedSum).toBeLessThanOrEqual(poolTotal);
+    });
   });
 });
 

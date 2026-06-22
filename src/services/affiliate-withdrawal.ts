@@ -26,10 +26,26 @@ export interface SolicitarSaqueArgs {
  * `withdrawalId IS NOT NULL` e `status = 'disponivel'`) do valor retornado por
  * `disponivelLiquidaCents`, e usa exclusivamente linhas com `withdrawalId IS NULL` ao
  * selecionar comissões para reservar.
+ *
+ * Nota sobre concorrência (correção pós-review): Postgres usa READ COMMITTED por padrão,
+ * e sem lock de linha duas chamadas concorrentes para o MESMO afiliado podiam ler o mesmo
+ * snapshot de "disponível"/"não reservado" antes de qualquer uma commitar, e então ambas
+ * reservar linhas de comissão sobrepostas — o segundo `UPDATE ... SET withdrawalId`
+ * simplesmente sobrescreve o vínculo da primeira nas linhas compartilhadas
+ * (last-writer-wins), permitindo double-reserva da mesma comissão entre dois saques
+ * diferentes (double-spend). A correção é travar a linha do afiliado com
+ * `SELECT ... FOR UPDATE` logo na leitura inicial: isso serializa TODAS as solicitações
+ * de saque do mesmo afiliado — uma segunda transação concorrente bloqueia no próprio
+ * `SELECT ... FOR UPDATE` até a primeira commitar/abortar, e quando finalmente prossegue
+ * já vê as reservas da primeira refletidas, tornando o cálculo de "disponível líquida
+ * ajustada" e a seleção de candidatas naturalmente livres de corrida (não há mais
+ * transação concorrente no meio do caminho reservando comissões do mesmo afiliado).
  */
 export async function solicitarSaque(db: DB, args: SolicitarSaqueArgs): Promise<AffiliateWithdrawal> {
   return await db.transaction(async (tx) => {
-    const [affiliate] = await tx.select().from(affiliates).where(eq(affiliates.id, args.affiliateId));
+    const [affiliate] = await tx.select().from(affiliates)
+      .where(eq(affiliates.id, args.affiliateId))
+      .for('update');
     if (!affiliate) throw new NotFoundError('afiliado não encontrado');
     if (affiliate.status !== 'active') {
       throw new DomainError('afiliado não está ativo', 'AFFILIATE_NOT_ACTIVE');
