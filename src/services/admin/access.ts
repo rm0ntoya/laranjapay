@@ -31,3 +31,26 @@ export async function adminAudit(db: DB, input: AdminAuditInput): Promise<void> 
     result: input.result,
   });
 }
+
+export interface RegistrarAuditLogInput {
+  adminUserId: string;
+  action: string;
+  entityType?: string;
+  entityId?: string;
+  oldValue?: unknown;
+  newValue?: unknown;
+  reason?: string;
+}
+
+export async function registrarAuditLog(db: DB, input: RegistrarAuditLogInput): Promise<void> {
+  await db.insert(auditLog).values({
+    actorUserId: input.adminUserId,
+    action: input.action,
+    entityType: input.entityType ?? null,
+    entityId: input.entityId ?? null,
+    oldValue: input.oldValue ?? null,
+    newValue: input.newValue ?? null,
+    reason: input.reason ?? null,
+    result: 'success',
+  });
+}

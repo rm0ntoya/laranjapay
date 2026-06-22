@@ -1,4 +1,4 @@
-import { pgTable, uuid, text, integer, timestamp } from 'drizzle-orm/pg-core';
+import { pgTable, uuid, text, integer, timestamp, jsonb } from 'drizzle-orm/pg-core';
 import { users } from './users';
 
 export const securityKeys = pgTable('security_keys', {
@@ -18,4 +18,9 @@ export const auditLog = pgTable('audit_log', {
   userAgent: text('user_agent'),
   result: text('result').notNull(),                 // 'success' | 'failure'
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  entityType: text('entity_type'),
+  entityId: text('entity_id'),
+  oldValue: jsonb('old_value'),
+  newValue: jsonb('new_value'),
+  reason: text('reason'),
 });

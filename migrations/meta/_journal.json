@@ -134,6 +134,13 @@
       "when": 1781970000000,
       "tag": "0019_affiliate_release_config",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1781980000000,
+      "tag": "0020_audit_log_extend",
+      "breakpoints": true
     }
   ]
 }
