@@ -7,6 +7,11 @@ export const feeConfig = pgTable('fee_config', {
   cashInFixedCents: integer('cash_in_fixed_cents').notNull(),
   cashOutPercentBps: integer('cash_out_percent_bps').notNull(),
   cashOutFixedCents: integer('cash_out_fixed_cents').notNull(),
+  supplierCashInPercentBps: integer('supplier_cash_in_percent_bps').notNull().default(0),
+  supplierCashInFixedCents: integer('supplier_cash_in_fixed_cents').notNull().default(0),
+  supplierCashOutPercentBps: integer('supplier_cash_out_percent_bps').notNull().default(0),
+  supplierCashOutFixedCents: integer('supplier_cash_out_fixed_cents').notNull().default(0),
+  supplierSyncedAt: timestamp('supplier_synced_at', { withTimezone: true }),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 });
 
@@ -16,6 +21,10 @@ export const userFees = pgTable('user_fees', {
   cashInFixedCents: integer('cash_in_fixed_cents'),
   cashOutPercentBps: integer('cash_out_percent_bps'),
   cashOutFixedCents: integer('cash_out_fixed_cents'),
+  supplierCashInPercentBps: integer('supplier_cash_in_percent_bps'),
+  supplierCashInFixedCents: integer('supplier_cash_in_fixed_cents'),
+  supplierCashOutPercentBps: integer('supplier_cash_out_percent_bps'),
+  supplierCashOutFixedCents: integer('supplier_cash_out_fixed_cents'),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 });
 
