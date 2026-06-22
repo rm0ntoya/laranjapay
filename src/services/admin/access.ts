@@ -3,6 +3,8 @@ import type { DB } from '@/db/client';
 import { users, auditLog } from '@/db/schema';
 import { ForbiddenError } from '@/lib/errors';
 
+export type AnyDb = DB | Parameters<Parameters<DB['transaction']>[0]>[0];
+
 export async function getAdminRole(db: DB, userId: string): Promise<'user' | 'admin' | null> {
   const [u] = await db.select({ role: users.role }).from(users).where(eq(users.id, userId));
   return u?.role ?? null;
@@ -42,7 +44,7 @@ export interface RegistrarAuditLogInput {
   reason?: string;
 }
 
-export async function registrarAuditLog(db: DB, input: RegistrarAuditLogInput): Promise<void> {
+export async function registrarAuditLog(db: AnyDb, input: RegistrarAuditLogInput): Promise<void> {
   await db.insert(auditLog).values({
     actorUserId: input.adminUserId,
     action: input.action,

@@ -62,7 +62,7 @@ export async function marcarTransacaoEstornada(db: DB, args: MarcarTransacaoEsto
     // mudou — a ação de estornar a transação em si já é responsabilidade/auditoria de
     // quem chama esta função no nível de transação (ex.: fluxo de disputa/chargeback),
     // não deste serviço de clawback de comissão.
-    await registrarAuditLog(tx as unknown as DB, {
+    await registrarAuditLog(tx, {
       adminUserId: args.adminUserId,
       action: 'affiliate.commission.estorno',
       entityType: 'affiliate_commission',
