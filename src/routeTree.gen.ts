@@ -21,6 +21,7 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as OnboardingIndexRouteImport } from './routes/onboarding.index'
 import { Route as AppIndexRouteImport } from './routes/app.index'
 import { Route as AdminIndexRouteImport } from './routes/admin.index'
+import { Route as RCodeRouteImport } from './routes/r.$code'
 import { Route as PaySlugRouteImport } from './routes/pay.$slug'
 import { Route as OnboardingRetornoRouteImport } from './routes/onboarding.retorno'
 import { Route as AppTransferirRouteImport } from './routes/app.transferir'
@@ -124,6 +125,11 @@ const AdminIndexRoute = AdminIndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => AdminRoute,
+} as any)
+const RCodeRoute = RCodeRouteImport.update({
+  id: '/r/$code',
+  path: '/r/$code',
+  getParentRoute: () => rootRouteImport,
 } as any)
 const PaySlugRoute = PaySlugRouteImport.update({
   id: '/pay/$slug',
@@ -369,6 +375,7 @@ export interface FileRoutesByFullPath {
   '/app/transferir': typeof AppTransferirRoute
   '/onboarding/retorno': typeof OnboardingRetornoRoute
   '/pay/$slug': typeof PaySlugRoute
+  '/r/$code': typeof RCodeRoute
   '/admin/': typeof AdminIndexRoute
   '/app/': typeof AppIndexRoute
   '/onboarding/': typeof OnboardingIndexRoute
@@ -420,6 +427,7 @@ export interface FileRoutesByTo {
   '/app/transferir': typeof AppTransferirRoute
   '/onboarding/retorno': typeof OnboardingRetornoRoute
   '/pay/$slug': typeof PaySlugRoute
+  '/r/$code': typeof RCodeRoute
   '/admin': typeof AdminIndexRoute
   '/app': typeof AppIndexRoute
   '/onboarding': typeof OnboardingIndexRoute
@@ -478,6 +486,7 @@ export interface FileRoutesById {
   '/app/transferir': typeof AppTransferirRoute
   '/onboarding/retorno': typeof OnboardingRetornoRoute
   '/pay/$slug': typeof PaySlugRoute
+  '/r/$code': typeof RCodeRoute
   '/admin/': typeof AdminIndexRoute
   '/app/': typeof AppIndexRoute
   '/onboarding/': typeof OnboardingIndexRoute
@@ -537,6 +546,7 @@ export interface FileRouteTypes {
     | '/app/transferir'
     | '/onboarding/retorno'
     | '/pay/$slug'
+    | '/r/$code'
     | '/admin/'
     | '/app/'
     | '/onboarding/'
@@ -588,6 +598,7 @@ export interface FileRouteTypes {
     | '/app/transferir'
     | '/onboarding/retorno'
     | '/pay/$slug'
+    | '/r/$code'
     | '/admin'
     | '/app'
     | '/onboarding'
@@ -645,6 +656,7 @@ export interface FileRouteTypes {
     | '/app/transferir'
     | '/onboarding/retorno'
     | '/pay/$slug'
+    | '/r/$code'
     | '/admin/'
     | '/app/'
     | '/onboarding/'
@@ -689,6 +701,7 @@ export interface RootRouteChildren {
   TermosRoute: typeof TermosRoute
   OnboardingRetornoRoute: typeof OnboardingRetornoRoute
   PaySlugRoute: typeof PaySlugRoute
+  RCodeRoute: typeof RCodeRoute
   OnboardingIndexRoute: typeof OnboardingIndexRoute
   ApiCronDeliverWebhooksRoute: typeof ApiCronDeliverWebhooksRoute
   ApiLinkAssetIdRoute: typeof ApiLinkAssetIdRoute
@@ -788,6 +801,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/admin/'
       preLoaderRoute: typeof AdminIndexRouteImport
       parentRoute: typeof AdminRoute
+    }
+    '/r/$code': {
+      id: '/r/$code'
+      path: '/r/$code'
+      fullPath: '/r/$code'
+      preLoaderRoute: typeof RCodeRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/pay/$slug': {
       id: '/pay/$slug'
@@ -1254,6 +1274,7 @@ const rootRouteChildren: RootRouteChildren = {
   TermosRoute: TermosRoute,
   OnboardingRetornoRoute: OnboardingRetornoRoute,
   PaySlugRoute: PaySlugRoute,
+  RCodeRoute: RCodeRoute,
   OnboardingIndexRoute: OnboardingIndexRoute,
   ApiCronDeliverWebhooksRoute: ApiCronDeliverWebhooksRoute,
   ApiLinkAssetIdRoute: ApiLinkAssetIdRoute,

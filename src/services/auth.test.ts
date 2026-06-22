@@ -1,8 +1,9 @@
 import { describe, it, expect, describe as d2, it as i2, expect as e2, beforeAll, beforeEach } from 'vitest';
 import { hashPassword, verifyPassword, signup, login, changePassword } from '@/services/auth';
+import { criarAfiliado, resolverAtribuicao } from '@/services/affiliate';
 import { ensureMigrated, truncateAll, testDb } from '@/test/db';
 import { ConflictError, DomainError } from '@/lib/errors';
-import { contas, users } from '@/db/schema';
+import { contas, users, affiliateConversions } from '@/db/schema';
 import { eq } from 'drizzle-orm';
 
 describe('password hashing', () => {
@@ -51,6 +52,27 @@ d2('signup', () => {
     await expect(
       signup(testDb, { email: 'c@x.com', cpf: '15350946056', password: 'senha123', username: 'ab' }),
     ).rejects.toThrow();
+  });
+
+  // Task 1.3: a resolução de atribuição roda na camada de server function (auth.functions.ts),
+  // logo após `signup()`, não dentro do próprio `signup()`. Este teste simula exatamente essa
+  // sequência (cria afiliado → signup → resolverAtribuicao com o referralCode do form) para
+  // garantir que o cadastro vincula corretamente o afiliado quando um código é informado.
+  i2('cadastro com referralCode vincula afiliado e cria conversão', async () => {
+    const { user: affUser } = await (await import('@/test/factories')).createUser({});
+    const aff = await criarAfiliado(testDb, { userId: affUser.id });
+
+    const novo = await signup(testDb, { email: 'indicado@x.com', cpf: '390.533.447-05', password: 'Forte!123', username: 'indicado_user' });
+    const resultado = await resolverAtribuicao(testDb, {
+      newUserId: novo.id, newUserEmail: novo.email, newUserCpf: novo.cpf, manualCode: aff.code,
+    });
+    expect(resultado!.affiliateId).toBe(aff.id);
+
+    const [row] = await testDb.select().from(users).where(eq(users.id, novo.id));
+    expect(row.referredByAffiliateId).toBe(aff.id);
+
+    const [conv] = await testDb.select().from(affiliateConversions).where(eq(affiliateConversions.referredUserId, novo.id));
+    expect(conv.affiliateId).toBe(aff.id);
   });
 });
 

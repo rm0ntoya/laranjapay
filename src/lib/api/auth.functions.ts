@@ -9,6 +9,7 @@ export const signupFn = createServerFn({ method: "POST" })
       password: z.string().min(8),
       username: z.string(),
       aceiteTermos: z.literal(true),
+      referralCode: z.string().max(40).optional(),
     }),
   )
   .handler(async ({ data }) => {
@@ -23,8 +24,35 @@ export const signupFn = createServerFn({ method: "POST" })
     const { getDb } = await import("@/lib/server/db.server");
     const { signup } = await import("@/services/auth");
     const { setSession } = await import("@/lib/session");
-    const { aceiteTermos, ...signupData } = data;
+    const { aceiteTermos, referralCode, ...signupData } = data;
     const u = await signup(getDb(), signupData);
+
+    try {
+      const { getCookie, deleteCookie } = await import("@tanstack/react-start/server");
+      const { resolverAtribuicao } = await import("@/services/affiliate");
+      const rawCookie = getCookie("lp_ref");
+      let cookieCode: string | undefined;
+      if (rawCookie) {
+        try {
+          const parsed = JSON.parse(rawCookie) as { code?: string };
+          cookieCode = parsed?.code;
+        } catch {
+          cookieCode = undefined;
+        }
+      }
+      await resolverAtribuicao(getDb(), {
+        newUserId: u.id,
+        newUserEmail: u.email,
+        newUserCpf: u.cpf,
+        manualCode: referralCode,
+        cookieCode,
+        sourceClickId: undefined,
+      });
+      deleteCookie("lp_ref");
+    } catch (err) {
+      console.error("[signup] falha ao resolver atribuição de afiliado", String(err));
+    }
+
     await setSession(u.id);
     try {
       const { requestEmailCode } = await import("@/services/verification");

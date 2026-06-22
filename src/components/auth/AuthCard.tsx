@@ -2,7 +2,7 @@
 
 import React, { useState } from "react";
 import { motion, AnimatePresence, useMotionValue, useTransform } from "framer-motion";
-import { User, Lock, IdCard, UserRound, Eye, EyeOff, ArrowRight, Mail } from "lucide-react";
+import { User, Lock, IdCard, UserRound, Eye, EyeOff, ArrowRight, Mail, Gift } from "lucide-react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { cn } from "@/lib/utils";
 import laranjaPayLogo from "@/assets/laranajapay-logo.png";
@@ -83,6 +83,7 @@ export default function AuthCard() {
   const [cpf, setCpf] = useState("");
   const [usuario, setUsuario] = useState("");
   const [senha, setSenha] = useState("");
+  const [referralCode, setReferralCode] = useState("");
   const [acceptedTerms, setAcceptedTerms] = useState(false);
   const [termsOpen, setTermsOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -129,7 +130,7 @@ export default function AuthCard() {
     try {
       if (mode === "register") {
         const res = await signupFn({
-          data: { email, cpf, password: senha, username: usuario, aceiteTermos: true },
+          data: { email, cpf, password: senha, username: usuario, aceiteTermos: true, referralCode: referralCode || undefined },
         });
         if (res.ok) {
           setRememberMe(false);
@@ -329,6 +330,15 @@ export default function AuthCard() {
                     focused={focused}
                     setFocused={setFocused}
                     autoComplete="email"
+                  />
+                  <Field
+                    icon={<Gift className="h-4 w-4" />}
+                    name="referralCode"
+                    placeholder="Código de indicação (opcional)"
+                    value={referralCode}
+                    onChange={setReferralCode}
+                    focused={focused}
+                    setFocused={setFocused}
                   />
                 </motion.div>
               )}
