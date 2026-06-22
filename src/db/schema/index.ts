@@ -19,3 +19,4 @@ export * from './api-request-logs';
 export * from './crypto';
 export * from './verification';
 export * from './affiliates';
+export * from './affiliate-commissions';

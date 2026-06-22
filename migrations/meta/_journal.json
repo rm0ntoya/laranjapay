@@ -120,6 +120,13 @@
       "when": 1781950000000,
       "tag": "0017_affiliates",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1781960000000,
+      "tag": "0018_affiliate_commissions",
+      "breakpoints": true
     }
   ]
 }
