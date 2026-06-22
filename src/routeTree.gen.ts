@@ -58,6 +58,7 @@ import { Route as ApiWebhookBspayRouteImport } from './routes/api/webhook/bspay'
 import { Route as ApiV2ProfileRouteImport } from './routes/api/v2/profile'
 import { Route as ApiV2BalanceRouteImport } from './routes/api/v2/balance'
 import { Route as ApiLinkAssetIdRouteImport } from './routes/api/link-asset.$id'
+import { Route as ApiCronLiberarComissoesRouteImport } from './routes/api/cron/liberar-comissoes'
 import { Route as ApiCronDeliverWebhooksRouteImport } from './routes/api/cron/deliver-webhooks'
 import { Route as AdminUsuariosUserIdRouteImport } from './routes/admin.usuarios.$userId'
 import { Route as ApiWebhookBspayTokenRouteImport } from './routes/api/webhook/bspay.$token'
@@ -311,6 +312,11 @@ const ApiLinkAssetIdRoute = ApiLinkAssetIdRouteImport.update({
   path: '/api/link-asset/$id',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiCronLiberarComissoesRoute = ApiCronLiberarComissoesRouteImport.update({
+  id: '/api/cron/liberar-comissoes',
+  path: '/api/cron/liberar-comissoes',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiCronDeliverWebhooksRoute = ApiCronDeliverWebhooksRouteImport.update({
   id: '/api/cron/deliver-webhooks',
   path: '/api/cron/deliver-webhooks',
@@ -381,6 +387,7 @@ export interface FileRoutesByFullPath {
   '/onboarding/': typeof OnboardingIndexRoute
   '/admin/usuarios/$userId': typeof AdminUsuariosUserIdRoute
   '/api/cron/deliver-webhooks': typeof ApiCronDeliverWebhooksRoute
+  '/api/cron/liberar-comissoes': typeof ApiCronLiberarComissoesRoute
   '/api/link-asset/$id': typeof ApiLinkAssetIdRoute
   '/api/v2/balance': typeof ApiV2BalanceRoute
   '/api/v2/profile': typeof ApiV2ProfileRoute
@@ -433,6 +440,7 @@ export interface FileRoutesByTo {
   '/onboarding': typeof OnboardingIndexRoute
   '/admin/usuarios/$userId': typeof AdminUsuariosUserIdRoute
   '/api/cron/deliver-webhooks': typeof ApiCronDeliverWebhooksRoute
+  '/api/cron/liberar-comissoes': typeof ApiCronLiberarComissoesRoute
   '/api/link-asset/$id': typeof ApiLinkAssetIdRoute
   '/api/v2/balance': typeof ApiV2BalanceRoute
   '/api/v2/profile': typeof ApiV2ProfileRoute
@@ -492,6 +500,7 @@ export interface FileRoutesById {
   '/onboarding/': typeof OnboardingIndexRoute
   '/admin/usuarios/$userId': typeof AdminUsuariosUserIdRoute
   '/api/cron/deliver-webhooks': typeof ApiCronDeliverWebhooksRoute
+  '/api/cron/liberar-comissoes': typeof ApiCronLiberarComissoesRoute
   '/api/link-asset/$id': typeof ApiLinkAssetIdRoute
   '/api/v2/balance': typeof ApiV2BalanceRoute
   '/api/v2/profile': typeof ApiV2ProfileRoute
@@ -552,6 +561,7 @@ export interface FileRouteTypes {
     | '/onboarding/'
     | '/admin/usuarios/$userId'
     | '/api/cron/deliver-webhooks'
+    | '/api/cron/liberar-comissoes'
     | '/api/link-asset/$id'
     | '/api/v2/balance'
     | '/api/v2/profile'
@@ -604,6 +614,7 @@ export interface FileRouteTypes {
     | '/onboarding'
     | '/admin/usuarios/$userId'
     | '/api/cron/deliver-webhooks'
+    | '/api/cron/liberar-comissoes'
     | '/api/link-asset/$id'
     | '/api/v2/balance'
     | '/api/v2/profile'
@@ -662,6 +673,7 @@ export interface FileRouteTypes {
     | '/onboarding/'
     | '/admin/usuarios/$userId'
     | '/api/cron/deliver-webhooks'
+    | '/api/cron/liberar-comissoes'
     | '/api/link-asset/$id'
     | '/api/v2/balance'
     | '/api/v2/profile'
@@ -704,6 +716,7 @@ export interface RootRouteChildren {
   RCodeRoute: typeof RCodeRoute
   OnboardingIndexRoute: typeof OnboardingIndexRoute
   ApiCronDeliverWebhooksRoute: typeof ApiCronDeliverWebhooksRoute
+  ApiCronLiberarComissoesRoute: typeof ApiCronLiberarComissoesRoute
   ApiLinkAssetIdRoute: typeof ApiLinkAssetIdRoute
   ApiV2BalanceRoute: typeof ApiV2BalanceRoute
   ApiV2ProfileRoute: typeof ApiV2ProfileRoute
@@ -1061,6 +1074,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiLinkAssetIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/cron/liberar-comissoes': {
+      id: '/api/cron/liberar-comissoes'
+      path: '/api/cron/liberar-comissoes'
+      fullPath: '/api/cron/liberar-comissoes'
+      preLoaderRoute: typeof ApiCronLiberarComissoesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/cron/deliver-webhooks': {
       id: '/api/cron/deliver-webhooks'
       path: '/api/cron/deliver-webhooks'
@@ -1277,6 +1297,7 @@ const rootRouteChildren: RootRouteChildren = {
   RCodeRoute: RCodeRoute,
   OnboardingIndexRoute: OnboardingIndexRoute,
   ApiCronDeliverWebhooksRoute: ApiCronDeliverWebhooksRoute,
+  ApiCronLiberarComissoesRoute: ApiCronLiberarComissoesRoute,
   ApiLinkAssetIdRoute: ApiLinkAssetIdRoute,
   ApiV2BalanceRoute: ApiV2BalanceRoute,
   ApiV2ProfileRoute: ApiV2ProfileRoute,

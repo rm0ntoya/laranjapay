@@ -12,6 +12,8 @@ export const feeConfig = pgTable('fee_config', {
   supplierCashOutPercentBps: integer('supplier_cash_out_percent_bps').notNull().default(0),
   supplierCashOutFixedCents: integer('supplier_cash_out_fixed_cents').notNull().default(0),
   supplierSyncedAt: timestamp('supplier_synced_at', { withTimezone: true }),
+  commissionReleaseDays: integer('commission_release_days').notNull().default(30),
+  withdrawalMinCents: integer('withdrawal_min_cents').notNull().default(5000),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 });
 

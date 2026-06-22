@@ -1,4 +1,4 @@
-import { pgTable, uuid, bigint, text, timestamp, pgEnum, index } from 'drizzle-orm/pg-core';
+import { pgTable, uuid, bigint, text, timestamp, pgEnum, index, boolean } from 'drizzle-orm/pg-core';
 import { users } from './users';
 import { contas } from './contas';
 import { apiApps } from './api-apps';
@@ -25,6 +25,8 @@ export const transacoes = pgTable('transacoes', {
   externalId: text('external_id'),
   apiAppId: uuid('api_app_id').references(() => apiApps.id),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  estornada: boolean('estornada').notNull().default(false),
+  estornadaEm: timestamp('estornada_em', { withTimezone: true }),
 }, (t) => ({
   byUser: index('tx_user_idx').on(t.userId, t.createdAt),
   extIdIdx: index('transacoes_ext_id_idx').on(t.apiAppId, t.externalId),
