@@ -1,6 +1,6 @@
 import { request as httpsRequest } from 'node:https';
 import { HttpsProxyAgent } from 'https-proxy-agent';
-import type { BalanceResult, BspayClient, ConversionExecuteResult, ConversionRateResult, ConversionSimulateResult, CreateQrCodeInput, CreateQrCodeResult, CryptoDepositResult, MakePaymentInput, MakePaymentResult, SendCryptoResult, StaticWalletResult } from './types';
+import type { BalanceResult, BspayClient, BspayFeesResult, ConversionExecuteResult, ConversionRateResult, ConversionSimulateResult, CreateQrCodeInput, CreateQrCodeResult, CryptoDepositResult, MakePaymentInput, MakePaymentResult, SendCryptoResult, StaticWalletResult } from './types';
 import { newNonce, signCashoutRequest } from './sign';
 
 /** Resposta mínima compatível com os usos (.status/.ok/.json()/.text()). */
@@ -321,6 +321,30 @@ export function createRealBspay(cfg: RealBspayConfig): BspayClient {
       return {
         conversionId: String(data.conversion_id ?? ''), amountTo: String(data.amount_to ?? ''),
         rate: String(data.rate ?? ''), fee: String(data.fee ?? '0'),
+      };
+    },
+
+    async getFees(): Promise<BspayFeesResult> {
+      const token = await getToken();
+      const res = await doFetch(`${cfg.baseUrl}/payments/fees`, {
+        method: 'GET',
+        headers: { Authorization: `Bearer ${token}`, 'content-type': 'application/json' },
+      });
+      const text = await res.text();
+      if (res.status < 200 || res.status >= 300) {
+        throw new Error(`bspay: getFees falhou (${res.status}): ${text.slice(0, 200)}`);
+      }
+      const j = (text ? JSON.parse(text) : {}) as Record<string, unknown>;
+      // Mapeia a resposta da BSPay para bps/centavos. A BSPay retorna percentuais como número (ex. 3.5).
+      // O formato exato de /payments/fees deve ser confirmado contra a doc da BSPay; o mapeamento
+      // abaixo cobre o formato esperado, mas pode precisar ajuste se a resposta for diferente.
+      const pct = (v: unknown) => Math.round(Number(v ?? 0) * 100); // 3.5 -> 350 bps
+      const cents = (v: unknown) => Math.round(Number(v ?? 0) * 100); // reais -> centavos
+      return {
+        cashInPercentBps: pct((j as Record<string, unknown>).cashInPercent ?? (j as Record<string, unknown>).pixInPercent),
+        cashInFixedCents: cents((j as Record<string, unknown>).cashInFixed ?? 0),
+        cashOutPercentBps: pct((j as Record<string, unknown>).cashOutPercent ?? (j as Record<string, unknown>).pixOutPercent),
+        cashOutFixedCents: cents((j as Record<string, unknown>).cashOutFixed ?? 0),
       };
     },
   };

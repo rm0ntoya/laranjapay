@@ -24,6 +24,13 @@ export interface ConversionRateResult { rate: string; estimatedAmount: string; }
 export interface ConversionSimulateResult { fromAmount: string; toAmount: string; rate: string; spread: string; fee: string; expiresAt: string; }
 export interface ConversionExecuteResult { conversionId: string; amountTo: string; rate: string; fee: string; }
 
+export interface BspayFeesResult {
+  cashInPercentBps: number;
+  cashInFixedCents: number;
+  cashOutPercentBps: number;
+  cashOutFixedCents: number;
+}
+
 /** Contrato que o adapter real implementa contra https://dev.bspay.co (API v2). */
 export interface BspayClient {
   createQrCode(input: CreateQrCodeInput): Promise<CreateQrCodeResult>;
@@ -35,4 +42,5 @@ export interface BspayClient {
   getConversionRate(input: { base: string; dest: string; amount: string }): Promise<ConversionRateResult>;
   simulateConversion(input: { base: string; dest: string; amount: string }): Promise<ConversionSimulateResult>;
   executeConversion(input: { base: string; dest: string; amount: string; externalId: string }): Promise<ConversionExecuteResult>;
+  getFees(): Promise<BspayFeesResult>;
 }

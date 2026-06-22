@@ -42,5 +42,8 @@ export function createMockBspay(opts: { rejectPayment?: boolean; pendingPayment?
     async executeConversion(input) {
       return { conversionId: `mock-cv-${seq}`, amountTo: (Number(input.amount) * 5.2).toFixed(2), rate: '5.20', fee: '0.50' };
     },
+    async getFees() {
+      return { cashInPercentBps: 350, cashInFixedCents: 0, cashOutPercentBps: 350, cashOutFixedCents: 0 };
+    },
   };
 }
