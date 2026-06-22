@@ -37,6 +37,12 @@ async function somaTaxas(db: DB, j: Janela): Promise<number> {
   return Number(r?.s ?? 0);
 }
 
+async function somaCusto(db: DB, j: Janela): Promise<number> {
+  const [r] = await db.select({ s: sql<number>`coalesce(sum(${transacoes.custoBspayCents}), 0)` })
+    .from(transacoes).where(janelaWhere(j));
+  return Number(r?.s ?? 0);
+}
+
 async function ticketMedio(db: DB, j: Janela): Promise<number> {
   const [r] = await db.select({ a: sql<number>`coalesce(avg(${transacoes.valorBaseCents}), 0)` })
     .from(transacoes).where(janelaWhere(j));
@@ -101,6 +107,8 @@ export interface AdminMetrics {
   entradasCents: number;
   saquesCents: number;
   receitaTaxasCents: number;
+  custoBspayCents: number;
+  margemRealCents: number;
   ticketMedioCents: number;
   mediaDepositoCents: number;
   saldoTotalPlataformaCents: number;
@@ -116,10 +124,11 @@ function pct(atual: number, anterior: number): number | null {
 
 export async function obterMetricasAdmin(db: DB, periodo: Periodo): Promise<AdminMetrics> {
   const { atual, anterior } = resolveJanelas(periodo);
-  const [entradas, saques, taxas, ticket, media, saldoTotal, retencao, usuarios] = await Promise.all([
+  const [entradas, saques, taxas, custo, ticket, media, saldoTotal, retencao, usuarios] = await Promise.all([
     somaDirecao(db, atual, 'cash_in'),
     somaDirecao(db, atual, 'cash_out'),
     somaTaxas(db, atual),
+    somaCusto(db, atual),
     ticketMedio(db, atual),
     mediaDeposito(db, atual),
     saldoTotalPlataforma(db),
@@ -139,6 +148,7 @@ export async function obterMetricasAdmin(db: DB, periodo: Periodo): Promise<Admi
 
   return {
     periodo, entradasCents: entradas, saquesCents: saques, receitaTaxasCents: taxas,
+    custoBspayCents: custo, margemRealCents: taxas - custo,
     ticketMedioCents: ticket, mediaDepositoCents: media, saldoTotalPlataformaCents: saldoTotal,
     retencaoMediaDias: retencao, usuarios, variacao,
   };

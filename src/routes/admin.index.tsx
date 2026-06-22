@@ -1,7 +1,7 @@
 import { createFileRoute } from '@tanstack/react-router';
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Wallet, ArrowDownToLine, ArrowUpFromLine, Percent, Users, Clock, TrendingUp } from 'lucide-react';
+import { Wallet, ArrowDownToLine, ArrowUpFromLine, Percent, Users, Clock, TrendingUp, Receipt, PiggyBank } from 'lucide-react';
 import { BarChart, Bar, XAxis, YAxis, ResponsiveContainer, Tooltip, Cell } from 'recharts';
 import { getAdminMetricsFn, getAdminBalanceFn } from '@/lib/api/admin.functions';
 import { MetricCard } from '@/components/admin/MetricCard';
@@ -44,6 +44,8 @@ function AdminOverview() {
         <MetricCard label="Entradas" value={brl(m?.entradasCents ?? 0)} variacaoPct={m?.variacao.entradasPct} icon={<ArrowDownToLine className="h-4 w-4" />} />
         <MetricCard label="Saques" value={brl(m?.saquesCents ?? 0)} variacaoPct={m?.variacao.saquesPct} icon={<ArrowUpFromLine className="h-4 w-4" />} />
         <MetricCard label="Receita de taxas" value={brl(m?.receitaTaxasCents ?? 0)} variacaoPct={m?.variacao.receitaTaxasPct} icon={<Percent className="h-4 w-4" />} />
+        <MetricCard label="Custo BSPay" value={brl(m?.custoBspayCents ?? 0)} icon={<Receipt className="h-4 w-4" />} />
+        <MetricCard label="Margem real" value={brl(m?.margemRealCents ?? 0)} icon={<PiggyBank className="h-4 w-4" />} />
         <MetricCard label="Ticket médio" value={brl(m?.ticketMedioCents ?? 0)} icon={<TrendingUp className="h-4 w-4" />} />
         <MetricCard label="Média de depósito" value={brl(m?.mediaDepositoCents ?? 0)} icon={<ArrowDownToLine className="h-4 w-4" />} />
         <MetricCard label="Saldo na plataforma" value={brl(m?.saldoTotalPlataformaCents ?? 0)} icon={<Wallet className="h-4 w-4" />} />
