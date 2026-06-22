@@ -51,6 +51,9 @@ export async function creditCashIn(db: AnyDb, args: CreditCashInArgs): Promise<{
       .set({ saldoDisponivelCents: sql`${contas.saldoDisponivelCents} + ${liquido}`, updatedAt: new Date() })
       .where(eq(contas.userId, args.userId));
 
+    const { gerarComissaoSeIndicado } = await import('@/services/affiliate-commission');
+    await gerarComissaoSeIndicado(tx, { transacaoId: txRow.id });
+
     return { created: true };
   });
 }
@@ -153,6 +156,10 @@ export async function completeCashOut(db: AnyDb, transacaoId: string, bspayRef: 
     .set({ estado: 'completed', bspayRef })
     .where(and(eq(transacoes.id, transacaoId), eq(transacoes.estado, 'processing')))
     .returning();
+  if (moved.length > 0) {
+    const { gerarComissaoSeIndicado } = await import('@/services/affiliate-commission');
+    await gerarComissaoSeIndicado(db, { transacaoId });
+  }
   return { completed: moved.length > 0 };
 }
 
