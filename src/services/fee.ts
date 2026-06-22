@@ -13,24 +13,40 @@ function validarSchedule(percentBps: number, fixedCents: number) {
     throw new DomainError('taxa fixa inválida', 'INVALID_FEE');
 }
 
+function assertMargemPositiva(cfg: FeeConfig): void {
+  if (cfg.supplierCashIn.percentBps > cfg.cashIn.percentBps || cfg.supplierCashIn.fixedCents > cfg.cashIn.fixedCents)
+    throw new DomainError('custo do fornecedor não pode exceder a taxa cobrada (cash-in)', 'INVALID_FEE');
+  if (cfg.supplierCashOut.percentBps > cfg.cashOut.percentBps || cfg.supplierCashOut.fixedCents > cfg.cashOut.fixedCents)
+    throw new DomainError('custo do fornecedor não pode exceder a taxa cobrada (cash-out)', 'INVALID_FEE');
+}
+
 export async function getGlobalFeeConfig(db: AnyDb): Promise<FeeConfig> {
   const [r] = await db.select().from(feeConfig).where(eq(feeConfig.id, 'global'));
   if (!r) return DEFAULT_FEE_CONFIG;
   return {
     cashIn: { percentBps: r.cashInPercentBps, fixedCents: r.cashInFixedCents },
     cashOut: { percentBps: r.cashOutPercentBps, fixedCents: r.cashOutFixedCents },
+    supplierCashIn: { percentBps: r.supplierCashInPercentBps, fixedCents: r.supplierCashInFixedCents },
+    supplierCashOut: { percentBps: r.supplierCashOutPercentBps, fixedCents: r.supplierCashOutFixedCents },
   };
 }
 
 export async function setGlobalFeeConfig(db: AnyDb, config: FeeConfig): Promise<void> {
+  assertMargemPositiva(config);
   validarSchedule(config.cashIn.percentBps, config.cashIn.fixedCents);
   validarSchedule(config.cashOut.percentBps, config.cashOut.fixedCents);
+  validarSchedule(config.supplierCashIn.percentBps, config.supplierCashIn.fixedCents);
+  validarSchedule(config.supplierCashOut.percentBps, config.supplierCashOut.fixedCents);
   const values = {
     id: 'global' as const,
     cashInPercentBps: config.cashIn.percentBps,
     cashInFixedCents: config.cashIn.fixedCents,
     cashOutPercentBps: config.cashOut.percentBps,
     cashOutFixedCents: config.cashOut.fixedCents,
+    supplierCashInPercentBps: config.supplierCashIn.percentBps,
+    supplierCashInFixedCents: config.supplierCashIn.fixedCents,
+    supplierCashOutPercentBps: config.supplierCashOut.percentBps,
+    supplierCashOutFixedCents: config.supplierCashOut.fixedCents,
     updatedAt: new Date(),
   };
   await db.insert(feeConfig).values(values).onConflictDoUpdate({ target: feeConfig.id, set: values });
@@ -41,6 +57,10 @@ export interface UserFeesPatch {
   cashInFixedCents?: number | null;
   cashOutPercentBps?: number | null;
   cashOutFixedCents?: number | null;
+  supplierCashInPercentBps?: number | null;
+  supplierCashInFixedCents?: number | null;
+  supplierCashOutPercentBps?: number | null;
+  supplierCashOutFixedCents?: number | null;
 }
 
 export async function getUserFees(db: AnyDb, userId: string): Promise<UserFeesPatch | null> {
@@ -51,6 +71,10 @@ export async function getUserFees(db: AnyDb, userId: string): Promise<UserFeesPa
     cashInFixedCents: r.cashInFixedCents,
     cashOutPercentBps: r.cashOutPercentBps,
     cashOutFixedCents: r.cashOutFixedCents,
+    supplierCashInPercentBps: r.supplierCashInPercentBps,
+    supplierCashInFixedCents: r.supplierCashInFixedCents,
+    supplierCashOutPercentBps: r.supplierCashOutPercentBps,
+    supplierCashOutFixedCents: r.supplierCashOutFixedCents,
   };
 }
 
@@ -83,6 +107,14 @@ export async function resolveFeeConfig(db: AnyDb, userId: string): Promise<FeeCo
     cashOut: {
       percentBps: ov.cashOutPercentBps ?? global.cashOut.percentBps,
       fixedCents: ov.cashOutFixedCents ?? global.cashOut.fixedCents,
+    },
+    supplierCashIn: {
+      percentBps: ov.supplierCashInPercentBps ?? global.supplierCashIn.percentBps,
+      fixedCents: ov.supplierCashInFixedCents ?? global.supplierCashIn.fixedCents,
+    },
+    supplierCashOut: {
+      percentBps: ov.supplierCashOutPercentBps ?? global.supplierCashOut.percentBps,
+      fixedCents: ov.supplierCashOutFixedCents ?? global.supplierCashOut.fixedCents,
     },
   };
 }

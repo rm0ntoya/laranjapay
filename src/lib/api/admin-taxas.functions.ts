@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { adminMiddleware } from './admin.functions';
 
 const schedule = z.object({ percentBps: z.number().int().min(0).max(9999), fixedCents: z.number().int().min(0) });
-const config = z.object({ cashIn: schedule, cashOut: schedule });
+const config = z.object({ cashIn: schedule, cashOut: schedule, supplierCashIn: schedule, supplierCashOut: schedule });
 
 async function audit(context: { adminUserId: string; ip: string; userAgent: string }, action: string, resource: string) {
   const { getDb } = await import('@/lib/server/db.server');
@@ -31,6 +31,10 @@ const patch = z.object({
   cashInFixedCents: z.number().int().min(0).nullable().optional(),
   cashOutPercentBps: z.number().int().min(0).max(9999).nullable().optional(),
   cashOutFixedCents: z.number().int().min(0).nullable().optional(),
+  supplierCashInPercentBps: z.number().int().min(0).max(9999).nullable().optional(),
+  supplierCashInFixedCents: z.number().int().min(0).nullable().optional(),
+  supplierCashOutPercentBps: z.number().int().min(0).max(9999).nullable().optional(),
+  supplierCashOutFixedCents: z.number().int().min(0).nullable().optional(),
 });
 
 export const getUserFeesFn = createServerFn({ method: 'GET' }).middleware([adminMiddleware]).inputValidator(z.object({ userId: z.string().uuid() }))

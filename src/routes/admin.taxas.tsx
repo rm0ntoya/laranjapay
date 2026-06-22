@@ -32,6 +32,9 @@ function Taxas() {
     mutationFn: () => setTaxaGlobalFn({ data: {
       cashIn: { percentBps: Math.round(parseFloat(ciP.replace(',', '.')) * 100), fixedCents: Math.round(parseFloat(ciF.replace(',', '.')) * 100) },
       cashOut: { percentBps: Math.round(parseFloat(coP.replace(',', '.')) * 100), fixedCents: Math.round(parseFloat(coF.replace(',', '.')) * 100) },
+      // Campos supplier (custo BSPay): UI dedicada vem na fase de margem (Task 0.5). Por ora preserva o valor atual.
+      supplierCashIn: data?.global.supplierCashIn ?? { percentBps: 0, fixedCents: 0 },
+      supplierCashOut: data?.global.supplierCashOut ?? { percentBps: 0, fixedCents: 0 },
     } }),
     onSuccess: () => toast.success('Taxas atualizadas'),
     onError: (e) => toast.error((e as { message?: string })?.message ?? 'Falha'),

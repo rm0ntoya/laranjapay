@@ -12,30 +12,32 @@ describe('fee service', () => {
     expect(await getGlobalFeeConfig(testDb)).toEqual(DEFAULT_FEE_CONFIG);
   });
 
+  const ZERO_SUPPLIER = { supplierCashIn: { percentBps: 0, fixedCents: 0 }, supplierCashOut: { percentBps: 0, fixedCents: 0 } };
+
   it('set/get global round-trip', async () => {
-    await setGlobalFeeConfig(testDb, { cashIn: { percentBps: 100, fixedCents: 0 }, cashOut: { percentBps: 300, fixedCents: 99 } });
-    expect(await getGlobalFeeConfig(testDb)).toEqual({ cashIn: { percentBps: 100, fixedCents: 0 }, cashOut: { percentBps: 300, fixedCents: 99 } });
+    await setGlobalFeeConfig(testDb, { cashIn: { percentBps: 100, fixedCents: 0 }, cashOut: { percentBps: 300, fixedCents: 99 }, ...ZERO_SUPPLIER });
+    expect(await getGlobalFeeConfig(testDb)).toEqual({ cashIn: { percentBps: 100, fixedCents: 0 }, cashOut: { percentBps: 300, fixedCents: 99 }, ...ZERO_SUPPLIER });
   });
 
   it('resolveFeeConfig sem override = global', async () => {
     const { user } = await createUser({});
-    await setGlobalFeeConfig(testDb, { cashIn: { percentBps: 150, fixedCents: 10 }, cashOut: { percentBps: 150, fixedCents: 10 } });
-    expect(await resolveFeeConfig(testDb, user.id)).toEqual({ cashIn: { percentBps: 150, fixedCents: 10 }, cashOut: { percentBps: 150, fixedCents: 10 } });
+    await setGlobalFeeConfig(testDb, { cashIn: { percentBps: 150, fixedCents: 10 }, cashOut: { percentBps: 150, fixedCents: 10 }, ...ZERO_SUPPLIER });
+    expect(await resolveFeeConfig(testDb, user.id)).toEqual({ cashIn: { percentBps: 150, fixedCents: 10 }, cashOut: { percentBps: 150, fixedCents: 10 }, ...ZERO_SUPPLIER });
   });
 
   it('override só cash-out: cash-in herda global', async () => {
     const { user } = await createUser({});
-    await setGlobalFeeConfig(testDb, { cashIn: { percentBps: 200, fixedCents: 50 }, cashOut: { percentBps: 200, fixedCents: 50 } });
+    await setGlobalFeeConfig(testDb, { cashIn: { percentBps: 200, fixedCents: 50 }, cashOut: { percentBps: 200, fixedCents: 50 }, ...ZERO_SUPPLIER });
     await setUserFees(testDb, user.id, { cashOutPercentBps: 0, cashOutFixedCents: 0 });
-    expect(await resolveFeeConfig(testDb, user.id)).toEqual({ cashIn: { percentBps: 200, fixedCents: 50 }, cashOut: { percentBps: 0, fixedCents: 0 } });
+    expect(await resolveFeeConfig(testDb, user.id)).toEqual({ cashIn: { percentBps: 200, fixedCents: 50 }, cashOut: { percentBps: 0, fixedCents: 0 }, ...ZERO_SUPPLIER });
   });
 
   it('clearUserFees volta pra global', async () => {
     const { user } = await createUser({});
-    await setGlobalFeeConfig(testDb, { cashIn: { percentBps: 200, fixedCents: 50 }, cashOut: { percentBps: 200, fixedCents: 50 } });
+    await setGlobalFeeConfig(testDb, { cashIn: { percentBps: 200, fixedCents: 50 }, cashOut: { percentBps: 200, fixedCents: 50 }, ...ZERO_SUPPLIER });
     await setUserFees(testDb, user.id, { cashInPercentBps: 0 });
     await clearUserFees(testDb, user.id);
-    expect(await resolveFeeConfig(testDb, user.id)).toEqual({ cashIn: { percentBps: 200, fixedCents: 50 }, cashOut: { percentBps: 200, fixedCents: 50 } });
+    expect(await resolveFeeConfig(testDb, user.id)).toEqual({ cashIn: { percentBps: 200, fixedCents: 50 }, cashOut: { percentBps: 200, fixedCents: 50 }, ...ZERO_SUPPLIER });
   });
 });
 
@@ -51,5 +53,44 @@ describe('computeCryptoFee', () => {
   });
   it('arredonda para baixo (trunca) o componente percentual', () => {
     expect(computeCryptoFee(99n, { percentBps: 100, fixedBaseUnits: 0n })).toBe(0n);
+  });
+});
+
+describe('supplier fee (margem)', () => {
+  beforeAll(async () => { await ensureMigrated(); });
+  beforeEach(async () => { await truncateAll(); });
+
+  it('global guarda e resolve schedule do fornecedor', async () => {
+    await setGlobalFeeConfig(testDb, {
+      cashIn: { percentBps: 450, fixedCents: 0 },
+      cashOut: { percentBps: 450, fixedCents: 0 },
+      supplierCashIn: { percentBps: 350, fixedCents: 0 },
+      supplierCashOut: { percentBps: 350, fixedCents: 0 },
+    });
+    const cfg = await getGlobalFeeConfig(testDb);
+    expect(cfg.supplierCashIn.percentBps).toBe(350);
+    expect(cfg.cashIn.percentBps).toBe(450);
+  });
+
+  it('rejeita supplier maior que cliente (margem negativa)', async () => {
+    await expect(setGlobalFeeConfig(testDb, {
+      cashIn: { percentBps: 300, fixedCents: 0 },
+      cashOut: { percentBps: 450, fixedCents: 0 },
+      supplierCashIn: { percentBps: 400, fixedCents: 0 },
+      supplierCashOut: { percentBps: 350, fixedCents: 0 },
+    })).rejects.toThrow();
+  });
+
+  it('override de usuário sobrepõe supplier; cai pro global quando null', async () => {
+    const { user } = await createUser({});
+    await setGlobalFeeConfig(testDb, {
+      cashIn: { percentBps: 450, fixedCents: 0 }, cashOut: { percentBps: 450, fixedCents: 0 },
+      supplierCashIn: { percentBps: 350, fixedCents: 0 }, supplierCashOut: { percentBps: 350, fixedCents: 0 },
+    });
+    await setUserFees(testDb, user.id, { supplierCashInPercentBps: 300 });
+    const cfg = await resolveFeeConfig(testDb, user.id);
+    expect(cfg.supplierCashIn.percentBps).toBe(300);     // override
+    expect(cfg.supplierCashOut.percentBps).toBe(350);    // global
+    expect(cfg.cashIn.percentBps).toBe(450);             // global cliente
   });
 });
