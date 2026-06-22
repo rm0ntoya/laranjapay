@@ -14,11 +14,13 @@ export async function criarAfiliado(db: DB, args: { userId: string; code?: strin
       const [row] = await db.insert(affiliates).values({ userId: args.userId, code: i === 0 ? code : genCode() }).returning();
       return row;
     } catch (e) {
-      if (e instanceof Error && 'code' in e && (e as { code?: string }).code === '23505' && !args.code && i < 4) continue;
+      const isCollision = e instanceof Error && 'code' in e && (e as { code?: string }).code === '23505' && !args.code;
+      if (isCollision && i < 4) continue;
+      if (isCollision) throw new DomainError('falha ao gerar código de afiliado', 'AFFILIATE_CODE_COLLISION');
       throw e;
     }
   }
-  throw new DomainError('falha ao gerar código de afiliado', 'AFFILIATE_CODE_COLLISION');
+  throw new DomainError('falha ao gerar código de afiliado', 'AFFILIATE_CODE_COLLISION'); // inalcançável: todo iteração retorna ou lança
 }
 
 export async function getAfiliadoByUser(db: DB, userId: string): Promise<Affiliate | null> {
