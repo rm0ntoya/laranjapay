@@ -18,3 +18,4 @@ export * from './webhook-deliveries';
 export * from './api-request-logs';
 export * from './crypto';
 export * from './verification';
+export * from './affiliates';

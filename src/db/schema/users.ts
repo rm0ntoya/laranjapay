@@ -18,6 +18,10 @@ export const users = pgTable('users', {
   status: userStatus('status').notNull().default('active'),
   role: userRole('role').notNull().default('user'),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  // FK real para affiliates.id é aplicada via SQL na migration 0017 (ver migrations/0017_affiliates.sql).
+  // Sem `.references()` aqui de propósito: affiliates.ts importa users.ts, então adicionar
+  // `.references(() => affiliates.id)` criaria um import circular em TS.
+  referredByAffiliateId: uuid('referred_by_affiliate_id'),
 });
 
 export type User = typeof users.$inferSelect;
