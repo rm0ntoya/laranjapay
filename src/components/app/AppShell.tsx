@@ -26,6 +26,7 @@ import {
   Trophy,
   Gift,
   Zap,
+  Bot,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { SidebarNavGroups, type SidebarNavGroup } from "@/components/ui/sidebar-nav";
@@ -58,6 +59,7 @@ const NAV: {
   { to: "/app/transferir", label: "Transferir", icon: ArrowLeftRight },
   { to: "/app/links", label: "Link de pagamento", icon: Link2 },
   { to: "/app/produtos", label: "Produtos", icon: Package },
+  { to: "/app/bots", label: "Bots & Fluxos", icon: Bot },
   { to: "/app/extrato", label: "Extrato", icon: Receipt },
   { to: "/app/relatorios", label: "Relatórios", icon: BarChart3 },
   { to: "/app/contatos", label: "Contatos", icon: Users },
@@ -76,6 +78,7 @@ const PAGE_TITLES: Record<string, string> = {
   "/app/transferir": "Transferir",
   "/app/links": "Link de pagamento",
   "/app/produtos": "Produtos",
+  "/app/bots": "Bots & Fluxos",
   "/app/extrato": "Extrato",
   "/app/relatorios": "Relatórios",
   "/app/contatos": "Contatos",
@@ -186,7 +189,7 @@ function Shell({ children }: { children: ReactNode }) {
     },
     {
       heading: "Vendas",
-      items: NAV.filter((n) => ["/app/links", "/app/produtos", "/app/extrato", "/app/relatorios"].includes(n.to)),
+      items: NAV.filter((n) => ["/app/links", "/app/produtos", "/app/bots", "/app/extrato", "/app/relatorios"].includes(n.to)),
     },
     {
       heading: "Comunidade",
@@ -395,7 +398,7 @@ function Shell({ children }: { children: ReactNode }) {
               </button>
             </div>
             <div className="grid gap-1">
-              {NAV.filter((n) => ["/app/saque-automatico", "/app/links", "/app/produtos", "/app/relatorios", "/app/contatos", "/app/conquistas", "/app/afiliados", "/app/api", "/app/config/seguranca", "/app/ajuda"].includes(n.to)).map(
+              {NAV.filter((n) => ["/app/saque-automatico", "/app/links", "/app/produtos", "/app/bots", "/app/relatorios", "/app/contatos", "/app/conquistas", "/app/afiliados", "/app/api", "/app/config/seguranca", "/app/ajuda"].includes(n.to)).map(
                 ({ to, label, icon: Icon }) => (
                   <Link
                     key={to}
