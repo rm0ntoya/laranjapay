@@ -52,6 +52,7 @@ import { Route as AdminAfiliadosIndexRouteImport } from './routes/admin.afiliado
 import { Route as AppProdutosIdRouteImport } from './routes/app.produtos.$id'
 import { Route as AppLinksNovoRouteImport } from './routes/app.links.novo'
 import { Route as AppLinksLinkIdRouteImport } from './routes/app.links.$linkId'
+import { Route as AppFluxosFlowIdRouteImport } from './routes/app.fluxos.$flowId'
 import { Route as AppExtratoIdRouteImport } from './routes/app.extrato.$id'
 import { Route as AppConfigSegurancaRouteImport } from './routes/app.config.seguranca'
 import { Route as AppApiAppIdRouteImport } from './routes/app.api.$appId'
@@ -286,6 +287,11 @@ const AppLinksLinkIdRoute = AppLinksLinkIdRouteImport.update({
   path: '/$linkId',
   getParentRoute: () => AppLinksRoute,
 } as any)
+const AppFluxosFlowIdRoute = AppFluxosFlowIdRouteImport.update({
+  id: '/$flowId',
+  path: '/$flowId',
+  getParentRoute: () => AppFluxosRoute,
+} as any)
 const AppExtratoIdRoute = AppExtratoIdRouteImport.update({
   id: '/$id',
   path: '/$id',
@@ -427,6 +433,7 @@ export interface FileRoutesByFullPath {
   '/app/api/$appId': typeof AppApiAppIdRoute
   '/app/config/seguranca': typeof AppConfigSegurancaRoute
   '/app/extrato/$id': typeof AppExtratoIdRoute
+  '/app/fluxos/$flowId': typeof AppFluxosFlowIdRoute
   '/app/links/$linkId': typeof AppLinksLinkIdRoute
   '/app/links/novo': typeof AppLinksNovoRoute
   '/app/produtos/$id': typeof AppProdutosIdRoute
@@ -482,6 +489,7 @@ export interface FileRoutesByTo {
   '/app/api/$appId': typeof AppApiAppIdRoute
   '/app/config/seguranca': typeof AppConfigSegurancaRoute
   '/app/extrato/$id': typeof AppExtratoIdRoute
+  '/app/fluxos/$flowId': typeof AppFluxosFlowIdRoute
   '/app/links/$linkId': typeof AppLinksLinkIdRoute
   '/app/links/novo': typeof AppLinksNovoRoute
   '/app/produtos/$id': typeof AppProdutosIdRoute
@@ -546,6 +554,7 @@ export interface FileRoutesById {
   '/app/api/$appId': typeof AppApiAppIdRoute
   '/app/config/seguranca': typeof AppConfigSegurancaRoute
   '/app/extrato/$id': typeof AppExtratoIdRoute
+  '/app/fluxos/$flowId': typeof AppFluxosFlowIdRoute
   '/app/links/$linkId': typeof AppLinksLinkIdRoute
   '/app/links/novo': typeof AppLinksNovoRoute
   '/app/produtos/$id': typeof AppProdutosIdRoute
@@ -611,6 +620,7 @@ export interface FileRouteTypes {
     | '/app/api/$appId'
     | '/app/config/seguranca'
     | '/app/extrato/$id'
+    | '/app/fluxos/$flowId'
     | '/app/links/$linkId'
     | '/app/links/novo'
     | '/app/produtos/$id'
@@ -666,6 +676,7 @@ export interface FileRouteTypes {
     | '/app/api/$appId'
     | '/app/config/seguranca'
     | '/app/extrato/$id'
+    | '/app/fluxos/$flowId'
     | '/app/links/$linkId'
     | '/app/links/novo'
     | '/app/produtos/$id'
@@ -729,6 +740,7 @@ export interface FileRouteTypes {
     | '/app/api/$appId'
     | '/app/config/seguranca'
     | '/app/extrato/$id'
+    | '/app/fluxos/$flowId'
     | '/app/links/$linkId'
     | '/app/links/novo'
     | '/app/produtos/$id'
@@ -1078,6 +1090,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppLinksLinkIdRouteImport
       parentRoute: typeof AppLinksRoute
     }
+    '/app/fluxos/$flowId': {
+      id: '/app/fluxos/$flowId'
+      path: '/$flowId'
+      fullPath: '/app/fluxos/$flowId'
+      preLoaderRoute: typeof AppFluxosFlowIdRouteImport
+      parentRoute: typeof AppFluxosRoute
+    }
     '/app/extrato/$id': {
       id: '/app/extrato/$id'
       path: '/$id'
@@ -1288,10 +1307,12 @@ const AppExtratoRouteWithChildren = AppExtratoRoute._addFileChildren(
 )
 
 interface AppFluxosRouteChildren {
+  AppFluxosFlowIdRoute: typeof AppFluxosFlowIdRoute
   AppFluxosIndexRoute: typeof AppFluxosIndexRoute
 }
 
 const AppFluxosRouteChildren: AppFluxosRouteChildren = {
+  AppFluxosFlowIdRoute: AppFluxosFlowIdRoute,
   AppFluxosIndexRoute: AppFluxosIndexRoute,
 }
 
