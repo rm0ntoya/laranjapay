@@ -89,27 +89,12 @@ export function SecurityKeypad({
         </p>
       )}
       <div className="mx-auto grid max-w-xs grid-cols-3 gap-3">
-        {keys.map((n) => (
-          <button
-            key={n}
-            type="button"
-            onClick={() => press(n)}
-            disabled={disabled}
-            className="grid h-14 place-items-center rounded-2xl border border-border bg-card text-xl font-semibold text-foreground transition-colors hover:border-lp-orange-light/60 hover:bg-muted/60 active:scale-95 disabled:opacity-50"
-          >
-            {n}
-          </button>
+        {keys.slice(0, 9).map((n) => (
+          <Key key={n} n={n} onPress={press} disabled={disabled} />
         ))}
-        <span className="h-14" />
-        <button
-          type="button"
-          onClick={() => {
-            if (value.length === length) onComplete(value);
-          }}
-          disabled
-          className="grid h-14 place-items-center rounded-2xl text-xs font-medium text-muted-foreground"
-          aria-hidden
-        />
+        {/* última linha: vazio · 10º dígito · apagar (layout estável tipo teclado de telefone) */}
+        <span className="h-14" aria-hidden />
+        <Key n={keys[9]} onPress={press} disabled={disabled} />
         <button
           type="button"
           onClick={backspace}
@@ -124,5 +109,18 @@ export function SecurityKeypad({
         Teclado embaralhado por segurança — digite só aqui.
       </p>
     </div>
+  );
+}
+
+function Key({ n, onPress, disabled }: { n: number; onPress: (n: number) => void; disabled?: boolean }) {
+  return (
+    <button
+      type="button"
+      onClick={() => onPress(n)}
+      disabled={disabled}
+      className="grid h-14 place-items-center rounded-2xl border border-border bg-card text-xl font-semibold text-foreground transition-colors hover:border-lp-orange-light/60 hover:bg-muted/60 active:scale-95 disabled:opacity-50"
+    >
+      {n}
+    </button>
   );
 }
