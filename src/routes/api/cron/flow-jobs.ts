@@ -49,8 +49,13 @@ export const Route = createFileRoute('/api/cron/flow-jobs')({
 
         const { db } = await import('@/db/client');
         const { processDueJobs } = await import('@/services/flow-jobs');
-        const r = await processDueJobs(db);
-        return new Response(JSON.stringify({ ok: true, ...r }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+        try {
+          const r = await processDueJobs(db);
+          return new Response(JSON.stringify({ ok: true, ...r }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+        } catch (e) {
+          console.error('[cron/flow-jobs] processDueJobs falhou:', e);
+          return new Response(JSON.stringify({ ok: false, error: String(e) }), { status: 500, headers: { 'Content-Type': 'application/json' } });
+        }
       },
     },
   },

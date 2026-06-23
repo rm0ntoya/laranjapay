@@ -44,4 +44,43 @@ describe('processDueJobs', () => {
     const [job] = await testDb.select().from(flowJobs).where(eq(flowJobs.id, jobId));
     expect(job.status).toBe('done');
   });
+
+  it('isola erro de um job (token corrompido) e continua processando os demais (sem head-of-line blocking)', async () => {
+    const { user: u2 } = await createUser();
+    const [b2] = await testDb.insert(telegramBots).values({
+      userId: u2.id, name: 'B-poisoned', tokenEncrypted: 'garbage-not-encrypted', tokenMask: '****0', webhookSecret: 's2',
+    }).returning();
+    const [f2] = await testDb.insert(flows).values({ userId: u2.id, botId: b2.id, name: 'F2' }).returning();
+    const [v2] = await testDb.insert(flowVersions).values({ flowId: f2.id, versionNumber: 1, nodesJson: graph.nodes, edgesJson: graph.edges }).returning();
+    const [c2] = await testDb.insert(telegramContacts).values({ userId: u2.id, botId: b2.id, telegramUserId: '2', chatId: '2' }).returning();
+    const [eBad] = await testDb.insert(flowExecutions).values({
+      userId: u2.id, botId: b2.id, flowId: f2.id, flowVersionId: v2.id, contactId: c2.id,
+      status: 'waiting', waitingFor: 'payment', currentNodeId: 'wp', variablesJson: { payment: { status: 'pending' } },
+    }).returning();
+    const [jobBad] = await testDb.insert(flowJobs).values({ executionId: eBad.id, kind: 'timeout', runAt: new Date(Date.now() - 1000) }).returning();
+
+    const { user: u3 } = await createUser();
+    const [b3] = await testDb.insert(telegramBots).values({
+      userId: u3.id, name: 'B-good', tokenEncrypted: (await import('@/lib/crypto/secret-box')).encryptSecret('1:TOK'), tokenMask: '****0', webhookSecret: 's3',
+    }).returning();
+    const [f3] = await testDb.insert(flows).values({ userId: u3.id, botId: b3.id, name: 'F3' }).returning();
+    const [v3] = await testDb.insert(flowVersions).values({ flowId: f3.id, versionNumber: 1, nodesJson: graph.nodes, edgesJson: graph.edges }).returning();
+    const [c3] = await testDb.insert(telegramContacts).values({ userId: u3.id, botId: b3.id, telegramUserId: '3', chatId: '3' }).returning();
+    const [eGood] = await testDb.insert(flowExecutions).values({
+      userId: u3.id, botId: b3.id, flowId: f3.id, flowVersionId: v3.id, contactId: c3.id,
+      status: 'waiting', waitingFor: 'payment', currentNodeId: 'wp', variablesJson: { payment: { status: 'pending' } },
+    }).returning();
+    const [jobGood] = await testDb.insert(flowJobs).values({ executionId: eGood.id, kind: 'timeout', runAt: new Date(Date.now() - 500) }).returning();
+
+    const r = await processDueJobs(testDb);
+    expect(r.processed).toBeGreaterThanOrEqual(2);
+
+    const [badJobRow] = await testDb.select().from(flowJobs).where(eq(flowJobs.id, jobBad.id));
+    expect(badJobRow.status).toBe('done');
+
+    const [goodExecRow] = await testDb.select().from(flowExecutions).where(eq(flowExecutions.id, eGood.id));
+    expect(goodExecRow.status).toBe('completed');
+    const [goodJobRow] = await testDb.select().from(flowJobs).where(eq(flowJobs.id, jobGood.id));
+    expect(goodJobRow.status).toBe('done');
+  });
 });
