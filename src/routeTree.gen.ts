@@ -34,6 +34,7 @@ import { Route as AppExtratoRouteImport } from './routes/app.extrato'
 import { Route as AppEnviarRouteImport } from './routes/app.enviar'
 import { Route as AppContatosRouteImport } from './routes/app.contatos'
 import { Route as AppConquistasRouteImport } from './routes/app.conquistas'
+import { Route as AppBotsRouteImport } from './routes/app.bots'
 import { Route as AppApiRouteImport } from './routes/app.api'
 import { Route as AppAjudaRouteImport } from './routes/app.ajuda'
 import { Route as AppAfiliadosRouteImport } from './routes/app.afiliados'
@@ -43,6 +44,7 @@ import { Route as AdminTaxasRouteImport } from './routes/admin.taxas'
 import { Route as AdminAfiliadosRouteImport } from './routes/admin.afiliados'
 import { Route as AppProdutosIndexRouteImport } from './routes/app.produtos.index'
 import { Route as AppLinksIndexRouteImport } from './routes/app.links.index'
+import { Route as AppBotsIndexRouteImport } from './routes/app.bots.index'
 import { Route as AdminUsuariosIndexRouteImport } from './routes/admin.usuarios.index'
 import { Route as AdminAfiliadosIndexRouteImport } from './routes/admin.afiliados.index'
 import { Route as AppProdutosIdRouteImport } from './routes/app.produtos.$id'
@@ -192,6 +194,11 @@ const AppConquistasRoute = AppConquistasRouteImport.update({
   path: '/conquistas',
   getParentRoute: () => AppRoute,
 } as any)
+const AppBotsRoute = AppBotsRouteImport.update({
+  id: '/bots',
+  path: '/bots',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppApiRoute = AppApiRouteImport.update({
   id: '/api',
   path: '/api',
@@ -236,6 +243,11 @@ const AppLinksIndexRoute = AppLinksIndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => AppLinksRoute,
+} as any)
+const AppBotsIndexRoute = AppBotsIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => AppBotsRoute,
 } as any)
 const AdminUsuariosIndexRoute = AdminUsuariosIndexRouteImport.update({
   id: '/',
@@ -373,6 +385,7 @@ export interface FileRoutesByFullPath {
   '/app/afiliados': typeof AppAfiliadosRoute
   '/app/ajuda': typeof AppAjudaRoute
   '/app/api': typeof AppApiRouteWithChildren
+  '/app/bots': typeof AppBotsRouteWithChildren
   '/app/conquistas': typeof AppConquistasRoute
   '/app/contatos': typeof AppContatosRoute
   '/app/enviar': typeof AppEnviarRoute
@@ -406,6 +419,7 @@ export interface FileRoutesByFullPath {
   '/app/produtos/$id': typeof AppProdutosIdRoute
   '/admin/afiliados/': typeof AdminAfiliadosIndexRoute
   '/admin/usuarios/': typeof AdminUsuariosIndexRoute
+  '/app/bots/': typeof AppBotsIndexRoute
   '/app/links/': typeof AppLinksIndexRoute
   '/app/produtos/': typeof AppProdutosIndexRoute
   '/api/v2/oauth/token': typeof ApiV2OauthTokenRoute
@@ -459,6 +473,7 @@ export interface FileRoutesByTo {
   '/app/produtos/$id': typeof AppProdutosIdRoute
   '/admin/afiliados': typeof AdminAfiliadosIndexRoute
   '/admin/usuarios': typeof AdminUsuariosIndexRoute
+  '/app/bots': typeof AppBotsIndexRoute
   '/app/links': typeof AppLinksIndexRoute
   '/app/produtos': typeof AppProdutosIndexRoute
   '/api/v2/oauth/token': typeof ApiV2OauthTokenRoute
@@ -486,6 +501,7 @@ export interface FileRoutesById {
   '/app/afiliados': typeof AppAfiliadosRoute
   '/app/ajuda': typeof AppAjudaRoute
   '/app/api': typeof AppApiRouteWithChildren
+  '/app/bots': typeof AppBotsRouteWithChildren
   '/app/conquistas': typeof AppConquistasRoute
   '/app/contatos': typeof AppContatosRoute
   '/app/enviar': typeof AppEnviarRoute
@@ -519,6 +535,7 @@ export interface FileRoutesById {
   '/app/produtos/$id': typeof AppProdutosIdRoute
   '/admin/afiliados/': typeof AdminAfiliadosIndexRoute
   '/admin/usuarios/': typeof AdminUsuariosIndexRoute
+  '/app/bots/': typeof AppBotsIndexRoute
   '/app/links/': typeof AppLinksIndexRoute
   '/app/produtos/': typeof AppProdutosIndexRoute
   '/api/v2/oauth/token': typeof ApiV2OauthTokenRoute
@@ -547,6 +564,7 @@ export interface FileRouteTypes {
     | '/app/afiliados'
     | '/app/ajuda'
     | '/app/api'
+    | '/app/bots'
     | '/app/conquistas'
     | '/app/contatos'
     | '/app/enviar'
@@ -580,6 +598,7 @@ export interface FileRouteTypes {
     | '/app/produtos/$id'
     | '/admin/afiliados/'
     | '/admin/usuarios/'
+    | '/app/bots/'
     | '/app/links/'
     | '/app/produtos/'
     | '/api/v2/oauth/token'
@@ -633,6 +652,7 @@ export interface FileRouteTypes {
     | '/app/produtos/$id'
     | '/admin/afiliados'
     | '/admin/usuarios'
+    | '/app/bots'
     | '/app/links'
     | '/app/produtos'
     | '/api/v2/oauth/token'
@@ -659,6 +679,7 @@ export interface FileRouteTypes {
     | '/app/afiliados'
     | '/app/ajuda'
     | '/app/api'
+    | '/app/bots'
     | '/app/conquistas'
     | '/app/contatos'
     | '/app/enviar'
@@ -692,6 +713,7 @@ export interface FileRouteTypes {
     | '/app/produtos/$id'
     | '/admin/afiliados/'
     | '/admin/usuarios/'
+    | '/app/bots/'
     | '/app/links/'
     | '/app/produtos/'
     | '/api/v2/oauth/token'
@@ -908,6 +930,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppConquistasRouteImport
       parentRoute: typeof AppRoute
     }
+    '/app/bots': {
+      id: '/app/bots'
+      path: '/bots'
+      fullPath: '/app/bots'
+      preLoaderRoute: typeof AppBotsRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/app/api': {
       id: '/app/api'
       path: '/api'
@@ -970,6 +999,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/app/links/'
       preLoaderRoute: typeof AppLinksIndexRouteImport
       parentRoute: typeof AppLinksRoute
+    }
+    '/app/bots/': {
+      id: '/app/bots/'
+      path: '/'
+      fullPath: '/app/bots/'
+      preLoaderRoute: typeof AppBotsIndexRouteImport
+      parentRoute: typeof AppBotsRoute
     }
     '/admin/usuarios/': {
       id: '/admin/usuarios/'
@@ -1192,6 +1228,17 @@ const AppApiRouteChildren: AppApiRouteChildren = {
 const AppApiRouteWithChildren =
   AppApiRoute._addFileChildren(AppApiRouteChildren)
 
+interface AppBotsRouteChildren {
+  AppBotsIndexRoute: typeof AppBotsIndexRoute
+}
+
+const AppBotsRouteChildren: AppBotsRouteChildren = {
+  AppBotsIndexRoute: AppBotsIndexRoute,
+}
+
+const AppBotsRouteWithChildren =
+  AppBotsRoute._addFileChildren(AppBotsRouteChildren)
+
 interface AppExtratoRouteChildren {
   AppExtratoIdRoute: typeof AppExtratoIdRoute
 }
@@ -1238,6 +1285,7 @@ interface AppRouteChildren {
   AppAfiliadosRoute: typeof AppAfiliadosRoute
   AppAjudaRoute: typeof AppAjudaRoute
   AppApiRoute: typeof AppApiRouteWithChildren
+  AppBotsRoute: typeof AppBotsRouteWithChildren
   AppConquistasRoute: typeof AppConquistasRoute
   AppContatosRoute: typeof AppContatosRoute
   AppEnviarRoute: typeof AppEnviarRoute
@@ -1256,6 +1304,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppAfiliadosRoute: AppAfiliadosRoute,
   AppAjudaRoute: AppAjudaRoute,
   AppApiRoute: AppApiRouteWithChildren,
+  AppBotsRoute: AppBotsRouteWithChildren,
   AppConquistasRoute: AppConquistasRoute,
   AppContatosRoute: AppContatosRoute,
   AppEnviarRoute: AppEnviarRoute,
