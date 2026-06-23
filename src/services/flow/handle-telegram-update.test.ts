@@ -1,7 +1,8 @@
 import { describe, it, expect, beforeAll } from 'vitest';
+import { eq } from 'drizzle-orm';
 import { ensureMigrated, truncateAll, testDb } from '@/test/db';
 import { createUser } from '@/test/factories';
-import { telegramBots } from '@/db/schema';
+import { telegramBots, messageLogs } from '@/db/schema';
 import { handleTelegramUpdate } from './handle-telegram-update';
 
 let botId: string; let secret: string;
@@ -30,5 +31,20 @@ describe('handleTelegramUpdate', () => {
   });
   it('200 mesmo para update irrelevante', async () => {
     expect((await handleTelegramUpdate(testDb, { botId, secret, secretHeader: null, rawBody: JSON.stringify({ update_id: 2 }) })).status).toBe(200);
+  });
+  it('401 quando path secret certo mas header secret errado', async () => {
+    expect((await handleTelegramUpdate(testDb, { botId, secret, secretHeader: 'wrong-header-value', rawBody: update })).status).toBe(401);
+  });
+  it('200 e sem processar quando bot está pausado', async () => {
+    const before = await testDb.select().from(messageLogs).where(eq(messageLogs.botId, botId));
+    await testDb.update(telegramBots).set({ status: 'paused' }).where(eq(telegramBots.id, botId));
+    try {
+      const res = await handleTelegramUpdate(testDb, { botId, secret, secretHeader: secret, rawBody: update });
+      expect(res.status).toBe(200);
+      const after = await testDb.select().from(messageLogs).where(eq(messageLogs.botId, botId));
+      expect(after.length).toBe(before.length); // pausado: nenhum log novo foi gravado
+    } finally {
+      await testDb.update(telegramBots).set({ status: 'active' }).where(eq(telegramBots.id, botId));
+    }
   });
 });
