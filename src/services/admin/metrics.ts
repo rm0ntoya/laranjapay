@@ -38,7 +38,7 @@ async function somaTaxas(db: DB, j: Janela): Promise<number> {
 }
 
 async function somaCusto(db: DB, j: Janela): Promise<number> {
-  const [r] = await db.select({ s: sql<number>`coalesce(sum(${transacoes.custoBspayCents}), 0)` })
+  const [r] = await db.select({ s: sql<number>`coalesce(sum(${transacoes.custoGatewayCents}), 0)` })
     .from(transacoes).where(janelaWhere(j));
   return Number(r?.s ?? 0);
 }
@@ -107,7 +107,7 @@ export interface AdminMetrics {
   entradasCents: number;
   saquesCents: number;
   receitaTaxasCents: number;
-  custoBspayCents: number;
+  custoGatewayCents: number;
   margemRealCents: number;
   ticketMedioCents: number;
   mediaDepositoCents: number;
@@ -148,7 +148,7 @@ export async function obterMetricasAdmin(db: DB, periodo: Periodo): Promise<Admi
 
   return {
     periodo, entradasCents: entradas, saquesCents: saques, receitaTaxasCents: taxas,
-    custoBspayCents: custo, margemRealCents: taxas - custo,
+    custoGatewayCents: custo, margemRealCents: taxas - custo,
     ticketMedioCents: ticket, mediaDepositoCents: media, saldoTotalPlataformaCents: saldoTotal,
     retencaoMediaDias: retencao, usuarios, variacao,
   };

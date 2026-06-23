@@ -9,7 +9,7 @@ import { formatBRL } from '@/domain/money';
 
 export interface PaymentEvent {
   providerEventId: string; idempotencyKey: string; userId: string;
-  valorBaseCents: number; taxaCents: number; custoBspayCents: number; contraparte?: string; bspayRef?: string;
+  valorBaseCents: number; taxaCents: number; custoGatewayCents: number; contraparte?: string; providerRef?: string;
 }
 
 /** Cash-in confirmado pelo PSP. Idempotente em dois níveis: dedupe do evento + unique da transação. */
@@ -24,7 +24,7 @@ export async function processPaymentEvent(db: DB, ev: PaymentEvent): Promise<{ p
     await creditCashIn(tx, {
       userId: ev.userId, idempotencyKey: ev.idempotencyKey,
       valorBaseCents: ev.valorBaseCents, taxaCents: ev.taxaCents,
-      custoBspayCents: ev.custoBspayCents, contraparte: ev.contraparte, bspayRef: ev.bspayRef,
+      custoGatewayCents: ev.custoGatewayCents, contraparte: ev.contraparte, providerRef: ev.providerRef,
     });
 
     await criarNotificacao(tx, ev.userId, {
@@ -50,7 +50,7 @@ export async function processPaymentEvent(db: DB, ev: PaymentEvent): Promise<{ p
           valorBaseCents: txRow.valorBaseCents,
           liquidoCents: txRow.liquidoCents,
           contraparte: ev.contraparte,
-          bspayRef: ev.bspayRef,
+          providerRef: ev.providerRef,
         }, app.webhookUrl);
       }
     }
@@ -60,7 +60,7 @@ export async function processPaymentEvent(db: DB, ev: PaymentEvent): Promise<{ p
 }
 
 export interface TransferEvent {
-  providerEventId: string; transacaoId: string; status: 'success' | 'failed'; bspayRef?: string;
+  providerEventId: string; transacaoId: string; status: 'success' | 'failed'; providerRef?: string;
 }
 
 /** Confirmação de cash-out. Idempotente via dedupe do evento. */
@@ -82,7 +82,7 @@ export async function processTransferEvent(db: DB, ev: TransferEvent): Promise<{
     if (!transacao) throw new DomainError('transação não encontrada', 'TRANSACAO_NOT_FOUND');
 
     if (ev.status === 'success') {
-      await completeCashOut(tx, ev.transacaoId, ev.bspayRef ?? '');
+      await completeCashOut(tx, ev.transacaoId, ev.providerRef ?? '');
       await criarNotificacao(tx, transacao.userId, {
         tipo: 'pix_enviado_concluido',
         titulo: 'PIX enviado',
@@ -108,7 +108,7 @@ export async function processTransferEvent(db: DB, ev: TransferEvent): Promise<{
           externalId: transacao.externalId,
           valorBaseCents: transacao.valorBaseCents,
           liquidoCents: transacao.liquidoCents,
-          bspayRef: ev.bspayRef,
+          providerRef: ev.providerRef,
           status: ev.status,
         }, app.webhookUrl);
       }

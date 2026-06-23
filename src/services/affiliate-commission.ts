@@ -29,7 +29,7 @@ export async function gerarComissaoSeIndicado(db: AnyDb, args: { transacaoId: st
 
   const { marginCents, commissionCents } = calcularComissao({
     clientFeeCents: tx.taxaCents,
-    supplierCostCents: tx.custoBspayCents,
+    supplierCostCents: tx.custoGatewayCents,
     commissionRateBps: affiliate.commissionRateBps,
   });
   if (commissionCents <= 0) return null;
@@ -40,7 +40,7 @@ export async function gerarComissaoSeIndicado(db: AnyDb, args: { transacaoId: st
     transactionId: tx.id,
     transactionAmountCents: tx.valorBaseCents,
     clientFeeCents: tx.taxaCents,
-    supplierCostCents: tx.custoBspayCents,
+    supplierCostCents: tx.custoGatewayCents,
     platformMarginCents: marginCents,
     commissionRateBps: affiliate.commissionRateBps,
     commissionCents,

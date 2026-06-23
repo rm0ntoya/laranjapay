@@ -19,7 +19,7 @@ async function criarComissao(opts: { idempotencyKey: string }) {
 
   await creditCashIn(testDb, {
     userId: indicado.id, idempotencyKey: opts.idempotencyKey,
-    valorBaseCents: 10000, taxaCents: 500, custoBspayCents: 300,
+    valorBaseCents: 10000, taxaCents: 500, custoGatewayCents: 300,
   });
 
   const [tx] = await testDb.select().from(transacoes).where(eq(transacoes.userId, indicado.id));
@@ -130,7 +130,7 @@ describe('marcarTransacaoEstornada', () => {
     const { user } = await createUser({ saldo: 0 });
     await creditCashIn(testDb, {
       userId: user.id, idempotencyKey: 'cb-7',
-      valorBaseCents: 10000, taxaCents: 500, custoBspayCents: 300,
+      valorBaseCents: 10000, taxaCents: 500, custoGatewayCents: 300,
     });
     const [tx] = await testDb.select().from(transacoes).where(eq(transacoes.userId, user.id));
 
@@ -172,11 +172,11 @@ describe('disponivelLiquidaCents', () => {
 
     await creditCashIn(testDb, {
       userId: indicado1.id, idempotencyKey: 'dl-1',
-      valorBaseCents: 10000, taxaCents: 500, custoBspayCents: 300,
+      valorBaseCents: 10000, taxaCents: 500, custoGatewayCents: 300,
     });
     await creditCashIn(testDb, {
       userId: indicado2.id, idempotencyKey: 'dl-2',
-      valorBaseCents: 10000, taxaCents: 500, custoBspayCents: 300,
+      valorBaseCents: 10000, taxaCents: 500, custoGatewayCents: 300,
     });
 
     const commissions = await testDb.select().from(affiliateCommissions).where(eq(affiliateCommissions.affiliateId, affiliate.id));
@@ -200,7 +200,7 @@ describe('disponivelLiquidaCents', () => {
 
     await creditCashIn(testDb, {
       userId: indicado.id, idempotencyKey: 'dl-3',
-      valorBaseCents: 10000, taxaCents: 500, custoBspayCents: 300,
+      valorBaseCents: 10000, taxaCents: 500, custoGatewayCents: 300,
     });
     const [commission] = await testDb.select().from(affiliateCommissions).where(eq(affiliateCommissions.affiliateId, affiliate.id));
     await testDb.update(affiliateCommissions).set({ status: 'disponivel' }).where(eq(affiliateCommissions.id, commission.id));

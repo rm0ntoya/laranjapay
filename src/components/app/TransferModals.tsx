@@ -32,11 +32,6 @@ import { criarEnvioFn } from "@/lib/api/envio.functions";
 import { detectPixKeyType, pixKeyTypeLabel } from "@/domain/pix";
 import { gerarComprovantePdf } from "@/lib/comprovante-pdf";
 import logoUrl from "@/assets/laranajapay-logo.png";
-import { listWalletsFn } from "@/lib/api/crypto.functions";
-import { listAssets } from "@/lib/crypto/assets";
-import { CurrencySelector } from "@/components/app/receive/CurrencySelector";
-import { CryptoReceiveForm } from "@/components/app/receive/CryptoReceiveForm";
-import { FIAT_BRL, type CurrencyChoice, type CryptoOption } from "@/components/app/receive/types";
 
 /* ----------------------------- Context ----------------------------- */
 
@@ -588,28 +583,9 @@ function ReceiveModal({ open, onClose }: { open: boolean; onClose: () => void })
   const [qrCode, setQrCode] = useState("");
   const [qrImage, setQrImage] = useState("");
   const [simulando, setSimulando] = useState(false);
-  const [currency, setCurrency] = useState<CurrencyChoice>(FIAT_BRL);
-  const [cryptoOptions, setCryptoOptions] = useState<CryptoOption[]>([]);
   const poll = useRef<ReturnType<typeof setInterval> | null>(null);
 
   const numericValor = Number(valor.replace(/\D/g, "")) / 100;
-
-  useEffect(() => {
-    if (!open) return;
-    listWalletsFn()
-      .then((d) => {
-        const bySymNet = new Map(d.wallets.map((w) => [`${w.asset}:${w.network}`, w.saldo]));
-        setCryptoOptions(
-          listAssets().map((a) => ({
-            symbol: a.symbol, network: a.network, label: a.label,
-            saldo: bySymNet.get(`${a.symbol}:${a.network}`) ?? "0",
-          })),
-        );
-      })
-      .catch(() =>
-        setCryptoOptions(listAssets().map((a) => ({ symbol: a.symbol, network: a.network, label: a.label, saldo: "0" }))),
-      );
-  }, [open]);
 
   const stopPoll = useCallback(() => {
     if (poll.current) {
@@ -627,7 +603,6 @@ function ReceiveModal({ open, onClose }: { open: boolean; onClose: () => void })
     setQrCode("");
     setQrImage("");
     setSimulando(false);
-    setCurrency(FIAT_BRL);
   }, []);
 
   const close = useCallback(() => {
@@ -716,55 +691,47 @@ function ReceiveModal({ open, onClose }: { open: boolean; onClose: () => void })
           <ModalHeader
             icon={<ArrowDownLeft className="h-5 w-5 text-success" />}
             title="Receber dinheiro"
-            subtitle="PIX ou cripto"
+            subtitle="PIX"
             onClose={close}
             tint="bg-success/15"
           />
           <div className="space-y-4">
-            <CurrencySelector value={currency} cryptoOptions={cryptoOptions} onChange={setCurrency} />
-
-            {currency.kind === "crypto" && currency.network ? (
-              <CryptoReceiveForm asset={currency.symbol} network={currency.network} />
-            ) : (
-              <>
-                <div>
-                  <label className="mb-1.5 block text-sm font-medium text-foreground">Valor</label>
-                  <div className="relative">
-                    <span className="absolute left-4 top-1/2 -translate-y-1/2 text-lg font-semibold text-muted-foreground">
-                      R$
-                    </span>
-                    <input
-                      inputMode="numeric"
-                      value={valor}
-                      onChange={(e) => handleValor(e.target.value)}
-                      placeholder="0,00"
-                      className="h-14 w-full rounded-xl border border-border bg-background pl-12 pr-4 text-2xl font-bold tabular-nums text-foreground outline-none focus:border-lp-orange-light focus:ring-2 focus:ring-lp-orange-light/40"
-                    />
-                  </div>
-                  {error && (
-                    <p role="alert" className="mt-1.5 text-sm text-destructive">
-                      {error}
-                    </p>
-                  )}
-                </div>
-                <div>
-                  <label className="mb-1.5 block text-sm font-medium text-foreground">Descrição</label>
-                  <input
-                    value={descricao}
-                    onChange={(e) => setDescricao(e.target.value)}
-                    placeholder="Opcional — ex.: Pedido #123"
-                    className={inputCls()}
-                  />
-                </div>
-                <button
-                  onClick={gerar}
-                  disabled={loading}
-                  className="flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-gradient-brand text-sm font-semibold text-primary-foreground disabled:opacity-70"
-                >
-                  {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : "Gerar pagamento"}
-                </button>
-              </>
-            )}
+            <div>
+              <label className="mb-1.5 block text-sm font-medium text-foreground">Valor</label>
+              <div className="relative">
+                <span className="absolute left-4 top-1/2 -translate-y-1/2 text-lg font-semibold text-muted-foreground">
+                  R$
+                </span>
+                <input
+                  inputMode="numeric"
+                  value={valor}
+                  onChange={(e) => handleValor(e.target.value)}
+                  placeholder="0,00"
+                  className="h-14 w-full rounded-xl border border-border bg-background pl-12 pr-4 text-2xl font-bold tabular-nums text-foreground outline-none focus:border-lp-orange-light focus:ring-2 focus:ring-lp-orange-light/40"
+                />
+              </div>
+              {error && (
+                <p role="alert" className="mt-1.5 text-sm text-destructive">
+                  {error}
+                </p>
+              )}
+            </div>
+            <div>
+              <label className="mb-1.5 block text-sm font-medium text-foreground">Descrição</label>
+              <input
+                value={descricao}
+                onChange={(e) => setDescricao(e.target.value)}
+                placeholder="Opcional — ex.: Pedido #123"
+                className={inputCls()}
+              />
+            </div>
+            <button
+              onClick={gerar}
+              disabled={loading}
+              className="flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-gradient-brand text-sm font-semibold text-primary-foreground disabled:opacity-70"
+            >
+              {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : "Gerar pagamento"}
+            </button>
           </div>
         </>
       )}

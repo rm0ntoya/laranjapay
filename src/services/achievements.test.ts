@@ -7,7 +7,7 @@ import { transacoes } from '@/db/schema';
 async function addRecebimento(userId: string, valorCents: number, estado: 'completed' | 'pending_payment' = 'completed') {
   await testDb.insert(transacoes).values({
     userId, direcao: 'cash_in', estado,
-    valorBaseCents: valorCents, taxaCents: 0, custoBspayCents: 0, liquidoCents: valorCents,
+    valorBaseCents: valorCents, taxaCents: 0, custoGatewayCents: 0, liquidoCents: valorCents,
     idempotencyKey: `k-${userId}-${Math.random()}`,
   });
 }

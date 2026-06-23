@@ -103,17 +103,17 @@ export const criarCheckoutCobrancaFn = createServerFn({ method: 'POST' })
   }))
   .handler(async ({ data }) => {
     const { getDb } = await import('@/lib/server/db.server');
-    const { bspay } = await import('@/lib/bspay/instance');
+    const { pix } = await import('@/lib/payments/instance');
     const { criarCheckoutCobranca } = await import('@/services/payment-link');
     const { centsToReais } = await import('@/adapters/money');
-    const r = await criarCheckoutCobranca(getDb(), bspay, {
+    const r = await criarCheckoutCobranca(getDb(), pix, {
       slug: data.slug,
       payerName: data.payerName,
       payerEmail: data.payerEmail,
       payerCpf: data.payerCpf,
       amountCents: data.amountCents,
       couponCode: data.couponCode,
-      postbackUrl: `${process.env.APP_URL}/api/webhook/bspay`,
+      postbackUrl: `${process.env.APP_URL}/api/webhook/ggpix`,
     });
     return { cobrancaId: r.cobrancaId, qrCode: r.qrCode, valorExibicao: centsToReais(r.valorExibicaoCents) };
   });

@@ -31,37 +31,34 @@ import { Route as AppProdutosRouteImport } from './routes/app.produtos'
 import { Route as AppLinksRouteImport } from './routes/app.links'
 import { Route as AppExtratoRouteImport } from './routes/app.extrato'
 import { Route as AppEnviarRouteImport } from './routes/app.enviar'
-import { Route as AppCriptoRouteImport } from './routes/app.cripto'
 import { Route as AppContatosRouteImport } from './routes/app.contatos'
 import { Route as AppConquistasRouteImport } from './routes/app.conquistas'
 import { Route as AppApiRouteImport } from './routes/app.api'
 import { Route as AppAjudaRouteImport } from './routes/app.ajuda'
+import { Route as AppAfiliadosRouteImport } from './routes/app.afiliados'
 import { Route as AdminUsuariosRouteImport } from './routes/admin.usuarios'
+import { Route as AdminTesourariaRouteImport } from './routes/admin.tesouraria'
 import { Route as AdminTaxasRouteImport } from './routes/admin.taxas'
+import { Route as AdminAfiliadosRouteImport } from './routes/admin.afiliados'
 import { Route as AppProdutosIndexRouteImport } from './routes/app.produtos.index'
 import { Route as AppLinksIndexRouteImport } from './routes/app.links.index'
-import { Route as AppCriptoIndexRouteImport } from './routes/app.cripto.index'
 import { Route as AdminUsuariosIndexRouteImport } from './routes/admin.usuarios.index'
+import { Route as AdminAfiliadosIndexRouteImport } from './routes/admin.afiliados.index'
 import { Route as AppProdutosIdRouteImport } from './routes/app.produtos.$id'
 import { Route as AppLinksNovoRouteImport } from './routes/app.links.novo'
 import { Route as AppLinksLinkIdRouteImport } from './routes/app.links.$linkId'
 import { Route as AppExtratoIdRouteImport } from './routes/app.extrato.$id'
-import { Route as AppCriptoReceberRouteImport } from './routes/app.cripto.receber'
-import { Route as AppCriptoEnviarRouteImport } from './routes/app.cripto.enviar'
-import { Route as AppCriptoConverterRouteImport } from './routes/app.cripto.converter'
-import { Route as AppCriptoIdRouteImport } from './routes/app.cripto.$id'
 import { Route as AppConfigSegurancaRouteImport } from './routes/app.config.seguranca'
 import { Route as AppApiAppIdRouteImport } from './routes/app.api.$appId'
 import { Route as ApiWebhookDiditRouteImport } from './routes/api/webhook/didit'
-import { Route as ApiWebhookBspayCryptoRouteImport } from './routes/api/webhook/bspay-crypto'
-import { Route as ApiWebhookBspayRouteImport } from './routes/api/webhook/bspay'
 import { Route as ApiV2ProfileRouteImport } from './routes/api/v2/profile'
 import { Route as ApiV2BalanceRouteImport } from './routes/api/v2/balance'
 import { Route as ApiLinkAssetIdRouteImport } from './routes/api/link-asset.$id'
 import { Route as ApiCronLiberarComissoesRouteImport } from './routes/api/cron/liberar-comissoes'
 import { Route as ApiCronDeliverWebhooksRouteImport } from './routes/api/cron/deliver-webhooks'
 import { Route as AdminUsuariosUserIdRouteImport } from './routes/admin.usuarios.$userId'
-import { Route as ApiWebhookBspayTokenRouteImport } from './routes/api/webhook/bspay.$token'
+import { Route as AdminAfiliadosContasRouteImport } from './routes/admin.afiliados.contas'
+import { Route as ApiWebhookGgpixTokenRouteImport } from './routes/api/webhook/ggpix.$token'
 import { Route as ApiV2TransactionsCashoutRouteImport } from './routes/api/v2/transactions/cashout'
 import { Route as ApiV2TransactionsCashinRouteImport } from './routes/api/v2/transactions/cashin'
 import { Route as ApiV2OauthTokenRouteImport } from './routes/api/v2/oauth/token'
@@ -177,11 +174,6 @@ const AppEnviarRoute = AppEnviarRouteImport.update({
   path: '/enviar',
   getParentRoute: () => AppRoute,
 } as any)
-const AppCriptoRoute = AppCriptoRouteImport.update({
-  id: '/cripto',
-  path: '/cripto',
-  getParentRoute: () => AppRoute,
-} as any)
 const AppContatosRoute = AppContatosRouteImport.update({
   id: '/contatos',
   path: '/contatos',
@@ -202,14 +194,29 @@ const AppAjudaRoute = AppAjudaRouteImport.update({
   path: '/ajuda',
   getParentRoute: () => AppRoute,
 } as any)
+const AppAfiliadosRoute = AppAfiliadosRouteImport.update({
+  id: '/afiliados',
+  path: '/afiliados',
+  getParentRoute: () => AppRoute,
+} as any)
 const AdminUsuariosRoute = AdminUsuariosRouteImport.update({
   id: '/usuarios',
   path: '/usuarios',
   getParentRoute: () => AdminRoute,
 } as any)
+const AdminTesourariaRoute = AdminTesourariaRouteImport.update({
+  id: '/tesouraria',
+  path: '/tesouraria',
+  getParentRoute: () => AdminRoute,
+} as any)
 const AdminTaxasRoute = AdminTaxasRouteImport.update({
   id: '/taxas',
   path: '/taxas',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminAfiliadosRoute = AdminAfiliadosRouteImport.update({
+  id: '/afiliados',
+  path: '/afiliados',
   getParentRoute: () => AdminRoute,
 } as any)
 const AppProdutosIndexRoute = AppProdutosIndexRouteImport.update({
@@ -222,15 +229,15 @@ const AppLinksIndexRoute = AppLinksIndexRouteImport.update({
   path: '/',
   getParentRoute: () => AppLinksRoute,
 } as any)
-const AppCriptoIndexRoute = AppCriptoIndexRouteImport.update({
-  id: '/',
-  path: '/',
-  getParentRoute: () => AppCriptoRoute,
-} as any)
 const AdminUsuariosIndexRoute = AdminUsuariosIndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => AdminUsuariosRoute,
+} as any)
+const AdminAfiliadosIndexRoute = AdminAfiliadosIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => AdminAfiliadosRoute,
 } as any)
 const AppProdutosIdRoute = AppProdutosIdRouteImport.update({
   id: '/$id',
@@ -252,26 +259,6 @@ const AppExtratoIdRoute = AppExtratoIdRouteImport.update({
   path: '/$id',
   getParentRoute: () => AppExtratoRoute,
 } as any)
-const AppCriptoReceberRoute = AppCriptoReceberRouteImport.update({
-  id: '/receber',
-  path: '/receber',
-  getParentRoute: () => AppCriptoRoute,
-} as any)
-const AppCriptoEnviarRoute = AppCriptoEnviarRouteImport.update({
-  id: '/enviar',
-  path: '/enviar',
-  getParentRoute: () => AppCriptoRoute,
-} as any)
-const AppCriptoConverterRoute = AppCriptoConverterRouteImport.update({
-  id: '/converter',
-  path: '/converter',
-  getParentRoute: () => AppCriptoRoute,
-} as any)
-const AppCriptoIdRoute = AppCriptoIdRouteImport.update({
-  id: '/$id',
-  path: '/$id',
-  getParentRoute: () => AppCriptoRoute,
-} as any)
 const AppConfigSegurancaRoute = AppConfigSegurancaRouteImport.update({
   id: '/config/seguranca',
   path: '/config/seguranca',
@@ -285,16 +272,6 @@ const AppApiAppIdRoute = AppApiAppIdRouteImport.update({
 const ApiWebhookDiditRoute = ApiWebhookDiditRouteImport.update({
   id: '/api/webhook/didit',
   path: '/api/webhook/didit',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ApiWebhookBspayCryptoRoute = ApiWebhookBspayCryptoRouteImport.update({
-  id: '/api/webhook/bspay-crypto',
-  path: '/api/webhook/bspay-crypto',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ApiWebhookBspayRoute = ApiWebhookBspayRouteImport.update({
-  id: '/api/webhook/bspay',
-  path: '/api/webhook/bspay',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiV2ProfileRoute = ApiV2ProfileRouteImport.update({
@@ -327,10 +304,15 @@ const AdminUsuariosUserIdRoute = AdminUsuariosUserIdRouteImport.update({
   path: '/$userId',
   getParentRoute: () => AdminUsuariosRoute,
 } as any)
-const ApiWebhookBspayTokenRoute = ApiWebhookBspayTokenRouteImport.update({
-  id: '/$token',
-  path: '/$token',
-  getParentRoute: () => ApiWebhookBspayRoute,
+const AdminAfiliadosContasRoute = AdminAfiliadosContasRouteImport.update({
+  id: '/contas',
+  path: '/contas',
+  getParentRoute: () => AdminAfiliadosRoute,
+} as any)
+const ApiWebhookGgpixTokenRoute = ApiWebhookGgpixTokenRouteImport.update({
+  id: '/api/webhook/ggpix/$token',
+  path: '/api/webhook/ggpix/$token',
+  getParentRoute: () => rootRouteImport,
 } as any)
 const ApiV2TransactionsCashoutRoute =
   ApiV2TransactionsCashoutRouteImport.update({
@@ -365,13 +347,15 @@ export interface FileRoutesByFullPath {
   '/privacidade': typeof PrivacidadeRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/termos': typeof TermosRoute
+  '/admin/afiliados': typeof AdminAfiliadosRouteWithChildren
   '/admin/taxas': typeof AdminTaxasRoute
+  '/admin/tesouraria': typeof AdminTesourariaRoute
   '/admin/usuarios': typeof AdminUsuariosRouteWithChildren
+  '/app/afiliados': typeof AppAfiliadosRoute
   '/app/ajuda': typeof AppAjudaRoute
   '/app/api': typeof AppApiRouteWithChildren
   '/app/conquistas': typeof AppConquistasRoute
   '/app/contatos': typeof AppContatosRoute
-  '/app/cripto': typeof AppCriptoRouteWithChildren
   '/app/enviar': typeof AppEnviarRoute
   '/app/extrato': typeof AppExtratoRouteWithChildren
   '/app/links': typeof AppLinksRouteWithChildren
@@ -385,33 +369,28 @@ export interface FileRoutesByFullPath {
   '/admin/': typeof AdminIndexRoute
   '/app/': typeof AppIndexRoute
   '/onboarding/': typeof OnboardingIndexRoute
+  '/admin/afiliados/contas': typeof AdminAfiliadosContasRoute
   '/admin/usuarios/$userId': typeof AdminUsuariosUserIdRoute
   '/api/cron/deliver-webhooks': typeof ApiCronDeliverWebhooksRoute
   '/api/cron/liberar-comissoes': typeof ApiCronLiberarComissoesRoute
   '/api/link-asset/$id': typeof ApiLinkAssetIdRoute
   '/api/v2/balance': typeof ApiV2BalanceRoute
   '/api/v2/profile': typeof ApiV2ProfileRoute
-  '/api/webhook/bspay': typeof ApiWebhookBspayRouteWithChildren
-  '/api/webhook/bspay-crypto': typeof ApiWebhookBspayCryptoRoute
   '/api/webhook/didit': typeof ApiWebhookDiditRoute
   '/app/api/$appId': typeof AppApiAppIdRoute
   '/app/config/seguranca': typeof AppConfigSegurancaRoute
-  '/app/cripto/$id': typeof AppCriptoIdRoute
-  '/app/cripto/converter': typeof AppCriptoConverterRoute
-  '/app/cripto/enviar': typeof AppCriptoEnviarRoute
-  '/app/cripto/receber': typeof AppCriptoReceberRoute
   '/app/extrato/$id': typeof AppExtratoIdRoute
   '/app/links/$linkId': typeof AppLinksLinkIdRoute
   '/app/links/novo': typeof AppLinksNovoRoute
   '/app/produtos/$id': typeof AppProdutosIdRoute
+  '/admin/afiliados/': typeof AdminAfiliadosIndexRoute
   '/admin/usuarios/': typeof AdminUsuariosIndexRoute
-  '/app/cripto/': typeof AppCriptoIndexRoute
   '/app/links/': typeof AppLinksIndexRoute
   '/app/produtos/': typeof AppProdutosIndexRoute
   '/api/v2/oauth/token': typeof ApiV2OauthTokenRoute
   '/api/v2/transactions/cashin': typeof ApiV2TransactionsCashinRoute
   '/api/v2/transactions/cashout': typeof ApiV2TransactionsCashoutRoute
-  '/api/webhook/bspay/$token': typeof ApiWebhookBspayTokenRoute
+  '/api/webhook/ggpix/$token': typeof ApiWebhookGgpixTokenRoute
   '/api/v2/account/transactions/list': typeof ApiV2AccountTransactionsListRoute
 }
 export interface FileRoutesByTo {
@@ -423,6 +402,8 @@ export interface FileRoutesByTo {
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/termos': typeof TermosRoute
   '/admin/taxas': typeof AdminTaxasRoute
+  '/admin/tesouraria': typeof AdminTesourariaRoute
+  '/app/afiliados': typeof AppAfiliadosRoute
   '/app/ajuda': typeof AppAjudaRoute
   '/app/api': typeof AppApiRouteWithChildren
   '/app/conquistas': typeof AppConquistasRoute
@@ -438,33 +419,28 @@ export interface FileRoutesByTo {
   '/admin': typeof AdminIndexRoute
   '/app': typeof AppIndexRoute
   '/onboarding': typeof OnboardingIndexRoute
+  '/admin/afiliados/contas': typeof AdminAfiliadosContasRoute
   '/admin/usuarios/$userId': typeof AdminUsuariosUserIdRoute
   '/api/cron/deliver-webhooks': typeof ApiCronDeliverWebhooksRoute
   '/api/cron/liberar-comissoes': typeof ApiCronLiberarComissoesRoute
   '/api/link-asset/$id': typeof ApiLinkAssetIdRoute
   '/api/v2/balance': typeof ApiV2BalanceRoute
   '/api/v2/profile': typeof ApiV2ProfileRoute
-  '/api/webhook/bspay': typeof ApiWebhookBspayRouteWithChildren
-  '/api/webhook/bspay-crypto': typeof ApiWebhookBspayCryptoRoute
   '/api/webhook/didit': typeof ApiWebhookDiditRoute
   '/app/api/$appId': typeof AppApiAppIdRoute
   '/app/config/seguranca': typeof AppConfigSegurancaRoute
-  '/app/cripto/$id': typeof AppCriptoIdRoute
-  '/app/cripto/converter': typeof AppCriptoConverterRoute
-  '/app/cripto/enviar': typeof AppCriptoEnviarRoute
-  '/app/cripto/receber': typeof AppCriptoReceberRoute
   '/app/extrato/$id': typeof AppExtratoIdRoute
   '/app/links/$linkId': typeof AppLinksLinkIdRoute
   '/app/links/novo': typeof AppLinksNovoRoute
   '/app/produtos/$id': typeof AppProdutosIdRoute
+  '/admin/afiliados': typeof AdminAfiliadosIndexRoute
   '/admin/usuarios': typeof AdminUsuariosIndexRoute
-  '/app/cripto': typeof AppCriptoIndexRoute
   '/app/links': typeof AppLinksIndexRoute
   '/app/produtos': typeof AppProdutosIndexRoute
   '/api/v2/oauth/token': typeof ApiV2OauthTokenRoute
   '/api/v2/transactions/cashin': typeof ApiV2TransactionsCashinRoute
   '/api/v2/transactions/cashout': typeof ApiV2TransactionsCashoutRoute
-  '/api/webhook/bspay/$token': typeof ApiWebhookBspayTokenRoute
+  '/api/webhook/ggpix/$token': typeof ApiWebhookGgpixTokenRoute
   '/api/v2/account/transactions/list': typeof ApiV2AccountTransactionsListRoute
 }
 export interface FileRoutesById {
@@ -478,13 +454,15 @@ export interface FileRoutesById {
   '/privacidade': typeof PrivacidadeRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/termos': typeof TermosRoute
+  '/admin/afiliados': typeof AdminAfiliadosRouteWithChildren
   '/admin/taxas': typeof AdminTaxasRoute
+  '/admin/tesouraria': typeof AdminTesourariaRoute
   '/admin/usuarios': typeof AdminUsuariosRouteWithChildren
+  '/app/afiliados': typeof AppAfiliadosRoute
   '/app/ajuda': typeof AppAjudaRoute
   '/app/api': typeof AppApiRouteWithChildren
   '/app/conquistas': typeof AppConquistasRoute
   '/app/contatos': typeof AppContatosRoute
-  '/app/cripto': typeof AppCriptoRouteWithChildren
   '/app/enviar': typeof AppEnviarRoute
   '/app/extrato': typeof AppExtratoRouteWithChildren
   '/app/links': typeof AppLinksRouteWithChildren
@@ -498,33 +476,28 @@ export interface FileRoutesById {
   '/admin/': typeof AdminIndexRoute
   '/app/': typeof AppIndexRoute
   '/onboarding/': typeof OnboardingIndexRoute
+  '/admin/afiliados/contas': typeof AdminAfiliadosContasRoute
   '/admin/usuarios/$userId': typeof AdminUsuariosUserIdRoute
   '/api/cron/deliver-webhooks': typeof ApiCronDeliverWebhooksRoute
   '/api/cron/liberar-comissoes': typeof ApiCronLiberarComissoesRoute
   '/api/link-asset/$id': typeof ApiLinkAssetIdRoute
   '/api/v2/balance': typeof ApiV2BalanceRoute
   '/api/v2/profile': typeof ApiV2ProfileRoute
-  '/api/webhook/bspay': typeof ApiWebhookBspayRouteWithChildren
-  '/api/webhook/bspay-crypto': typeof ApiWebhookBspayCryptoRoute
   '/api/webhook/didit': typeof ApiWebhookDiditRoute
   '/app/api/$appId': typeof AppApiAppIdRoute
   '/app/config/seguranca': typeof AppConfigSegurancaRoute
-  '/app/cripto/$id': typeof AppCriptoIdRoute
-  '/app/cripto/converter': typeof AppCriptoConverterRoute
-  '/app/cripto/enviar': typeof AppCriptoEnviarRoute
-  '/app/cripto/receber': typeof AppCriptoReceberRoute
   '/app/extrato/$id': typeof AppExtratoIdRoute
   '/app/links/$linkId': typeof AppLinksLinkIdRoute
   '/app/links/novo': typeof AppLinksNovoRoute
   '/app/produtos/$id': typeof AppProdutosIdRoute
+  '/admin/afiliados/': typeof AdminAfiliadosIndexRoute
   '/admin/usuarios/': typeof AdminUsuariosIndexRoute
-  '/app/cripto/': typeof AppCriptoIndexRoute
   '/app/links/': typeof AppLinksIndexRoute
   '/app/produtos/': typeof AppProdutosIndexRoute
   '/api/v2/oauth/token': typeof ApiV2OauthTokenRoute
   '/api/v2/transactions/cashin': typeof ApiV2TransactionsCashinRoute
   '/api/v2/transactions/cashout': typeof ApiV2TransactionsCashoutRoute
-  '/api/webhook/bspay/$token': typeof ApiWebhookBspayTokenRoute
+  '/api/webhook/ggpix/$token': typeof ApiWebhookGgpixTokenRoute
   '/api/v2/account/transactions/list': typeof ApiV2AccountTransactionsListRoute
 }
 export interface FileRouteTypes {
@@ -539,13 +512,15 @@ export interface FileRouteTypes {
     | '/privacidade'
     | '/sitemap.xml'
     | '/termos'
+    | '/admin/afiliados'
     | '/admin/taxas'
+    | '/admin/tesouraria'
     | '/admin/usuarios'
+    | '/app/afiliados'
     | '/app/ajuda'
     | '/app/api'
     | '/app/conquistas'
     | '/app/contatos'
-    | '/app/cripto'
     | '/app/enviar'
     | '/app/extrato'
     | '/app/links'
@@ -559,33 +534,28 @@ export interface FileRouteTypes {
     | '/admin/'
     | '/app/'
     | '/onboarding/'
+    | '/admin/afiliados/contas'
     | '/admin/usuarios/$userId'
     | '/api/cron/deliver-webhooks'
     | '/api/cron/liberar-comissoes'
     | '/api/link-asset/$id'
     | '/api/v2/balance'
     | '/api/v2/profile'
-    | '/api/webhook/bspay'
-    | '/api/webhook/bspay-crypto'
     | '/api/webhook/didit'
     | '/app/api/$appId'
     | '/app/config/seguranca'
-    | '/app/cripto/$id'
-    | '/app/cripto/converter'
-    | '/app/cripto/enviar'
-    | '/app/cripto/receber'
     | '/app/extrato/$id'
     | '/app/links/$linkId'
     | '/app/links/novo'
     | '/app/produtos/$id'
+    | '/admin/afiliados/'
     | '/admin/usuarios/'
-    | '/app/cripto/'
     | '/app/links/'
     | '/app/produtos/'
     | '/api/v2/oauth/token'
     | '/api/v2/transactions/cashin'
     | '/api/v2/transactions/cashout'
-    | '/api/webhook/bspay/$token'
+    | '/api/webhook/ggpix/$token'
     | '/api/v2/account/transactions/list'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -597,6 +567,8 @@ export interface FileRouteTypes {
     | '/sitemap.xml'
     | '/termos'
     | '/admin/taxas'
+    | '/admin/tesouraria'
+    | '/app/afiliados'
     | '/app/ajuda'
     | '/app/api'
     | '/app/conquistas'
@@ -612,33 +584,28 @@ export interface FileRouteTypes {
     | '/admin'
     | '/app'
     | '/onboarding'
+    | '/admin/afiliados/contas'
     | '/admin/usuarios/$userId'
     | '/api/cron/deliver-webhooks'
     | '/api/cron/liberar-comissoes'
     | '/api/link-asset/$id'
     | '/api/v2/balance'
     | '/api/v2/profile'
-    | '/api/webhook/bspay'
-    | '/api/webhook/bspay-crypto'
     | '/api/webhook/didit'
     | '/app/api/$appId'
     | '/app/config/seguranca'
-    | '/app/cripto/$id'
-    | '/app/cripto/converter'
-    | '/app/cripto/enviar'
-    | '/app/cripto/receber'
     | '/app/extrato/$id'
     | '/app/links/$linkId'
     | '/app/links/novo'
     | '/app/produtos/$id'
+    | '/admin/afiliados'
     | '/admin/usuarios'
-    | '/app/cripto'
     | '/app/links'
     | '/app/produtos'
     | '/api/v2/oauth/token'
     | '/api/v2/transactions/cashin'
     | '/api/v2/transactions/cashout'
-    | '/api/webhook/bspay/$token'
+    | '/api/webhook/ggpix/$token'
     | '/api/v2/account/transactions/list'
   id:
     | '__root__'
@@ -651,13 +618,15 @@ export interface FileRouteTypes {
     | '/privacidade'
     | '/sitemap.xml'
     | '/termos'
+    | '/admin/afiliados'
     | '/admin/taxas'
+    | '/admin/tesouraria'
     | '/admin/usuarios'
+    | '/app/afiliados'
     | '/app/ajuda'
     | '/app/api'
     | '/app/conquistas'
     | '/app/contatos'
-    | '/app/cripto'
     | '/app/enviar'
     | '/app/extrato'
     | '/app/links'
@@ -671,33 +640,28 @@ export interface FileRouteTypes {
     | '/admin/'
     | '/app/'
     | '/onboarding/'
+    | '/admin/afiliados/contas'
     | '/admin/usuarios/$userId'
     | '/api/cron/deliver-webhooks'
     | '/api/cron/liberar-comissoes'
     | '/api/link-asset/$id'
     | '/api/v2/balance'
     | '/api/v2/profile'
-    | '/api/webhook/bspay'
-    | '/api/webhook/bspay-crypto'
     | '/api/webhook/didit'
     | '/app/api/$appId'
     | '/app/config/seguranca'
-    | '/app/cripto/$id'
-    | '/app/cripto/converter'
-    | '/app/cripto/enviar'
-    | '/app/cripto/receber'
     | '/app/extrato/$id'
     | '/app/links/$linkId'
     | '/app/links/novo'
     | '/app/produtos/$id'
+    | '/admin/afiliados/'
     | '/admin/usuarios/'
-    | '/app/cripto/'
     | '/app/links/'
     | '/app/produtos/'
     | '/api/v2/oauth/token'
     | '/api/v2/transactions/cashin'
     | '/api/v2/transactions/cashout'
-    | '/api/webhook/bspay/$token'
+    | '/api/webhook/ggpix/$token'
     | '/api/v2/account/transactions/list'
   fileRoutesById: FileRoutesById
 }
@@ -720,12 +684,11 @@ export interface RootRouteChildren {
   ApiLinkAssetIdRoute: typeof ApiLinkAssetIdRoute
   ApiV2BalanceRoute: typeof ApiV2BalanceRoute
   ApiV2ProfileRoute: typeof ApiV2ProfileRoute
-  ApiWebhookBspayRoute: typeof ApiWebhookBspayRouteWithChildren
-  ApiWebhookBspayCryptoRoute: typeof ApiWebhookBspayCryptoRoute
   ApiWebhookDiditRoute: typeof ApiWebhookDiditRoute
   ApiV2OauthTokenRoute: typeof ApiV2OauthTokenRoute
   ApiV2TransactionsCashinRoute: typeof ApiV2TransactionsCashinRoute
   ApiV2TransactionsCashoutRoute: typeof ApiV2TransactionsCashoutRoute
+  ApiWebhookGgpixTokenRoute: typeof ApiWebhookGgpixTokenRoute
   ApiV2AccountTransactionsListRoute: typeof ApiV2AccountTransactionsListRoute
 }
 
@@ -885,13 +848,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppEnviarRouteImport
       parentRoute: typeof AppRoute
     }
-    '/app/cripto': {
-      id: '/app/cripto'
-      path: '/cripto'
-      fullPath: '/app/cripto'
-      preLoaderRoute: typeof AppCriptoRouteImport
-      parentRoute: typeof AppRoute
-    }
     '/app/contatos': {
       id: '/app/contatos'
       path: '/contatos'
@@ -920,6 +876,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppAjudaRouteImport
       parentRoute: typeof AppRoute
     }
+    '/app/afiliados': {
+      id: '/app/afiliados'
+      path: '/afiliados'
+      fullPath: '/app/afiliados'
+      preLoaderRoute: typeof AppAfiliadosRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/admin/usuarios': {
       id: '/admin/usuarios'
       path: '/usuarios'
@@ -927,11 +890,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminUsuariosRouteImport
       parentRoute: typeof AdminRoute
     }
+    '/admin/tesouraria': {
+      id: '/admin/tesouraria'
+      path: '/tesouraria'
+      fullPath: '/admin/tesouraria'
+      preLoaderRoute: typeof AdminTesourariaRouteImport
+      parentRoute: typeof AdminRoute
+    }
     '/admin/taxas': {
       id: '/admin/taxas'
       path: '/taxas'
       fullPath: '/admin/taxas'
       preLoaderRoute: typeof AdminTaxasRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/afiliados': {
+      id: '/admin/afiliados'
+      path: '/afiliados'
+      fullPath: '/admin/afiliados'
+      preLoaderRoute: typeof AdminAfiliadosRouteImport
       parentRoute: typeof AdminRoute
     }
     '/app/produtos/': {
@@ -948,19 +925,19 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppLinksIndexRouteImport
       parentRoute: typeof AppLinksRoute
     }
-    '/app/cripto/': {
-      id: '/app/cripto/'
-      path: '/'
-      fullPath: '/app/cripto/'
-      preLoaderRoute: typeof AppCriptoIndexRouteImport
-      parentRoute: typeof AppCriptoRoute
-    }
     '/admin/usuarios/': {
       id: '/admin/usuarios/'
       path: '/'
       fullPath: '/admin/usuarios/'
       preLoaderRoute: typeof AdminUsuariosIndexRouteImport
       parentRoute: typeof AdminUsuariosRoute
+    }
+    '/admin/afiliados/': {
+      id: '/admin/afiliados/'
+      path: '/'
+      fullPath: '/admin/afiliados/'
+      preLoaderRoute: typeof AdminAfiliadosIndexRouteImport
+      parentRoute: typeof AdminAfiliadosRoute
     }
     '/app/produtos/$id': {
       id: '/app/produtos/$id'
@@ -990,34 +967,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppExtratoIdRouteImport
       parentRoute: typeof AppExtratoRoute
     }
-    '/app/cripto/receber': {
-      id: '/app/cripto/receber'
-      path: '/receber'
-      fullPath: '/app/cripto/receber'
-      preLoaderRoute: typeof AppCriptoReceberRouteImport
-      parentRoute: typeof AppCriptoRoute
-    }
-    '/app/cripto/enviar': {
-      id: '/app/cripto/enviar'
-      path: '/enviar'
-      fullPath: '/app/cripto/enviar'
-      preLoaderRoute: typeof AppCriptoEnviarRouteImport
-      parentRoute: typeof AppCriptoRoute
-    }
-    '/app/cripto/converter': {
-      id: '/app/cripto/converter'
-      path: '/converter'
-      fullPath: '/app/cripto/converter'
-      preLoaderRoute: typeof AppCriptoConverterRouteImport
-      parentRoute: typeof AppCriptoRoute
-    }
-    '/app/cripto/$id': {
-      id: '/app/cripto/$id'
-      path: '/$id'
-      fullPath: '/app/cripto/$id'
-      preLoaderRoute: typeof AppCriptoIdRouteImport
-      parentRoute: typeof AppCriptoRoute
-    }
     '/app/config/seguranca': {
       id: '/app/config/seguranca'
       path: '/config/seguranca'
@@ -1037,20 +986,6 @@ declare module '@tanstack/react-router' {
       path: '/api/webhook/didit'
       fullPath: '/api/webhook/didit'
       preLoaderRoute: typeof ApiWebhookDiditRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/webhook/bspay-crypto': {
-      id: '/api/webhook/bspay-crypto'
-      path: '/api/webhook/bspay-crypto'
-      fullPath: '/api/webhook/bspay-crypto'
-      preLoaderRoute: typeof ApiWebhookBspayCryptoRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/webhook/bspay': {
-      id: '/api/webhook/bspay'
-      path: '/api/webhook/bspay'
-      fullPath: '/api/webhook/bspay'
-      preLoaderRoute: typeof ApiWebhookBspayRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/v2/profile': {
@@ -1095,12 +1030,19 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminUsuariosUserIdRouteImport
       parentRoute: typeof AdminUsuariosRoute
     }
-    '/api/webhook/bspay/$token': {
-      id: '/api/webhook/bspay/$token'
-      path: '/$token'
-      fullPath: '/api/webhook/bspay/$token'
-      preLoaderRoute: typeof ApiWebhookBspayTokenRouteImport
-      parentRoute: typeof ApiWebhookBspayRoute
+    '/admin/afiliados/contas': {
+      id: '/admin/afiliados/contas'
+      path: '/contas'
+      fullPath: '/admin/afiliados/contas'
+      preLoaderRoute: typeof AdminAfiliadosContasRouteImport
+      parentRoute: typeof AdminAfiliadosRoute
+    }
+    '/api/webhook/ggpix/$token': {
+      id: '/api/webhook/ggpix/$token'
+      path: '/api/webhook/ggpix/$token'
+      fullPath: '/api/webhook/ggpix/$token'
+      preLoaderRoute: typeof ApiWebhookGgpixTokenRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/api/v2/transactions/cashout': {
       id: '/api/v2/transactions/cashout'
@@ -1133,6 +1075,20 @@ declare module '@tanstack/react-router' {
   }
 }
 
+interface AdminAfiliadosRouteChildren {
+  AdminAfiliadosContasRoute: typeof AdminAfiliadosContasRoute
+  AdminAfiliadosIndexRoute: typeof AdminAfiliadosIndexRoute
+}
+
+const AdminAfiliadosRouteChildren: AdminAfiliadosRouteChildren = {
+  AdminAfiliadosContasRoute: AdminAfiliadosContasRoute,
+  AdminAfiliadosIndexRoute: AdminAfiliadosIndexRoute,
+}
+
+const AdminAfiliadosRouteWithChildren = AdminAfiliadosRoute._addFileChildren(
+  AdminAfiliadosRouteChildren,
+)
+
 interface AdminUsuariosRouteChildren {
   AdminUsuariosUserIdRoute: typeof AdminUsuariosUserIdRoute
   AdminUsuariosIndexRoute: typeof AdminUsuariosIndexRoute
@@ -1148,13 +1104,17 @@ const AdminUsuariosRouteWithChildren = AdminUsuariosRoute._addFileChildren(
 )
 
 interface AdminRouteChildren {
+  AdminAfiliadosRoute: typeof AdminAfiliadosRouteWithChildren
   AdminTaxasRoute: typeof AdminTaxasRoute
+  AdminTesourariaRoute: typeof AdminTesourariaRoute
   AdminUsuariosRoute: typeof AdminUsuariosRouteWithChildren
   AdminIndexRoute: typeof AdminIndexRoute
 }
 
 const AdminRouteChildren: AdminRouteChildren = {
+  AdminAfiliadosRoute: AdminAfiliadosRouteWithChildren,
   AdminTaxasRoute: AdminTaxasRoute,
+  AdminTesourariaRoute: AdminTesourariaRoute,
   AdminUsuariosRoute: AdminUsuariosRouteWithChildren,
   AdminIndexRoute: AdminIndexRoute,
 }
@@ -1171,26 +1131,6 @@ const AppApiRouteChildren: AppApiRouteChildren = {
 
 const AppApiRouteWithChildren =
   AppApiRoute._addFileChildren(AppApiRouteChildren)
-
-interface AppCriptoRouteChildren {
-  AppCriptoIdRoute: typeof AppCriptoIdRoute
-  AppCriptoConverterRoute: typeof AppCriptoConverterRoute
-  AppCriptoEnviarRoute: typeof AppCriptoEnviarRoute
-  AppCriptoReceberRoute: typeof AppCriptoReceberRoute
-  AppCriptoIndexRoute: typeof AppCriptoIndexRoute
-}
-
-const AppCriptoRouteChildren: AppCriptoRouteChildren = {
-  AppCriptoIdRoute: AppCriptoIdRoute,
-  AppCriptoConverterRoute: AppCriptoConverterRoute,
-  AppCriptoEnviarRoute: AppCriptoEnviarRoute,
-  AppCriptoReceberRoute: AppCriptoReceberRoute,
-  AppCriptoIndexRoute: AppCriptoIndexRoute,
-}
-
-const AppCriptoRouteWithChildren = AppCriptoRoute._addFileChildren(
-  AppCriptoRouteChildren,
-)
 
 interface AppExtratoRouteChildren {
   AppExtratoIdRoute: typeof AppExtratoIdRoute
@@ -1235,11 +1175,11 @@ const AppProdutosRouteWithChildren = AppProdutosRoute._addFileChildren(
 )
 
 interface AppRouteChildren {
+  AppAfiliadosRoute: typeof AppAfiliadosRoute
   AppAjudaRoute: typeof AppAjudaRoute
   AppApiRoute: typeof AppApiRouteWithChildren
   AppConquistasRoute: typeof AppConquistasRoute
   AppContatosRoute: typeof AppContatosRoute
-  AppCriptoRoute: typeof AppCriptoRouteWithChildren
   AppEnviarRoute: typeof AppEnviarRoute
   AppExtratoRoute: typeof AppExtratoRouteWithChildren
   AppLinksRoute: typeof AppLinksRouteWithChildren
@@ -1252,11 +1192,11 @@ interface AppRouteChildren {
 }
 
 const AppRouteChildren: AppRouteChildren = {
+  AppAfiliadosRoute: AppAfiliadosRoute,
   AppAjudaRoute: AppAjudaRoute,
   AppApiRoute: AppApiRouteWithChildren,
   AppConquistasRoute: AppConquistasRoute,
   AppContatosRoute: AppContatosRoute,
-  AppCriptoRoute: AppCriptoRouteWithChildren,
   AppEnviarRoute: AppEnviarRoute,
   AppExtratoRoute: AppExtratoRouteWithChildren,
   AppLinksRoute: AppLinksRouteWithChildren,
@@ -1269,18 +1209,6 @@ const AppRouteChildren: AppRouteChildren = {
 }
 
 const AppRouteWithChildren = AppRoute._addFileChildren(AppRouteChildren)
-
-interface ApiWebhookBspayRouteChildren {
-  ApiWebhookBspayTokenRoute: typeof ApiWebhookBspayTokenRoute
-}
-
-const ApiWebhookBspayRouteChildren: ApiWebhookBspayRouteChildren = {
-  ApiWebhookBspayTokenRoute: ApiWebhookBspayTokenRoute,
-}
-
-const ApiWebhookBspayRouteWithChildren = ApiWebhookBspayRoute._addFileChildren(
-  ApiWebhookBspayRouteChildren,
-)
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
@@ -1301,12 +1229,11 @@ const rootRouteChildren: RootRouteChildren = {
   ApiLinkAssetIdRoute: ApiLinkAssetIdRoute,
   ApiV2BalanceRoute: ApiV2BalanceRoute,
   ApiV2ProfileRoute: ApiV2ProfileRoute,
-  ApiWebhookBspayRoute: ApiWebhookBspayRouteWithChildren,
-  ApiWebhookBspayCryptoRoute: ApiWebhookBspayCryptoRoute,
   ApiWebhookDiditRoute: ApiWebhookDiditRoute,
   ApiV2OauthTokenRoute: ApiV2OauthTokenRoute,
   ApiV2TransactionsCashinRoute: ApiV2TransactionsCashinRoute,
   ApiV2TransactionsCashoutRoute: ApiV2TransactionsCashoutRoute,
+  ApiWebhookGgpixTokenRoute: ApiWebhookGgpixTokenRoute,
   ApiV2AccountTransactionsListRoute: ApiV2AccountTransactionsListRoute,
 }
 export const routeTree = rootRouteImport

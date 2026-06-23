@@ -2,7 +2,7 @@ import { createFileRoute } from '@tanstack/react-router';
 import { useState, useEffect } from 'react';
 import { useQuery, useMutation } from '@tanstack/react-query';
 import { toast } from 'sonner';
-import { getTaxasFn, setTaxaGlobalFn, sugerirTaxaFornecedorFn } from '@/lib/api/admin-taxas.functions';
+import { getTaxasFn, setTaxaGlobalFn } from '@/lib/api/admin-taxas.functions';
 
 export const Route = createFileRoute('/admin/taxas')({
   head: () => ({ meta: [{ title: 'Admin — Taxas' }] }),
@@ -17,17 +17,8 @@ function Campo({ label, value, onChange }: { label: string; value: string; onCha
   );
 }
 
-function Sugestao({ percentBps, onUsar }: { percentBps: number; onUsar: () => void }) {
-  return (
-    <button type="button" onClick={onUsar} className="mt-1 text-xs font-medium text-primary hover:underline">
-      BSPay sugere: {percentBps / 100}% — usar
-    </button>
-  );
-}
-
 function Taxas() {
   const { data } = useQuery({ queryKey: ['admin-taxas'], queryFn: () => getTaxasFn() });
-  const { data: sugestao } = useQuery({ queryKey: ['admin-taxas-sugestao'], queryFn: () => sugerirTaxaFornecedorFn() });
   const [ciP, setCiP] = useState(''); const [ciF, setCiF] = useState('');
   const [coP, setCoP] = useState(''); const [coF, setCoF] = useState('');
   const [sciP, setSciP] = useState(''); const [sciF, setSciF] = useState('');
@@ -69,21 +60,15 @@ function Taxas() {
       </div>
 
       <div className="space-y-4 rounded-2xl border border-border bg-card p-5">
-        <p className="text-sm font-semibold text-foreground">Custo do fornecedor (BSPay)</p>
+        <p className="text-sm font-semibold text-foreground">Custo do fornecedor (GGPix)</p>
         <p className="text-sm font-semibold text-foreground">Recebimento (cash-in)</p>
         <div className="grid grid-cols-2 gap-3">
-          <div>
-            <Campo label="Percentual (%)" value={sciP} onChange={setSciP} />
-            {sugestao && <Sugestao percentBps={sugestao.cashInPercentBps} onUsar={() => setSciP(String(sugestao.cashInPercentBps / 100))} />}
-          </div>
+          <Campo label="Percentual (%)" value={sciP} onChange={setSciP} />
           <Campo label="Fixo (R$)" value={sciF} onChange={setSciF} />
         </div>
         <p className="text-sm font-semibold text-foreground">Envio (cash-out)</p>
         <div className="grid grid-cols-2 gap-3">
-          <div>
-            <Campo label="Percentual (%)" value={scoP} onChange={setScoP} />
-            {sugestao && <Sugestao percentBps={sugestao.cashOutPercentBps} onUsar={() => setScoP(String(sugestao.cashOutPercentBps / 100))} />}
-          </div>
+          <Campo label="Percentual (%)" value={scoP} onChange={setScoP} />
           <Campo label="Fixo (R$)" value={scoF} onChange={setScoF} />
         </div>
         <p className="text-xs text-muted-foreground">O valor salvo é o que vale no cálculo da margem.</p>

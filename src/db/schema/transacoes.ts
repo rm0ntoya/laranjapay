@@ -16,10 +16,11 @@ export const transacoes = pgTable('transacoes', {
   estado: txEstado('estado').notNull(),
   valorBaseCents: bigint('valor_base_cents', { mode: 'number' }).notNull(),
   taxaCents: bigint('taxa_cents', { mode: 'number' }).notNull(),
-  custoBspayCents: bigint('custo_bspay_cents', { mode: 'number' }).notNull().default(0),
+  custoGatewayCents: bigint('custo_gateway_cents', { mode: 'number' }).notNull().default(0),
   liquidoCents: bigint('liquido_cents', { mode: 'number' }).notNull(),
   contraparte: text('contraparte'),
-  bspayRef: text('bspay_ref'),
+  providerRef: text('provider_ref'),
+  provider: text('provider').notNull().default('ggpix'),
   // idempotency key determinística por intenção do cliente (cash-out) ou cobrança (cash-in)
   idempotencyKey: text('idempotency_key').notNull().unique(),
   externalId: text('external_id'),

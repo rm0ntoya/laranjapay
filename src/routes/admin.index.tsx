@@ -40,11 +40,11 @@ function AdminOverview() {
       </div>
 
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <MetricCard label="Saldo BSPay" value={brl(bal?.availableCents ?? 0)} icon={<Wallet className="h-4 w-4" />} />
+        <MetricCard label="Saldo GGPix" value={brl(bal?.availableCents ?? 0)} icon={<Wallet className="h-4 w-4" />} />
         <MetricCard label="Entradas" value={brl(m?.entradasCents ?? 0)} variacaoPct={m?.variacao.entradasPct} icon={<ArrowDownToLine className="h-4 w-4" />} />
         <MetricCard label="Saques" value={brl(m?.saquesCents ?? 0)} variacaoPct={m?.variacao.saquesPct} icon={<ArrowUpFromLine className="h-4 w-4" />} />
         <MetricCard label="Receita de taxas" value={brl(m?.receitaTaxasCents ?? 0)} variacaoPct={m?.variacao.receitaTaxasPct} icon={<Percent className="h-4 w-4" />} />
-        <MetricCard label="Custo BSPay" value={brl(m?.custoBspayCents ?? 0)} icon={<Receipt className="h-4 w-4" />} />
+        <MetricCard label="Custo BSPay" value={brl(m?.custoGatewayCents ?? 0)} icon={<Receipt className="h-4 w-4" />} />
         <MetricCard label="Margem real" value={brl(m?.margemRealCents ?? 0)} icon={<PiggyBank className="h-4 w-4" />} />
         <MetricCard label="Ticket médio" value={brl(m?.ticketMedioCents ?? 0)} icon={<TrendingUp className="h-4 w-4" />} />
         <MetricCard label="Média de depósito" value={brl(m?.mediaDepositoCents ?? 0)} icon={<ArrowDownToLine className="h-4 w-4" />} />

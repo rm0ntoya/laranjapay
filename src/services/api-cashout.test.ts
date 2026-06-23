@@ -4,14 +4,14 @@ import { ensureMigrated, truncateAll, testDb } from '@/test/db';
 import { createUser } from '@/test/factories';
 import { getSaldo } from '@/services/ledger';
 import { transacoes } from '@/db/schema';
-import { createMockBspay } from '@/lib/bspay/mock';
-import type { BspayClient } from '@/lib/bspay/types';
+import { createMockGgpix } from '@/lib/payments/ggpix/mock';
+import type { PixProvider } from '@/lib/payments/types';
 import { handleApiCashout } from './api-cashout';
 import { setGlobalFeeConfig } from '@/services/fee';
 import { createApp } from '@/services/api-apps';
 import { DomainError, NotVerifiedError } from '@/lib/errors';
 
-const RECIPIENT = { pixKey: 'maria@example.com', keyType: 'email' as const, recipientName: 'Maria Teste' };
+const RECIPIENT = { pixKey: 'maria@example.com', keyType: 'email' as const, recipientName: 'Maria Teste', recipientDocument: '52998224725' };
 const ENC_KEY = 'a'.repeat(64); // 32 bytes hex
 
 describe('handleApiCashout', () => {
@@ -21,16 +21,19 @@ describe('handleApiCashout', () => {
   });
   beforeEach(async () => { await truncateAll(); });
 
-  it('debits amount + fee and completes via bspay on accept', async () => {
+  it('debits amount + fee and completes via provider on paid', async () => {
     const { user } = await createUser({ saldo: 100000 });
     const { app } = await createApp(testDb, {
       userId: user.id,
       name: 'Test App',
       scopes: ['pix.send'],
     });
-    const bspay = createMockBspay();
+    const pix: PixProvider = {
+      ...createMockGgpix(),
+      async cashOut() { return { providerRef: 'mock-out-1', status: 'paid' }; },
+    };
 
-    const result = await handleApiCashout(testDb, bspay, {
+    const result = await handleApiCashout(testDb, pix, {
       userId: user.id, amountCents: 50000, apiAppId: app.id, externalId: 'ext-1', ...RECIPIENT,
     });
 
@@ -46,16 +49,19 @@ describe('handleApiCashout', () => {
     expect(tx.externalId).toBe('ext-1');
   });
 
-  it('leaves the transaction pending when bspay returns pending', async () => {
+  it('leaves the transaction pending when provider returns pending', async () => {
     const { user } = await createUser({ saldo: 100000 });
     const { app } = await createApp(testDb, {
       userId: user.id,
       name: 'Test App',
       scopes: ['pix.send'],
     });
-    const bspay = createMockBspay({ pendingPayment: true });
+    const pix: PixProvider = {
+      ...createMockGgpix(),
+      async cashOut() { return { providerRef: 'mock-out-1', status: 'pending' }; },
+    };
 
-    const result = await handleApiCashout(testDb, bspay, {
+    const result = await handleApiCashout(testDb, pix, {
       userId: user.id, amountCents: 50000, apiAppId: app.id, externalId: 'ext-2', ...RECIPIENT,
     });
 
@@ -66,16 +72,19 @@ describe('handleApiCashout', () => {
     expect(tx.estado).toBe('processing');
   });
 
-  it('reverses the debit and throws PAYMENT_REJECTED when bspay rejects', async () => {
+  it('reverses the debit and throws PAYMENT_REJECTED when provider fails', async () => {
     const { user } = await createUser({ saldo: 100000 });
     const { app } = await createApp(testDb, {
       userId: user.id,
       name: 'Test App',
       scopes: ['pix.send'],
     });
-    const bspay = createMockBspay({ rejectPayment: true });
+    const pix: PixProvider = {
+      ...createMockGgpix(),
+      async cashOut() { return { providerRef: 'mock-out-1', status: 'failed' }; },
+    };
 
-    await expect(handleApiCashout(testDb, bspay, {
+    await expect(handleApiCashout(testDb, pix, {
       userId: user.id, amountCents: 50000, apiAppId: app.id, externalId: 'ext-3', ...RECIPIENT,
     })).rejects.toMatchObject({ code: 'PAYMENT_REJECTED' });
 
@@ -93,9 +102,9 @@ describe('handleApiCashout', () => {
       name: 'Test App',
       scopes: ['pix.send'],
     });
-    const bspay = createMockBspay();
+    const pix = createMockGgpix();
 
-    await expect(handleApiCashout(testDb, bspay, {
+    await expect(handleApiCashout(testDb, pix, {
       userId: user.id, amountCents: 50000, apiAppId: app.id, externalId: 'ext-4', ...RECIPIENT,
     })).rejects.toBeInstanceOf(NotVerifiedError);
   });
@@ -107,19 +116,19 @@ describe('handleApiCashout', () => {
       name: 'Test App',
       scopes: ['pix.send'],
     });
-    const bspay = createMockBspay();
+    const pix = createMockGgpix();
 
-    await expect(handleApiCashout(testDb, bspay, {
+    await expect(handleApiCashout(testDb, pix, {
       userId: user.id, amountCents: 0, apiAppId: app.id, externalId: 'ext-5', ...RECIPIENT,
     })).rejects.toBeInstanceOf(DomainError);
 
-    await expect(handleApiCashout(testDb, bspay, {
+    await expect(handleApiCashout(testDb, pix, {
       userId: user.id, amountCents: 1000, apiAppId: app.id, externalId: 'ext-6',
       pixKey: '', keyType: 'email', recipientName: 'X',
     })).rejects.toBeInstanceOf(DomainError);
   });
 
-  it('records actual supplier cost (custoBspayCents) from fee config', async () => {
+  it('records actual supplier cost (custoGatewayCents) from fee config', async () => {
     const { user } = await createUser({ saldo: 100000 });
     const { app } = await createApp(testDb, {
       userId: user.id,
@@ -133,9 +142,12 @@ describe('handleApiCashout', () => {
       supplierCashIn: { percentBps: 350, fixedCents: 0 },
       supplierCashOut: { percentBps: 350, fixedCents: 0 },
     });
-    const bspay = createMockBspay();
+    const pix: PixProvider = {
+      ...createMockGgpix(),
+      async cashOut() { return { providerRef: 'mock-out-1', status: 'paid' }; },
+    };
 
-    const result = await handleApiCashout(testDb, bspay, {
+    const result = await handleApiCashout(testDb, pix, {
       userId: user.id, amountCents: 50000, apiAppId: app.id, externalId: 'ext-supplier-cost', ...RECIPIENT,
     });
 
@@ -144,8 +156,8 @@ describe('handleApiCashout', () => {
     expect(result.status).toBe('confirmed');
 
     const [tx] = await testDb.select().from(transacoes).where(eq(transacoes.id, result.transactionId));
-    // Assert custoBspayCents is recorded and equals fee(amountCents, supplierCashOut)
-    expect(tx.custoBspayCents).toBe(1750); // supplier fee: 50000 * 350 / 10000 = 1750
-    expect(tx.custoBspayCents).not.toBe(0);
+    // Assert custoGatewayCents is recorded and equals fee(amountCents, supplierCashOut)
+    expect(tx.custoGatewayCents).toBe(1750); // supplier fee: 50000 * 350 / 10000 = 1750
+    expect(tx.custoGatewayCents).not.toBe(0);
   });
 });

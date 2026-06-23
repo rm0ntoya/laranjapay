@@ -26,10 +26,10 @@ export const Route = createFileRoute('/api/v2/transactions/cashin')({
         const amountCents = Math.round(amount * 100);
         const { DomainError } = await import('@/lib/errors');
         const { handleApiCashin } = await import('@/services/api-cashin');
-        const { bspay } = await import('@/lib/bspay/instance');
+        const { pix } = await import('@/lib/payments/instance');
 
         try {
-          const result = await handleApiCashin(db, bspay, {
+          const result = await handleApiCashin(db, pix, {
             userId: authed.app.userId,
             apiAppId: authed.app.id,
             amountCents,

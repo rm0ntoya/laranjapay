@@ -3,11 +3,11 @@ import { ensureMigrated, truncateAll, testDb } from '@/test/db';
 import { createUser } from '@/test/factories';
 import { setSecurityKey } from '@/services/security-key';
 import { getSaldo } from '@/services/ledger';
-import { createMockBspay } from '@/lib/bspay/mock';
+import { createMockGgpix } from '@/lib/payments/ggpix/mock';
 import { criarEnvio } from '@/services/envio';
 import { SecurityKeyError, NotVerifiedError } from '@/lib/errors';
 
-const RECIPIENT = { pixKey: 'maria@example.com', pixKeyType: 'email' as const, recipientName: 'Maria Teste' };
+const RECIPIENT = { pixKey: 'maria@example.com', pixKeyType: 'email' as const, recipientName: 'Maria Teste', recipientDocument: '52998224725' };
 
 // Estes testes exercitam, no nível de serviço, exatamente as garantias que
 // `criarEnvioFn` (src/lib/api/envio.functions.ts) delega para `criarEnvio`:
@@ -19,7 +19,7 @@ describe('criarEnvioFn (regras de segurança via criarEnvio)', () => {
   it('happy path: usuário aprovado, PIN correto e saldo suficiente -> debita e completa', async () => {
     const { user } = await createUser({ saldo: 100000, kycStatus: 'approved' });
     await setSecurityKey(testDb, user.id, '246810');
-    const bspay = createMockBspay();
+    const bspay = createMockGgpix();
 
     const result = await criarEnvio(testDb, bspay, {
       userId: user.id,
@@ -36,7 +36,7 @@ describe('criarEnvioFn (regras de segurança via criarEnvio)', () => {
   it('PIN incorreto -> SecurityKeyError, sem debitar', async () => {
     const { user } = await createUser({ saldo: 100000, kycStatus: 'approved' });
     await setSecurityKey(testDb, user.id, '246810');
-    const bspay = createMockBspay();
+    const bspay = createMockGgpix();
 
     await expect(criarEnvio(testDb, bspay, {
       userId: user.id,
@@ -52,7 +52,7 @@ describe('criarEnvioFn (regras de segurança via criarEnvio)', () => {
   it('KYC não aprovado -> erro de gating, sem debitar', async () => {
     const { user } = await createUser({ saldo: 100000, kycStatus: 'pending' });
     await setSecurityKey(testDb, user.id, '246810');
-    const bspay = createMockBspay();
+    const bspay = createMockGgpix();
 
     await expect(criarEnvio(testDb, bspay, {
       userId: user.id,
@@ -68,7 +68,7 @@ describe('criarEnvioFn (regras de segurança via criarEnvio)', () => {
   it('idempotência: mesma idempotencyKey duas vezes não debita em dobro e retorna a mesma transação', async () => {
     const { user } = await createUser({ saldo: 100000, kycStatus: 'approved' });
     await setSecurityKey(testDb, user.id, '246810');
-    const bspay = createMockBspay();
+    const bspay = createMockGgpix();
 
     const args = {
       userId: user.id,

@@ -1,6 +1,6 @@
 import { eq, and, sql } from 'drizzle-orm';
 import type { DB } from '@/db/client';
-import type { BspayClient } from '@/lib/bspay/types';
+import type { PixProvider } from '@/lib/payments/types';
 import { cobrancas, transacoes, users, webhookEventos, paymentLinks, coupons, linkPayments, apiApps, type Cobranca } from '@/db/schema';
 import { cashInFace, fee } from '@/domain/fee/fee-engine';
 import { creditCashIn } from '@/services/ledger';
@@ -24,14 +24,14 @@ async function getPayerInfo(db: DB, userId: string): Promise<{ name: string; doc
   return { name: user.fullName ?? 'Cliente LaranjaPay', document: user.cpf };
 }
 
-export async function criarCobranca(db: DB, bspay: BspayClient, input: CriarCobrancaInput): Promise<Cobranca> {
+export async function criarCobranca(db: DB, pix: PixProvider, input: CriarCobrancaInput): Promise<Cobranca> {
   if (!Number.isInteger(input.valorCents) || input.valorCents <= 0) {
     throw new DomainError('valor da cobrança deve ser positivo', 'INVALID_AMOUNT');
   }
   const { resolveFeeConfig } = await import('@/services/fee');
   const feeCfg = await resolveFeeConfig(db, input.userId);
   const { feeCents, netCreditCents } = cashInFace(input.valorCents, feeCfg.cashIn);
-  const custoBspayCents = fee(input.valorCents, feeCfg.supplierCashIn);
+  const custoGatewayCents = fee(input.valorCents, feeCfg.supplierCashIn);
   const payer = await getPayerInfo(db, input.userId);
 
   const [cob] = await db.insert(cobrancas).values({
@@ -39,21 +39,21 @@ export async function criarCobranca(db: DB, bspay: BspayClient, input: CriarCobr
     valorBaseCents: input.valorCents,
     taxaCents: feeCents,
     liquidoCents: netCreditCents,
-    custoBspayCents,
+    custoGatewayCents,
     descricao: input.descricao,
     status: 'pending',
     expiresAt: new Date(Date.now() + COBRANCA_TTL_MS),
   }).returning();
 
-  const qr = await bspay.createQrCode({
+  const qr = await pix.cashIn({
     amountCents: input.valorCents,
     externalId: cob.id,
-    description: input.descricao,
+    description: input.descricao ?? 'Cobrança LaranjaPay',
     payer,
   });
 
   const [updated] = await db.update(cobrancas)
-    .set({ bspayRef: qr.bspayRef, qrCode: qr.copyPaste })
+    .set({ providerRef: qr.providerRef, qrCode: qr.copyPaste })
     .where(eq(cobrancas.id, cob.id))
     .returning();
 
@@ -66,21 +66,21 @@ export async function getCobranca(db: DB, args: { id: string; userId: string }):
   return row ?? null;
 }
 
-export async function retryCobrancaQrCode(db: DB, bspay: BspayClient, args: { id: string; userId: string }): Promise<Cobranca> {
+export async function retryCobrancaQrCode(db: DB, pix: PixProvider, args: { id: string; userId: string }): Promise<Cobranca> {
   const cob = await getCobranca(db, args);
   if (!cob) throw new NotFoundError('cobrança não encontrada');
   if (cob.status !== 'pending') throw new DomainError('cobrança não está pendente', 'INVALID_STATE');
 
   const payer = await getPayerInfo(db, args.userId);
-  const qr = await bspay.createQrCode({
+  const qr = await pix.cashIn({
     amountCents: cob.valorBaseCents,
     externalId: cob.id,
-    description: cob.descricao ?? undefined,
+    description: cob.descricao ?? 'Cobrança LaranjaPay',
     payer,
   });
 
   const [updated] = await db.update(cobrancas)
-    .set({ bspayRef: qr.bspayRef, qrCode: qr.copyPaste })
+    .set({ providerRef: qr.providerRef, qrCode: qr.copyPaste })
     .where(eq(cobrancas.id, cob.id))
     .returning();
 
@@ -115,9 +115,9 @@ export async function processCobrancaWebhook(db: DB, ev: CobrancaWebhookEvent): 
       idempotencyKey: cob.id,
       valorBaseCents: cob.valorBaseCents,
       taxaCents: cob.taxaCents,
-      custoBspayCents: cob.custoBspayCents,
+      custoGatewayCents: cob.custoGatewayCents,
       contraparte: ev.contraparte,
-      bspayRef: ev.providerEventId,
+      providerRef: ev.providerEventId,
     });
 
     const [createdTx] = await tx.select({ id: transacoes.id }).from(transacoes)

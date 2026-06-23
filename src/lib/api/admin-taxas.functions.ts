@@ -17,12 +17,6 @@ export const getTaxasFn = createServerFn({ method: 'GET' }).middleware([adminMid
   return { global: await getGlobalFeeConfig(getDb()) };
 });
 
-export const sugerirTaxaFornecedorFn = createServerFn({ method: 'GET' }).middleware([adminMiddleware]).handler(async () => {
-  const { bspay } = await import('@/lib/bspay/instance');
-  try { return await bspay.getFees(); }
-  catch { return null; }
-});
-
 export const setTaxaGlobalFn = createServerFn({ method: 'POST' }).middleware([adminMiddleware]).inputValidator(config)
   .handler(async ({ context, data }) => {
     const { getDb } = await import('@/lib/server/db.server');

@@ -14,10 +14,11 @@ export const cobrancas = pgTable('cobrancas', {
   taxaCents: bigint('taxa_cents', { mode: 'number' }).notNull(),
   // preview do crédito líquido (valorBaseCents - taxaCents), travado junto
   liquidoCents: bigint('liquido_cents', { mode: 'number' }).notNull(),
-  custoBspayCents: bigint('custo_bspay_cents', { mode: 'number' }).notNull().default(0),
+  custoGatewayCents: bigint('custo_gateway_cents', { mode: 'number' }).notNull().default(0),
   descricao: text('descricao'),
-  bspayRef: text('bspay_ref'),
-  // payload copia-e-cola (EMV) retornado pela bspay
+  providerRef: text('provider_ref'),
+  provider: text('provider').notNull().default('ggpix'),
+  // payload copia-e-cola (EMV) retornado pelo gateway
   qrCode: text('qr_code'),
   status: cobrancaStatus('status').notNull().default('pending'),
   expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),

@@ -1,17 +1,19 @@
 import { createFileRoute, redirect } from '@tanstack/react-router';
-import { createHash, randomUUID } from 'node:crypto';
+import { createServerFn } from '@tanstack/react-start';
+import { z } from 'zod';
 
-export const Route = createFileRoute('/r/$code')({
-  beforeLoad: async ({ params }) => {
+const registrarCliqueAfiliadoFn = createServerFn({ method: 'POST' })
+  .inputValidator(z.object({ code: z.string().min(1) }))
+  .handler(async ({ data }) => {
     try {
+      const { createHash, randomUUID } = await import('node:crypto');
       const { getDb } = await import('@/lib/server/db.server');
       const { getAfiliadoByCode, registrarClique } = await import('@/services/affiliate');
-      const { getRequestHeaders } = await import('@tanstack/react-start/server');
-      const { setCookie } = await import('@tanstack/react-start/server');
+      const { getRequestHeaders, setCookie } = await import('@tanstack/react-start/server');
       const { clientIpFrom } = await import('@/lib/server/rate-limit');
 
       const db = getDb();
-      const aff = await getAfiliadoByCode(db, params.code);
+      const aff = await getAfiliadoByCode(db, data.code);
       if (aff && aff.status === 'active') {
         const headers = getRequestHeaders();
         const ip = clientIpFrom(headers);
@@ -38,6 +40,12 @@ export const Route = createFileRoute('/r/$code')({
     } catch (err) {
       console.error('[r/:code] falha ao registrar clique de afiliado', String(err));
     }
+    return { ok: true as const };
+  });
+
+export const Route = createFileRoute('/r/$code')({
+  beforeLoad: async ({ params }) => {
+    await registrarCliqueAfiliadoFn({ data: { code: params.code } });
     throw redirect({ to: '/' });
   },
 });

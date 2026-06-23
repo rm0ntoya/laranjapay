@@ -16,14 +16,14 @@ export interface CreditCashInArgs {
   idempotencyKey: string;
   valorBaseCents: number;
   taxaCents: number;
-  custoBspayCents: number;
+  custoGatewayCents: number;
   contraparte?: string;
-  bspayRef?: string;
+  providerRef?: string;
 }
 
 /** Credita líquido (bruto - taxa) no saldo disponível. Idempotente via unique(idempotencyKey). */
 export async function creditCashIn(db: AnyDb, args: CreditCashInArgs): Promise<{ created: boolean }> {
-  if (args.valorBaseCents < 0 || args.taxaCents < 0 || args.custoBspayCents < 0) {
+  if (args.valorBaseCents < 0 || args.taxaCents < 0 || args.custoGatewayCents < 0) {
     throw new DomainError('valores de cash-in não podem ser negativos', 'INVALID_AMOUNT');
   }
   const liquido = args.valorBaseCents - args.taxaCents;
@@ -32,8 +32,8 @@ export async function creditCashIn(db: AnyDb, args: CreditCashInArgs): Promise<{
     const inserted = await tx.insert(transacoes).values({
       userId: args.userId, direcao: 'cash_in', estado: 'completed',
       valorBaseCents: args.valorBaseCents, taxaCents: args.taxaCents,
-      custoBspayCents: args.custoBspayCents, liquidoCents: liquido,
-      contraparte: args.contraparte, bspayRef: args.bspayRef,
+      custoGatewayCents: args.custoGatewayCents, liquidoCents: liquido,
+      contraparte: args.contraparte, providerRef: args.providerRef,
       idempotencyKey: args.idempotencyKey,
     }).onConflictDoNothing({ target: transacoes.idempotencyKey }).returning();
 
@@ -63,7 +63,7 @@ export interface DebitCashOutArgs {
   idempotencyKey: string;
   amountCents: number;
   taxaCents: number;
-  custoBspayCents: number;
+  custoGatewayCents: number;
   contraparte?: string;
 }
 
@@ -86,7 +86,7 @@ export async function debitCashOut(
     const inserted = await tx.insert(transacoes).values({
       userId: args.userId, direcao: 'cash_out', estado: 'processing',
       valorBaseCents: args.amountCents, taxaCents: args.taxaCents,
-      custoBspayCents: args.custoBspayCents, liquidoCents: -total,
+      custoGatewayCents: args.custoGatewayCents, liquidoCents: -total,
       contraparte: args.contraparte, idempotencyKey: args.idempotencyKey,
     }).onConflictDoNothing({ target: transacoes.idempotencyKey }).returning();
 
@@ -151,9 +151,9 @@ export async function reverseCashOut(db: AnyDb, transacaoId: string): Promise<{ 
 }
 
 /** Confirma um cash-out: 'processing' -> 'completed'. Não altera saldo (já foi debitado). */
-export async function completeCashOut(db: AnyDb, transacaoId: string, bspayRef: string): Promise<{ completed: boolean }> {
+export async function completeCashOut(db: AnyDb, transacaoId: string, providerRef: string): Promise<{ completed: boolean }> {
   const moved = await db.update(transacoes)
-    .set({ estado: 'completed', bspayRef })
+    .set({ estado: 'completed', providerRef })
     .where(and(eq(transacoes.id, transacaoId), eq(transacoes.estado, 'processing')))
     .returning();
   if (moved.length > 0) {
@@ -164,8 +164,8 @@ export async function completeCashOut(db: AnyDb, transacaoId: string, bspayRef: 
 }
 
 /** Registra a referência do provedor para um cash-out ainda 'processing' (liquidação assíncrona). */
-export async function setCashOutBspayRef(db: AnyDb, transacaoId: string, bspayRef: string): Promise<void> {
+export async function setCashOutProviderRef(db: AnyDb, transacaoId: string, providerRef: string): Promise<void> {
   await db.update(transacoes)
-    .set({ bspayRef })
+    .set({ providerRef })
     .where(and(eq(transacoes.id, transacaoId), eq(transacoes.estado, 'processing')));
 }

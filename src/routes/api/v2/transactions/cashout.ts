@@ -54,7 +54,7 @@ export const Route = createFileRoute('/api/v2/transactions/cashout')({
           return apiError('MISSING_REQUIRED_FIELD', 'Body JSON inválido.', 400);
         }
 
-        const { external_id, amount, key, key_type, name, description } = body as Record<string, unknown>;
+        const { external_id, amount, key, key_type, name, recipient_document, description } = body as Record<string, unknown>;
 
         if (!external_id || typeof external_id !== 'string') {
           return apiError('MISSING_REQUIRED_FIELD', 'external_id é obrigatório.', 400);
@@ -71,10 +71,10 @@ export const Route = createFileRoute('/api/v2/transactions/cashout')({
 
         const { DomainError } = await import('@/lib/errors');
         const { handleApiCashout } = await import('@/services/api-cashout');
-        const { bspay } = await import('@/lib/bspay/instance');
+        const { pix } = await import('@/lib/payments/instance');
 
         try {
-          const result = await handleApiCashout(db, bspay, {
+          const result = await handleApiCashout(db, pix, {
             userId: authed.app.userId,
             apiAppId: authed.app.id,
             externalId: external_id,
@@ -82,6 +82,7 @@ export const Route = createFileRoute('/api/v2/transactions/cashout')({
             pixKey: key,
             keyType: typeof key_type === 'string' ? key_type : 'random',
             recipientName: name,
+            recipientDocument: typeof recipient_document === 'string' ? recipient_document : undefined,
             description: typeof description === 'string' ? description : undefined,
           });
 
@@ -111,7 +112,7 @@ export const Route = createFileRoute('/api/v2/transactions/cashout')({
             const statusMap: Record<string, number> = {
               INSUFFICIENT_FUNDS: 422, DAILY_LIMIT_EXCEEDED: 409, INVALID_AMOUNT: 422,
               INVALID_PIX_KEY: 422, NOT_VERIFIED: 403, DUPLICATE_EXTERNAL_ID: 409,
-              PAYMENT_PROVIDER_ERROR: 502, PAYMENT_REJECTED: 422,
+              PAYMENT_PROVIDER_ERROR: 502, PAYMENT_REJECTED: 422, RECIPIENT_DOC_REQUIRED: 422,
             };
             const statusCode = statusMap[err.code] ?? 422;
 

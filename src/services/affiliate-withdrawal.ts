@@ -1,9 +1,56 @@
-import { and, asc, eq, isNull, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, isNull, sql } from 'drizzle-orm';
 import type { DB } from '@/db/client';
-import { affiliateCommissions, affiliateWithdrawals, affiliates, type AffiliateWithdrawal } from '@/db/schema';
+import { affiliateCommissions, affiliateWithdrawals, affiliates, users, type AffiliateWithdrawal } from '@/db/schema';
 import { DomainError, NotFoundError } from '@/lib/errors';
 import { registrarAuditLog } from '@/services/admin/access';
 import { disponivelLiquidaCents } from '@/services/affiliate-clawback';
+
+/** Soma de comissões `disponivel` já reservadas por um saque solicitado/aprovado em andamento. */
+async function reservadoCents(db: DB, affiliateId: string): Promise<number> {
+  const [{ reservado }] = await db.select({
+    reservado: sql<number>`coalesce(sum(${affiliateCommissions.commissionCents}), 0)`,
+  })
+    .from(affiliateCommissions)
+    .where(and(
+      eq(affiliateCommissions.affiliateId, affiliateId),
+      eq(affiliateCommissions.status, 'disponivel'),
+      sql`${affiliateCommissions.withdrawalId} is not null`,
+    ));
+  return Number(reservado ?? 0);
+}
+
+/** Disponível líquido ajustado por reservas — mesmo cálculo usado em `solicitarSaque`, exposto para a UI mostrar "quanto posso sacar agora". */
+export async function saldoDisponivelAjustado(db: DB, affiliateId: string): Promise<number> {
+  const bruto = await disponivelLiquidaCents(db, affiliateId);
+  const reservado = await reservadoCents(db, affiliateId);
+  return Math.max(0, bruto - reservado);
+}
+
+export async function listarSaquesPorAfiliado(db: DB, affiliateId: string): Promise<AffiliateWithdrawal[]> {
+  return await db.select().from(affiliateWithdrawals)
+    .where(eq(affiliateWithdrawals.affiliateId, affiliateId))
+    .orderBy(desc(affiliateWithdrawals.createdAt));
+}
+
+export interface SaqueAdminRow extends AffiliateWithdrawal {
+  affiliateCode: string;
+  userEmail: string;
+}
+
+export async function listarSaquesAdmin(db: DB, args: { status?: 'solicitado' | 'aprovado' | 'pago' | 'recusado' } = {}): Promise<SaqueAdminRow[]> {
+  const rows = await db.select({
+    withdrawal: affiliateWithdrawals,
+    affiliateCode: affiliates.code,
+    userEmail: users.email,
+  })
+    .from(affiliateWithdrawals)
+    .innerJoin(affiliates, eq(affiliateWithdrawals.affiliateId, affiliates.id))
+    .innerJoin(users, eq(affiliates.userId, users.id))
+    .where(args.status ? eq(affiliateWithdrawals.status, args.status) : undefined)
+    .orderBy(desc(affiliateWithdrawals.createdAt));
+
+  return rows.map((r) => ({ ...r.withdrawal, affiliateCode: r.affiliateCode, userEmail: r.userEmail }));
+}
 
 export interface SolicitarSaqueArgs {
   affiliateId: string;

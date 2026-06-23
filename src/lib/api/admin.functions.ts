@@ -45,10 +45,10 @@ export const getAdminMetricsFn = createServerFn({ method: 'GET' })
 export const getAdminBalanceFn = createServerFn({ method: 'GET' })
   .middleware([adminMiddleware])
   .handler(async () => {
-    const { bspay } = await import('@/lib/bspay/instance');
+    const { pix } = await import('@/lib/payments/instance');
     try {
-      return { ok: true as const, ...(await bspay.getBalance()) };
+      return { ok: true as const, ...(await pix.getBalance()) };
     } catch {
-      return { ok: false as const, availableCents: 0, blockedCents: 0, pendingCents: 0, totalCents: 0 };
+      return { ok: false as const, availableCents: 0 };
     }
   });

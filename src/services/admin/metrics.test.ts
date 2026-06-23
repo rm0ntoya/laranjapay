@@ -11,7 +11,7 @@ async function tx(userId: string, over: Partial<typeof transacoes.$inferInsert>)
     estado: over.estado ?? 'completed',
     valorBaseCents: over.valorBaseCents ?? 10000,
     taxaCents: over.taxaCents ?? 200,
-    custoBspayCents: over.custoBspayCents ?? 0,
+    custoGatewayCents: over.custoGatewayCents ?? 0,
     liquidoCents: (over.valorBaseCents ?? 10000) - (over.taxaCents ?? 200),
     idempotencyKey: `k-${Math.random()}`,
     createdAt: over.createdAt ?? new Date(),
@@ -52,12 +52,12 @@ describe('admin/metrics', () => {
 
   it('margem real = receita de taxas − custo BSPay', async () => {
     const { user } = await createUser({});
-    await tx(user.id, { direcao: 'cash_in', valorBaseCents: 10000, taxaCents: 300, custoBspayCents: 100 });
-    await tx(user.id, { direcao: 'cash_in', valorBaseCents: 20000, taxaCents: 500, custoBspayCents: 200 });
+    await tx(user.id, { direcao: 'cash_in', valorBaseCents: 10000, taxaCents: 300, custoGatewayCents: 100 });
+    await tx(user.id, { direcao: 'cash_in', valorBaseCents: 20000, taxaCents: 500, custoGatewayCents: 200 });
 
     const m = await obterMetricasAdmin(testDb, 'total');
     expect(m.receitaTaxasCents).toBe(800);
-    expect(m.custoBspayCents).toBe(300);
+    expect(m.custoGatewayCents).toBe(300);
     expect(m.margemRealCents).toBe(500);
   });
 

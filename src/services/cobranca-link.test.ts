@@ -2,13 +2,13 @@ import { describe, it, expect, beforeAll, beforeEach } from 'vitest';
 import { eq } from 'drizzle-orm';
 import { ensureMigrated, truncateAll, testDb } from '@/test/db';
 import { createUser } from '@/test/factories';
-import { createMockBspay } from '@/lib/bspay/mock';
+import { createMockGgpix } from '@/lib/payments/ggpix/mock';
 import { criarLink, criarCheckoutCobranca } from './payment-link';
 import { criarCupom } from './coupon';
 import { processCobrancaWebhook } from './cobranca';
 import { paymentLinks, coupons, linkPayments } from '@/db/schema';
 
-const bspay = createMockBspay();
+const bspay = createMockGgpix();
 const POSTBACK = 'https://app.example/api/webhook/bspay';
 
 describe('webhook: bookkeeping de link', () => {

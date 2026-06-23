@@ -17,7 +17,7 @@ async function inserirTx(
     estado: 'completed',
     valorBaseCents: 10000,
     taxaCents: 250,
-    custoBspayCents: 0,
+    custoGatewayCents: 0,
     liquidoCents: 9750,
     idempotencyKey: `tx-${Math.random()}`,
     ...overrides,

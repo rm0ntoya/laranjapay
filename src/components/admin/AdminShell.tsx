@@ -1,11 +1,13 @@
 import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
-import { LayoutDashboard, Users, Percent, Bell, ShieldCheck } from 'lucide-react';
+import { LayoutDashboard, Users, Percent, Bell, ShieldCheck, Gift, Coins } from 'lucide-react';
 
 const NAV = [
   { to: '/admin', label: 'Visão geral', icon: LayoutDashboard, enabled: true },
   { to: '/admin/usuarios', label: 'Usuários', icon: Users, enabled: true },
+  { to: '/admin/afiliados', label: 'Afiliados', icon: Gift, enabled: true },
   { to: '/admin/taxas', label: 'Taxas', icon: Percent, enabled: true },
+  { to: '/admin/tesouraria', label: 'Tesouraria', icon: Coins, enabled: true },
   { to: '#', label: 'Notificações', icon: Bell, enabled: false },
   { to: '#', label: 'Auditoria', icon: ShieldCheck, enabled: false },
 ];

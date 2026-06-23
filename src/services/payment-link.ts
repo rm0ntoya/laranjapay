@@ -1,6 +1,6 @@
 import { eq, and, desc, sql } from 'drizzle-orm';
 import type { DB } from '@/db/client';
-import type { BspayClient } from '@/lib/bspay/types';
+import type { PixProvider } from '@/lib/payments/types';
 import { paymentLinks, products, offers, cobrancas, linkPayments, users, type PaymentLink } from '@/db/schema';
 import { generateSlug, isValidHexColor, resolveBasePriceCents, type PriceMode } from '@/domain/payment-link';
 import { cashInFace, cashInNet, fee } from '@/domain/fee/fee-engine';
@@ -196,7 +196,7 @@ export interface CheckoutResult {
 
 /** Cria a cobrança PIX de um checkout. Transacional: revalida link (status/validade/maxUses),
  *  resolve preço, aplica cupom, calcula taxa por feeMode, insere cobrança + link_payment. */
-export async function criarCheckoutCobranca(db: DB, bspay: BspayClient, args: CriarCheckoutArgs): Promise<CheckoutResult> {
+export async function criarCheckoutCobranca(db: DB, pix: PixProvider, args: CriarCheckoutArgs): Promise<CheckoutResult> {
   const computed = await db.transaction(async (tx) => {
     const [l] = await tx.select().from(paymentLinks).where(eq(paymentLinks.slug, args.slug));
     if (!l) throw new NotFoundError('link não encontrado');
@@ -242,7 +242,7 @@ export async function criarCheckoutCobranca(db: DB, bspay: BspayClient, args: Cr
     const result = l.feeMode === 'pass'
       ? cashInNet(base, feeCfg.cashIn)
       : cashInFace(base, feeCfg.cashIn);
-    const custoBspayCents = fee(result.payerPaysCents, feeCfg.supplierCashIn);
+    const custoGatewayCents = fee(result.payerPaysCents, feeCfg.supplierCashIn);
 
     const [seller] = await tx.select({ name: users.fullName, cpf: users.cpf }).from(users).where(eq(users.id, l.userId));
 
@@ -251,7 +251,7 @@ export async function criarCheckoutCobranca(db: DB, bspay: BspayClient, args: Cr
       valorBaseCents: result.payerPaysCents,
       taxaCents: result.feeCents,
       liquidoCents: result.netCreditCents,
-      custoBspayCents,
+      custoGatewayCents,
       descricao: l.title,
       status: 'pending',
       expiresAt: new Date(Date.now() + COBRANCA_TTL_MS),
@@ -272,16 +272,18 @@ export async function criarCheckoutCobranca(db: DB, bspay: BspayClient, args: Cr
       payerName: payer.payerName ?? seller?.name ?? 'Cliente',
       payerDoc: seller?.cpf ?? '',
       externalId: cob.id,
+      descricao: l.title ?? 'Pagamento LaranjaPay',
     };
   });
 
   // QR fora da transação (chamada externa); atualiza a cobrança com o payload
-  const qr = await bspay.createQrCode({
+  const qr = await pix.cashIn({
     amountCents: computed.payerPaysCents,
     externalId: computed.externalId,
+    description: computed.descricao,
     payer: { name: computed.payerName, document: computed.payerDoc },
   });
-  await db.update(cobrancas).set({ bspayRef: qr.bspayRef, qrCode: qr.copyPaste }).where(eq(cobrancas.id, computed.cobrancaId));
+  await db.update(cobrancas).set({ providerRef: qr.providerRef, qrCode: qr.copyPaste }).where(eq(cobrancas.id, computed.cobrancaId));
 
   return { cobrancaId: computed.cobrancaId, qrCode: qr.copyPaste, valorExibicaoCents: computed.payerPaysCents };
 }

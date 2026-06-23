@@ -4,7 +4,7 @@ import { createUser } from '@/test/factories';
 import { cobrancas } from '@/db/schema';
 import { eq } from 'drizzle-orm';
 import { criarCobranca } from '@/services/cobranca';
-import { createMockBspay } from '@/lib/bspay/mock';
+import { createMockGgpix } from '@/lib/payments/ggpix/mock';
 import { reaisToCents, centsToReais } from '@/adapters/money';
 
 const POSTBACK = 'http://x/api/webhook/bspay';
@@ -15,7 +15,7 @@ describe('cobranca.functions (service-level behavior backing criarCobrancaFn)', 
 
   it('creates a pending cobrança with a qrCode/copy-paste string persisted', async () => {
     const { user } = await createUser({ saldo: 0 });
-    const bspay = createMockBspay();
+    const bspay = createMockGgpix();
 
     const cob = await criarCobranca(testDb, bspay, { userId: user.id, valorCents: 18490, postbackUrl: POSTBACK });
 

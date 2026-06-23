@@ -1,13 +1,17 @@
-import { eq } from 'drizzle-orm';
+import { desc, eq, inArray } from 'drizzle-orm';
 import { customAlphabet } from 'nanoid';
 import type { DB } from '@/db/client';
-import { affiliates, affiliateClicks, affiliateConversions, users, type Affiliate, type AffiliateClick } from '@/db/schema';
+import { affiliateCommissions, affiliates, affiliateClicks, affiliateConversions, users, type Affiliate, type AffiliateClick, type AffiliateCommission } from '@/db/schema';
 import { DomainError } from '@/lib/errors';
 
 const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const genCode = customAlphabet(CODE_ALPHABET, 8);
 
+/** Idempotente: se o usuário já é afiliado, retorna o existente em vez de lançar. */
 export async function criarAfiliado(db: DB, args: { userId: string; code?: string }): Promise<Affiliate> {
+  const existente = await getAfiliadoByUser(db, args.userId);
+  if (existente) return existente;
+
   const code = (args.code?.trim() || genCode()).toUpperCase();
   for (let i = 0; i < 5; i++) {
     try {
@@ -23,9 +27,35 @@ export async function criarAfiliado(db: DB, args: { userId: string; code?: strin
   throw new DomainError('falha ao gerar código de afiliado', 'AFFILIATE_CODE_COLLISION'); // inalcançável: todo iteração retorna ou lança
 }
 
+/** Conjunto dos userIds que já possuem afiliado (entre os ids informados). */
+export async function userIdsComAfiliado(db: DB, userIds: string[]): Promise<Set<string>> {
+  if (userIds.length === 0) return new Set();
+  const rows = await db.select({ userId: affiliates.userId }).from(affiliates).where(inArray(affiliates.userId, userIds));
+  return new Set(rows.map((r) => r.userId));
+}
+
 export async function getAfiliadoByUser(db: DB, userId: string): Promise<Affiliate | null> {
   const [r] = await db.select().from(affiliates).where(eq(affiliates.userId, userId));
   return r ?? null;
+}
+
+
+export async function listarComissoes(db: DB, affiliateId: string): Promise<AffiliateCommission[]> {
+  return await db.select().from(affiliateCommissions)
+    .where(eq(affiliateCommissions.affiliateId, affiliateId))
+    .orderBy(desc(affiliateCommissions.createdAt));
+}
+
+export interface AfiliadoAdminRow extends Affiliate {
+  userEmail: string;
+}
+
+export async function listarAfiliadosAdmin(db: DB): Promise<AfiliadoAdminRow[]> {
+  const rows = await db.select({ affiliate: affiliates, userEmail: users.email })
+    .from(affiliates)
+    .innerJoin(users, eq(affiliates.userId, users.id))
+    .orderBy(desc(affiliates.createdAt));
+  return rows.map((r) => ({ ...r.affiliate, userEmail: r.userEmail }));
 }
 export async function getAfiliadoByCode(db: DB, code: string): Promise<Affiliate | null> {
   const [r] = await db.select().from(affiliates).where(eq(affiliates.code, code.toUpperCase()));

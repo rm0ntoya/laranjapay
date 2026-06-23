@@ -118,16 +118,3 @@ export async function resolveFeeConfig(db: AnyDb, userId: string): Promise<FeeCo
     },
   };
 }
-
-import { DEFAULT_CRYPTO_FEE_CONFIG, type CryptoFeeConfig, type CryptoFeeSchedule } from '@/domain/crypto/crypto-fee-config';
-
-/** Taxa = floor(amount * percentBps / 10000) + fixedBaseUnits. Tudo em unidades-base bigint. */
-export function computeCryptoFee(amountBaseUnits: bigint, schedule: CryptoFeeSchedule): bigint {
-  const pct = (amountBaseUnits * BigInt(schedule.percentBps)) / 10000n;
-  return pct + schedule.fixedBaseUnits;
-}
-
-/** Resolve a config de taxa cripto do usuário. v1: retorna o default global (override por usuário = fase 2). */
-export async function resolveCryptoFeeConfig(_db: AnyDb, _userId: string): Promise<CryptoFeeConfig> {
-  return DEFAULT_CRYPTO_FEE_CONFIG;
-}

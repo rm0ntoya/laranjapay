@@ -7,10 +7,10 @@ const base = {
   estado: 'completed' as const,
   valorBaseCents: 18490,
   taxaCents: 0,
-  custoBspayCents: 0,
+  custoGatewayCents: 0,
   liquidoCents: 18490,
   contraparte: 'Mercado São João',
-  bspayRef: null,
+  providerRef: null,
   idempotencyKey: 'idem-1',
   createdAt: new Date('2026-06-15T09:12:00Z'),
 };

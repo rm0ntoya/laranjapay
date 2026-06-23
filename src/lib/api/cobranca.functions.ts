@@ -7,17 +7,17 @@ export const criarCobrancaFn = createServerFn({ method: 'POST' })
   .inputValidator(z.object({ valorReais: z.number().positive(), descricao: z.string().max(140).optional() }))
   .handler(async ({ context, data }) => {
     const { getDb } = await import('@/lib/server/db.server');
-    const { bspay } = await import('@/lib/bspay/instance');
+    const { pix } = await import('@/lib/payments/instance');
     const { criarCobranca } = await import('@/services/cobranca');
     const { reaisToCents, centsToReais } = await import('@/adapters/money');
     const { assertVerified } = await import('@/services/verification');
     await assertVerified(getDb(), context.userId);
 
-    const cob = await criarCobranca(getDb(), bspay, {
+    const cob = await criarCobranca(getDb(), pix, {
       userId: context.userId,
       valorCents: reaisToCents(data.valorReais),
       descricao: data.descricao,
-      postbackUrl: `${process.env.APP_URL}/api/webhook/bspay`,
+      postbackUrl: `${process.env.APP_URL}/api/webhook/ggpix`,
     });
 
     return { id: cob.id, qrCode: cob.qrCode, valor: centsToReais(cob.valorBaseCents) };

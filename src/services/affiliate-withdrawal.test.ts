@@ -10,7 +10,7 @@ import { creditCashIn } from './ledger';
 import { solicitarSaque, aprovarSaque, pagarSaque, recusarSaque } from './affiliate-withdrawal';
 import { NotFoundError } from '@/lib/errors';
 
-// Cada comissão de teste (taxaCents 500 - custoBspayCents 300 = margem 200, a 20% rate
+// Cada comissão de teste (taxaCents 500 - custoGatewayCents 300 = margem 200, a 20% rate
 // padrão de criarAfiliado) gera commissionCents = 40. O mínimo de saque é calibrado bem
 // abaixo disso para que os testes de "abaixo do mínimo" e "reserva FIFO" sejam
 // significativos sem depender de margens artificialmente grandes.
@@ -30,7 +30,7 @@ async function criarComissaoDisponivel(affiliateId: string, opts: { idempotencyK
     idempotencyKey: opts.idempotencyKey,
     valorBaseCents: opts.valorBaseCents,
     taxaCents: 500,
-    custoBspayCents: 300,
+    custoGatewayCents: 300,
   });
 
   const [tx] = await testDb.select().from(transacoes).where(eq(transacoes.userId, indicado.id));

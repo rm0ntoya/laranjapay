@@ -1,13 +1,18 @@
 import { eq } from 'drizzle-orm';
 import type { DB } from '@/db/client';
-import type { BspayClient } from '@/lib/bspay/types';
+import type { PixProvider, PixKeyType } from '@/lib/payments/types';
 import { transacoes, type Transacao } from '@/db/schema';
 import { cashOut } from '@/domain/fee/fee-engine';
-import { debitCashOut, completeCashOut, reverseCashOut, setCashOutBspayRef } from '@/services/ledger';
+import { debitCashOut, completeCashOut, reverseCashOut, setCashOutProviderRef } from '@/services/ledger';
 import { assertKycApproved } from '@/services/gating';
 import { DomainError } from '@/lib/errors';
 
 const PIX_KEY_TYPES = new Set(['cpf', 'cnpj', 'email', 'phone', 'random']);
+
+const PIX_KEY_TYPE_MAP: Record<string, PixKeyType> = {
+  cpf: 'CPF', cnpj: 'CNPJ', email: 'EMAIL', phone: 'PHONE', random: 'EVP',
+};
+const REQUIRE_RECIPIENT_DOC = new Set<PixKeyType>(['EMAIL', 'PHONE', 'EVP']);
 
 export interface ApiCashoutInput {
   userId: string;
@@ -17,6 +22,7 @@ export interface ApiCashoutInput {
   pixKey: string;
   keyType: string;
   recipientName: string;
+  recipientDocument?: string;
   description?: string;
 }
 
@@ -32,7 +38,7 @@ export interface ApiCashoutResult {
 
 export async function handleApiCashout(
   db: DB,
-  bspay: BspayClient,
+  pix: PixProvider,
   input: ApiCashoutInput,
 ): Promise<ApiCashoutResult> {
   await assertKycApproved(db, input.userId);
@@ -48,7 +54,7 @@ export async function handleApiCashout(
   const { fee } = await import('@/domain/fee/fee-engine');
   const feeCfg = await resolveFeeConfig(db, input.userId);
   const { feeCents } = cashOut(input.amountCents, feeCfg.cashOut);
-  const custoBspayCents = fee(input.amountCents, feeCfg.supplierCashOut);
+  const custoGatewayCents = fee(input.amountCents, feeCfg.supplierCashOut);
 
   // external_id prefixed with app to avoid collision with manual transfers
   const idempotencyKey = `api:${input.apiAppId}:${input.externalId}`;
@@ -58,7 +64,7 @@ export async function handleApiCashout(
     idempotencyKey,
     amountCents: input.amountCents,
     taxaCents: feeCents,
-    custoBspayCents,
+    custoGatewayCents,
     contraparte: input.recipientName,
   });
 
@@ -72,29 +78,35 @@ export async function handleApiCashout(
     .set({ apiAppId: input.apiAppId, externalId: input.externalId })
     .where(eq(transacoes.id, transacaoId));
 
+  const pixKeyType = PIX_KEY_TYPE_MAP[input.keyType];
+  if (REQUIRE_RECIPIENT_DOC.has(pixKeyType) && !input.recipientDocument?.trim()) {
+    await reverseCashOut(db, transacaoId);
+    throw new DomainError('CPF/CNPJ do recebedor é obrigatório para esse tipo de chave', 'RECIPIENT_DOC_REQUIRED');
+  }
+
   let payment;
   try {
-    payment = await bspay.makePayment({
+    payment = await pix.cashOut({
       amountCents: input.amountCents,
       externalId: transacaoId,
-      creditParty: {
-        pixKey: input.pixKey,
-        pixKeyType: input.keyType as 'cpf' | 'cnpj' | 'email' | 'phone' | 'random',
-        name: input.recipientName,
-      },
+      pixKey: input.pixKey,
+      pixKeyType,
+      recipientName: input.recipientName,
+      recipientDocument: input.recipientDocument?.replace(/\D/g, '') || undefined,
+      description: input.description,
     });
   } catch {
     await reverseCashOut(db, transacaoId);
     throw new DomainError('falha ao processar o pagamento — valor devolvido ao saldo', 'PAYMENT_PROVIDER_ERROR');
   }
 
-  if (payment.status === 'accepted') {
-    await completeCashOut(db, transacaoId, payment.bspayRef);
+  if (payment.status === 'paid') {
+    await completeCashOut(db, transacaoId, payment.providerRef);
   } else if (payment.status === 'pending') {
-    if (payment.bspayRef) await setCashOutBspayRef(db, transacaoId, payment.bspayRef);
+    if (payment.providerRef) await setCashOutProviderRef(db, transacaoId, payment.providerRef);
   } else {
     await reverseCashOut(db, transacaoId);
-    throw new DomainError('pagamento recusado', 'PAYMENT_REJECTED');
+    throw new DomainError(payment.failureReason ?? 'pagamento recusado', 'PAYMENT_REJECTED');
   }
 
   const [tx] = await db.select().from(transacoes).where(eq(transacoes.id, transacaoId));

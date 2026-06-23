@@ -1,6 +1,6 @@
 import { eq, and } from 'drizzle-orm';
 import type { DB } from '@/db/client';
-import type { BspayClient } from '@/lib/bspay/types';
+import type { PixProvider } from '@/lib/payments/types';
 
 import { cobrancas, users, type Cobranca } from '@/db/schema';
 import { cashInFace } from '@/domain/fee/fee-engine';
@@ -34,7 +34,7 @@ export interface ApiCashinResult {
 
 export async function handleApiCashin(
   db: DB,
-  bspay: BspayClient,
+  pix: PixProvider,
   input: ApiCashinInput,
 ): Promise<ApiCashinResult> {
   if (!Number.isInteger(input.amountCents) || input.amountCents < 100) {
@@ -71,15 +71,15 @@ export async function handleApiCashin(
     expiresAt,
   }).returning();
 
-  const qr = await bspay.createQrCode({
+  const qr = await pix.cashIn({
     amountCents: input.amountCents,
     externalId: cob.id,
-    description: input.descricao,
+    description: input.descricao ?? 'Cobrança LaranjaPay',
     payer: { name: user.fullName ?? 'Cliente LaranjaPay', document: user.cpf },
   });
 
   const [updated] = await db.update(cobrancas)
-    .set({ bspayRef: qr.bspayRef, qrCode: qr.copyPaste })
+    .set({ providerRef: qr.providerRef, qrCode: qr.copyPaste })
     .where(eq(cobrancas.id, cob.id))
     .returning();
 

@@ -41,21 +41,6 @@ describe('fee service', () => {
   });
 });
 
-import { computeCryptoFee } from './fee';
-import { DEFAULT_CRYPTO_FEE_CONFIG } from '@/domain/crypto/crypto-fee-config';
-
-describe('computeCryptoFee', () => {
-  it('aplica percentual em bps sobre unidades-base', () => {
-    expect(computeCryptoFee(100_000_000n, DEFAULT_CRYPTO_FEE_CONFIG.deposit)).toBe(1_000_000n);
-  });
-  it('soma taxa fixa quando presente', () => {
-    expect(computeCryptoFee(100_000_000n, { percentBps: 100, fixedBaseUnits: 50_000n })).toBe(1_050_000n);
-  });
-  it('arredonda para baixo (trunca) o componente percentual', () => {
-    expect(computeCryptoFee(99n, { percentBps: 100, fixedBaseUnits: 0n })).toBe(0n);
-  });
-});
-
 describe('supplier fee (margem)', () => {
   beforeAll(async () => { await ensureMigrated(); });
   beforeEach(async () => { await truncateAll(); });

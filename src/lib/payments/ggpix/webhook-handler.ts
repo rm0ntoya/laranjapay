@@ -1,0 +1,59 @@
+import { db } from '@/db/client';
+import { processCobrancaWebhook } from '@/services/cobranca';
+import { processTransferEvent } from '@/services/webhook';
+import { NotFoundError } from '@/lib/errors';
+import { parseGgpixEvent } from './webhook';
+
+/**
+ * Processa o corpo (já autenticado por HMAC na rota) de um webhook GGPix.
+ *
+ * - PIX_IN  -> processCobrancaWebhook (crédito de cash-in, idempotente).
+ * - PIX_OUT -> processTransferEvent (conclui/estorna cash-out). externalId enviado
+ *   à GGPix no cash-out é o transacaoId, então aqui ev.externalId === transacaoId.
+ *
+ * Dedupe: GGPix envia múltiplos webhooks por transação (PENDING depois COMPLETE) com
+ * o MESMO transactionId. A chave de dedupe inclui o status (`ref:status`) para não
+ * descartar o COMPLETE como se fosse repetição do PENDING — retries do mesmo status
+ * continuam deduplicados.
+ *
+ * Sempre responde 200 quando o request é autêntico (evita retry de até 24h da GGPix).
+ */
+export async function handleGgpixWebhook(rawBody: string): Promise<Response> {
+  const ev = parseGgpixEvent(rawBody);
+  console.log('[ggpix-webhook]', {
+    parsed: !!ev,
+    externalId: ev?.externalId,
+    type: ev?.type,
+    status: ev?.status,
+  });
+
+  if (ev && ev.externalId) {
+    const providerEventId = `${ev.providerRef || ev.externalId}:${ev.status}`;
+    try {
+      if (ev.type === 'PIX_IN') {
+        await processCobrancaWebhook(db, {
+          providerEventId,
+          externalId: ev.externalId,
+          status: ev.status === 'paid' ? 'PAID' : ev.status,
+          contraparte: ev.counterparty?.name ?? undefined,
+        });
+      } else if (ev.status === 'paid' || ev.status === 'failed' || ev.status === 'canceled') {
+        // PIX_OUT terminal — pending não altera estado.
+        await processTransferEvent(db, {
+          providerEventId,
+          transacaoId: ev.externalId,
+          status: ev.status === 'paid' ? 'success' : 'failed',
+          providerRef: ev.providerRef || undefined,
+        });
+      }
+    } catch (err) {
+      // transação/cobrança desconhecida (webhook de teste/retry) — ack mesmo assim.
+      if (!(err instanceof NotFoundError)) throw err;
+    }
+  }
+
+  return new Response(JSON.stringify({ ok: true }), {
+    status: 200,
+    headers: { 'Content-Type': 'application/json' },
+  });
+}
