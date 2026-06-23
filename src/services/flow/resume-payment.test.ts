@@ -1,10 +1,21 @@
-import { describe, it, expect, beforeAll } from 'vitest';
+import { describe, it, expect, beforeAll, vi } from 'vitest';
 import { eq } from 'drizzle-orm';
 import { ensureMigrated, truncateAll, testDb } from '@/test/db';
 import { createUser } from '@/test/factories';
 import { telegramBots, flows, flowVersions, telegramContacts, flowExecutions, cobrancas } from '@/db/schema';
-import { resumeAfterPayment } from './resume-payment';
+import { createMockTelegram } from '@/lib/telegram/mock';
 import type { FlowGraph } from '@/domain/flow/node-schema';
+
+// Mock compartilhado: telegramFor é chamado de novo dentro de cada resumeAfterPayment(),
+// então sem isso não há como inspecionar `sent` do mock real usado internamente.
+// Forçar telegramFor a sempre devolver a MESMA instância deixa o teste observar
+// diretamente quantas vezes sendMessage foi chamado entre as duas chamadas.
+const sharedMock = createMockTelegram();
+vi.mock('@/lib/telegram/client', () => ({
+  telegramFor: () => sharedMock,
+}));
+
+const { resumeAfterPayment } = await import('./resume-payment');
 
 let cobrancaId: string; let executionId: string;
 const graph: FlowGraph = {
@@ -52,5 +63,8 @@ describe('resumeAfterPayment', () => {
     await resumeAfterPayment(testDb, cobrancaId);
     const [e2] = await testDb.select().from(flowExecutions).where(eq(flowExecutions.id, executionId));
     expect(e2.status).toBe('completed');
+    // Prova direta: a mensagem de entrega (deliver_access) foi enviada UMA única vez,
+    // mesmo com duas chamadas a resumeAfterPayment (webhook PENDING + COMPLETE do GGPix).
+    expect(sharedMock.sent.length).toBe(1);
   });
 });
