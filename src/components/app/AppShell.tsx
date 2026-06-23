@@ -28,6 +28,7 @@ import {
   Zap,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { SidebarNavGroups, type SidebarNavGroup } from "@/components/ui/sidebar-nav";
 import { listarNotificacoesFn, marcarLidaFn } from "@/lib/api/notificacoes.functions";
 import { logoutFn } from "@/lib/api/auth.functions";
 import { useTheme } from "@/hooks/use-theme";
@@ -164,11 +165,6 @@ function NotificationBell() {
   );
 }
 
-const NAV_ITEM_BASE =
-  "group relative flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-sidebar-foreground/80 transition-colors hover:bg-muted";
-const NAV_ITEM_ACTIVE =
-  "!bg-gradient-brand !text-primary-foreground shadow-soft before:absolute before:left-0 before:top-1/2 before:h-6 before:w-1 before:-translate-y-1/2 before:rounded-r before:bg-primary-foreground/80";
-
 function Shell({ children }: { children: ReactNode }) {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const title = PAGE_TITLES[pathname] ?? "LaranjaPay";
@@ -180,6 +176,27 @@ function Shell({ children }: { children: ReactNode }) {
   const navigate = useNavigate();
 
   const runAction = (action: NavAction) => (action === "send" ? openSend() : openReceive());
+
+  const navGroups: SidebarNavGroup[] = [
+    {
+      items: NAV.filter((n) => ["/app", "/app/receber", "/app/enviar", "/app/transferir", "/app/saque-automatico"].includes(n.to)).map(
+        ({ to, label, icon, exact, action }) =>
+          action ? { to, label, icon, onClick: () => runAction(action) } : { to, label, icon, exact },
+      ),
+    },
+    {
+      heading: "Vendas",
+      items: NAV.filter((n) => ["/app/links", "/app/produtos", "/app/extrato", "/app/relatorios"].includes(n.to)),
+    },
+    {
+      heading: "Comunidade",
+      items: NAV.filter((n) => ["/app/contatos", "/app/conquistas", "/app/afiliados"].includes(n.to)),
+    },
+    {
+      heading: "Conta",
+      items: NAV.filter((n) => ["/app/api", "/app/config/seguranca", "/app/ajuda"].includes(n.to)),
+    },
+  ];
 
   const handleLogout = useCallback(async () => {
     clearRememberMe();
@@ -236,33 +253,9 @@ function Shell({ children }: { children: ReactNode }) {
           </button>
         )}
 
-        <nav className="flex-1 space-y-1 px-3 py-2">
-          {NAV.map(({ to, label, icon: Icon, exact, action }) =>
-            action ? (
-              <button
-                key={to}
-                onClick={() => runAction(action)}
-                title={collapsed ? label : undefined}
-                className={cn(NAV_ITEM_BASE, "w-full", collapsed && "justify-center px-0")}
-              >
-                <Icon className="h-5 w-5 shrink-0" />
-                {!collapsed && label}
-              </button>
-            ) : (
-              <Link
-                key={to}
-                to={to}
-                title={collapsed ? label : undefined}
-                activeOptions={{ exact: exact ?? false }}
-                className={cn(NAV_ITEM_BASE, collapsed && "justify-center px-0")}
-                activeProps={{ className: NAV_ITEM_ACTIVE }}
-              >
-                <Icon className="h-5 w-5 shrink-0" />
-                {!collapsed && label}
-              </Link>
-            ),
-          )}
-        </nav>
+        <div className="flex-1 overflow-y-auto [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]">
+          <SidebarNavGroups groups={navGroups} collapsed={collapsed} />
+        </div>
         <div className="space-y-1 border-t border-border p-3">
           <button
             onClick={toggle}
