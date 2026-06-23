@@ -18,6 +18,7 @@ export type SendMessageInput = {
   chatId: string;
   text: string;
   buttons?: { label: string; value: string }[];
+  parseMode?: 'HTML' | 'MarkdownV2';
 };
 
 /** Input para enviar uma foto. */
@@ -25,6 +26,7 @@ export type SendPhotoInput = {
   chatId: string;
   photoUrl: string;
   caption?: string;
+  buttons?: { label: string; value: string }[];
 };
 
 /** Resposta de enviar mensagem. */

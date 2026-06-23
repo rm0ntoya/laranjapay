@@ -29,7 +29,7 @@ export function createRealTelegram(token: string): TelegramClient {
     },
     async sendMessage(i: SendMessageInput) {
       const r = await call<{ message_id: number }>('sendMessage', {
-        chat_id: i.chatId, text: i.text,
+        chat_id: i.chatId, text: i.text, parse_mode: i.parseMode,
         reply_markup: inlineKeyboard(i.buttons),
       });
       return { messageId: r.message_id };
@@ -37,6 +37,7 @@ export function createRealTelegram(token: string): TelegramClient {
     async sendPhoto(i: SendPhotoInput) {
       const r = await call<{ message_id: number }>('sendPhoto', {
         chat_id: i.chatId, photo: i.photoUrl, caption: i.caption,
+        reply_markup: inlineKeyboard(i.buttons),
       });
       return { messageId: r.message_id };
     },
