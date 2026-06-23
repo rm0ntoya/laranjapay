@@ -9,7 +9,9 @@ export const criarEnvioFn = createServerFn({ method: 'POST' })
     pixKey: z.string().min(1),
     pixKeyType: z.enum(['cpf', 'cnpj', 'email', 'phone', 'random']),
     recipientName: z.string().min(1),
+    recipientDocument: z.string().max(20).optional(),
     securityKey: z.string().length(6),
+    totpToken: z.string().min(6).max(12).optional(),
     idempotencyKey: z.string().uuid(),
   }))
   .handler(async ({ context, data }) => {
@@ -26,12 +28,17 @@ export const criarEnvioFn = createServerFn({ method: 'POST' })
     const { assertVerified } = await import('@/services/verification');
     await assertVerified(getDb(), context.userId);
 
+    // 2FA: se ativo, exige o código do autenticador junto do PIN.
+    const { assert2FAIfEnabled } = await import('@/services/two-factor');
+    await assert2FAIfEnabled(getDb(), context.userId, data.totpToken);
+
     const r = await criarEnvio(getDb(), pix, {
       userId: context.userId,
       amountCents: reaisToCents(data.valorReais),
       pixKey: data.pixKey,
       pixKeyType: data.pixKeyType,
       recipientName: data.recipientName,
+      recipientDocument: data.recipientDocument,
       securityKey: data.securityKey,
       idempotencyKey: data.idempotencyKey,
     });

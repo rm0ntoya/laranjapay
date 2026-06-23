@@ -30,12 +30,38 @@ const signupSchema = z.object({
   cpf: z.string(),
   password: z.string().min(8),
   username: z.string(),
+  fullName: z.string().max(140).optional(),
+  whatsapp: z.string().max(30).optional(),
+  ramoAtuacao: z.string().max(80).optional(),
+  site: z.string().max(200).optional(),
 });
+
+/** Valida CNPJ (14 dígitos) pelos dígitos verificadores. */
+function isValidCNPJ(doc: string): boolean {
+  const c = doc.replace(/\D/g, '');
+  if (c.length !== 14 || /^(\d)\1{13}$/.test(c)) return false;
+  const calc = (len: number) => {
+    let sum = 0;
+    let pos = len - 7;
+    for (let i = len; i >= 1; i--) {
+      sum += Number(c[len - i]) * pos--;
+      if (pos < 2) pos = 9;
+    }
+    const r = sum % 11;
+    return r < 2 ? 0 : 11 - r;
+  };
+  return calc(12) === Number(c[12]) && calc(13) === Number(c[13]);
+}
 
 export async function signup(db: DB, input: z.infer<typeof signupSchema>): Promise<User> {
   const parsed = signupSchema.parse(input);
-  if (!isValidCPF(parsed.cpf)) throw new DomainError('CPF inválido', 'INVALID_CPF');
-  const cpf = normalizeCPF(parsed.cpf);
+  const docDigits = parsed.cpf.replace(/\D/g, '');
+  // aceita CPF (11) ou CNPJ (14). normalizeCPF cobre o CPF; CNPJ guarda os 14 dígitos.
+  const isCnpj = docDigits.length === 14;
+  if (isCnpj ? !isValidCNPJ(docDigits) : !isValidCPF(parsed.cpf)) {
+    throw new DomainError('CPF/CNPJ inválido', 'INVALID_CPF');
+  }
+  const cpf = isCnpj ? docDigits : normalizeCPF(parsed.cpf);
   const email = parsed.email.toLowerCase();
   const username = normalizeUsername(parsed.username);
   if (!validateUsername(username).ok) throw new DomainError('nome de usuário inválido', 'INVALID_USERNAME');
@@ -47,7 +73,13 @@ export async function signup(db: DB, input: z.infer<typeof signupSchema>): Promi
   const passwordHash = await hashPassword(parsed.password);
   try {
     return await db.transaction(async (tx) => {
-      const [u] = await tx.insert(users).values({ email, cpf, passwordHash, username }).returning();
+      const [u] = await tx.insert(users).values({
+        email, cpf, passwordHash, username,
+        fullName: parsed.fullName,
+        whatsapp: parsed.whatsapp,
+        ramoAtuacao: parsed.ramoAtuacao,
+        site: parsed.site,
+      }).returning();
       await tx.insert(contas).values({ userId: u.id });
       return u;
     });

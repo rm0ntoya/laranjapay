@@ -17,6 +17,17 @@ export const users = pgTable('users', {
   emailVerifiedAt: timestamp('email_verified_at', { withTimezone: true }),
   status: userStatus('status').notNull().default('active'),
   role: userRole('role').notNull().default('user'),
+  // cadastro completo (perfil + endereço) — preenchidos no fluxo multi-step.
+  whatsapp: text('whatsapp'),
+  ramoAtuacao: text('ramo_atuacao'),
+  site: text('site'),
+  cep: text('cep'),
+  logradouro: text('logradouro'),
+  numero: text('numero'),
+  complemento: text('complemento'),
+  bairro: text('bairro'),
+  cidade: text('cidade'),
+  uf: text('uf'),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   // FK real para affiliates.id é aplicada via SQL na migration 0017 (ver migrations/0017_affiliates.sql).
   // Sem `.references()` aqui de propósito: affiliates.ts importa users.ts, então adicionar

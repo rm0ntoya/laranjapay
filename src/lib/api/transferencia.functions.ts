@@ -21,6 +21,7 @@ export const criarTransferenciaInternaFn = createServerFn({ method: 'POST' })
     toUsername: z.string().min(1),
     valorReais: z.number().positive(),
     securityKey: z.string().length(6),
+    totpToken: z.string().min(6).max(12).optional(),
     idempotencyKey: z.string().uuid(),
   }))
   .handler(async ({ data, context }) => {
@@ -47,6 +48,10 @@ export const criarTransferenciaInternaFn = createServerFn({ method: 'POST' })
       const { SecurityKeyError } = await import('@/lib/errors');
       throw new SecurityKeyError();
     }
+
+    // 2FA: se o usuário ativou, exige o código do autenticador junto do PIN.
+    const { assert2FAIfEnabled } = await import('@/services/two-factor');
+    await assert2FAIfEnabled(db, context.userId, data.totpToken);
 
     const recipient = await buscarPorUsername(db, data.toUsername);
     if (!recipient || recipient.id !== data.toUserId) {

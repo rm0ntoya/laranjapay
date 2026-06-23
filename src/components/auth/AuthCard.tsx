@@ -1,26 +1,18 @@
 "use client";
 
 import React, { useState } from "react";
-import { motion, AnimatePresence, useMotionValue, useTransform } from "framer-motion";
-import { User, Lock, IdCard, UserRound, Eye, EyeOff, ArrowRight, Mail, Gift } from "lucide-react";
+import { motion, useMotionValue, useTransform } from "framer-motion";
+import { User, Lock, Eye, EyeOff, ArrowRight } from "lucide-react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { cn } from "@/lib/utils";
 import laranjaPayLogo from "@/assets/laranajapay-logo.png";
-import TermsAcceptDialog from "@/components/terms/TermsAcceptDialog";
 import { ButtonLoadingContent } from "@/components/ui/animated-loader";
 import { setRememberMe } from "@/hooks/useIdleTimeout";
-import { loginFn, signupFn } from "@/lib/api/auth.functions";
+import { loginFn } from "@/lib/api/auth.functions";
 import { requestPasswordResetFn, confirmPasswordResetFn } from "@/lib/api/verification.functions";
+import RegisterWizard from "@/components/auth/RegisterWizard";
 
 type Mode = "login" | "register";
-
-function formatCPF(value: string) {
-  const digits = value.replace(/\D/g, "").slice(0, 11);
-  return digits
-    .replace(/(\d{3})(\d)/, "$1.$2")
-    .replace(/(\d{3})(\d)/, "$1.$2")
-    .replace(/(\d{3})(\d{1,2})$/, "$1-$2");
-}
 
 interface FieldProps {
   icon: React.ReactNode;
@@ -78,14 +70,8 @@ export default function AuthCard() {
   const [focused, setFocused] = useState<string | null>(null);
   const navigate = useNavigate();
 
-  const [nome, setNome] = useState("");
-  const [email, setEmail] = useState("");
-  const [cpf, setCpf] = useState("");
   const [usuario, setUsuario] = useState("");
   const [senha, setSenha] = useState("");
-  const [referralCode, setReferralCode] = useState("");
-  const [acceptedTerms, setAcceptedTerms] = useState(false);
-  const [termsOpen, setTermsOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [rememberMe, setRememberMeState] = useState(false);
   const [forgot, setForgot] = useState(false);
@@ -110,42 +96,19 @@ export default function AuthCard() {
     mouseY.set(0);
   };
 
-  const handleCheckboxClick = () => {
-    if (acceptedTerms) {
-      setAcceptedTerms(false);
-    } else {
-      setTermsOpen(true);
-    }
-  };
-
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (mode === "register" && !acceptedTerms) {
-      setTermsOpen(true);
-      return;
-    }
     setError(null);
     setIsLoading(true);
 
     try {
-      if (mode === "register") {
-        const res = await signupFn({
-          data: { email, cpf, password: senha, username: usuario, aceiteTermos: true, referralCode: referralCode || undefined },
-        });
-        if (res.ok) {
-          setRememberMe(false);
-          navigate({ to: "/onboarding" });
-          return;
-        }
-      } else {
-        const res = await loginFn({ data: { identifier: usuario, password: senha } });
-        if (res.ok) {
-          setRememberMe(rememberMe);
-          navigate({ to: "/app" });
-          return;
-        }
-        setError("E-mail/usuário ou senha incorretos.");
+      const res = await loginFn({ data: { identifier: usuario, password: senha } });
+      if (res.ok) {
+        setRememberMe(rememberMe);
+        navigate({ to: "/app" });
+        return;
       }
+      setError("E-mail/usuário ou senha incorretos.");
     } catch (err) {
       const message =
         err instanceof Error ? err.message : "Não foi possível concluir. Tente novamente.";
@@ -275,191 +238,108 @@ export default function AuthCard() {
             ))}
           </div>
 
-          <div className="mb-6 text-center">
-            <h1 className="text-2xl font-bold text-foreground">
-              {isRegister ? "Crie sua conta" : "Bem-vindo de volta"}
-            </h1>
-            <p className="mt-1 text-sm text-foreground/60">
-              {isRegister
-                ? "Preencha seus dados para começar a usar a LaranjaPay"
-                : "Entre para acessar sua conta LaranjaPay"}
-            </p>
-          </div>
-
-          {error && (
-            <div className="mb-3.5 rounded-xl border border-destructive/30 bg-destructive/10 px-3.5 py-2.5 text-sm text-destructive">
-              {error}
-            </div>
-          )}
-
-          <form onSubmit={handleSubmit} className="space-y-3.5">
-            <AnimatePresence initial={false}>
-              {isRegister && (
-                <motion.div
-                  initial={{ opacity: 0, height: 0 }}
-                  animate={{ opacity: 1, height: "auto" }}
-                  exit={{ opacity: 0, height: 0 }}
-                  className="space-y-3.5 overflow-hidden"
-                >
-                  <Field
-                    icon={<UserRound className="h-4 w-4" />}
-                    name="nome"
-                    placeholder="Nome completo"
-                    value={nome}
-                    onChange={setNome}
-                    focused={focused}
-                    setFocused={setFocused}
-                    autoComplete="name"
-                  />
-                  <Field
-                    icon={<IdCard className="h-4 w-4" />}
-                    name="cpf"
-                    placeholder="CPF (000.000.000-00)"
-                    value={cpf}
-                    onChange={(v) => setCpf(formatCPF(v))}
-                    focused={focused}
-                    setFocused={setFocused}
-                  />
-                  <Field
-                    icon={<Mail className="h-4 w-4" />}
-                    name="email"
-                    type="email"
-                    placeholder="E-mail"
-                    value={email}
-                    onChange={setEmail}
-                    focused={focused}
-                    setFocused={setFocused}
-                    autoComplete="email"
-                  />
-                  <Field
-                    icon={<Gift className="h-4 w-4" />}
-                    name="referralCode"
-                    placeholder="Código de indicação (opcional)"
-                    value={referralCode}
-                    onChange={setReferralCode}
-                    focused={focused}
-                    setFocused={setFocused}
-                  />
-                </motion.div>
-              )}
-            </AnimatePresence>
-
-            <Field
-              icon={<User className="h-4 w-4" />}
-              name="usuario"
-              placeholder={isRegister ? "Usuário" : "E-mail ou usuário"}
-              value={usuario}
-              onChange={setUsuario}
-              focused={focused}
-              setFocused={setFocused}
-              autoComplete="username"
-            />
-
-            <Field
-              icon={<Lock className="h-4 w-4" />}
-              name="senha"
-              type={showPassword ? "text" : "password"}
-              placeholder="Senha"
-              value={senha}
-              onChange={setSenha}
-              focused={focused}
-              setFocused={setFocused}
-              autoComplete={isRegister ? "new-password" : "current-password"}
-              trailing={
-                <button
-                  type="button"
-                  onClick={() => setShowPassword((v) => !v)}
-                  className="text-foreground/40 transition-colors hover:text-foreground"
-                  aria-label={showPassword ? "Ocultar senha" : "Mostrar senha"}
-                >
-                  {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                </button>
-              }
-            />
-
-            {!isRegister && (
-              <div className="flex items-center justify-between text-sm">
-                <label className="flex cursor-pointer items-center gap-2 text-foreground/60">
-                  <input
-                    type="checkbox"
-                    checked={rememberMe}
-                    onChange={(e) => setRememberMeState(e.target.checked)}
-                    className="h-4 w-4 rounded border-border accent-lp-orange-light"
-                  />
-                  Lembrar de mim
-                </label>
-                <button
-                  type="button"
-                  onClick={() => { setForgot(true); setFpStep("email"); setFpMsg(""); }}
-                  className="font-medium text-lp-orange hover:underline"
-                >
-                  Esqueceu a senha?
-                </button>
+          {isRegister ? (
+            <RegisterWizard onLoginClick={() => setMode("login")} />
+          ) : (
+            <>
+              <div className="mb-6 text-center">
+                <h1 className="text-2xl font-bold text-foreground">Bem-vindo de volta</h1>
+                <p className="mt-1 text-sm text-foreground/60">
+                  Entre para acessar sua conta LaranjaPay
+                </p>
               </div>
-            )}
 
-            {isRegister && (
-              <label className="flex cursor-pointer items-start gap-2.5 pt-1 text-sm text-foreground/70">
-                <input
-                  type="checkbox"
-                  checked={acceptedTerms}
-                  onChange={handleCheckboxClick}
-                  className="mt-0.5 h-4 w-4 shrink-0 rounded border-border accent-lp-orange-light"
-                />
-                <span>
-                  Li e aceito os{" "}
-                  <Link to="/termos" className="font-medium text-lp-orange hover:underline">
-                    Termos e Condições Gerais de Uso
-                  </Link>{" "}
-                  e a{" "}
-                  <Link to="/privacidade" className="font-medium text-lp-orange hover:underline">
-                    Política de Privacidade
-                  </Link>{" "}
-                  da LaranjaPay.
-                </span>
-              </label>
-            )}
-
-            <button
-              type="submit"
-              disabled={isLoading || (isRegister && !acceptedTerms)}
-              className="mt-2 flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-gradient-brand text-sm font-semibold text-primary-foreground shadow-soft transition-transform hover:scale-[1.02] disabled:cursor-not-allowed disabled:opacity-70 disabled:hover:scale-100"
-            >
-              {isLoading ? (
-                <ButtonLoadingContent text={isRegister ? "Criando conta" : "Entrando"} />
-              ) : (
-                <>
-                  {isRegister ? "Criar conta" : "Entrar"}
-                  <ArrowRight className="h-4 w-4" />
-                </>
+              {error && (
+                <div className="mb-3.5 rounded-xl border border-destructive/30 bg-destructive/10 px-3.5 py-2.5 text-sm text-destructive">
+                  {error}
+                </div>
               )}
-            </button>
-          </form>
 
+              <form onSubmit={handleSubmit} className="space-y-3.5">
+                <Field
+                  icon={<User className="h-4 w-4" />}
+                  name="usuario"
+                  placeholder="E-mail ou usuário"
+                  value={usuario}
+                  onChange={setUsuario}
+                  focused={focused}
+                  setFocused={setFocused}
+                  autoComplete="username"
+                />
 
-          <p className="mt-6 text-center text-sm text-foreground/60">
-            {isRegister ? "Já tem uma conta?" : "Ainda não tem conta?"}{" "}
-            <button
-              type="button"
-              onClick={() => setMode(isRegister ? "login" : "register")}
-              className="font-semibold text-lp-orange hover:underline"
-            >
-              {isRegister ? "Entrar" : "Criar conta"}
-            </button>
-          </p>
+                <Field
+                  icon={<Lock className="h-4 w-4" />}
+                  name="senha"
+                  type={showPassword ? "text" : "password"}
+                  placeholder="Senha"
+                  value={senha}
+                  onChange={setSenha}
+                  focused={focused}
+                  setFocused={setFocused}
+                  autoComplete="current-password"
+                  trailing={
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword((v) => !v)}
+                      className="text-foreground/40 transition-colors hover:text-foreground"
+                      aria-label={showPassword ? "Ocultar senha" : "Mostrar senha"}
+                    >
+                      {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                    </button>
+                  }
+                />
+
+                <div className="flex items-center justify-between text-sm">
+                  <label className="flex cursor-pointer items-center gap-2 text-foreground/60">
+                    <input
+                      type="checkbox"
+                      checked={rememberMe}
+                      onChange={(e) => setRememberMeState(e.target.checked)}
+                      className="h-4 w-4 rounded border-border accent-lp-orange-light"
+                    />
+                    Lembrar de mim
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => { setForgot(true); setFpStep("email"); setFpMsg(""); }}
+                    className="font-medium text-lp-orange hover:underline"
+                  >
+                    Esqueceu a senha?
+                  </button>
+                </div>
+
+                <button
+                  type="submit"
+                  disabled={isLoading}
+                  className="mt-2 flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-gradient-brand text-sm font-semibold text-primary-foreground shadow-soft transition-transform hover:scale-[1.02] disabled:cursor-not-allowed disabled:opacity-70 disabled:hover:scale-100"
+                >
+                  {isLoading ? (
+                    <ButtonLoadingContent text="Entrando" />
+                  ) : (
+                    <>
+                      Entrar
+                      <ArrowRight className="h-4 w-4" />
+                    </>
+                  )}
+                </button>
+              </form>
+
+              <p className="mt-6 text-center text-sm text-foreground/60">
+                Ainda não tem conta?{" "}
+                <button
+                  type="button"
+                  onClick={() => setMode("register")}
+                  className="font-semibold text-lp-orange hover:underline"
+                >
+                  Criar conta
+                </button>
+              </p>
+            </>
+          )}
           </>
           )}
         </div>
       </motion.div>
-
-      <TermsAcceptDialog
-        open={termsOpen}
-        onOpenChange={setTermsOpen}
-        onAccept={() => {
-          setAcceptedTerms(true);
-          setTermsOpen(false);
-        }}
-      />
     </main>
 
   );

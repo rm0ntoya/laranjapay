@@ -22,3 +22,4 @@ export * from './affiliate-commissions';
 export * from './affiliate-withdrawals';
 export * from './affiliate-demo-transactions';
 export * from './treasury';
+export * from './two-factor';
