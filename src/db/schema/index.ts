@@ -24,3 +24,5 @@ export * from './affiliate-demo-transactions';
 export * from './treasury';
 export * from './two-factor';
 export * from './auto-withdrawal';
+export * from './telegram-bots';
+export * from './telegram-contacts';
