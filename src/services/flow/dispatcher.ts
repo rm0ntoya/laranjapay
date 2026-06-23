@@ -3,9 +3,7 @@ import type { NormalizedEvent } from '@/lib/telegram/types';
 import type { FlowGraph } from '@/domain/flow/node-schema';
 import type { ExecutionContext } from './executors';
 // registra os executores (efeito colateral de import)
-import './executors/trigger-start';
-import './executors/send-message';
-import './executors/condition-button';
+import './executors/register-all';
 
 function buildVariables(ev: NormalizedEvent): Record<string, unknown> {
   return {
