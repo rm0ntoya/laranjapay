@@ -1,8 +1,9 @@
 import { describe, it, expect, beforeAll, beforeEach } from 'vitest';
+import { eq } from 'drizzle-orm';
 import { ensureMigrated, truncateAll, testDb } from '@/test/db';
 import { createUser } from '@/test/factories';
 import { telegramBots } from '@/db/schema';
-import { criarFlow, salvarRascunho, publicarFlow, obterFlowComVersao } from './flow';
+import { criarFlow, salvarRascunho, publicarFlow, obterFlowComVersao, getPublishedGraph } from './flow';
 import type { FlowGraph } from '@/domain/flow/node-schema';
 
 let userId: string; let botId: string;
@@ -48,5 +49,24 @@ describe('flow service', () => {
     const f = await criarFlow(testDb, { userId, botId, name: 'Bad' });
     await salvarRascunho(testDb, userId, f.id, { nodes: [], edges: [] });
     await expect(publicarFlow(testDb, userId, f.id)).rejects.toThrow();
+  });
+  it('getPublishedGraph respeita defaultFlowId quando bot tem dois flows publicados', async () => {
+    const f1 = await criarFlow(testDb, { userId, botId, name: 'Funil A' });
+    await salvarRascunho(testDb, userId, f1.id, validGraph);
+    const pub1 = await publicarFlow(testDb, userId, f1.id);
+
+    const f2 = await criarFlow(testDb, { userId, botId, name: 'Funil B' });
+    await salvarRascunho(testDb, userId, f2.id, validGraph);
+    const pub2 = await publicarFlow(testDb, userId, f2.id);
+
+    // sem defaultFlowId, heurística pega o mais recentemente atualizado (f2)
+    const heuristic = await getPublishedGraph(testDb, botId);
+    expect(heuristic?.flow.id).toBe(pub2.flow.id);
+
+    // com defaultFlowId apontando pro f1, deve respeitar mesmo f2 sendo mais recente
+    await testDb.update(telegramBots).set({ defaultFlowId: f1.id }).where(eq(telegramBots.id, botId));
+    const result = await getPublishedGraph(testDb, botId);
+    expect(result?.flow.id).toBe(pub1.flow.id);
+    expect(result?.version.id).toBe(pub1.version.id);
   });
 });

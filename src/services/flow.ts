@@ -57,22 +57,35 @@ export async function publicarFlow(db: DB, userId: string, flowId: string): Prom
   const v = validateFlow(graph);
   if (!v.ok) throw new DomainError(`fluxo inválido: ${v.errors.join('; ')}`, 'INVALID_FLOW');
 
-  const [published] = await db.update(flowVersions)
-    .set({ status: 'published', publishedAt: new Date() })
-    .where(eq(flowVersions.id, draft.id)).returning();
-  const [flow] = await db.update(flows)
-    .set({ status: 'published', publishedVersionId: published.id, updatedAt: new Date() })
-    .where(eq(flows.id, flowId)).returning();
-  // nova draft clonando o grafo publicado
-  await db.insert(flowVersions).values({
-    flowId, versionNumber: published.versionNumber + 1, status: 'draft',
-    nodesJson: graph.nodes, edgesJson: graph.edges, createdBy: userId,
+  return db.transaction(async (tx) => {
+    const [published] = await tx.update(flowVersions)
+      .set({ status: 'published', publishedAt: new Date() })
+      .where(eq(flowVersions.id, draft.id)).returning();
+    const [flow] = await tx.update(flows)
+      .set({ status: 'published', publishedVersionId: published.id, updatedAt: new Date() })
+      .where(eq(flows.id, flowId)).returning();
+    // nova draft clonando o grafo publicado
+    await tx.insert(flowVersions).values({
+      flowId, versionNumber: published.versionNumber + 1, status: 'draft',
+      nodesJson: graph.nodes, edgesJson: graph.edges, createdBy: userId,
+    });
+    return { flow, version: published };
   });
-  return { flow, version: published };
 }
 
 /** USO DO ENGINE: fluxo publicado padrão do bot. */
 export async function getPublishedGraph(db: DB, botId: string): Promise<{ flow: Flow; version: FlowVersion } | null> {
+  const [bot] = await db.select().from(telegramBots).where(eq(telegramBots.id, botId));
+
+  if (bot?.defaultFlowId) {
+    const [flow] = await db.select().from(flows)
+      .where(and(eq(flows.id, bot.defaultFlowId), eq(flows.status, 'published')));
+    if (flow && flow.publishedVersionId) {
+      const [version] = await db.select().from(flowVersions).where(eq(flowVersions.id, flow.publishedVersionId));
+      if (version) return { flow, version };
+    }
+  }
+
   const [flow] = await db.select().from(flows)
     .where(and(eq(flows.botId, botId), eq(flows.status, 'published')))
     .orderBy(desc(flows.updatedAt)).limit(1);
