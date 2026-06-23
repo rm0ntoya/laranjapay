@@ -43,6 +43,13 @@ export async function handleGgpixWebhook(rawBody: string): Promise<Response> {
           const { maybeAutoWithdraw } = await import('@/services/auto-withdrawal');
           await maybeAutoWithdraw(db, pix, r.creditedUserId);
         }
+        // retoma fluxo do bot parado em wait_payment, se a cobrança veio de um fluxo.
+        try {
+          const { resumeAfterPayment } = await import('@/services/flow/resume-payment');
+          await resumeAfterPayment(db, ev.externalId);
+        } catch (e) {
+          console.error('[ggpix-webhook] resumeAfterPayment falhou', e);
+        }
       } else if (ev.status === 'paid' || ev.status === 'failed' || ev.status === 'canceled') {
         // PIX_OUT terminal — pending não altera estado.
         await processTransferEvent(db, {
