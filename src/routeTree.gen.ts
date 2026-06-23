@@ -65,6 +65,7 @@ import { Route as ApiCronFlowJobsRouteImport } from './routes/api/cron/flow-jobs
 import { Route as ApiCronDeliverWebhooksRouteImport } from './routes/api/cron/deliver-webhooks'
 import { Route as AdminUsuariosUserIdRouteImport } from './routes/admin.usuarios.$userId'
 import { Route as AdminAfiliadosContasRouteImport } from './routes/admin.afiliados.contas'
+import { Route as AppBotsBotIdDashboardRouteImport } from './routes/app.bots.$botId.dashboard'
 import { Route as ApiWebhookGgpixTokenRouteImport } from './routes/api/webhook/ggpix.$token'
 import { Route as ApiV2TransactionsCashoutRouteImport } from './routes/api/v2/transactions/cashout'
 import { Route as ApiV2TransactionsCashinRouteImport } from './routes/api/v2/transactions/cashin'
@@ -352,6 +353,11 @@ const AdminAfiliadosContasRoute = AdminAfiliadosContasRouteImport.update({
   path: '/contas',
   getParentRoute: () => AdminAfiliadosRoute,
 } as any)
+const AppBotsBotIdDashboardRoute = AppBotsBotIdDashboardRouteImport.update({
+  id: '/$botId/dashboard',
+  path: '/$botId/dashboard',
+  getParentRoute: () => AppBotsRoute,
+} as any)
 const ApiWebhookGgpixTokenRoute = ApiWebhookGgpixTokenRouteImport.update({
   id: '/api/webhook/ggpix/$token',
   path: '/api/webhook/ggpix/$token',
@@ -447,6 +453,7 @@ export interface FileRoutesByFullPath {
   '/api/v2/transactions/cashin': typeof ApiV2TransactionsCashinRoute
   '/api/v2/transactions/cashout': typeof ApiV2TransactionsCashoutRoute
   '/api/webhook/ggpix/$token': typeof ApiWebhookGgpixTokenRoute
+  '/app/bots/$botId/dashboard': typeof AppBotsBotIdDashboardRoute
   '/api/telegram/webhook/$botId/$secret': typeof ApiTelegramWebhookBotIdSecretRoute
   '/api/v2/account/transactions/list': typeof ApiV2AccountTransactionsListRoute
 }
@@ -503,6 +510,7 @@ export interface FileRoutesByTo {
   '/api/v2/transactions/cashin': typeof ApiV2TransactionsCashinRoute
   '/api/v2/transactions/cashout': typeof ApiV2TransactionsCashoutRoute
   '/api/webhook/ggpix/$token': typeof ApiWebhookGgpixTokenRoute
+  '/app/bots/$botId/dashboard': typeof AppBotsBotIdDashboardRoute
   '/api/telegram/webhook/$botId/$secret': typeof ApiTelegramWebhookBotIdSecretRoute
   '/api/v2/account/transactions/list': typeof ApiV2AccountTransactionsListRoute
 }
@@ -568,6 +576,7 @@ export interface FileRoutesById {
   '/api/v2/transactions/cashin': typeof ApiV2TransactionsCashinRoute
   '/api/v2/transactions/cashout': typeof ApiV2TransactionsCashoutRoute
   '/api/webhook/ggpix/$token': typeof ApiWebhookGgpixTokenRoute
+  '/app/bots/$botId/dashboard': typeof AppBotsBotIdDashboardRoute
   '/api/telegram/webhook/$botId/$secret': typeof ApiTelegramWebhookBotIdSecretRoute
   '/api/v2/account/transactions/list': typeof ApiV2AccountTransactionsListRoute
 }
@@ -634,6 +643,7 @@ export interface FileRouteTypes {
     | '/api/v2/transactions/cashin'
     | '/api/v2/transactions/cashout'
     | '/api/webhook/ggpix/$token'
+    | '/app/bots/$botId/dashboard'
     | '/api/telegram/webhook/$botId/$secret'
     | '/api/v2/account/transactions/list'
   fileRoutesByTo: FileRoutesByTo
@@ -690,6 +700,7 @@ export interface FileRouteTypes {
     | '/api/v2/transactions/cashin'
     | '/api/v2/transactions/cashout'
     | '/api/webhook/ggpix/$token'
+    | '/app/bots/$botId/dashboard'
     | '/api/telegram/webhook/$botId/$secret'
     | '/api/v2/account/transactions/list'
   id:
@@ -754,6 +765,7 @@ export interface FileRouteTypes {
     | '/api/v2/transactions/cashin'
     | '/api/v2/transactions/cashout'
     | '/api/webhook/ggpix/$token'
+    | '/app/bots/$botId/dashboard'
     | '/api/telegram/webhook/$botId/$secret'
     | '/api/v2/account/transactions/list'
   fileRoutesById: FileRoutesById
@@ -1181,6 +1193,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminAfiliadosContasRouteImport
       parentRoute: typeof AdminAfiliadosRoute
     }
+    '/app/bots/$botId/dashboard': {
+      id: '/app/bots/$botId/dashboard'
+      path: '/$botId/dashboard'
+      fullPath: '/app/bots/$botId/dashboard'
+      preLoaderRoute: typeof AppBotsBotIdDashboardRouteImport
+      parentRoute: typeof AppBotsRoute
+    }
     '/api/webhook/ggpix/$token': {
       id: '/api/webhook/ggpix/$token'
       path: '/api/webhook/ggpix/$token'
@@ -1285,10 +1304,12 @@ const AppApiRouteWithChildren =
 
 interface AppBotsRouteChildren {
   AppBotsIndexRoute: typeof AppBotsIndexRoute
+  AppBotsBotIdDashboardRoute: typeof AppBotsBotIdDashboardRoute
 }
 
 const AppBotsRouteChildren: AppBotsRouteChildren = {
   AppBotsIndexRoute: AppBotsIndexRoute,
+  AppBotsBotIdDashboardRoute: AppBotsBotIdDashboardRoute,
 }
 
 const AppBotsRouteWithChildren =
