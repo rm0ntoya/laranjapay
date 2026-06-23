@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { z } from "zod";
@@ -61,14 +61,13 @@ function FluxosPage() {
         <ul className="grid gap-3">
           {flows.map((f) => (
             <li key={f.id}>
-              {/* TODO(task-28): trocar por <Link to="/app/fluxos/$flowId" params={{ flowId: f.id }}> quando a rota do Flow Builder existir. */}
-              <div className="rounded-2xl border border-border bg-card p-4 flex items-center justify-between">
+              <Link to="/app/fluxos/$flowId" params={{ flowId: f.id }} className="rounded-2xl border border-border bg-card p-4 flex items-center justify-between hover:border-primary/50 transition">
                 <div>
                   <p className="font-medium flex items-center gap-2"><Workflow className="size-4" /> {f.name}</p>
                   <p className="text-sm text-muted-foreground">{f.status}</p>
                 </div>
                 <ChevronRight className="size-4 text-muted-foreground" />
-              </div>
+              </Link>
             </li>
           ))}
         </ul>

@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Bot, Loader2, Webhook, Pause, Play, Trash2 } from "lucide-react";
@@ -71,6 +71,7 @@ function BotsPage() {
                 <p className="text-sm text-muted-foreground truncate">@{b.username ?? "—"} · token {b.tokenMask} · {b.status}</p>
               </div>
               <div className="flex items-center gap-1.5 shrink-0">
+                <Button asChild variant="outline" size="sm"><Link to="/app/fluxos" search={{ botId: b.id }}>Fluxos</Link></Button>
                 <Button variant="ghost" size="icon" title="Configurar webhook" onClick={() => webhook.mutate(b.id)}><Webhook className="size-4" /></Button>
                 <Button variant="ghost" size="icon" title={b.status === "active" ? "Pausar" : "Ativar"}
                   onClick={() => pausar.mutate({ botId: b.id, status: b.status === "active" ? "paused" : "active" })}>
