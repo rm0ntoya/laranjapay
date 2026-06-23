@@ -29,6 +29,8 @@ import {
   simularPagamentoFn,
 } from "@/lib/api/cobranca.functions";
 import { criarEnvioFn } from "@/lib/api/envio.functions";
+import { status2faFn } from "@/lib/api/two-factor.functions";
+import { SecurityKeypad } from "@/components/security/SecurityKeypad";
 import { detectPixKeyType, pixKeyTypeLabel } from "@/domain/pix";
 import { gerarComprovantePdf } from "@/lib/comprovante-pdf";
 import logoUrl from "@/assets/laranajapay-logo.png";
@@ -50,6 +52,21 @@ export function useTransfer() {
 
 const FEE = 1.99;
 const PRESETS = [20, 50, 100, 200, 500];
+
+/** Status do 2FA cacheado por sessão da página (uma chamada só). */
+let twoFAStatusCache: Promise<boolean> | null = null;
+function get2FAEnabled(): Promise<boolean> {
+  if (!twoFAStatusCache) {
+    twoFAStatusCache = status2faFn()
+      .then((s) => s.enabled)
+      .catch(() => {
+        // não bloqueia o fluxo se a checagem falhar; o backend ainda exige se ativo
+        twoFAStatusCache = null;
+        return false;
+      });
+  }
+  return twoFAStatusCache;
+}
 
 /* ----------------------------- Shared UI ----------------------------- */
 
@@ -171,7 +188,7 @@ function inputCls() {
 
 /* ----------------------------- Send modal ----------------------------- */
 
-type SendStep = "form" | "confirm" | "key" | "loading" | "success";
+type SendStep = "form" | "confirm" | "key" | "totp" | "loading" | "success";
 
 interface EnvioResultado {
   transacaoId: string;
@@ -193,6 +210,7 @@ function SendModal({ open, onClose }: { open: boolean; onClose: () => void }) {
   const [nome, setNome] = useState("");
   const [chave, setChave] = useState("");
   const [pin, setPin] = useState("");
+  const [totp, setTotp] = useState("");
   const [error, setError] = useState("");
   const [resultado, setResultado] = useState<EnvioResultado | null>(null);
   const [baixando, setBaixando] = useState(false);
@@ -207,6 +225,7 @@ function SendModal({ open, onClose }: { open: boolean; onClose: () => void }) {
     setNome("");
     setChave("");
     setPin("");
+    setTotp("");
     setError("");
     setResultado(null);
     setBaixando(false);
@@ -226,11 +245,20 @@ function SendModal({ open, onClose }: { open: boolean; onClose: () => void }) {
     if (digits) setValor(Number(digits) / 100);
   };
 
-  const confirmar = async () => {
-    if (pin.length !== 6) {
-      setError("Informe a chave de segurança de 6 dígitos.");
-      return;
+  // Disparado pelo keypad ao completar 6 dígitos. Se 2FA ativo, vai pra etapa do código; senão envia.
+  const onPinComplete = async (code: string) => {
+    setPin(code);
+    setError("");
+    const enabled = await get2FAEnabled();
+    if (enabled) {
+      setTotp("");
+      setStep("totp");
+    } else {
+      void submit(code, undefined);
     }
+  };
+
+  const submit = async (pinCode: string, totpCode: string | undefined) => {
     // idempotencyKey gerada uma vez por envio: um retry transitório reusa a mesma.
     if (!idempRef.current) idempRef.current = crypto.randomUUID();
     setError("");
@@ -242,7 +270,8 @@ function SendModal({ open, onClose }: { open: boolean; onClose: () => void }) {
           pixKey: chave.trim(),
           pixKeyType: tipoChave,
           recipientName: nome.trim(),
-          securityKey: pin,
+          securityKey: pinCode,
+          ...(totpCode ? { totpToken: totpCode } : {}),
           idempotencyKey: idempRef.current,
         },
       });
@@ -255,6 +284,13 @@ function SendModal({ open, onClose }: { open: boolean; onClose: () => void }) {
       setStep("success");
     } catch (err) {
       const code = (err as { code?: string })?.code;
+      // Erros de 2FA: volta pra etapa do código.
+      if (code === "TOTP_REQUIRED" || code === "TOTP_INVALID") {
+        setError("Código 2FA inválido.");
+        setTotp("");
+        setStep("totp");
+        return;
+      }
       const msg =
         code === "SECURITY_KEY_INVALID"
           ? "Chave de segurança incorreta."
@@ -446,29 +482,53 @@ function SendModal({ open, onClose }: { open: boolean; onClose: () => void }) {
             tint="bg-gradient-brand"
           />
           <div className="space-y-4">
+            <p className="text-center text-xs text-muted-foreground">
+              Enviando {formatBRL(total)} para {nome}.
+            </p>
+            <SecurityKeypad onComplete={onPinComplete} error={error || null} />
+          </div>
+        </>
+      )}
+
+      {step === "totp" && (
+        <>
+          <ModalHeader
+            icon={<ShieldCheck className="h-5 w-5 text-primary-foreground" />}
+            title="Autenticação em duas etapas"
+            subtitle="Código do seu aplicativo autenticador"
+            onBack={() => {
+              setStep("key");
+              setError("");
+            }}
+            onClose={close}
+            tint="bg-gradient-brand"
+          />
+          <div className="space-y-4">
             <input
               autoFocus
               inputMode="numeric"
-              type="password"
-              value={pin}
+              value={totp}
               maxLength={6}
               onChange={(e) => {
-                setPin(e.target.value.replace(/\D/g, ""));
+                setTotp(e.target.value.replace(/\D/g, "").slice(0, 6));
                 setError("");
               }}
-              placeholder="••••••"
-              className="h-14 w-full rounded-xl border border-border bg-background text-center text-2xl tracking-[0.6em] text-foreground outline-none focus:border-lp-orange-light focus:ring-2 focus:ring-lp-orange-light/40"
+              placeholder="000000"
+              className="h-14 w-full rounded-xl border border-border bg-background text-center text-2xl tracking-[0.4em] tabular-nums text-foreground outline-none focus:border-lp-orange-light focus:ring-2 focus:ring-lp-orange-light/40"
             />
             {error && (
               <p role="alert" className="text-sm text-destructive">
                 {error}
               </p>
             )}
-            <p className="text-xs text-muted-foreground">
-              Enviando {formatBRL(total)} para {nome}.
-            </p>
             <button
-              onClick={confirmar}
+              onClick={() => {
+                if (totp.length < 6) {
+                  setError("Informe o código de 6 dígitos.");
+                  return;
+                }
+                void submit(pin, totp);
+              }}
               className="h-12 w-full rounded-xl bg-gradient-brand text-sm font-semibold text-primary-foreground"
             >
               Confirmar transferência

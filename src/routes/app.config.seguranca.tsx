@@ -1,11 +1,12 @@
 import { createFileRoute, useRouter } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
-import { Lock, KeyRound, LogOut, Eye, EyeOff, FileCheck2, ShieldCheck, ShieldAlert } from "lucide-react";
+import { Lock, KeyRound, LogOut, Eye, EyeOff, ShieldCheck, ShieldAlert, Smartphone, Copy, Loader2, AlertTriangle } from "lucide-react";
+import QRCode from "qrcode";
 import { definirPinFn, statusSegurancaFn } from "@/lib/api/seguranca.functions";
 import { changePasswordFn } from "@/lib/api/verification.functions";
+import { start2faFn, enable2faFn, disable2faFn, status2faFn } from "@/lib/api/two-factor.functions";
 import { useMutation } from "@tanstack/react-query";
-import { EmBreveOverlay } from "@/components/common/EmBreveOverlay";
 
 function AlterarSenhaCard() {
   const [cur, setCur] = useState("");
@@ -23,6 +24,330 @@ function AlterarSenhaCard() {
         <input value={nova} onChange={(e) => setNova(e.target.value)} type="password" placeholder="Nova senha (mín. 8)" className="h-11 w-full rounded-xl border border-border bg-background px-3 text-sm text-foreground outline-none focus:border-lp-orange-light" />
         <button disabled={!cur || nova.length < 8 || mut.isPending} onClick={() => mut.mutate()} className="h-11 rounded-xl bg-gradient-brand px-5 text-sm font-semibold text-primary-foreground disabled:opacity-60">Salvar</button>
       </div>
+    </section>
+  );
+}
+
+type TwoFAStage = "idle" | "setup" | "recovery";
+
+function TwoFactorCard() {
+  const [enabled, setEnabled] = useState<boolean | null>(null);
+  const [stage, setStage] = useState<TwoFAStage>("idle");
+  const [busy, setBusy] = useState(false);
+  // setup
+  const [otpauthUrl, setOtpauthUrl] = useState("");
+  const [secret, setSecret] = useState("");
+  const [qrDataUrl, setQrDataUrl] = useState("");
+  const [token, setToken] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [recoveryCodes, setRecoveryCodes] = useState<string[]>([]);
+  // disable
+  const [disabling, setDisabling] = useState(false);
+  const [disableToken, setDisableToken] = useState("");
+  const [disableError, setDisableError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    status2faFn()
+      .then((s) => !cancelled && setEnabled(s.enabled))
+      .catch(() => !cancelled && setEnabled(false));
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!otpauthUrl) {
+      setQrDataUrl("");
+      return;
+    }
+    let cancelled = false;
+    QRCode.toDataURL(otpauthUrl, { margin: 1, width: 220 })
+      .then((url) => !cancelled && setQrDataUrl(url))
+      .catch(() => !cancelled && setQrDataUrl(""));
+    return () => {
+      cancelled = true;
+    };
+  }, [otpauthUrl]);
+
+  const iniciar = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      const r = await start2faFn();
+      setOtpauthUrl(r.otpauthUrl);
+      setSecret(r.secret);
+      setToken("");
+      setStage("setup");
+    } catch {
+      toast.error("Não foi possível iniciar a configuração do 2FA.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const ativar = async () => {
+    if (token.replace(/\D/g, "").length < 6) {
+      setError("Informe o código de 6 dígitos do aplicativo.");
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    try {
+      const r = await enable2faFn({ data: { token: token.replace(/\D/g, "") } });
+      setRecoveryCodes(r.recoveryCodes);
+      setStage("recovery");
+      setOtpauthUrl("");
+      setSecret("");
+      setToken("");
+      toast.success("2FA ativado com sucesso.");
+    } catch (err) {
+      const code = (err as { code?: string })?.code;
+      setError(code === "TOTP_INVALID" || code === "TOTP_REQUIRED" ? "Código inválido. Tente novamente." : "Não foi possível ativar o 2FA.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const concluir = () => {
+    setRecoveryCodes([]);
+    setStage("idle");
+    setEnabled(true);
+  };
+
+  const desativar = async () => {
+    if (disableToken.replace(/\D/g, "").length < 6) {
+      setDisableError("Informe o código de 6 dígitos do aplicativo.");
+      return;
+    }
+    setBusy(true);
+    setDisableError(null);
+    try {
+      await disable2faFn({ data: { token: disableToken.replace(/\D/g, "") } });
+      setEnabled(false);
+      setDisabling(false);
+      setDisableToken("");
+      toast.success("2FA desativado.");
+    } catch (err) {
+      const code = (err as { code?: string })?.code;
+      setDisableError(code === "TOTP_INVALID" || code === "TOTP_REQUIRED" ? "Código inválido. Tente novamente." : "Não foi possível desativar o 2FA.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const tokenInputCls =
+    "h-12 w-full rounded-xl border border-border bg-background text-center text-xl tracking-[0.4em] tabular-nums text-foreground outline-none focus:border-lp-orange-light focus:ring-2 focus:ring-lp-orange-light/40";
+
+  return (
+    <section className="rounded-2xl border border-border bg-card p-6">
+      <div className="mb-2 flex items-center gap-3">
+        <span className="grid h-10 w-10 place-items-center rounded-xl bg-lp-orange/15 text-lp-orange-deep">
+          <Smartphone className="h-5 w-5" />
+        </span>
+        <div className="flex-1">
+          <h2 className="text-base font-semibold text-foreground">Autenticação em duas etapas (2FA)</h2>
+          <p className="text-xs text-muted-foreground">Use um app autenticador (Google Authenticator, Authy).</p>
+        </div>
+        {enabled && stage === "idle" && (
+          <span className="inline-flex items-center gap-1 rounded-full bg-success/15 px-2.5 py-1 text-xs font-semibold text-success">
+            <ShieldCheck className="h-3.5 w-3.5" /> Ativo
+          </span>
+        )}
+      </div>
+
+      {enabled === null && (
+        <div className="flex items-center gap-2 py-3 text-sm text-muted-foreground">
+          <Loader2 className="h-4 w-4 animate-spin" /> Carregando…
+        </div>
+      )}
+
+      {/* DESATIVADO */}
+      {enabled === false && stage === "idle" && (
+        <button
+          onClick={iniciar}
+          disabled={busy}
+          className="mt-3 inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-gradient-brand px-5 text-sm font-semibold text-primary-foreground disabled:opacity-60"
+        >
+          {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
+          Ativar 2FA
+        </button>
+      )}
+
+      {/* SETUP: QR + secret + código */}
+      {stage === "setup" && (
+        <div className="mt-3 space-y-4">
+          <p className="text-sm text-muted-foreground">
+            Escaneie o QR code com seu aplicativo autenticador ou insira a chave manualmente.
+          </p>
+          <div className="flex justify-center">
+            {qrDataUrl ? (
+              <div className="rounded-2xl border border-border bg-white p-3">
+                <img src={qrDataUrl} alt="QR code 2FA" width={200} height={200} />
+              </div>
+            ) : (
+              <div className="grid h-[220px] w-[220px] place-items-center rounded-2xl border border-border bg-muted/40">
+                <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+              </div>
+            )}
+          </div>
+          <div>
+            <p className="mb-1.5 text-sm font-medium text-foreground">Chave manual</p>
+            <div className="flex items-stretch gap-2">
+              <code className="min-w-0 flex-1 truncate rounded-xl border border-border bg-muted/50 px-3 py-2.5 text-xs text-foreground">
+                {secret}
+              </code>
+              <button
+                onClick={() => {
+                  navigator.clipboard?.writeText(secret);
+                  toast.success("Chave copiada!");
+                }}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-3 text-sm font-semibold text-primary-foreground"
+              >
+                <Copy className="h-4 w-4" /> Copiar
+              </button>
+            </div>
+          </div>
+          <div>
+            <label className="mb-1.5 block text-sm font-medium text-foreground">Código do aplicativo</label>
+            <input
+              autoFocus
+              inputMode="numeric"
+              value={token}
+              maxLength={6}
+              onChange={(e) => {
+                setToken(e.target.value.replace(/\D/g, "").slice(0, 6));
+                setError(null);
+              }}
+              placeholder="000000"
+              className={tokenInputCls}
+            />
+            {error && (
+              <p role="alert" className="mt-1.5 text-sm text-destructive">
+                {error}
+              </p>
+            )}
+          </div>
+          <div className="flex gap-2">
+            <button
+              onClick={() => {
+                setStage("idle");
+                setOtpauthUrl("");
+                setSecret("");
+                setToken("");
+                setError(null);
+              }}
+              className="h-11 flex-1 rounded-xl border border-border text-sm font-semibold text-foreground hover:bg-muted"
+            >
+              Cancelar
+            </button>
+            <button
+              onClick={ativar}
+              disabled={busy}
+              className="inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-gradient-brand text-sm font-semibold text-primary-foreground disabled:opacity-60"
+            >
+              {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
+              Ativar
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* RECOVERY CODES */}
+      {stage === "recovery" && (
+        <div className="mt-3 space-y-4">
+          <div className="flex items-start gap-2 rounded-xl bg-warning/15 p-3 text-sm text-warning-foreground">
+            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+            <p>
+              Guarde estes códigos de recuperação em local seguro. Cada código é de uso único e eles
+              <span className="font-semibold"> só aparecem agora</span>.
+            </p>
+          </div>
+          <div className="grid grid-cols-2 gap-2 rounded-xl border border-border bg-muted/40 p-3">
+            {recoveryCodes.map((c) => (
+              <code key={c} className="text-center font-mono text-sm tracking-wide text-foreground">
+                {c}
+              </code>
+            ))}
+          </div>
+          <button
+            onClick={() => {
+              navigator.clipboard?.writeText(recoveryCodes.join("\n"));
+              toast.success("Códigos copiados!");
+            }}
+            className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-xl border border-border text-sm font-semibold text-foreground hover:bg-muted"
+          >
+            <Copy className="h-4 w-4" /> Copiar todos
+          </button>
+          <button
+            onClick={concluir}
+            className="h-11 w-full rounded-xl bg-gradient-brand text-sm font-semibold text-primary-foreground"
+          >
+            Concluir
+          </button>
+        </div>
+      )}
+
+      {/* ATIVO */}
+      {enabled === true && stage === "idle" && (
+        <div className="mt-3 space-y-3">
+          {!disabling ? (
+            <button
+              onClick={() => {
+                setDisabling(true);
+                setDisableError(null);
+                setDisableToken("");
+              }}
+              className="inline-flex items-center gap-2 text-sm font-medium text-destructive hover:underline"
+            >
+              Desativar 2FA
+            </button>
+          ) : (
+            <div className="space-y-3 rounded-xl border border-border bg-muted/30 p-4">
+              <label className="block text-sm font-medium text-foreground">
+                Confirme com um código do aplicativo para desativar
+              </label>
+              <input
+                autoFocus
+                inputMode="numeric"
+                value={disableToken}
+                maxLength={6}
+                onChange={(e) => {
+                  setDisableToken(e.target.value.replace(/\D/g, "").slice(0, 6));
+                  setDisableError(null);
+                }}
+                placeholder="000000"
+                className={tokenInputCls}
+              />
+              {disableError && (
+                <p role="alert" className="text-sm text-destructive">
+                  {disableError}
+                </p>
+              )}
+              <div className="flex gap-2">
+                <button
+                  onClick={() => {
+                    setDisabling(false);
+                    setDisableToken("");
+                    setDisableError(null);
+                  }}
+                  className="h-11 flex-1 rounded-xl border border-border text-sm font-semibold text-foreground hover:bg-muted"
+                >
+                  Cancelar
+                </button>
+                <button
+                  onClick={desativar}
+                  disabled={busy}
+                  className="inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-destructive text-sm font-semibold text-destructive-foreground disabled:opacity-60"
+                >
+                  {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
+                  Desativar
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
     </section>
   );
 }
@@ -128,15 +453,11 @@ function Seguranca() {
             <span className="text-foreground">Chave de segurança (PIN)</span>
             <span className="ml-auto text-xs text-muted-foreground">{pinStatus.pinOk ? "Configurada" : "Pendente"}</span>
           </li>
-          <li>
-            <EmBreveOverlay className="flex items-center gap-3 text-sm">
-              <FileCheck2 className="h-4 w-4 text-muted-foreground" />
-              <span className="text-foreground">Autenticação em duas etapas (2FA)</span>
-              <span className="ml-auto text-xs text-muted-foreground">Em breve</span>
-            </EmBreveOverlay>
-          </li>
         </ul>
       </section>
+
+      {/* 2FA */}
+      <TwoFactorCard />
 
       {/* Senha de acesso */}
       <section className="rounded-2xl border border-border bg-card p-6">
