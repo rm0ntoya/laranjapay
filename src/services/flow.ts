@@ -1,6 +1,6 @@
-import { eq, and, desc } from 'drizzle-orm';
+import { eq, and, desc, count, sum } from 'drizzle-orm';
 import type { DB } from '@/db/client';
-import { flows, flowVersions, telegramBots, type Flow, type FlowVersion } from '@/db/schema';
+import { flows, flowVersions, telegramBots, flowExecutions, telegramContacts, cobrancas, type Flow, type FlowVersion } from '@/db/schema';
 import type { FlowGraph } from '@/domain/flow/node-schema';
 import { validateFlow } from '@/domain/flow/validator';
 import { NotFoundError, DomainError } from '@/lib/errors';
@@ -92,4 +92,19 @@ export async function getPublishedGraph(db: DB, botId: string): Promise<{ flow: 
   if (!flow || !flow.publishedVersionId) return null;
   const [version] = await db.select().from(flowVersions).where(eq(flowVersions.id, flow.publishedVersionId));
   return version ? { flow, version } : null;
+}
+
+export async function dashboardDoBot(db: DB, userId: string, botId: string): Promise<{ leads: number; execucoes: number; vendas: number; receitaCents: number }> {
+  const [leadsRow] = await db.select({ n: count() }).from(telegramContacts)
+    .where(and(eq(telegramContacts.userId, userId), eq(telegramContacts.botId, botId)));
+  const [execRow] = await db.select({ n: count() }).from(flowExecutions)
+    .where(and(eq(flowExecutions.userId, userId), eq(flowExecutions.botId, botId)));
+  const [vendaRow] = await db.select({ n: count(), total: sum(cobrancas.valorBaseCents) }).from(cobrancas)
+    .where(and(eq(cobrancas.userId, userId), eq(cobrancas.status, 'paid')));
+  return {
+    leads: leadsRow?.n ?? 0,
+    execucoes: execRow?.n ?? 0,
+    vendas: vendaRow?.n ?? 0,
+    receitaCents: Number(vendaRow?.total ?? 0),
+  };
 }

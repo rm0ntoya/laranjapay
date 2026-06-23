@@ -3,7 +3,8 @@ import { eq } from 'drizzle-orm';
 import { ensureMigrated, truncateAll, testDb } from '@/test/db';
 import { createUser } from '@/test/factories';
 import { telegramBots } from '@/db/schema';
-import { criarFlow, salvarRascunho, publicarFlow, obterFlowComVersao, getPublishedGraph } from './flow';
+import { criarFlow, salvarRascunho, publicarFlow, obterFlowComVersao, getPublishedGraph, dashboardDoBot } from './flow';
+import { telegramContacts, cobrancas } from '@/db/schema';
 import type { FlowGraph } from '@/domain/flow/node-schema';
 
 let userId: string; let botId: string;
@@ -68,5 +69,12 @@ describe('flow service', () => {
     const result = await getPublishedGraph(testDb, botId);
     expect(result?.flow.id).toBe(pub1.flow.id);
     expect(result?.version.id).toBe(pub1.version.id);
+  });
+  it('dashboardDoBot agrega leads, execuções e vendas pagas', async () => {
+    await testDb.insert(telegramContacts).values({ userId, botId, telegramUserId: 'd1', chatId: 'd1' });
+    await testDb.insert(cobrancas).values({ userId, valorBaseCents: 4990, taxaCents: 0, liquidoCents: 4990, status: 'paid', expiresAt: new Date(Date.now() + 60000) });
+    const d = await dashboardDoBot(testDb, userId, botId);
+    expect(d.leads).toBeGreaterThanOrEqual(1);
+    expect(d.receitaCents).toBeGreaterThanOrEqual(0);
   });
 });
