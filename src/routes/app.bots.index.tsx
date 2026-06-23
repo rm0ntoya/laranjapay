@@ -1,7 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { Bot, Loader2, Webhook, Pause, Play, Trash2 } from "lucide-react";
+import { Bot, Loader2, Webhook, Pause, Play, Trash2, LayoutDashboard } from "lucide-react";
 import { toast } from "sonner";
 import { listarBotsFn, criarBotFn, setupWebhookFn, pausarBotFn, excluirBotFn } from "@/lib/api/telegram-bot.functions";
 import { PageHeader } from "@/components/ui/page-header";
@@ -72,6 +72,7 @@ function BotsPage() {
               </div>
               <div className="flex items-center gap-1.5 shrink-0">
                 <Button asChild variant="outline" size="sm"><Link to="/app/fluxos" search={{ botId: b.id }}>Fluxos</Link></Button>
+                <Button asChild variant="ghost" size="icon" title="Dashboard"><Link to="/app/bots/$botId/dashboard" params={{ botId: b.id }}><LayoutDashboard className="size-4" /></Link></Button>
                 <Button variant="ghost" size="icon" title="Configurar webhook" onClick={() => webhook.mutate(b.id)}><Webhook className="size-4" /></Button>
                 <Button variant="ghost" size="icon" title={b.status === "active" ? "Pausar" : "Ativar"}
                   onClick={() => pausar.mutate({ botId: b.id, status: b.status === "active" ? "paused" : "active" })}>
