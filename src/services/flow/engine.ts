@@ -2,6 +2,7 @@ import type { FlowGraph, NodeType } from '@/domain/flow/node-schema';
 import { getExecutor, type ExecutionContext } from './executors';
 import { findNode, nextNodeId } from './graph-utils';
 import type { ExecutionPatch } from './execution-state';
+import type { DB } from '@/db/client';
 
 const MAX_STEPS = 200;
 
@@ -10,14 +11,17 @@ export interface EngineHooks {
   log: (executionId: string, type: string, nodeId?: string, payload?: Record<string, unknown>) => Promise<void>;
 }
 
-async function defaultHooks(): Promise<EngineHooks> {
+async function defaultHooks(db: DB): Promise<EngineHooks> {
   const m = await import('./execution-state');
-  return { persist: m.persistExecution, log: m.logEvent };
+  return {
+    persist: (executionId, patch) => m.persistExecution(db, executionId, patch),
+    log: (executionId, type, nodeId, payload) => m.logEvent(db, executionId, type, nodeId, payload),
+  };
 }
 
 /** Caminha o grafo a partir de startNodeId até esperar/encerrar. Idempotente por execução. */
 export async function walkFrom(ctx: ExecutionContext, graph: FlowGraph, startNodeId: string, hooks?: EngineHooks): Promise<void> {
-  const h = hooks ?? (await defaultHooks());
+  const h = hooks ?? (await defaultHooks(ctx.db));
   let currentId: string | undefined = startNodeId;
   let steps = 0;
 
