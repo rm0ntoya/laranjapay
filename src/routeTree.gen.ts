@@ -56,6 +56,7 @@ import { Route as ApiV2ProfileRouteImport } from './routes/api/v2/profile'
 import { Route as ApiV2BalanceRouteImport } from './routes/api/v2/balance'
 import { Route as ApiLinkAssetIdRouteImport } from './routes/api/link-asset.$id'
 import { Route as ApiCronLiberarComissoesRouteImport } from './routes/api/cron/liberar-comissoes'
+import { Route as ApiCronFlowJobsRouteImport } from './routes/api/cron/flow-jobs'
 import { Route as ApiCronDeliverWebhooksRouteImport } from './routes/api/cron/deliver-webhooks'
 import { Route as AdminUsuariosUserIdRouteImport } from './routes/admin.usuarios.$userId'
 import { Route as AdminAfiliadosContasRouteImport } from './routes/admin.afiliados.contas'
@@ -64,6 +65,7 @@ import { Route as ApiV2TransactionsCashoutRouteImport } from './routes/api/v2/tr
 import { Route as ApiV2TransactionsCashinRouteImport } from './routes/api/v2/transactions/cashin'
 import { Route as ApiV2OauthTokenRouteImport } from './routes/api/v2/oauth/token'
 import { Route as ApiV2AccountTransactionsListRouteImport } from './routes/api/v2/account/transactions/list'
+import { Route as ApiTelegramWebhookBotIdSecretRouteImport } from './routes/api/telegram/webhook.$botId.$secret'
 
 const TermosRoute = TermosRouteImport.update({
   id: '/termos',
@@ -300,6 +302,11 @@ const ApiCronLiberarComissoesRoute = ApiCronLiberarComissoesRouteImport.update({
   path: '/api/cron/liberar-comissoes',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiCronFlowJobsRoute = ApiCronFlowJobsRouteImport.update({
+  id: '/api/cron/flow-jobs',
+  path: '/api/cron/flow-jobs',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiCronDeliverWebhooksRoute = ApiCronDeliverWebhooksRouteImport.update({
   id: '/api/cron/deliver-webhooks',
   path: '/api/cron/deliver-webhooks',
@@ -342,6 +349,12 @@ const ApiV2AccountTransactionsListRoute =
     path: '/api/v2/account/transactions/list',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiTelegramWebhookBotIdSecretRoute =
+  ApiTelegramWebhookBotIdSecretRouteImport.update({
+    id: '/api/telegram/webhook/$botId/$secret',
+    path: '/api/telegram/webhook/$botId/$secret',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -379,6 +392,7 @@ export interface FileRoutesByFullPath {
   '/admin/afiliados/contas': typeof AdminAfiliadosContasRoute
   '/admin/usuarios/$userId': typeof AdminUsuariosUserIdRoute
   '/api/cron/deliver-webhooks': typeof ApiCronDeliverWebhooksRoute
+  '/api/cron/flow-jobs': typeof ApiCronFlowJobsRoute
   '/api/cron/liberar-comissoes': typeof ApiCronLiberarComissoesRoute
   '/api/link-asset/$id': typeof ApiLinkAssetIdRoute
   '/api/v2/balance': typeof ApiV2BalanceRoute
@@ -398,6 +412,7 @@ export interface FileRoutesByFullPath {
   '/api/v2/transactions/cashin': typeof ApiV2TransactionsCashinRoute
   '/api/v2/transactions/cashout': typeof ApiV2TransactionsCashoutRoute
   '/api/webhook/ggpix/$token': typeof ApiWebhookGgpixTokenRoute
+  '/api/telegram/webhook/$botId/$secret': typeof ApiTelegramWebhookBotIdSecretRoute
   '/api/v2/account/transactions/list': typeof ApiV2AccountTransactionsListRoute
 }
 export interface FileRoutesByTo {
@@ -430,6 +445,7 @@ export interface FileRoutesByTo {
   '/admin/afiliados/contas': typeof AdminAfiliadosContasRoute
   '/admin/usuarios/$userId': typeof AdminUsuariosUserIdRoute
   '/api/cron/deliver-webhooks': typeof ApiCronDeliverWebhooksRoute
+  '/api/cron/flow-jobs': typeof ApiCronFlowJobsRoute
   '/api/cron/liberar-comissoes': typeof ApiCronLiberarComissoesRoute
   '/api/link-asset/$id': typeof ApiLinkAssetIdRoute
   '/api/v2/balance': typeof ApiV2BalanceRoute
@@ -449,6 +465,7 @@ export interface FileRoutesByTo {
   '/api/v2/transactions/cashin': typeof ApiV2TransactionsCashinRoute
   '/api/v2/transactions/cashout': typeof ApiV2TransactionsCashoutRoute
   '/api/webhook/ggpix/$token': typeof ApiWebhookGgpixTokenRoute
+  '/api/telegram/webhook/$botId/$secret': typeof ApiTelegramWebhookBotIdSecretRoute
   '/api/v2/account/transactions/list': typeof ApiV2AccountTransactionsListRoute
 }
 export interface FileRoutesById {
@@ -488,6 +505,7 @@ export interface FileRoutesById {
   '/admin/afiliados/contas': typeof AdminAfiliadosContasRoute
   '/admin/usuarios/$userId': typeof AdminUsuariosUserIdRoute
   '/api/cron/deliver-webhooks': typeof ApiCronDeliverWebhooksRoute
+  '/api/cron/flow-jobs': typeof ApiCronFlowJobsRoute
   '/api/cron/liberar-comissoes': typeof ApiCronLiberarComissoesRoute
   '/api/link-asset/$id': typeof ApiLinkAssetIdRoute
   '/api/v2/balance': typeof ApiV2BalanceRoute
@@ -507,6 +525,7 @@ export interface FileRoutesById {
   '/api/v2/transactions/cashin': typeof ApiV2TransactionsCashinRoute
   '/api/v2/transactions/cashout': typeof ApiV2TransactionsCashoutRoute
   '/api/webhook/ggpix/$token': typeof ApiWebhookGgpixTokenRoute
+  '/api/telegram/webhook/$botId/$secret': typeof ApiTelegramWebhookBotIdSecretRoute
   '/api/v2/account/transactions/list': typeof ApiV2AccountTransactionsListRoute
 }
 export interface FileRouteTypes {
@@ -547,6 +566,7 @@ export interface FileRouteTypes {
     | '/admin/afiliados/contas'
     | '/admin/usuarios/$userId'
     | '/api/cron/deliver-webhooks'
+    | '/api/cron/flow-jobs'
     | '/api/cron/liberar-comissoes'
     | '/api/link-asset/$id'
     | '/api/v2/balance'
@@ -566,6 +586,7 @@ export interface FileRouteTypes {
     | '/api/v2/transactions/cashin'
     | '/api/v2/transactions/cashout'
     | '/api/webhook/ggpix/$token'
+    | '/api/telegram/webhook/$botId/$secret'
     | '/api/v2/account/transactions/list'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -598,6 +619,7 @@ export interface FileRouteTypes {
     | '/admin/afiliados/contas'
     | '/admin/usuarios/$userId'
     | '/api/cron/deliver-webhooks'
+    | '/api/cron/flow-jobs'
     | '/api/cron/liberar-comissoes'
     | '/api/link-asset/$id'
     | '/api/v2/balance'
@@ -617,6 +639,7 @@ export interface FileRouteTypes {
     | '/api/v2/transactions/cashin'
     | '/api/v2/transactions/cashout'
     | '/api/webhook/ggpix/$token'
+    | '/api/telegram/webhook/$botId/$secret'
     | '/api/v2/account/transactions/list'
   id:
     | '__root__'
@@ -655,6 +678,7 @@ export interface FileRouteTypes {
     | '/admin/afiliados/contas'
     | '/admin/usuarios/$userId'
     | '/api/cron/deliver-webhooks'
+    | '/api/cron/flow-jobs'
     | '/api/cron/liberar-comissoes'
     | '/api/link-asset/$id'
     | '/api/v2/balance'
@@ -674,6 +698,7 @@ export interface FileRouteTypes {
     | '/api/v2/transactions/cashin'
     | '/api/v2/transactions/cashout'
     | '/api/webhook/ggpix/$token'
+    | '/api/telegram/webhook/$botId/$secret'
     | '/api/v2/account/transactions/list'
   fileRoutesById: FileRoutesById
 }
@@ -692,6 +717,7 @@ export interface RootRouteChildren {
   RCodeRoute: typeof RCodeRoute
   OnboardingIndexRoute: typeof OnboardingIndexRoute
   ApiCronDeliverWebhooksRoute: typeof ApiCronDeliverWebhooksRoute
+  ApiCronFlowJobsRoute: typeof ApiCronFlowJobsRoute
   ApiCronLiberarComissoesRoute: typeof ApiCronLiberarComissoesRoute
   ApiLinkAssetIdRoute: typeof ApiLinkAssetIdRoute
   ApiV2BalanceRoute: typeof ApiV2BalanceRoute
@@ -701,6 +727,7 @@ export interface RootRouteChildren {
   ApiV2TransactionsCashinRoute: typeof ApiV2TransactionsCashinRoute
   ApiV2TransactionsCashoutRoute: typeof ApiV2TransactionsCashoutRoute
   ApiWebhookGgpixTokenRoute: typeof ApiWebhookGgpixTokenRoute
+  ApiTelegramWebhookBotIdSecretRoute: typeof ApiTelegramWebhookBotIdSecretRoute
   ApiV2AccountTransactionsListRoute: typeof ApiV2AccountTransactionsListRoute
 }
 
@@ -1035,6 +1062,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiCronLiberarComissoesRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/cron/flow-jobs': {
+      id: '/api/cron/flow-jobs'
+      path: '/api/cron/flow-jobs'
+      fullPath: '/api/cron/flow-jobs'
+      preLoaderRoute: typeof ApiCronFlowJobsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/cron/deliver-webhooks': {
       id: '/api/cron/deliver-webhooks'
       path: '/api/cron/deliver-webhooks'
@@ -1089,6 +1123,13 @@ declare module '@tanstack/react-router' {
       path: '/api/v2/account/transactions/list'
       fullPath: '/api/v2/account/transactions/list'
       preLoaderRoute: typeof ApiV2AccountTransactionsListRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/telegram/webhook/$botId/$secret': {
+      id: '/api/telegram/webhook/$botId/$secret'
+      path: '/api/telegram/webhook/$botId/$secret'
+      fullPath: '/api/telegram/webhook/$botId/$secret'
+      preLoaderRoute: typeof ApiTelegramWebhookBotIdSecretRouteImport
       parentRoute: typeof rootRouteImport
     }
   }
@@ -1246,6 +1287,7 @@ const rootRouteChildren: RootRouteChildren = {
   RCodeRoute: RCodeRoute,
   OnboardingIndexRoute: OnboardingIndexRoute,
   ApiCronDeliverWebhooksRoute: ApiCronDeliverWebhooksRoute,
+  ApiCronFlowJobsRoute: ApiCronFlowJobsRoute,
   ApiCronLiberarComissoesRoute: ApiCronLiberarComissoesRoute,
   ApiLinkAssetIdRoute: ApiLinkAssetIdRoute,
   ApiV2BalanceRoute: ApiV2BalanceRoute,
@@ -1255,6 +1297,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiV2TransactionsCashinRoute: ApiV2TransactionsCashinRoute,
   ApiV2TransactionsCashoutRoute: ApiV2TransactionsCashoutRoute,
   ApiWebhookGgpixTokenRoute: ApiWebhookGgpixTokenRoute,
+  ApiTelegramWebhookBotIdSecretRoute: ApiTelegramWebhookBotIdSecretRoute,
   ApiV2AccountTransactionsListRoute: ApiV2AccountTransactionsListRoute,
 }
 export const routeTree = rootRouteImport
