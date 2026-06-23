@@ -68,6 +68,17 @@ export async function excluirBot(db: DB, userId: string, botId: string): Promise
   await db.delete(telegramBots).where(eq(telegramBots.id, botId));
 }
 
+export async function setupWebhook(db: DB, userId: string, botId: string): Promise<{ url: string }> {
+  const bot = await requireOwned(db, userId, botId);
+  const { telegramFor } = await import('@/lib/telegram/client');
+  const { decryptSecret } = await import('@/lib/crypto/secret-box');
+  const tg = telegramFor(decryptSecret(bot.tokenEncrypted));
+  const base = process.env.APP_URL ?? '';
+  const url = `${base}/api/telegram/webhook/${bot.id}/${bot.webhookSecret}`;
+  await tg.setWebhook(url, bot.webhookSecret);
+  return { url };
+}
+
 /** USO INTERNO (webhook/engine). Nunca exponha em server fn. */
 export async function getBotDecryptedToken(db: DB, botId: string): Promise<{ bot: TelegramBot; token: string }> {
   const [b] = await db.select().from(telegramBots).where(eq(telegramBots.id, botId));
