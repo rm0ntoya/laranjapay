@@ -52,6 +52,8 @@ function Receber() {
   const [step, setStep] = useState<"form" | "charge">("form");
   const [valor, setValor] = useState("");
   const [descricao, setDescricao] = useState("");
+  const [payerNome, setPayerNome] = useState("");
+  const [payerDoc, setPayerDoc] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [paid, setPaid] = useState(false);
@@ -70,11 +72,25 @@ function Receber() {
       setError("Informe um valor válido.");
       return;
     }
+    if (!payerNome.trim()) {
+      setError("Informe o nome do pagador.");
+      return;
+    }
+    const docDigits = payerDoc.replace(/\D/g, "");
+    if (docDigits.length !== 11 && docDigits.length !== 14) {
+      setError("Informe um CPF (11 dígitos) ou CNPJ (14 dígitos) válido.");
+      return;
+    }
     setError("");
     setLoading(true);
     try {
       const cobranca = await criarCobrancaFn({
-        data: { valorReais: numericValor, descricao: descricao || undefined },
+        data: {
+          valorReais: numericValor,
+          descricao: descricao || undefined,
+          payerName: payerNome.trim(),
+          payerDocument: docDigits,
+        },
       });
       setQrCode(cobranca.qrCode ?? "");
       setStep("charge");
@@ -198,6 +214,23 @@ function Receber() {
           />
         </div>
         {error && <p role="alert" className="mt-1.5 text-sm text-destructive">{error}</p>}
+
+        <label className="mb-1.5 mt-4 block text-sm font-medium text-foreground">Nome do pagador</label>
+        <input
+          value={payerNome}
+          onChange={(e) => setPayerNome(e.target.value)}
+          placeholder="Ex.: João Silva"
+          className="h-11 w-full rounded-xl border border-border bg-background px-4 text-sm text-foreground outline-none focus:border-lp-orange-light focus:ring-2 focus:ring-lp-orange-light/40"
+        />
+
+        <label className="mb-1.5 mt-4 block text-sm font-medium text-foreground">CPF/CNPJ do pagador</label>
+        <input
+          inputMode="numeric"
+          value={payerDoc}
+          onChange={(e) => setPayerDoc(e.target.value)}
+          placeholder="Ex.: 000.000.000-00"
+          className="h-11 w-full rounded-xl border border-border bg-background px-4 text-sm text-foreground outline-none focus:border-lp-orange-light focus:ring-2 focus:ring-lp-orange-light/40"
+        />
 
         <label className="mb-1.5 mt-4 block text-sm font-medium text-foreground">Descrição</label>
         <input

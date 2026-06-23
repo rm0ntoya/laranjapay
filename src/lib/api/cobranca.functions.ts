@@ -4,7 +4,12 @@ import { authMiddleware } from '@/lib/auth-middleware';
 
 export const criarCobrancaFn = createServerFn({ method: 'POST' })
   .middleware([authMiddleware])
-  .inputValidator(z.object({ valorReais: z.number().positive(), descricao: z.string().max(140).optional() }))
+  .inputValidator(z.object({
+    valorReais: z.number().positive(),
+    descricao: z.string().max(140).optional(),
+    payerName: z.string().max(140).optional(),
+    payerDocument: z.string().max(20).optional(),
+  }))
   .handler(async ({ context, data }) => {
     const { getDb } = await import('@/lib/server/db.server');
     const { pix } = await import('@/lib/payments/instance');
@@ -17,6 +22,8 @@ export const criarCobrancaFn = createServerFn({ method: 'POST' })
       userId: context.userId,
       valorCents: reaisToCents(data.valorReais),
       descricao: data.descricao,
+      payerName: data.payerName,
+      payerDocument: data.payerDocument,
       postbackUrl: `${process.env.APP_URL}/api/webhook/ggpix`,
     });
 

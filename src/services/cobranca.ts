@@ -16,12 +16,29 @@ export interface CriarCobrancaInput {
   valorCents: number;
   descricao?: string;
   postbackUrl: string;
+  /** Pagador informado (nem sempre é o dono da conta). Se ausente, usa os dados do usuário. */
+  payerName?: string;
+  payerDocument?: string;
 }
 
 async function getPayerInfo(db: DB, userId: string): Promise<{ name: string; document: string }> {
   const [user] = await db.select({ fullName: users.fullName, cpf: users.cpf }).from(users).where(eq(users.id, userId));
   if (!user) throw new NotFoundError('usuário não encontrado');
   return { name: user.fullName ?? 'Cliente LaranjaPay', document: user.cpf };
+}
+
+/** Resolve o pagador: usa o informado (validando CPF/CNPJ) ou cai pro dono da conta. */
+async function resolvePayer(db: DB, input: CriarCobrancaInput): Promise<{ name: string; document: string }> {
+  if (input.payerDocument && input.payerDocument.trim()) {
+    const doc = input.payerDocument.replace(/\D/g, '');
+    if (doc.length !== 11 && doc.length !== 14) {
+      throw new DomainError('CPF/CNPJ do pagador inválido', 'INVALID_PAYER_DOCUMENT');
+    }
+    const name = input.payerName?.trim();
+    if (!name) throw new DomainError('nome do pagador é obrigatório', 'INVALID_PAYER_NAME');
+    return { name, document: doc };
+  }
+  return getPayerInfo(db, input.userId);
 }
 
 export async function criarCobranca(db: DB, pix: PixProvider, input: CriarCobrancaInput): Promise<Cobranca> {
@@ -32,7 +49,7 @@ export async function criarCobranca(db: DB, pix: PixProvider, input: CriarCobran
   const feeCfg = await resolveFeeConfig(db, input.userId);
   const { feeCents, netCreditCents } = cashInFace(input.valorCents, feeCfg.cashIn);
   const custoGatewayCents = fee(input.valorCents, feeCfg.supplierCashIn);
-  const payer = await getPayerInfo(db, input.userId);
+  const payer = await resolvePayer(db, input);
 
   const [cob] = await db.insert(cobrancas).values({
     userId: input.userId,
