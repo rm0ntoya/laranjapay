@@ -27,6 +27,7 @@ export const cobrancas = pgTable('cobrancas', {
   paidAt: timestamp('paid_at', { withTimezone: true }),
   externalId: text('external_id'),
   apiAppId: uuid('api_app_id').references(() => apiApps.id),
+  flowExecutionId: uuid('flow_execution_id'),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 }, (t) => ({
   byUser: index('cobrancas_user_idx').on(t.userId, t.createdAt),

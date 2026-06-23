@@ -28,3 +28,7 @@ export * from './telegram-bots';
 export * from './telegram-contacts';
 export * from './flows';
 export * from './flow-versions';
+export * from './flow-executions';
+export * from './flow-events';
+export * from './message-logs';
+export * from './flow-jobs';
