@@ -23,3 +23,4 @@ export * from './affiliate-withdrawals';
 export * from './affiliate-demo-transactions';
 export * from './treasury';
 export * from './two-factor';
+export * from './auto-withdrawal';

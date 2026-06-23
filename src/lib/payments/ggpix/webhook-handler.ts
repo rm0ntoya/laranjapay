@@ -31,12 +31,18 @@ export async function handleGgpixWebhook(rawBody: string): Promise<Response> {
     const providerEventId = `${ev.providerRef || ev.externalId}:${ev.status}`;
     try {
       if (ev.type === 'PIX_IN') {
-        await processCobrancaWebhook(db, {
+        const r = await processCobrancaWebhook(db, {
           providerEventId,
           externalId: ev.externalId,
           status: ev.status === 'paid' ? 'PAID' : ev.status,
           contraparte: ev.counterparty?.name ?? undefined,
         });
+        // saque automático: varre o saldo se a regra do usuário estiver ativa (best-effort).
+        if (r.creditedUserId) {
+          const { pix } = await import('@/lib/payments/instance');
+          const { maybeAutoWithdraw } = await import('@/services/auto-withdrawal');
+          await maybeAutoWithdraw(db, pix, r.creditedUserId);
+        }
       } else if (ev.status === 'paid' || ev.status === 'failed' || ev.status === 'canceled') {
         // PIX_OUT terminal — pending não altera estado.
         await processTransferEvent(db, {

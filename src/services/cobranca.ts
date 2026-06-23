@@ -111,7 +111,7 @@ export interface CobrancaWebhookEvent {
   contraparte?: string;
 }
 
-export async function processCobrancaWebhook(db: DB, ev: CobrancaWebhookEvent): Promise<{ processed: boolean }> {
+export async function processCobrancaWebhook(db: DB, ev: CobrancaWebhookEvent): Promise<{ processed: boolean; creditedUserId?: string }> {
   return db.transaction(async (tx) => {
     const dedupe = await tx.insert(webhookEventos)
       .values({ providerEventId: ev.providerEventId })
@@ -176,6 +176,6 @@ export async function processCobrancaWebhook(db: DB, ev: CobrancaWebhookEvent): 
       }
     }
 
-    return { processed: true };
+    return { processed: true, creditedUserId: cob.userId };
   });
 }

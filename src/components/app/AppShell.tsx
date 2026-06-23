@@ -25,6 +25,7 @@ import {
   Code2,
   Trophy,
   Gift,
+  Zap,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { listarNotificacoesFn, marcarLidaFn } from "@/lib/api/notificacoes.functions";
@@ -52,6 +53,7 @@ const NAV: {
   { to: "/app", label: "Início", icon: Home, exact: true },
   { to: "/app/receber", label: "Receber", icon: ArrowDownLeft, action: "receive" },
   { to: "/app/enviar", label: "Enviar", icon: ArrowUpRight, action: "send" },
+  { to: "/app/saque-automatico", label: "Saque Automático", icon: Zap },
   { to: "/app/transferir", label: "Transferir", icon: ArrowLeftRight },
   { to: "/app/links", label: "Link de pagamento", icon: Link2 },
   { to: "/app/produtos", label: "Produtos", icon: Package },
@@ -69,6 +71,7 @@ const PAGE_TITLES: Record<string, string> = {
   "/app": "Início",
   "/app/receber": "Receber",
   "/app/enviar": "Enviar",
+  "/app/saque-automatico": "Saque Automático",
   "/app/transferir": "Transferir",
   "/app/links": "Link de pagamento",
   "/app/produtos": "Produtos",
@@ -262,6 +265,21 @@ function Shell({ children }: { children: ReactNode }) {
         </nav>
         <div className="space-y-1 border-t border-border p-3">
           <button
+            onClick={toggle}
+            title={collapsed ? (dark ? "Modo Claro" : "Modo Escuro") : undefined}
+            className={cn(
+              "flex w-full items-center gap-3 rounded-xl border border-border px-3 py-2.5 text-sm font-medium text-sidebar-foreground/80 transition-colors hover:bg-muted",
+              collapsed && "justify-center px-0",
+            )}
+          >
+            {dark ? (
+              <Sun className="h-5 w-5 shrink-0 text-lp-orange" />
+            ) : (
+              <Moon className="h-5 w-5 shrink-0 text-lp-orange" />
+            )}
+            {!collapsed && (dark ? "Modo Claro" : "Modo Escuro")}
+          </button>
+          <button
             onClick={() => setManagerOpen(true)}
             title={collapsed ? "Falar com gerente" : undefined}
             className={cn(
@@ -384,7 +402,7 @@ function Shell({ children }: { children: ReactNode }) {
               </button>
             </div>
             <div className="grid gap-1">
-              {NAV.filter((n) => ["/app/links", "/app/produtos", "/app/relatorios", "/app/contatos", "/app/conquistas", "/app/afiliados", "/app/api", "/app/config/seguranca", "/app/ajuda"].includes(n.to)).map(
+              {NAV.filter((n) => ["/app/saque-automatico", "/app/links", "/app/produtos", "/app/relatorios", "/app/contatos", "/app/conquistas", "/app/afiliados", "/app/api", "/app/config/seguranca", "/app/ajuda"].includes(n.to)).map(
                 ({ to, label, icon: Icon }) => (
                   <Link
                     key={to}

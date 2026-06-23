@@ -25,6 +25,7 @@ import { Route as RCodeRouteImport } from './routes/r.$code'
 import { Route as PaySlugRouteImport } from './routes/pay.$slug'
 import { Route as OnboardingRetornoRouteImport } from './routes/onboarding.retorno'
 import { Route as AppTransferirRouteImport } from './routes/app.transferir'
+import { Route as AppSaqueAutomaticoRouteImport } from './routes/app.saque-automatico'
 import { Route as AppRelatoriosRouteImport } from './routes/app.relatorios'
 import { Route as AppReceberRouteImport } from './routes/app.receber'
 import { Route as AppProdutosRouteImport } from './routes/app.produtos'
@@ -142,6 +143,11 @@ const OnboardingRetornoRoute = OnboardingRetornoRouteImport.update({
 const AppTransferirRoute = AppTransferirRouteImport.update({
   id: '/transferir',
   path: '/transferir',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppSaqueAutomaticoRoute = AppSaqueAutomaticoRouteImport.update({
+  id: '/saque-automatico',
+  path: '/saque-automatico',
   getParentRoute: () => AppRoute,
 } as any)
 const AppRelatoriosRoute = AppRelatoriosRouteImport.update({
@@ -362,6 +368,7 @@ export interface FileRoutesByFullPath {
   '/app/produtos': typeof AppProdutosRouteWithChildren
   '/app/receber': typeof AppReceberRoute
   '/app/relatorios': typeof AppRelatoriosRoute
+  '/app/saque-automatico': typeof AppSaqueAutomaticoRoute
   '/app/transferir': typeof AppTransferirRoute
   '/onboarding/retorno': typeof OnboardingRetornoRoute
   '/pay/$slug': typeof PaySlugRoute
@@ -412,6 +419,7 @@ export interface FileRoutesByTo {
   '/app/extrato': typeof AppExtratoRouteWithChildren
   '/app/receber': typeof AppReceberRoute
   '/app/relatorios': typeof AppRelatoriosRoute
+  '/app/saque-automatico': typeof AppSaqueAutomaticoRoute
   '/app/transferir': typeof AppTransferirRoute
   '/onboarding/retorno': typeof OnboardingRetornoRoute
   '/pay/$slug': typeof PaySlugRoute
@@ -469,6 +477,7 @@ export interface FileRoutesById {
   '/app/produtos': typeof AppProdutosRouteWithChildren
   '/app/receber': typeof AppReceberRoute
   '/app/relatorios': typeof AppRelatoriosRoute
+  '/app/saque-automatico': typeof AppSaqueAutomaticoRoute
   '/app/transferir': typeof AppTransferirRoute
   '/onboarding/retorno': typeof OnboardingRetornoRoute
   '/pay/$slug': typeof PaySlugRoute
@@ -527,6 +536,7 @@ export interface FileRouteTypes {
     | '/app/produtos'
     | '/app/receber'
     | '/app/relatorios'
+    | '/app/saque-automatico'
     | '/app/transferir'
     | '/onboarding/retorno'
     | '/pay/$slug'
@@ -577,6 +587,7 @@ export interface FileRouteTypes {
     | '/app/extrato'
     | '/app/receber'
     | '/app/relatorios'
+    | '/app/saque-automatico'
     | '/app/transferir'
     | '/onboarding/retorno'
     | '/pay/$slug'
@@ -633,6 +644,7 @@ export interface FileRouteTypes {
     | '/app/produtos'
     | '/app/receber'
     | '/app/relatorios'
+    | '/app/saque-automatico'
     | '/app/transferir'
     | '/onboarding/retorno'
     | '/pay/$slug'
@@ -804,6 +816,13 @@ declare module '@tanstack/react-router' {
       path: '/transferir'
       fullPath: '/app/transferir'
       preLoaderRoute: typeof AppTransferirRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/app/saque-automatico': {
+      id: '/app/saque-automatico'
+      path: '/saque-automatico'
+      fullPath: '/app/saque-automatico'
+      preLoaderRoute: typeof AppSaqueAutomaticoRouteImport
       parentRoute: typeof AppRoute
     }
     '/app/relatorios': {
@@ -1186,6 +1205,7 @@ interface AppRouteChildren {
   AppProdutosRoute: typeof AppProdutosRouteWithChildren
   AppReceberRoute: typeof AppReceberRoute
   AppRelatoriosRoute: typeof AppRelatoriosRoute
+  AppSaqueAutomaticoRoute: typeof AppSaqueAutomaticoRoute
   AppTransferirRoute: typeof AppTransferirRoute
   AppIndexRoute: typeof AppIndexRoute
   AppConfigSegurancaRoute: typeof AppConfigSegurancaRoute
@@ -1203,6 +1223,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppProdutosRoute: AppProdutosRouteWithChildren,
   AppReceberRoute: AppReceberRoute,
   AppRelatoriosRoute: AppRelatoriosRoute,
+  AppSaqueAutomaticoRoute: AppSaqueAutomaticoRoute,
   AppTransferirRoute: AppTransferirRoute,
   AppIndexRoute: AppIndexRoute,
   AppConfigSegurancaRoute: AppConfigSegurancaRoute,
