@@ -28,16 +28,20 @@ export function FlowCanvas({ initial, onChange }: { initial: FlowGraph; onChange
   const sync = useCallback((next: FlowGraph) => { setModel(next); onChange(next); }, [onChange]);
 
   const onNodesChange = useCallback((changes: NodeChange[]) => {
-    setRfNodes((nds) => {
-      const updated = applyNodeChanges(changes, nds);
-      sync({ ...model, nodes: model.nodes.map((n) => { const r = updated.find((u) => u.id === n.id); return r ? { ...n, position: r.position } : n; }) });
-      return updated;
-    });
-  }, [model, sync]);
+    const updated = applyNodeChanges(changes, rfNodes);
+    setRfNodes(updated);
+    const nodes = model.nodes
+      .filter((n) => updated.some((u) => u.id === n.id))
+      .map((n) => { const r = updated.find((u) => u.id === n.id); return r ? { ...n, position: r.position } : n; });
+    sync({ ...model, nodes });
+  }, [model, rfNodes, sync]);
 
   const onEdgesChange = useCallback((changes: EdgeChange[]) => {
-    setRfEdges((eds) => applyEdgeChanges(changes, eds));
-  }, []);
+    const updated = applyEdgeChanges(changes, rfEdges);
+    setRfEdges(updated);
+    const edges = model.edges.filter((e) => updated.some((u) => u.id === e.id));
+    sync({ ...model, edges });
+  }, [model, rfEdges, sync]);
 
   const onConnect = useCallback((c: Connection) => {
     if (!c.source || !c.target) return;
