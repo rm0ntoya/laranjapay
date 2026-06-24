@@ -52,6 +52,7 @@ import { Route as AppBotsIndexRouteImport } from './routes/app.bots.index'
 import { Route as AdminUsuariosIndexRouteImport } from './routes/admin.usuarios.index'
 import { Route as AdminAfiliadosIndexRouteImport } from './routes/admin.afiliados.index'
 import { Route as AppProdutosIdRouteImport } from './routes/app.produtos.$id'
+import { Route as AppMeusFluxosFunnelIdRouteImport } from './routes/app.meus-fluxos.$funnelId'
 import { Route as AppLinksNovoRouteImport } from './routes/app.links.novo'
 import { Route as AppLinksLinkIdRouteImport } from './routes/app.links.$linkId'
 import { Route as AppFluxosFlowIdRouteImport } from './routes/app.fluxos.$flowId'
@@ -290,6 +291,11 @@ const AppProdutosIdRoute = AppProdutosIdRouteImport.update({
   path: '/$id',
   getParentRoute: () => AppProdutosRoute,
 } as any)
+const AppMeusFluxosFunnelIdRoute = AppMeusFluxosFunnelIdRouteImport.update({
+  id: '/$funnelId',
+  path: '/$funnelId',
+  getParentRoute: () => AppMeusFluxosRoute,
+} as any)
 const AppLinksNovoRoute = AppLinksNovoRouteImport.update({
   id: '/novo',
   path: '/novo',
@@ -455,6 +461,7 @@ export interface FileRoutesByFullPath {
   '/app/fluxos/$flowId': typeof AppFluxosFlowIdRoute
   '/app/links/$linkId': typeof AppLinksLinkIdRoute
   '/app/links/novo': typeof AppLinksNovoRoute
+  '/app/meus-fluxos/$funnelId': typeof AppMeusFluxosFunnelIdRoute
   '/app/produtos/$id': typeof AppProdutosIdRoute
   '/admin/afiliados/': typeof AdminAfiliadosIndexRoute
   '/admin/usuarios/': typeof AdminUsuariosIndexRoute
@@ -513,6 +520,7 @@ export interface FileRoutesByTo {
   '/app/fluxos/$flowId': typeof AppFluxosFlowIdRoute
   '/app/links/$linkId': typeof AppLinksLinkIdRoute
   '/app/links/novo': typeof AppLinksNovoRoute
+  '/app/meus-fluxos/$funnelId': typeof AppMeusFluxosFunnelIdRoute
   '/app/produtos/$id': typeof AppProdutosIdRoute
   '/admin/afiliados': typeof AdminAfiliadosIndexRoute
   '/admin/usuarios': typeof AdminUsuariosIndexRoute
@@ -581,6 +589,7 @@ export interface FileRoutesById {
   '/app/fluxos/$flowId': typeof AppFluxosFlowIdRoute
   '/app/links/$linkId': typeof AppLinksLinkIdRoute
   '/app/links/novo': typeof AppLinksNovoRoute
+  '/app/meus-fluxos/$funnelId': typeof AppMeusFluxosFunnelIdRoute
   '/app/produtos/$id': typeof AppProdutosIdRoute
   '/admin/afiliados/': typeof AdminAfiliadosIndexRoute
   '/admin/usuarios/': typeof AdminUsuariosIndexRoute
@@ -650,6 +659,7 @@ export interface FileRouteTypes {
     | '/app/fluxos/$flowId'
     | '/app/links/$linkId'
     | '/app/links/novo'
+    | '/app/meus-fluxos/$funnelId'
     | '/app/produtos/$id'
     | '/admin/afiliados/'
     | '/admin/usuarios/'
@@ -708,6 +718,7 @@ export interface FileRouteTypes {
     | '/app/fluxos/$flowId'
     | '/app/links/$linkId'
     | '/app/links/novo'
+    | '/app/meus-fluxos/$funnelId'
     | '/app/produtos/$id'
     | '/admin/afiliados'
     | '/admin/usuarios'
@@ -775,6 +786,7 @@ export interface FileRouteTypes {
     | '/app/fluxos/$flowId'
     | '/app/links/$linkId'
     | '/app/links/novo'
+    | '/app/meus-fluxos/$funnelId'
     | '/app/produtos/$id'
     | '/admin/afiliados/'
     | '/admin/usuarios/'
@@ -1124,6 +1136,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppProdutosIdRouteImport
       parentRoute: typeof AppProdutosRoute
     }
+    '/app/meus-fluxos/$funnelId': {
+      id: '/app/meus-fluxos/$funnelId'
+      path: '/$funnelId'
+      fullPath: '/app/meus-fluxos/$funnelId'
+      preLoaderRoute: typeof AppMeusFluxosFunnelIdRouteImport
+      parentRoute: typeof AppMeusFluxosRoute
+    }
     '/app/links/novo': {
       id: '/app/links/novo'
       path: '/novo'
@@ -1394,10 +1413,12 @@ const AppLinksRouteWithChildren = AppLinksRoute._addFileChildren(
 )
 
 interface AppMeusFluxosRouteChildren {
+  AppMeusFluxosFunnelIdRoute: typeof AppMeusFluxosFunnelIdRoute
   AppMeusFluxosIndexRoute: typeof AppMeusFluxosIndexRoute
 }
 
 const AppMeusFluxosRouteChildren: AppMeusFluxosRouteChildren = {
+  AppMeusFluxosFunnelIdRoute: AppMeusFluxosFunnelIdRoute,
   AppMeusFluxosIndexRoute: AppMeusFluxosIndexRoute,
 }
 
