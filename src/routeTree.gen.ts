@@ -64,6 +64,7 @@ import { Route as ApiV2ProfileRouteImport } from './routes/api/v2/profile'
 import { Route as ApiV2BalanceRouteImport } from './routes/api/v2/balance'
 import { Route as ApiLinkAssetIdRouteImport } from './routes/api/link-asset.$id'
 import { Route as ApiCronLiberarComissoesRouteImport } from './routes/api/cron/liberar-comissoes'
+import { Route as ApiCronFunnelJobsRouteImport } from './routes/api/cron/funnel-jobs'
 import { Route as ApiCronFlowJobsRouteImport } from './routes/api/cron/flow-jobs'
 import { Route as ApiCronDeliverWebhooksRouteImport } from './routes/api/cron/deliver-webhooks'
 import { Route as AdminUsuariosUserIdRouteImport } from './routes/admin.usuarios.$userId'
@@ -351,6 +352,11 @@ const ApiCronLiberarComissoesRoute = ApiCronLiberarComissoesRouteImport.update({
   path: '/api/cron/liberar-comissoes',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiCronFunnelJobsRoute = ApiCronFunnelJobsRouteImport.update({
+  id: '/api/cron/funnel-jobs',
+  path: '/api/cron/funnel-jobs',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiCronFlowJobsRoute = ApiCronFlowJobsRouteImport.update({
   id: '/api/cron/flow-jobs',
   path: '/api/cron/flow-jobs',
@@ -450,6 +456,7 @@ export interface FileRoutesByFullPath {
   '/admin/usuarios/$userId': typeof AdminUsuariosUserIdRoute
   '/api/cron/deliver-webhooks': typeof ApiCronDeliverWebhooksRoute
   '/api/cron/flow-jobs': typeof ApiCronFlowJobsRoute
+  '/api/cron/funnel-jobs': typeof ApiCronFunnelJobsRoute
   '/api/cron/liberar-comissoes': typeof ApiCronLiberarComissoesRoute
   '/api/link-asset/$id': typeof ApiLinkAssetIdRoute
   '/api/v2/balance': typeof ApiV2BalanceRoute
@@ -509,6 +516,7 @@ export interface FileRoutesByTo {
   '/admin/usuarios/$userId': typeof AdminUsuariosUserIdRoute
   '/api/cron/deliver-webhooks': typeof ApiCronDeliverWebhooksRoute
   '/api/cron/flow-jobs': typeof ApiCronFlowJobsRoute
+  '/api/cron/funnel-jobs': typeof ApiCronFunnelJobsRoute
   '/api/cron/liberar-comissoes': typeof ApiCronLiberarComissoesRoute
   '/api/link-asset/$id': typeof ApiLinkAssetIdRoute
   '/api/v2/balance': typeof ApiV2BalanceRoute
@@ -578,6 +586,7 @@ export interface FileRoutesById {
   '/admin/usuarios/$userId': typeof AdminUsuariosUserIdRoute
   '/api/cron/deliver-webhooks': typeof ApiCronDeliverWebhooksRoute
   '/api/cron/flow-jobs': typeof ApiCronFlowJobsRoute
+  '/api/cron/funnel-jobs': typeof ApiCronFunnelJobsRoute
   '/api/cron/liberar-comissoes': typeof ApiCronLiberarComissoesRoute
   '/api/link-asset/$id': typeof ApiLinkAssetIdRoute
   '/api/v2/balance': typeof ApiV2BalanceRoute
@@ -648,6 +657,7 @@ export interface FileRouteTypes {
     | '/admin/usuarios/$userId'
     | '/api/cron/deliver-webhooks'
     | '/api/cron/flow-jobs'
+    | '/api/cron/funnel-jobs'
     | '/api/cron/liberar-comissoes'
     | '/api/link-asset/$id'
     | '/api/v2/balance'
@@ -707,6 +717,7 @@ export interface FileRouteTypes {
     | '/admin/usuarios/$userId'
     | '/api/cron/deliver-webhooks'
     | '/api/cron/flow-jobs'
+    | '/api/cron/funnel-jobs'
     | '/api/cron/liberar-comissoes'
     | '/api/link-asset/$id'
     | '/api/v2/balance'
@@ -775,6 +786,7 @@ export interface FileRouteTypes {
     | '/admin/usuarios/$userId'
     | '/api/cron/deliver-webhooks'
     | '/api/cron/flow-jobs'
+    | '/api/cron/funnel-jobs'
     | '/api/cron/liberar-comissoes'
     | '/api/link-asset/$id'
     | '/api/v2/balance'
@@ -820,6 +832,7 @@ export interface RootRouteChildren {
   OnboardingIndexRoute: typeof OnboardingIndexRoute
   ApiCronDeliverWebhooksRoute: typeof ApiCronDeliverWebhooksRoute
   ApiCronFlowJobsRoute: typeof ApiCronFlowJobsRoute
+  ApiCronFunnelJobsRoute: typeof ApiCronFunnelJobsRoute
   ApiCronLiberarComissoesRoute: typeof ApiCronLiberarComissoesRoute
   ApiLinkAssetIdRoute: typeof ApiLinkAssetIdRoute
   ApiV2BalanceRoute: typeof ApiV2BalanceRoute
@@ -1220,6 +1233,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiCronLiberarComissoesRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/cron/funnel-jobs': {
+      id: '/api/cron/funnel-jobs'
+      path: '/api/cron/funnel-jobs'
+      fullPath: '/api/cron/funnel-jobs'
+      preLoaderRoute: typeof ApiCronFunnelJobsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/cron/flow-jobs': {
       id: '/api/cron/flow-jobs'
       path: '/api/cron/flow-jobs'
@@ -1500,6 +1520,7 @@ const rootRouteChildren: RootRouteChildren = {
   OnboardingIndexRoute: OnboardingIndexRoute,
   ApiCronDeliverWebhooksRoute: ApiCronDeliverWebhooksRoute,
   ApiCronFlowJobsRoute: ApiCronFlowJobsRoute,
+  ApiCronFunnelJobsRoute: ApiCronFunnelJobsRoute,
   ApiCronLiberarComissoesRoute: ApiCronLiberarComissoesRoute,
   ApiLinkAssetIdRoute: ApiLinkAssetIdRoute,
   ApiV2BalanceRoute: ApiV2BalanceRoute,
