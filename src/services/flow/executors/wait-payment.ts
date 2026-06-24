@@ -1,4 +1,4 @@
-import { registerExecutor, type NodeExecutor } from "./index";
+import type { NodeExecutor } from "./index";
 import { flowJobs } from "@/db/schema";
 
 interface Cfg {
@@ -19,4 +19,3 @@ export const waitPaymentExecutor: NodeExecutor = {
     return { kind: "wait", waitingFor: "payment", until };
   },
 };
-registerExecutor(waitPaymentExecutor);

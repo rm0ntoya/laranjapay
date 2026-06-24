@@ -1,4 +1,4 @@
-import { registerExecutor, type NodeExecutor } from "./index";
+import type { NodeExecutor } from "./index";
 import { resolveVariables } from "@/domain/flow/variables";
 
 interface Cfg {
@@ -21,4 +21,3 @@ export const sendPixExecutor: NodeExecutor = {
     return { kind: "advance", handle: "next" };
   },
 };
-registerExecutor(sendPixExecutor);

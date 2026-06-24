@@ -1,5 +1,5 @@
 import { and, eq } from "drizzle-orm";
-import { registerExecutor, type NodeExecutor } from "./index";
+import type { NodeExecutor } from "./index";
 import { cobrancas, products } from "@/db/schema";
 
 interface Cfg {
@@ -54,4 +54,3 @@ export const createPixExecutor: NodeExecutor = {
     return { kind: "advance", handle: "success" };
   },
 };
-registerExecutor(createPixExecutor);

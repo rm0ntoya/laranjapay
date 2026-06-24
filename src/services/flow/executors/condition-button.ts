@@ -1,4 +1,4 @@
-import { registerExecutor, type NodeExecutor } from "./index";
+import type { NodeExecutor } from "./index";
 
 export const conditionButtonExecutor: NodeExecutor = {
   type: "condition_button",
@@ -8,4 +8,3 @@ export const conditionButtonExecutor: NodeExecutor = {
     return { kind: "wait", waitingFor: "button", until: null };
   },
 };
-registerExecutor(conditionButtonExecutor);

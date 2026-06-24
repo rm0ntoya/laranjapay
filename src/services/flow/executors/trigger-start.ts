@@ -1,4 +1,4 @@
-import { registerExecutor, type NodeExecutor } from "./index";
+import type { NodeExecutor } from "./index";
 
 export const triggerStartExecutor: NodeExecutor = {
   type: "trigger_start",
@@ -12,4 +12,3 @@ export const triggerStartExecutor: NodeExecutor = {
     return { kind: "advance", handle: "next" };
   },
 };
-registerExecutor(triggerStartExecutor);
