@@ -15,14 +15,20 @@ export const Route = createFileRoute("/app/fluxos/$flowId")({
 
 function BuilderPage() {
   const { flowId } = Route.useParams();
-  const { data, isLoading } = useQuery({ queryKey: ["flow", flowId], queryFn: () => obterFlowFn({ data: { flowId } }) });
+  const { data, isLoading } = useQuery({
+    queryKey: ["flow", flowId],
+    queryFn: () => obterFlowFn({ data: { flowId } }),
+  });
   const [graph, setGraph] = useState<FlowGraph | null>(null);
 
   // `obterFlowFn` retorna `draft.nodesJson`/`draft.edgesJson` tipados como JSON
   // genérico (serialização do TanStack Start — ver flow.functions.ts), mas o
   // shape em runtime é exatamente FlowNode[]/FlowEdge[]; cast local necessário.
   const current: FlowGraph | null = data
-    ? { nodes: data.draft.nodesJson as unknown as FlowNode[], edges: data.draft.edgesJson as unknown as FlowEdge[] }
+    ? {
+        nodes: data.draft.nodesJson as unknown as FlowNode[],
+        edges: data.draft.edgesJson as unknown as FlowEdge[],
+      }
     : null;
 
   const salvar = useMutation({
@@ -40,17 +46,37 @@ function BuilderPage() {
     onError: (e: unknown) => toast.error((e as { message?: string })?.message ?? "Fluxo inválido"),
   });
 
-  if (isLoading || !data || !current) return <div className="flex justify-center p-10"><Loader2 className="size-6 animate-spin" /></div>;
+  if (isLoading || !data || !current)
+    return (
+      <div className="flex justify-center p-10">
+        <Loader2 className="size-6 animate-spin" />
+      </div>
+    );
 
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between">
-        <PageHeader title={String(data.flow.name)} subtitle={`Versão ${String(data.draft.versionNumber)} · ${String(data.flow.status)}`} />
+        <PageHeader
+          title={String(data.flow.name)}
+          subtitle={`Versão ${String(data.draft.versionNumber)} · ${String(data.flow.status)}`}
+        />
         <div className="flex gap-2">
-          <Button variant="outline" onClick={async () => { await salvar.mutateAsync(); }} disabled={salvar.isPending}>
+          <Button
+            variant="outline"
+            onClick={async () => {
+              await salvar.mutateAsync();
+            }}
+            disabled={salvar.isPending}
+          >
             <Save className="size-4 mr-1" /> Salvar
           </Button>
-          <Button onClick={async () => { await salvar.mutateAsync(); await publicar.mutateAsync(); }} disabled={publicar.isPending}>
+          <Button
+            onClick={async () => {
+              await salvar.mutateAsync();
+              await publicar.mutateAsync();
+            }}
+            disabled={publicar.isPending}
+          >
             <Rocket className="size-4 mr-1" /> Publicar
           </Button>
         </div>

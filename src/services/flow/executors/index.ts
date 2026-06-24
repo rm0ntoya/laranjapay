@@ -1,6 +1,6 @@
-import type { DB } from '@/db/client';
-import type { TelegramClient } from '@/lib/telegram/types';
-import type { NodeType } from '@/domain/flow/node-schema';
+import type { DB } from "@/db/client";
+import type { TelegramClient } from "@/lib/telegram/types";
+import type { NodeType } from "@/domain/flow/node-schema";
 
 export interface ExecutionContext {
   db: DB;
@@ -12,12 +12,16 @@ export interface ExecutionContext {
   contactId: string;
   chatId: string;
   variables: Record<string, unknown>;
-  inbound?: { kind: 'start' | 'message' | 'callback_query'; callbackData: string | null; text: string | null };
+  inbound?: {
+    kind: "start" | "message" | "callback_query";
+    callbackData: string | null;
+    text: string | null;
+  };
 }
 export type NodeOutcome =
-  | { kind: 'advance'; handle: string }
-  | { kind: 'wait'; waitingFor: 'payment' | 'button'; until: Date | null }
-  | { kind: 'end' };
+  | { kind: "advance"; handle: string }
+  | { kind: "wait"; waitingFor: "payment" | "button"; until: Date | null }
+  | { kind: "end" };
 export interface NodeExecutor {
   type: NodeType;
   execute(ctx: ExecutionContext, config: Record<string, unknown>): Promise<NodeOutcome>;

@@ -1,7 +1,7 @@
-import { registerExecutor, type NodeExecutor } from './index';
+import { registerExecutor, type NodeExecutor } from "./index";
 
 export const triggerStartExecutor: NodeExecutor = {
-  type: 'trigger_start',
+  type: "trigger_start",
   async execute(ctx, config) {
     if ((config as { captureStartParameter?: boolean }).captureStartParameter) {
       const tg = ctx.variables.telegram as Record<string, unknown> | undefined;
@@ -9,7 +9,7 @@ export const triggerStartExecutor: NodeExecutor = {
       lead.origin = tg?.start_parameter ?? null;
       ctx.variables.lead = lead;
     }
-    return { kind: 'advance', handle: 'next' };
+    return { kind: "advance", handle: "next" };
   },
 };
 registerExecutor(triggerStartExecutor);

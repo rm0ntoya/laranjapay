@@ -1,6 +1,6 @@
 /** Evento normalizado de um Update do Telegram Bot API. */
 export type NormalizedEvent = {
-  kind: 'start' | 'message' | 'callback_query';
+  kind: "start" | "message" | "callback_query";
   telegramUserId: string;
   chatId: string;
   firstName: string | null;
@@ -18,7 +18,7 @@ export type SendMessageInput = {
   chatId: string;
   text: string;
   buttons?: { label: string; value: string }[];
-  parseMode?: 'HTML' | 'MarkdownV2';
+  parseMode?: "HTML" | "MarkdownV2";
 };
 
 /** Input para enviar uma foto. */

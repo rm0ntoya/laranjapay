@@ -1,5 +1,5 @@
-import { createFileRoute } from '@tanstack/react-router';
-import type {} from '@tanstack/react-start';
+import { createFileRoute } from "@tanstack/react-router";
+import type {} from "@tanstack/react-start";
 
 async function verifyQStashSignature(request: Request): Promise<boolean> {
   const currentKey = process.env.QSTASH_CURRENT_SIGNING_KEY;
@@ -9,10 +9,10 @@ async function verifyQStashSignature(request: Request): Promise<boolean> {
     // No QStash keys configured — fall back to CRON_SECRET
     const cronSecret = process.env.CRON_SECRET;
     if (!cronSecret) return true;
-    return request.headers.get('authorization') === `Bearer ${cronSecret}`;
+    return request.headers.get("authorization") === `Bearer ${cronSecret}`;
   }
 
-  const signature = request.headers.get('upstash-signature');
+  const signature = request.headers.get("upstash-signature");
   if (!signature) return false;
 
   const body = await request.text();
@@ -20,18 +20,20 @@ async function verifyQStashSignature(request: Request): Promise<boolean> {
 
   for (const key of [currentKey, nextKey].filter(Boolean) as string[]) {
     try {
-      const [header, payload, sig] = signature.split('.');
+      const [header, payload, sig] = signature.split(".");
       const data = `${header}.${payload}`;
       const encoder = new TextEncoder();
       const cryptoKey = await crypto.subtle.importKey(
-        'raw',
+        "raw",
         encoder.encode(key),
-        { name: 'HMAC', hash: 'SHA-256' },
+        { name: "HMAC", hash: "SHA-256" },
         false,
-        ['verify'],
+        ["verify"],
       );
-      const sigBytes = Uint8Array.from(atob(sig.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
-      const valid = await crypto.subtle.verify('HMAC', cryptoKey, sigBytes, encoder.encode(data));
+      const sigBytes = Uint8Array.from(atob(sig.replace(/-/g, "+").replace(/_/g, "/")), (c) =>
+        c.charCodeAt(0),
+      );
+      const valid = await crypto.subtle.verify("HMAC", cryptoKey, sigBytes, encoder.encode(data));
       if (valid) return true;
     } catch {
       // try next key
@@ -40,21 +42,27 @@ async function verifyQStashSignature(request: Request): Promise<boolean> {
   return false;
 }
 
-export const Route = createFileRoute('/api/cron/flow-jobs')({
+export const Route = createFileRoute("/api/cron/flow-jobs")({
   server: {
     handlers: {
       POST: async ({ request }) => {
         const authorized = await verifyQStashSignature(request.clone());
-        if (!authorized) return new Response('unauthorized', { status: 401 });
+        if (!authorized) return new Response("unauthorized", { status: 401 });
 
-        const { db } = await import('@/db/client');
-        const { processDueJobs } = await import('@/services/flow-jobs');
+        const { db } = await import("@/db/client");
+        const { processDueJobs } = await import("@/services/flow-jobs");
         try {
           const r = await processDueJobs(db);
-          return new Response(JSON.stringify({ ok: true, ...r }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+          return new Response(JSON.stringify({ ok: true, ...r }), {
+            status: 200,
+            headers: { "Content-Type": "application/json" },
+          });
         } catch (e) {
-          console.error('[cron/flow-jobs] processDueJobs falhou:', e);
-          return new Response(JSON.stringify({ ok: false, error: String(e) }), { status: 500, headers: { 'Content-Type': 'application/json' } });
+          console.error("[cron/flow-jobs] processDueJobs falhou:", e);
+          return new Response(JSON.stringify({ ok: false, error: String(e) }), {
+            status: 500,
+            headers: { "Content-Type": "application/json" },
+          });
         }
       },
     },

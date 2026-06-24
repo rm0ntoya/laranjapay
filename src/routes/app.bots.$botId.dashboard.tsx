@@ -8,12 +8,22 @@ export const Route = createFileRoute("/app/bots/$botId/dashboard")({
   component: DashboardPage,
 });
 
-function formatBRL(cents: number) { return (cents / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" }); }
+function formatBRL(cents: number) {
+  return (cents / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+}
 
 function DashboardPage() {
   const { botId } = Route.useParams();
-  const { data, isLoading } = useQuery({ queryKey: ["bot-dashboard", botId], queryFn: () => dashboardBotFn({ data: { botId } }) });
-  if (isLoading || !data) return <div className="flex justify-center p-10"><Loader2 className="size-6 animate-spin" /></div>;
+  const { data, isLoading } = useQuery({
+    queryKey: ["bot-dashboard", botId],
+    queryFn: () => dashboardBotFn({ data: { botId } }),
+  });
+  if (isLoading || !data)
+    return (
+      <div className="flex justify-center p-10">
+        <Loader2 className="size-6 animate-spin" />
+      </div>
+    );
 
   const cards = [
     { label: "Leads", value: String(data.leads), icon: Users },
