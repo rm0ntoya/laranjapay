@@ -10,7 +10,7 @@
     },
     {
       "path": "/api/cron/funnel-jobs",
-      "schedule": "*/5 * * * *"
+      "schedule": "0 6 * * *"
     }
   ],
   "redirects": [
