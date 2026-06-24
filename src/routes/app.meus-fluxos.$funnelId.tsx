@@ -18,6 +18,7 @@ import { RankingTab } from "@/components/funnels/tabs/RankingTab";
 import { PaymentTab } from "@/components/funnels/tabs/PaymentTab";
 import { SubscriptionTab } from "@/components/funnels/tabs/SubscriptionTab";
 import { ButtonsTab } from "@/components/funnels/tabs/ButtonsTab";
+import { ConversionsTab } from "@/components/funnels/tabs/ConversionsTab";
 import type { FunnelConfig } from "@/domain/funnel/config-types";
 
 export const Route = createFileRoute("/app/meus-fluxos/$funnelId")({ component: FunnelEditor });
@@ -62,7 +63,7 @@ function FunnelEditor() {
         {tab === "subscription" && <SubscriptionTab config={current} onChange={onChange} />}
         {tab === "ranking" && <RankingTab config={current} onChange={onChange} />}
         {tab === "buttons" && <ButtonsTab config={current} onChange={onChange} />}
-        {tab === "conversions" && <p className="text-sm text-muted-foreground">Esta aba será habilitada em uma fase seguinte.</p>}
+        {tab === "conversions" && <ConversionsTab funnelId={funnelId} />}
       </div>
     </div>
   );
