@@ -15,6 +15,9 @@ import { UpsellTab } from "@/components/funnels/tabs/UpsellTab";
 import { DownsellTab } from "@/components/funnels/tabs/DownsellTab";
 import { PacksTab } from "@/components/funnels/tabs/PacksTab";
 import { RankingTab } from "@/components/funnels/tabs/RankingTab";
+import { PaymentTab } from "@/components/funnels/tabs/PaymentTab";
+import { SubscriptionTab } from "@/components/funnels/tabs/SubscriptionTab";
+import { ButtonsTab } from "@/components/funnels/tabs/ButtonsTab";
 import type { FunnelConfig } from "@/domain/funnel/config-types";
 
 export const Route = createFileRoute("/app/meus-fluxos/$funnelId")({ component: FunnelEditor });
@@ -55,8 +58,11 @@ function FunnelEditor() {
         {tab === "upsell" && <UpsellTab config={current} onChange={onChange} />}
         {tab === "downsell" && <DownsellTab config={current} onChange={onChange} />}
         {tab === "packs" && <PacksTab config={current} onChange={onChange} />}
+        {tab === "payment" && <PaymentTab config={current} onChange={onChange} />}
+        {tab === "subscription" && <SubscriptionTab config={current} onChange={onChange} />}
         {tab === "ranking" && <RankingTab config={current} onChange={onChange} />}
-        {!["bots", "welcome", "plans", "orderBump", "upsell", "downsell", "packs", "ranking"].includes(tab) && <p className="text-sm text-muted-foreground">Esta aba será habilitada em uma fase seguinte.</p>}
+        {tab === "buttons" && <ButtonsTab config={current} onChange={onChange} />}
+        {tab === "conversions" && <p className="text-sm text-muted-foreground">Esta aba será habilitada em uma fase seguinte.</p>}
       </div>
     </div>
   );
