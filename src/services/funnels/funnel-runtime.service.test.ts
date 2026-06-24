@@ -331,4 +331,65 @@ describe("funnel-runtime", () => {
       expect(evs.some((e) => e.type === "order_bump.refused")).toBe(true);
     });
   });
+
+  describe("check: escopo de tenant", () => {
+    it("check de venda de OUTRO contato não retorna 'confirmado' (escopo por contactId)", async () => {
+      // contato atacante: o do `start` (telegramUserId 900). Cria-o primeiro.
+      await handleFunnelEvent(testDb, { botId, ev: start });
+
+      // vítima: outro contato, com uma venda paga.
+      const [victim] = await testDb
+        .insert(telegramContacts)
+        .values({ userId, botId, telegramUserId: "999", chatId: "999" })
+        .returning();
+      const [sale] = await testDb
+        .insert(funnelSales)
+        .values({
+          userId,
+          funnelId,
+          botId,
+          contactId: victim.id,
+          source: "main_plan",
+          planId,
+          status: "paid",
+          itemsJson: [{ id: planId, type: "plan", name: "VIP", priceCents: 4990, quantity: 1 }],
+          subtotalCents: 4990,
+          totalCents: 4990,
+        })
+        .returning();
+
+      // atacante sonda o UUID da venda da vítima
+      const tg = await handleFunnelEventCapturing(cb(`check:${sale.id}`));
+      const last = tg.sent[tg.sent.length - 1];
+      expect(last.text).toContain("Ainda não identificamos o pagamento");
+      expect(last.text).not.toContain("confirmado");
+    });
+
+    it("check da própria venda paga retorna confirmado", async () => {
+      await handleFunnelEvent(testDb, { botId, ev: start });
+      const [own] = await testDb
+        .select()
+        .from(telegramContacts)
+        .where(eq(telegramContacts.telegramUserId, "900"));
+      const [sale] = await testDb
+        .insert(funnelSales)
+        .values({
+          userId,
+          funnelId,
+          botId,
+          contactId: own.id,
+          source: "main_plan",
+          planId,
+          status: "paid",
+          itemsJson: [{ id: planId, type: "plan", name: "VIP", priceCents: 4990, quantity: 1 }],
+          subtotalCents: 4990,
+          totalCents: 4990,
+        })
+        .returning();
+
+      const tg = await handleFunnelEventCapturing(cb(`check:${sale.id}`));
+      const last = tg.sent[tg.sent.length - 1];
+      expect(last.text).toContain("confirmado");
+    });
+  });
 });

@@ -1,7 +1,14 @@
 // src/services/funnels/funnel-jobs.service.ts
 import { and, eq, lte, inArray } from "drizzle-orm";
 import type { DB } from "@/db/client";
-import { funnelJobs, funnels, telegramContacts, type FunnelJob } from "@/db/schema";
+import {
+  funnelJobs,
+  funnels,
+  funnelSubscriptions,
+  telegramContacts,
+  type FunnelJob,
+} from "@/db/schema";
+import { renderVars } from "@/domain/funnel/variables";
 import { logEvent } from "./funnel-events.service";
 
 type FunnelJobKind = FunnelJob["kind"];
@@ -99,29 +106,17 @@ export async function processDueJobs(
           await sendDownsellSequence(db, claimed, "pix");
           break;
         case "subscription_reminder":
-          // TODO(task 4.x): delegar lembrete de assinatura ao funnel-subscription.service.
-          await logEvent(db, {
-            userId: claimed.userId,
-            funnelId: claimed.funnelId,
-            botId: claimed.botId,
-            contactId: claimed.contactId,
-            saleId: claimed.saleId,
-            type: "job.processed",
-            payload: { kind: claimed.kind },
-          });
+          await sendSubscriptionReminder(db, claimed);
           break;
-        case "expiration_action":
-          // TODO(task 4.x): delegar ação de expiração ao funnel-subscription.service.
-          await logEvent(db, {
-            userId: claimed.userId,
-            funnelId: claimed.funnelId,
-            botId: claimed.botId,
-            contactId: claimed.contactId,
-            saleId: claimed.saleId,
-            type: "job.processed",
-            payload: { kind: claimed.kind },
-          });
+        case "expiration_action": {
+          const subscriptionId = (claimed.payloadJson as { subscriptionId?: string })
+            .subscriptionId;
+          if (subscriptionId) {
+            const { processarExpiracao } = await import("./funnel-subscription.service");
+            await processarExpiracao(db, subscriptionId);
+          }
           break;
+        }
       }
       await db
         .update(funnelJobs)
@@ -250,5 +245,58 @@ async function sendDownsellSequence(
     saleId: job.saleId,
     type: "downsell.sent",
     payload: { sequenceId: seq.id },
+  });
+}
+
+/**
+ * Envia o lembrete de expiração de assinatura (mensagem + mídia opcional) via Telegram.
+ * Carrega assinatura (payload `{subscriptionId, day}`), funil (config de lembrete), contato (chatId)
+ * e bot (token). Se a assinatura não estiver mais ativa, não envia. Loga `subscription.reminder_sent`.
+ */
+async function sendSubscriptionReminder(db: DB, job: FunnelJob): Promise<void> {
+  const { subscriptionId, day } = job.payloadJson as { subscriptionId?: string; day?: number };
+  if (!subscriptionId) return;
+
+  const [subscription] = await db
+    .select()
+    .from(funnelSubscriptions)
+    .where(eq(funnelSubscriptions.id, subscriptionId));
+  if (!subscription || subscription.status !== "active") return;
+
+  const [funnel] = await db.select().from(funnels).where(eq(funnels.id, job.funnelId));
+  const sub = funnel?.configJson.subscription;
+  if (!sub?.reminderMessage) return;
+
+  const [contact] = await db
+    .select()
+    .from(telegramContacts)
+    .where(eq(telegramContacts.id, job.contactId));
+  if (!contact) return;
+
+  const { getBotDecryptedToken } = await import("@/services/telegram-bot");
+  const { telegramFor } = await import("@/lib/telegram/client");
+  const { token } = await getBotDecryptedToken(db, job.botId);
+  const tg = telegramFor(token);
+
+  const vars: Record<string, string> = { nome: contact.firstName ?? "", dias: String(day ?? "") };
+
+  if (sub.reminderMedia?.url) {
+    await tg.sendPhoto({
+      chatId: contact.chatId,
+      photoUrl: sub.reminderMedia.url,
+      caption: sub.reminderMedia.caption ?? undefined,
+    });
+  }
+
+  await tg.sendMessage({ chatId: contact.chatId, text: renderVars(sub.reminderMessage, vars) });
+
+  await logEvent(db, {
+    userId: job.userId,
+    funnelId: job.funnelId,
+    botId: job.botId,
+    contactId: job.contactId,
+    saleId: job.saleId,
+    type: "subscription.reminder_sent",
+    payload: { subscriptionId, day },
   });
 }

@@ -1,11 +1,24 @@
 // src/services/funnels/funnel-jobs.service.test.ts
-import { describe, it, expect, beforeAll, beforeEach } from "vitest";
+import { describe, it, expect, beforeAll, beforeEach, vi } from "vitest";
 import { eq } from "drizzle-orm";
 import { ensureMigrated, truncateAll, testDb } from "@/test/db";
 import { createUser } from "@/test/factories";
-import { telegramBots, telegramContacts, funnelJobs } from "@/db/schema";
+import {
+  telegramBots,
+  telegramContacts,
+  funnelJobs,
+  funnelSubscriptions,
+  funnelEvents,
+} from "@/db/schema";
+import { encryptSecret } from "@/lib/crypto/secret-box";
+import { createMockTelegram } from "@/lib/telegram/mock";
+import { atualizarConfig } from "./funnel-config.service";
+import { defaultFunnelConfig } from "@/domain/funnel/config-schema";
 import { criarFunnel } from "./funnel.service";
 import { scheduleJob, cancelJobs, processDueJobs } from "./funnel-jobs.service";
+
+const sharedMock = createMockTelegram();
+vi.mock("@/lib/telegram/client", () => ({ telegramFor: () => sharedMock }));
 
 let userId: string;
 let funnelId: string;
@@ -13,15 +26,26 @@ let botId: string;
 let contactId: string;
 beforeAll(async () => {
   await ensureMigrated();
+  process.env.TOKEN_ENC_KEY = Buffer.alloc(32, 4).toString("base64");
+  process.env.TELEGRAM_FAKE = "1";
 });
 beforeEach(async () => {
   await truncateAll();
+  sharedMock.sent.length = 0;
+  sharedMock.photos.length = 0;
   const { user } = await createUser();
   userId = user.id;
   funnelId = (await criarFunnel(testDb, { userId, name: "F" })).id;
   const [b] = await testDb
     .insert(telegramBots)
-    .values({ userId, name: "B", tokenEncrypted: "x", tokenMask: "****0", webhookSecret: "s" })
+    .values({
+      userId,
+      name: "B",
+      tokenEncrypted: encryptSecret("1:TOK"),
+      tokenMask: "****0",
+      webhookSecret: "s",
+      status: "active",
+    })
     .returning();
   botId = b.id;
   const [c] = await testDb
@@ -105,5 +129,78 @@ describe("funnel-jobs.service", () => {
 
     const [row] = await testDb.select().from(funnelJobs).where(eq(funnelJobs.id, job.id));
     expect(row.status).toBe("done");
+  });
+
+  it("expiration_action vencido chama processarExpiracao e marca a assinatura expired", async () => {
+    const [sub] = await testDb
+      .insert(funnelSubscriptions)
+      .values({
+        userId,
+        funnelId,
+        contactId,
+        planId: "p1",
+        status: "active",
+        currentPeriodEnd: new Date(Date.now() - 60_000),
+      })
+      .returning();
+    const job = await scheduleJob(testDb, {
+      userId,
+      funnelId,
+      botId,
+      contactId,
+      kind: "expiration_action",
+      scheduledAt: new Date(Date.now() - 60_000),
+      payload: { subscriptionId: sub.id },
+    });
+
+    await processDueJobs(testDb);
+
+    const [updatedSub] = await testDb
+      .select()
+      .from(funnelSubscriptions)
+      .where(eq(funnelSubscriptions.id, sub.id));
+    expect(updatedSub.status).toBe("expired");
+    const [jobRow] = await testDb.select().from(funnelJobs).where(eq(funnelJobs.id, job.id));
+    expect(jobRow.status).toBe("done");
+  });
+
+  it("subscription_reminder vencido envia a mensagem e loga subscription.reminder_sent", async () => {
+    const cfg = defaultFunnelConfig();
+    cfg.subscription.remindersBeforeExpirationEnabled = true;
+    cfg.subscription.reminderDays = [3];
+    cfg.subscription.reminderMessage = "Sua assinatura vence em {dias} dias, {nome}!";
+    await atualizarConfig(testDb, userId, funnelId, cfg);
+
+    const [sub] = await testDb
+      .insert(funnelSubscriptions)
+      .values({
+        userId,
+        funnelId,
+        contactId,
+        planId: "p1",
+        status: "active",
+        currentPeriodEnd: new Date(Date.now() + 3 * 86_400_000),
+      })
+      .returning();
+    const job = await scheduleJob(testDb, {
+      userId,
+      funnelId,
+      botId,
+      contactId,
+      kind: "subscription_reminder",
+      scheduledAt: new Date(Date.now() - 60_000),
+      payload: { subscriptionId: sub.id, day: 3 },
+    });
+
+    await processDueJobs(testDb);
+
+    expect(sharedMock.sent.some((m) => m.text.includes("vence em 3 dias"))).toBe(true);
+    const events = await testDb
+      .select()
+      .from(funnelEvents)
+      .where(eq(funnelEvents.type, "subscription.reminder_sent"));
+    expect(events).toHaveLength(1);
+    const [jobRow] = await testDb.select().from(funnelJobs).where(eq(funnelJobs.id, job.id));
+    expect(jobRow.status).toBe("done");
   });
 });

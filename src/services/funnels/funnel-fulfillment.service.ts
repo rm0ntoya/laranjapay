@@ -1,6 +1,6 @@
 import { and, eq, ne } from "drizzle-orm";
 import type { DB } from "@/db/client";
-import { funnels, funnelSales, telegramContacts } from "@/db/schema";
+import { funnels, funnelSales, telegramContacts, type FunnelSale } from "@/db/schema";
 import { entregar } from "./funnel-delivery.service";
 import { logEvent } from "./funnel-events.service";
 
@@ -38,6 +38,29 @@ export async function fulfillPaidSale(db: DB, cobrancaId: string): Promise<void>
     });
   }
 
+  // A partir daqui a venda JÁ está `paid` (claim irreversível). Se a entrega falhar, o CAS
+  // bloqueia qualquer retry futuro (status já é 'paid'), deixando a venda paga-mas-não-entregue
+  // de forma SILENCIOSA. Sem migração de schema disponível, tornamos a falha OBSERVÁVEL: gravamos
+  // um evento `delivery.failed` (auditável) e propagamos o erro para o try/catch externo do webhook.
+  try {
+    await deliver(db, updated);
+  } catch (e) {
+    console.error(`[funnel-fulfillment] entrega falhou apos claim pago, sale=${updated.id}`, e);
+    await logEvent(db, {
+      userId: updated.userId,
+      funnelId: updated.funnelId,
+      botId: updated.botId,
+      contactId: updated.contactId,
+      saleId: updated.id,
+      type: "delivery.failed",
+      payload: { error: String(e) },
+    });
+    throw e;
+  }
+}
+
+/** Entrega pós-claim: mensagens de aprovação, produto, assinatura e agendamento de upsell. */
+async function deliver(db: DB, updated: FunnelSale): Promise<void> {
   const [funnel] = await db.select().from(funnels).where(eq(funnels.id, updated.funnelId));
   if (!funnel) return;
   const [contact] = await db

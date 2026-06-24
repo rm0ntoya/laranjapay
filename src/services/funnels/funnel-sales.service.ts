@@ -1,5 +1,5 @@
 // src/services/funnels/funnel-sales.service.ts
-import { eq } from "drizzle-orm";
+import { and, eq, ne } from "drizzle-orm";
 import type { DB } from "@/db/client";
 import type { PixProvider } from "@/lib/payments/types";
 import { funnelSales, type FunnelSale } from "@/db/schema";
@@ -82,13 +82,14 @@ export async function marcarPago(db: DB, cobrancaId: string): Promise<{ sale: Fu
     .from(funnelSales)
     .where(eq(funnelSales.providerChargeId, cobrancaId));
   if (!sale) return null;
-  if (sale.status === "paid") return { sale };
+  // Claim atômico (CAS): só UM caller transiciona status != 'paid' -> 'paid'. Idempotente sob
+  // webhooks duplicados/retries — mesmo padrão de `fulfillPaidSale`. Se já estava pago, retorna o atual.
   const [updated] = await db
     .update(funnelSales)
     .set({ status: "paid", paidAt: new Date(), updatedAt: new Date() })
-    .where(eq(funnelSales.id, sale.id))
+    .where(and(eq(funnelSales.id, sale.id), ne(funnelSales.status, "paid")))
     .returning();
-  return { sale: updated };
+  return { sale: updated ?? sale };
 }
 
 export async function marcarExpirado(db: DB, saleId: string): Promise<void> {

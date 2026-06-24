@@ -501,7 +501,11 @@ export async function handleFunnelEvent(
     // ---- "Já paguei" → consultar status
     if (data.startsWith("check:")) {
       const saleId = data.slice("check:".length);
-      const [sale] = await db.select().from(funnelSales).where(eq(funnelSales.id, saleId));
+      // Escopo de tenant: só a venda do próprio contato — impede sondar UUIDs arbitrários.
+      const [sale] = await db
+        .select()
+        .from(funnelSales)
+        .where(and(eq(funnelSales.id, saleId), eq(funnelSales.contactId, contact.id)));
       const txt =
         sale?.status === "paid"
           ? "Pagamento confirmado! ✅"

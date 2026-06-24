@@ -2,7 +2,14 @@ import { describe, it, expect, beforeAll, beforeEach, vi } from "vitest";
 import { eq } from "drizzle-orm";
 import { ensureMigrated, truncateAll, testDb } from "@/test/db";
 import { createUser } from "@/test/factories";
-import { telegramBots, telegramContacts, funnelBots, funnelSales, cobrancas } from "@/db/schema";
+import {
+  telegramBots,
+  telegramContacts,
+  funnelBots,
+  funnelSales,
+  funnelEvents,
+  cobrancas,
+} from "@/db/schema";
 import { encryptSecret } from "@/lib/crypto/secret-box";
 import { createMockTelegram } from "@/lib/telegram/mock";
 import { criarFunnel } from "./funnel.service";
@@ -149,5 +156,25 @@ describe("fulfillPaidSale", () => {
     });
     await fulfillPaidSale(testDb, cob.id);
     expect(sharedMock.sent.filter((m) => m.text.includes("Seu pack entregue")).length).toBe(1);
+  });
+
+  it("entrega falhando após o claim loga delivery.failed e propaga o erro", async () => {
+    const spy = vi.spyOn(sharedMock, "sendMessage").mockRejectedValue(new Error("telegram down"));
+    await expect(fulfillPaidSale(testDb, cobrancaId)).rejects.toThrow("telegram down");
+
+    const events = await testDb
+      .select()
+      .from(funnelEvents)
+      .where(eq(funnelEvents.type, "delivery.failed"));
+    expect(events).toHaveLength(1);
+    expect((events[0].payloadJson as { error?: string }).error).toContain("telegram down");
+
+    // venda permanece 'paid' (claim irreversível) — falha agora é observável, não silenciosa.
+    const [sale] = await testDb
+      .select()
+      .from(funnelSales)
+      .where(eq(funnelSales.providerChargeId, cobrancaId));
+    expect(sale.status).toBe("paid");
+    spy.mockRestore();
   });
 });

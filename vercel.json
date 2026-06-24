@@ -7,6 +7,10 @@
     {
       "path": "/api/cron/liberar-comissoes",
       "schedule": "0 3 * * *"
+    },
+    {
+      "path": "/api/cron/funnel-jobs",
+      "schedule": "*/5 * * * *"
     }
   ],
   "redirects": [
