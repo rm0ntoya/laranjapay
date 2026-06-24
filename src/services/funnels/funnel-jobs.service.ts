@@ -1,7 +1,7 @@
 // src/services/funnels/funnel-jobs.service.ts
 import { and, eq, lte, inArray } from 'drizzle-orm';
 import type { DB } from '@/db/client';
-import { funnelJobs, type FunnelJob } from '@/db/schema';
+import { funnelJobs, funnels, telegramContacts, type FunnelJob } from '@/db/schema';
 import { logEvent } from './funnel-events.service';
 
 type FunnelJobKind = FunnelJob['kind'];
@@ -90,16 +90,7 @@ export async function processDueJobs(
     try {
       switch (claimed.kind) {
         case 'upsell':
-          // TODO(task 3.4/3.5): enviar sequência de upsell (mensagem + mídia + botões) via telegram.
-          await logEvent(db, {
-            userId: claimed.userId,
-            funnelId: claimed.funnelId,
-            botId: claimed.botId,
-            contactId: claimed.contactId,
-            saleId: claimed.saleId,
-            type: 'job.processed',
-            payload: { kind: claimed.kind },
-          });
+          await sendUpsellSequence(db, claimed);
           break;
         case 'downsell_general':
           // TODO(task 3.4/3.5): enviar downsell geral via telegram.
@@ -165,4 +156,51 @@ export async function processDueJobs(
     processed++;
   }
   return { processed };
+}
+
+/**
+ * Envia a sequência de upsell agendada (mensagem + mídia + botões accept/refuse) via Telegram.
+ * O contato (chatId) vem do contactId do job. Loga `upsell.sent`.
+ */
+async function sendUpsellSequence(db: DB, job: FunnelJob): Promise<void> {
+  const sequenceId = (job.payloadJson as { sequenceId?: string }).sequenceId;
+  if (!sequenceId) return;
+
+  const [funnel] = await db.select().from(funnels).where(eq(funnels.id, job.funnelId));
+  if (!funnel) return;
+  const seq = funnel.configJson.upsell.sequences.find((s) => s.id === sequenceId);
+  if (!seq) return;
+
+  const [contact] = await db
+    .select()
+    .from(telegramContacts)
+    .where(eq(telegramContacts.id, job.contactId));
+  if (!contact) return;
+
+  const { getBotDecryptedToken } = await import('@/services/telegram-bot');
+  const { telegramFor } = await import('@/lib/telegram/client');
+  const { token } = await getBotDecryptedToken(db, job.botId);
+  const tg = telegramFor(token);
+
+  for (const m of seq.media) {
+    if (m.url) await tg.sendPhoto({ chatId: contact.chatId, photoUrl: m.url, caption: m.caption ?? undefined });
+  }
+
+  const buttons: { label: string; value: string }[] = [
+    { label: seq.acceptButtonText, value: `upsell_accept:${seq.id}` },
+  ];
+  if (!seq.hideRefuseButton) {
+    buttons.push({ label: seq.refuseButtonText, value: `upsell_refuse:${seq.id}` });
+  }
+  await tg.sendMessage({ chatId: contact.chatId, text: seq.message, buttons });
+
+  await logEvent(db, {
+    userId: job.userId,
+    funnelId: job.funnelId,
+    botId: job.botId,
+    contactId: job.contactId,
+    saleId: job.saleId,
+    type: 'upsell.sent',
+    payload: { sequenceId: seq.id },
+  });
 }

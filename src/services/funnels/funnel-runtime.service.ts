@@ -4,7 +4,7 @@ import type { DB } from '@/db/client';
 import type { NormalizedEvent } from '@/lib/telegram/types';
 import { funnels, funnelBots, funnelSales, type Funnel } from '@/db/schema';
 import { renderVars, saudacao } from '@/domain/funnel/variables';
-import { applyPriceVariation } from '@/domain/funnel/cart';
+import { applyPriceVariation, applyDiscount } from '@/domain/funnel/cart';
 import type { PlanConfig, OrderBumpOfferConfig, SaleItem } from '@/domain/funnel/config-types';
 
 type FunnelCtx = {
@@ -136,6 +136,40 @@ export async function handleFunnelEvent(db: DB, input: { botId: string; ev: Norm
       const planId = data.slice('bump_no:'.length);
       await logEvent(db, { userId: funnel.userId, funnelId: funnel.id, botId, contactId: contact.id, type: 'order_bump.refused', payload: { planId } });
       await iniciarCobranca(db, ctx, planId, { withBump: false });
+      return;
+    }
+
+    // ---- upsell aceito → carrinho com os planos da sequência + desconto → PIX (source upsell)
+    if (data.startsWith('upsell_accept:')) {
+      const seqId = data.slice('upsell_accept:'.length);
+      const seq = cfg.upsell.sequences.find((s) => s.id === seqId);
+      if (!seq) return;
+      const items: SaleItem[] = [];
+      for (const pid of seq.planIds) {
+        const plan = cfg.plans.find((p) => p.id === pid);
+        if (plan) items.push(planItem(plan));
+      }
+      if (items.length === 0) return;
+      await logEvent(db, { userId: funnel.userId, funnelId: funnel.id, botId, contactId: contact.id, type: 'upsell.accepted', payload: { sequenceId: seqId } });
+      const { criarCarrinho, gerarPix } = await import('./funnel-sales.service');
+      const { pix } = await import('@/lib/payments/instance');
+      const subtotalCents = items.reduce((s, it) => s + it.priceCents * it.quantity, 0);
+      const discountCents = applyDiscount(subtotalCents, { discountType: seq.discountType, discountValue: seq.discountValue });
+      const sale = await criarCarrinho(db, {
+        userId: funnel.userId, funnelId: funnel.id, botId, contactId: contact.id, source: 'upsell',
+        planId: seq.planIds[0] ?? null, items, discountCents,
+      });
+      const withPix = await gerarPix(db, pix, sale.id);
+      const refPlan = cfg.plans.find((p) => p.id === seq.planIds[0]);
+      if (refPlan) await sendPaymentGenerated(tg, ev.chatId, withPix, refPlan, cfg.payment.generated);
+      await logEvent(db, { userId: funnel.userId, funnelId: funnel.id, botId, contactId: contact.id, saleId: sale.id, type: 'payment.created' });
+      return;
+    }
+
+    // ---- upsell recusado → apenas registra a recusa
+    if (data.startsWith('upsell_refuse:')) {
+      const seqId = data.slice('upsell_refuse:'.length);
+      await logEvent(db, { userId: funnel.userId, funnelId: funnel.id, botId, contactId: contact.id, type: 'upsell.refused', payload: { sequenceId: seqId } });
       return;
     }
 

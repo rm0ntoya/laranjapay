@@ -69,4 +69,24 @@ export async function fulfillPaidSale(db: DB, cobrancaId: string): Promise<void>
     saleId: updated.id,
     type: 'delivery.completed',
   });
+
+  // Agenda upsell pós-pagamento: 1 job por sequência habilitada (scheduledAt = now + delayMinutes).
+  const upsell = funnel.configJson.upsell;
+  if (upsell.enabled) {
+    const { scheduleJob } = await import('./funnel-jobs.service');
+    const now = Date.now();
+    for (const seq of upsell.sequences) {
+      if (!seq.enabled) continue;
+      await scheduleJob(db, {
+        userId: updated.userId,
+        funnelId: updated.funnelId,
+        botId: updated.botId,
+        contactId: updated.contactId,
+        saleId: updated.id,
+        kind: 'upsell',
+        scheduledAt: new Date(now + seq.delayMinutes * 60000),
+        payload: { sequenceId: seq.id },
+      });
+    }
+  }
 }
