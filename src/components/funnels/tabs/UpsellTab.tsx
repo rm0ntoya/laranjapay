@@ -23,7 +23,13 @@ export function newOfferSequence(): OfferSequenceConfig {
   };
 }
 
-export function UpsellTab({ config, onChange }: { config: FunnelConfig; onChange: (c: FunnelConfig) => void }) {
+export function UpsellTab({
+  config,
+  onChange,
+}: {
+  config: FunnelConfig;
+  onChange: (c: FunnelConfig) => void;
+}) {
   const u = config.upsell;
   const set = (patch: Partial<typeof u>) => onChange({ ...config, upsell: { ...u, ...patch } });
   const setSequence = (i: number, patch: Partial<OfferSequenceConfig>) =>
@@ -32,13 +38,29 @@ export function UpsellTab({ config, onChange }: { config: FunnelConfig; onChange
 
   return (
     <div className="space-y-4">
-      <ToggleCard title="Upsell" description="Ofertas exibidas após a compra do plano." enabled={u.enabled} onToggle={(enabled) => set({ enabled })}>
+      <ToggleCard
+        title="Upsell"
+        description="Ofertas exibidas após a compra do plano."
+        enabled={u.enabled}
+        onToggle={(enabled) => set({ enabled })}
+      >
         <div className="space-y-4">
           {u.sequences.map((s, i) => (
-            <OfferSequenceEditor key={s.id} sequence={s} plans={config.plans} onChange={(patch) => setSequence(i, patch)} onRemove={() => removeSequence(i)} />
+            <OfferSequenceEditor
+              key={s.id}
+              sequence={s}
+              plans={config.plans}
+              onChange={(patch) => setSequence(i, patch)}
+              onRemove={() => removeSequence(i)}
+            />
           ))}
           {u.sequences.length < MAX_SEQUENCES && (
-            <Button variant="outline" onClick={() => set({ sequences: [...u.sequences, newOfferSequence()] })}>+ Sequência</Button>
+            <Button
+              variant="outline"
+              onClick={() => set({ sequences: [...u.sequences, newOfferSequence()] })}
+            >
+              + Sequência
+            </Button>
           )}
         </div>
       </ToggleCard>

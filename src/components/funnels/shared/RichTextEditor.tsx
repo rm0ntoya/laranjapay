@@ -2,10 +2,17 @@ import { useRef } from "react";
 import { Textarea } from "@/components/ui/textarea";
 import { VariablePicker } from "./VariablePicker";
 
-export function RichTextEditor({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+export function RichTextEditor({
+  value,
+  onChange,
+}: {
+  value: string;
+  onChange: (v: string) => void;
+}) {
   const ref = useRef<HTMLTextAreaElement>(null);
   const insert = (token: string) => {
-    const el = ref.current; const pos = el?.selectionStart ?? value.length;
+    const el = ref.current;
+    const pos = el?.selectionStart ?? value.length;
     onChange(value.slice(0, pos) + token + value.slice(pos));
   };
   return (

@@ -1,176 +1,334 @@
 // src/services/funnels/funnel-runtime.service.test.ts
-import { describe, it, expect, beforeAll, beforeEach, vi } from 'vitest';
-import { eq } from 'drizzle-orm';
-import { ensureMigrated, truncateAll, testDb } from '@/test/db';
-import { createUser } from '@/test/factories';
-import { telegramBots, funnelBots, funnelSales, funnelEvents, telegramContacts } from '@/db/schema';
-import { createMockTelegram } from '@/lib/telegram/mock';
-import * as telegramClient from '@/lib/telegram/client';
-import { encryptSecret } from '@/lib/crypto/secret-box';
-import { criarFunnel } from './funnel.service';
-import { atualizarConfig } from './funnel-config.service';
-import { handleFunnelEvent } from './funnel-runtime.service';
-import { defaultFunnelConfig } from '@/domain/funnel/config-schema';
-import type { NormalizedEvent } from '@/lib/telegram/types';
+import { describe, it, expect, beforeAll, beforeEach, vi } from "vitest";
+import { eq } from "drizzle-orm";
+import { ensureMigrated, truncateAll, testDb } from "@/test/db";
+import { createUser } from "@/test/factories";
+import { telegramBots, funnelBots, funnelSales, funnelEvents, telegramContacts } from "@/db/schema";
+import { createMockTelegram } from "@/lib/telegram/mock";
+import * as telegramClient from "@/lib/telegram/client";
+import { encryptSecret } from "@/lib/crypto/secret-box";
+import { criarFunnel } from "./funnel.service";
+import { atualizarConfig } from "./funnel-config.service";
+import { handleFunnelEvent } from "./funnel-runtime.service";
+import { defaultFunnelConfig } from "@/domain/funnel/config-schema";
+import type { NormalizedEvent } from "@/lib/telegram/types";
 
-let userId: string; let funnelId: string; let botId: string; let planId: string;
-beforeAll(async () => { await ensureMigrated(); process.env.TELEGRAM_FAKE = '1'; process.env.TOKEN_ENC_KEY = Buffer.alloc(32, 7).toString('base64'); delete process.env.GGPIXAPI_API_KEY; });
+let userId: string;
+let funnelId: string;
+let botId: string;
+let planId: string;
+beforeAll(async () => {
+  await ensureMigrated();
+  process.env.TELEGRAM_FAKE = "1";
+  process.env.TOKEN_ENC_KEY = Buffer.alloc(32, 7).toString("base64");
+  delete process.env.GGPIXAPI_API_KEY;
+});
 beforeEach(async () => {
   await truncateAll();
-  const { user } = await createUser(); userId = user.id;
-  const f = await criarFunnel(testDb, { userId, name: 'F' }); funnelId = f.id;
-  const [b] = await testDb.insert(telegramBots).values({ userId, name: 'B', tokenEncrypted: encryptSecret('1:TOK'), tokenMask: '****0', webhookSecret: 's', status: 'active' }).returning(); botId = b.id;
+  const { user } = await createUser();
+  userId = user.id;
+  const f = await criarFunnel(testDb, { userId, name: "F" });
+  funnelId = f.id;
+  const [b] = await testDb
+    .insert(telegramBots)
+    .values({
+      userId,
+      name: "B",
+      tokenEncrypted: encryptSecret("1:TOK"),
+      tokenMask: "****0",
+      webhookSecret: "s",
+      status: "active",
+    })
+    .returning();
+  botId = b.id;
   await testDb.insert(funnelBots).values({ userId, funnelId, botId });
-  const cfg = defaultFunnelConfig(); planId = 'plan1';
+  const cfg = defaultFunnelConfig();
+  planId = "plan1";
   cfg.bots.linkedBotIds = [botId];
-  cfg.plans = [{ id: planId, name: 'VIP', priceCents: 4990, duration: 'monthly', buttonColor: 'default', deliveryMode: 'default', delivery: { type: 'message', message: 'Bem-vindo VIP' }, customOrderBump: null, priceVariation: { enabled: false, amountCents: 0, direction: 'random' } }];
+  cfg.plans = [
+    {
+      id: planId,
+      name: "VIP",
+      priceCents: 4990,
+      duration: "monthly",
+      buttonColor: "default",
+      deliveryMode: "default",
+      delivery: { type: "message", message: "Bem-vindo VIP" },
+      customOrderBump: null,
+      priceVariation: { enabled: false, amountCents: 0, direction: "random" },
+    },
+  ];
   await atualizarConfig(testDb, userId, funnelId, cfg);
-  const { atualizarStatus } = await import('./funnel.service');
-  await atualizarStatus(testDb, userId, funnelId, 'active');
+  const { atualizarStatus } = await import("./funnel.service");
+  await atualizarStatus(testDb, userId, funnelId, "active");
 });
 
-const start: NormalizedEvent = { kind: 'start', telegramUserId: '900', chatId: '900', firstName: 'Bia', lastName: null, username: 'bia', languageCode: 'pt', text: '/start', startParameter: null, callbackData: null, callbackQueryId: null };
-const cb = (data: string): NormalizedEvent => ({ ...start, kind: 'callback_query', callbackData: data, callbackQueryId: 'q1', text: null });
+const start: NormalizedEvent = {
+  kind: "start",
+  telegramUserId: "900",
+  chatId: "900",
+  firstName: "Bia",
+  lastName: null,
+  username: "bia",
+  languageCode: "pt",
+  text: "/start",
+  startParameter: null,
+  callbackData: null,
+  callbackQueryId: null,
+};
+const cb = (data: string): NormalizedEvent => ({
+  ...start,
+  kind: "callback_query",
+  callbackData: data,
+  callbackQueryId: "q1",
+  text: null,
+});
 
 // Roda handleFunnelEvent com um mock Telegram compartilhado para inspecionar `sent`.
-async function handleFunnelEventCapturing(ev: NormalizedEvent): Promise<ReturnType<typeof createMockTelegram>> {
+async function handleFunnelEventCapturing(
+  ev: NormalizedEvent,
+): Promise<ReturnType<typeof createMockTelegram>> {
   const tg = createMockTelegram();
-  const spy = vi.spyOn(telegramClient, 'telegramFor').mockReturnValue(tg);
-  try { await handleFunnelEvent(testDb, { botId, ev }); } finally { spy.mockRestore(); }
+  const spy = vi.spyOn(telegramClient, "telegramFor").mockReturnValue(tg);
+  try {
+    await handleFunnelEvent(testDb, { botId, ev });
+  } finally {
+    spy.mockRestore();
+  }
   return tg;
 }
 
-describe('funnel-runtime', () => {
-  it('/start envia boas-vindas e registra evento', async () => {
+describe("funnel-runtime", () => {
+  it("/start envia boas-vindas e registra evento", async () => {
     await handleFunnelEvent(testDb, { botId, ev: start });
     const evs = await testDb.select().from(funnelEvents).where(eq(funnelEvents.funnelId, funnelId));
-    expect(evs.some((e) => e.type === 'telegram.start')).toBe(true);
-    expect(evs.some((e) => e.type === 'welcome.sent')).toBe(true);
+    expect(evs.some((e) => e.type === "telegram.start")).toBe(true);
+    expect(evs.some((e) => e.type === "welcome.sent")).toBe(true);
   });
-  it('plan:<id> cria venda pix_created com cobrança', async () => {
+  it("plan:<id> cria venda pix_created com cobrança", async () => {
     await handleFunnelEvent(testDb, { botId, ev: start });
-    await handleFunnelEvent(testDb, { botId, ev: cb('show_plans') });
+    await handleFunnelEvent(testDb, { botId, ev: cb("show_plans") });
     await handleFunnelEvent(testDb, { botId, ev: cb(`plan:${planId}`) });
     const sales = await testDb.select().from(funnelSales).where(eq(funnelSales.funnelId, funnelId));
     expect(sales.length).toBe(1);
-    expect(sales[0].status).toBe('pix_created');
+    expect(sales[0].status).toBe("pix_created");
     expect(sales[0].providerChargeId).toBeTruthy();
   });
 
-  describe('packs', () => {
-    const packId = 'pack1';
+  describe("packs", () => {
+    const packId = "pack1";
     const enablePacks = async () => {
       const cfg = defaultFunnelConfig();
       cfg.bots.linkedBotIds = [botId];
-      cfg.plans = [{ id: planId, name: 'VIP', priceCents: 4990, duration: 'monthly', buttonColor: 'default', deliveryMode: 'default', delivery: { type: 'message', message: 'Bem-vindo VIP' }, customOrderBump: null, priceVariation: { enabled: false, amountCents: 0, direction: 'random' } }];
-      cfg.packs = { enabled: true, items: [
-        { id: packId, enabled: true, name: 'Pack Fotos', priceCents: 2990, description: 'Coleção', media: [], delivery: { type: 'message', message: 'Aqui está seu pack' }, buttonText: 'Comprar' },
-        { id: 'packOff', enabled: false, name: 'Off', priceCents: 1000, description: '', media: [], delivery: { type: 'message', message: 'x' }, buttonText: 'Comprar' },
-      ] };
+      cfg.plans = [
+        {
+          id: planId,
+          name: "VIP",
+          priceCents: 4990,
+          duration: "monthly",
+          buttonColor: "default",
+          deliveryMode: "default",
+          delivery: { type: "message", message: "Bem-vindo VIP" },
+          customOrderBump: null,
+          priceVariation: { enabled: false, amountCents: 0, direction: "random" },
+        },
+      ];
+      cfg.packs = {
+        enabled: true,
+        items: [
+          {
+            id: packId,
+            enabled: true,
+            name: "Pack Fotos",
+            priceCents: 2990,
+            description: "Coleção",
+            media: [],
+            delivery: { type: "message", message: "Aqui está seu pack" },
+            buttonText: "Comprar",
+          },
+          {
+            id: "packOff",
+            enabled: false,
+            name: "Off",
+            priceCents: 1000,
+            description: "",
+            media: [],
+            delivery: { type: "message", message: "x" },
+            buttonText: "Comprar",
+          },
+        ],
+      };
       await atualizarConfig(testDb, userId, funnelId, cfg);
     };
 
-    it('show_packs envia botões dos packs habilitados e registra packs.shown', async () => {
+    it("show_packs envia botões dos packs habilitados e registra packs.shown", async () => {
       await enablePacks();
-      await handleFunnelEvent(testDb, { botId, ev: cb('show_packs') });
-      const evs = await testDb.select().from(funnelEvents).where(eq(funnelEvents.funnelId, funnelId));
-      expect(evs.some((e) => e.type === 'packs.shown')).toBe(true);
+      await handleFunnelEvent(testDb, { botId, ev: cb("show_packs") });
+      const evs = await testDb
+        .select()
+        .from(funnelEvents)
+        .where(eq(funnelEvents.funnelId, funnelId));
+      expect(evs.some((e) => e.type === "packs.shown")).toBe(true);
     });
 
-    it('pack:<id> cria venda source=pack pix_created', async () => {
+    it("pack:<id> cria venda source=pack pix_created", async () => {
       await enablePacks();
       await handleFunnelEvent(testDb, { botId, ev: cb(`pack:${packId}`) });
-      const sales = await testDb.select().from(funnelSales).where(eq(funnelSales.funnelId, funnelId));
+      const sales = await testDb
+        .select()
+        .from(funnelSales)
+        .where(eq(funnelSales.funnelId, funnelId));
       expect(sales.length).toBe(1);
-      expect(sales[0].source).toBe('pack');
+      expect(sales[0].source).toBe("pack");
       expect(sales[0].packId).toBe(packId);
-      expect(sales[0].status).toBe('pix_created');
+      expect(sales[0].status).toBe("pix_created");
       expect(sales[0].providerChargeId).toBeTruthy();
       expect(sales[0].totalCents).toBe(2990);
     });
 
-    it('pack:<id> de pack desabilitado não cria venda', async () => {
+    it("pack:<id> de pack desabilitado não cria venda", async () => {
       await enablePacks();
-      await handleFunnelEvent(testDb, { botId, ev: cb('pack:packOff') });
-      const sales = await testDb.select().from(funnelSales).where(eq(funnelSales.funnelId, funnelId));
+      await handleFunnelEvent(testDb, { botId, ev: cb("pack:packOff") });
+      const sales = await testDb
+        .select()
+        .from(funnelSales)
+        .where(eq(funnelSales.funnelId, funnelId));
       expect(sales.length).toBe(0);
     });
   });
 
-  describe('ranking (top assinantes)', () => {
+  describe("ranking (top assinantes)", () => {
     const enableRanking = async (contactId: string) => {
       const cfg = defaultFunnelConfig();
       cfg.bots.linkedBotIds = [botId];
-      cfg.ranking = { enabled: true, title: 'Top', criteria: 'amount_spent', period: 'all_time', limit: 5, messageTemplate: 'Ranking:\n{ranking}' };
+      cfg.ranking = {
+        enabled: true,
+        title: "Top",
+        criteria: "amount_spent",
+        period: "all_time",
+        limit: 5,
+        messageTemplate: "Ranking:\n{ranking}",
+      };
       await atualizarConfig(testDb, userId, funnelId, cfg);
       // seed venda paga p/ o contato
       await testDb.insert(funnelSales).values({
-        userId, funnelId, botId, contactId, status: 'paid', source: 'main_plan',
-        totalCents: 19900, subtotalCents: 19900, paidAt: new Date(),
+        userId,
+        funnelId,
+        botId,
+        contactId,
+        status: "paid",
+        source: "main_plan",
+        totalCents: 19900,
+        subtotalCents: 19900,
+        paidAt: new Date(),
       } as never);
     };
 
-    it('show_ranking envia mensagem com ranking formatado e registra ranking.viewed', async () => {
+    it("show_ranking envia mensagem com ranking formatado e registra ranking.viewed", async () => {
       // cria o contato via /start (Bia, chatId 900)
       await handleFunnelEvent(testDb, { botId, ev: start });
-      const [contact] = await testDb.select().from(telegramContacts).where(eq(telegramContacts.botId, botId));
+      const [contact] = await testDb
+        .select()
+        .from(telegramContacts)
+        .where(eq(telegramContacts.botId, botId));
       await enableRanking(contact.id);
-      const tg = await handleFunnelEventCapturing(cb('show_ranking'));
-      const msg = tg.sent.find((m) => m.text.includes('Ranking:'));
+      const tg = await handleFunnelEventCapturing(cb("show_ranking"));
+      const msg = tg.sent.find((m) => m.text.includes("Ranking:"));
       expect(msg).toBeTruthy();
-      expect(msg!.text).toContain('1. Bia — R$ 199,00');
-      const evs = await testDb.select().from(funnelEvents).where(eq(funnelEvents.funnelId, funnelId));
-      expect(evs.some((e) => e.type === 'ranking.viewed')).toBe(true);
+      expect(msg!.text).toContain("1. Bia — R$ 199,00");
+      const evs = await testDb
+        .select()
+        .from(funnelEvents)
+        .where(eq(funnelEvents.funnelId, funnelId));
+      expect(evs.some((e) => e.type === "ranking.viewed")).toBe(true);
     });
 
-    it('show_ranking não envia quando ranking desabilitado', async () => {
+    it("show_ranking não envia quando ranking desabilitado", async () => {
       await handleFunnelEvent(testDb, { botId, ev: start });
-      const tg = await handleFunnelEventCapturing(cb('show_ranking'));
-      expect(tg.sent.some((m) => m.text?.includes('Ranking'))).toBe(false);
+      const tg = await handleFunnelEventCapturing(cb("show_ranking"));
+      expect(tg.sent.some((m) => m.text?.includes("Ranking"))).toBe(false);
     });
   });
 
-  describe('order bump', () => {
+  describe("order bump", () => {
     const enableCustomBump = async () => {
       const cfg = defaultFunnelConfig();
       cfg.bots.linkedBotIds = [botId];
-      cfg.plans = [{ id: planId, name: 'VIP', priceCents: 4990, duration: 'monthly', buttonColor: 'default', deliveryMode: 'default', delivery: { type: 'message', message: 'Bem-vindo VIP' },
-        customOrderBump: { enabled: true, name: 'eBook Bônus', priceCents: 1000, description: 'Material extra', ctaMessage: 'Quer adicionar?', acceptButtonText: 'Sim', refuseButtonText: 'Não', media: [], delivery: null },
-        priceVariation: { enabled: false, amountCents: 0, direction: 'random' } }];
+      cfg.plans = [
+        {
+          id: planId,
+          name: "VIP",
+          priceCents: 4990,
+          duration: "monthly",
+          buttonColor: "default",
+          deliveryMode: "default",
+          delivery: { type: "message", message: "Bem-vindo VIP" },
+          customOrderBump: {
+            enabled: true,
+            name: "eBook Bônus",
+            priceCents: 1000,
+            description: "Material extra",
+            ctaMessage: "Quer adicionar?",
+            acceptButtonText: "Sim",
+            refuseButtonText: "Não",
+            media: [],
+            delivery: null,
+          },
+          priceVariation: { enabled: false, amountCents: 0, direction: "random" },
+        },
+      ];
       await atualizarConfig(testDb, userId, funnelId, cfg);
     };
 
-    it('plan:<id> com bump custom envia oferta e NÃO cria venda', async () => {
+    it("plan:<id> com bump custom envia oferta e NÃO cria venda", async () => {
       await enableCustomBump();
       await handleFunnelEvent(testDb, { botId, ev: cb(`plan:${planId}`) });
-      const sales = await testDb.select().from(funnelSales).where(eq(funnelSales.funnelId, funnelId));
+      const sales = await testDb
+        .select()
+        .from(funnelSales)
+        .where(eq(funnelSales.funnelId, funnelId));
       expect(sales.length).toBe(0);
-      const evs = await testDb.select().from(funnelEvents).where(eq(funnelEvents.funnelId, funnelId));
-      expect(evs.some((e) => e.type === 'order_bump.shown')).toBe(true);
+      const evs = await testDb
+        .select()
+        .from(funnelEvents)
+        .where(eq(funnelEvents.funnelId, funnelId));
+      expect(evs.some((e) => e.type === "order_bump.shown")).toBe(true);
     });
 
-    it('bump_yes cria venda com 2 itens (plano + bump)', async () => {
+    it("bump_yes cria venda com 2 itens (plano + bump)", async () => {
       await enableCustomBump();
       await handleFunnelEvent(testDb, { botId, ev: cb(`plan:${planId}`) });
       await handleFunnelEvent(testDb, { botId, ev: cb(`bump_yes:${planId}`) });
-      const sales = await testDb.select().from(funnelSales).where(eq(funnelSales.funnelId, funnelId));
+      const sales = await testDb
+        .select()
+        .from(funnelSales)
+        .where(eq(funnelSales.funnelId, funnelId));
       expect(sales.length).toBe(1);
       expect(sales[0].itemsJson.length).toBe(2);
       expect(sales[0].totalCents).toBe(4990 + 1000);
-      const evs = await testDb.select().from(funnelEvents).where(eq(funnelEvents.funnelId, funnelId));
-      expect(evs.some((e) => e.type === 'order_bump.accepted')).toBe(true);
+      const evs = await testDb
+        .select()
+        .from(funnelEvents)
+        .where(eq(funnelEvents.funnelId, funnelId));
+      expect(evs.some((e) => e.type === "order_bump.accepted")).toBe(true);
     });
 
-    it('bump_no cria venda só com plano (1 item)', async () => {
+    it("bump_no cria venda só com plano (1 item)", async () => {
       await enableCustomBump();
       await handleFunnelEvent(testDb, { botId, ev: cb(`plan:${planId}`) });
       await handleFunnelEvent(testDb, { botId, ev: cb(`bump_no:${planId}`) });
-      const sales = await testDb.select().from(funnelSales).where(eq(funnelSales.funnelId, funnelId));
+      const sales = await testDb
+        .select()
+        .from(funnelSales)
+        .where(eq(funnelSales.funnelId, funnelId));
       expect(sales.length).toBe(1);
       expect(sales[0].itemsJson.length).toBe(1);
       expect(sales[0].totalCents).toBe(4990);
-      const evs = await testDb.select().from(funnelEvents).where(eq(funnelEvents.funnelId, funnelId));
-      expect(evs.some((e) => e.type === 'order_bump.refused')).toBe(true);
+      const evs = await testDb
+        .select()
+        .from(funnelEvents)
+        .where(eq(funnelEvents.funnelId, funnelId));
+      expect(evs.some((e) => e.type === "order_bump.refused")).toBe(true);
     });
   });
 });

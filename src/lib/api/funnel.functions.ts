@@ -1,133 +1,170 @@
-import { createServerFn } from '@tanstack/react-start';
-import { z } from 'zod';
-import { authMiddleware } from '@/lib/auth-middleware';
+import { createServerFn } from "@tanstack/react-start";
+import { z } from "zod";
+import { authMiddleware } from "@/lib/auth-middleware";
 
 type JsonValue = string | number | boolean | null | JsonValue[] | { [k: string]: JsonValue };
 type SerializableFunnel = Record<string, JsonValue>;
 
-export const createFunnelFn = createServerFn({ method: 'POST' })
+export const createFunnelFn = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
-  .inputValidator(z.object({ name: z.string().min(1).max(120), description: z.string().max(500).optional(), country: z.enum(['BR', 'GLOBAL']).optional() }))
+  .inputValidator(
+    z.object({
+      name: z.string().min(1).max(120),
+      description: z.string().max(500).optional(),
+      country: z.enum(["BR", "GLOBAL"]).optional(),
+    }),
+  )
   .handler(async ({ context, data }) => {
-    const { getDb } = await import('@/lib/server/db.server');
-    const { criarFunnel } = await import('@/services/funnels/funnel.service');
-    return (await criarFunnel(getDb(), { userId: context.userId, ...data })) as unknown as SerializableFunnel;
+    const { getDb } = await import("@/lib/server/db.server");
+    const { criarFunnel } = await import("@/services/funnels/funnel.service");
+    return (await criarFunnel(getDb(), {
+      userId: context.userId,
+      ...data,
+    })) as unknown as SerializableFunnel;
   });
 
-export const listFunnelsFn = createServerFn({ method: 'GET' })
+export const listFunnelsFn = createServerFn({ method: "GET" })
   .middleware([authMiddleware])
   .handler(async ({ context }) => {
-    const { getDb } = await import('@/lib/server/db.server');
-    const { listarFunnels } = await import('@/services/funnels/funnel.service');
+    const { getDb } = await import("@/lib/server/db.server");
+    const { listarFunnels } = await import("@/services/funnels/funnel.service");
     return (await listarFunnels(getDb(), context.userId)) as unknown as SerializableFunnel[];
   });
 
-export const getFunnelFn = createServerFn({ method: 'GET' })
+export const getFunnelFn = createServerFn({ method: "GET" })
   .middleware([authMiddleware])
   .inputValidator(z.object({ funnelId: z.string().uuid() }))
   .handler(async ({ context, data }) => {
-    const { getDb } = await import('@/lib/server/db.server');
-    const { obterFunnel } = await import('@/services/funnels/funnel.service');
-    return (await obterFunnel(getDb(), context.userId, data.funnelId)) as unknown as SerializableFunnel;
+    const { getDb } = await import("@/lib/server/db.server");
+    const { obterFunnel } = await import("@/services/funnels/funnel.service");
+    return (await obterFunnel(
+      getDb(),
+      context.userId,
+      data.funnelId,
+    )) as unknown as SerializableFunnel;
   });
 
-export const updateFunnelConfigFn = createServerFn({ method: 'POST' })
+export const updateFunnelConfigFn = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
   .inputValidator(z.object({ funnelId: z.string().uuid(), config: z.unknown() }))
   .handler(async ({ context, data }) => {
-    const { getDb } = await import('@/lib/server/db.server');
-    const { atualizarConfig } = await import('@/services/funnels/funnel-config.service');
-    const { validateFunnelConfig } = await import('@/domain/funnel/config-schema');
+    const { getDb } = await import("@/lib/server/db.server");
+    const { atualizarConfig } = await import("@/services/funnels/funnel-config.service");
+    const { validateFunnelConfig } = await import("@/domain/funnel/config-schema");
     const v = validateFunnelConfig(data.config);
-    if (!v.ok) { const { DomainError } = await import('@/lib/errors'); throw new DomainError(`config inválida: ${v.error}`, 'INVALID_CONFIG'); }
-    return (await atualizarConfig(getDb(), context.userId, data.funnelId, v.data)) as unknown as SerializableFunnel;
+    if (!v.ok) {
+      const { DomainError } = await import("@/lib/errors");
+      throw new DomainError(`config inválida: ${v.error}`, "INVALID_CONFIG");
+    }
+    return (await atualizarConfig(
+      getDb(),
+      context.userId,
+      data.funnelId,
+      v.data,
+    )) as unknown as SerializableFunnel;
   });
 
-export const updateFunnelStatusFn = createServerFn({ method: 'POST' })
+export const updateFunnelStatusFn = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
-  .inputValidator(z.object({ funnelId: z.string().uuid(), status: z.enum(['draft', 'active', 'paused', 'archived']) }))
+  .inputValidator(
+    z.object({
+      funnelId: z.string().uuid(),
+      status: z.enum(["draft", "active", "paused", "archived"]),
+    }),
+  )
   .handler(async ({ context, data }) => {
-    const { getDb } = await import('@/lib/server/db.server');
-    const { atualizarStatus } = await import('@/services/funnels/funnel.service');
-    return (await atualizarStatus(getDb(), context.userId, data.funnelId, data.status)) as unknown as SerializableFunnel;
+    const { getDb } = await import("@/lib/server/db.server");
+    const { atualizarStatus } = await import("@/services/funnels/funnel.service");
+    return (await atualizarStatus(
+      getDb(),
+      context.userId,
+      data.funnelId,
+      data.status,
+    )) as unknown as SerializableFunnel;
   });
 
-export const duplicateFunnelFn = createServerFn({ method: 'POST' })
+export const duplicateFunnelFn = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
   .inputValidator(z.object({ funnelId: z.string().uuid() }))
   .handler(async ({ context, data }) => {
-    const { getDb } = await import('@/lib/server/db.server');
-    const { duplicarFunnel } = await import('@/services/funnels/funnel.service');
-    return (await duplicarFunnel(getDb(), context.userId, data.funnelId)) as unknown as SerializableFunnel;
+    const { getDb } = await import("@/lib/server/db.server");
+    const { duplicarFunnel } = await import("@/services/funnels/funnel.service");
+    return (await duplicarFunnel(
+      getDb(),
+      context.userId,
+      data.funnelId,
+    )) as unknown as SerializableFunnel;
   });
 
-export const deleteFunnelFn = createServerFn({ method: 'POST' })
+export const deleteFunnelFn = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
   .inputValidator(z.object({ funnelId: z.string().uuid() }))
   .handler(async ({ context, data }) => {
-    const { getDb } = await import('@/lib/server/db.server');
-    const { arquivarFunnel } = await import('@/services/funnels/funnel.service');
+    const { getDb } = await import("@/lib/server/db.server");
+    const { arquivarFunnel } = await import("@/services/funnels/funnel.service");
     await arquivarFunnel(getDb(), context.userId, data.funnelId);
     return { ok: true as const };
   });
 
-export const funnelLinkBotFn = createServerFn({ method: 'POST' })
+export const funnelLinkBotFn = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
   .inputValidator(z.object({ funnelId: z.string().uuid(), botId: z.string().uuid() }))
   .handler(async ({ context, data }) => {
-    const { getDb } = await import('@/lib/server/db.server');
-    const { vincularBot } = await import('@/services/funnels/funnel-config.service');
+    const { getDb } = await import("@/lib/server/db.server");
+    const { vincularBot } = await import("@/services/funnels/funnel-config.service");
     await vincularBot(getDb(), context.userId, data.funnelId, data.botId);
     return { ok: true as const };
   });
 
-export const funnelUnlinkBotFn = createServerFn({ method: 'POST' })
+export const funnelUnlinkBotFn = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
   .inputValidator(z.object({ funnelId: z.string().uuid(), botId: z.string().uuid() }))
   .handler(async ({ context, data }) => {
-    const { getDb } = await import('@/lib/server/db.server');
-    const { desvincularBot } = await import('@/services/funnels/funnel-config.service');
+    const { getDb } = await import("@/lib/server/db.server");
+    const { desvincularBot } = await import("@/services/funnels/funnel-config.service");
     await desvincularBot(getDb(), context.userId, data.funnelId, data.botId);
     return { ok: true as const };
   });
 
-export const getFunnelAnalyticsFn = createServerFn({ method: 'GET' })
+export const getFunnelAnalyticsFn = createServerFn({ method: "GET" })
   .middleware([authMiddleware])
-  .inputValidator(z.object({
-    funnelId: z.string().uuid(),
-    period: z.enum(['today', 'yesterday', '7d', '30d', 'month', 'custom']),
-    from: z.string().datetime().optional(),
-    to: z.string().datetime().optional(),
-  }))
+  .inputValidator(
+    z.object({
+      funnelId: z.string().uuid(),
+      period: z.enum(["today", "yesterday", "7d", "30d", "month", "custom"]),
+      from: z.string().datetime().optional(),
+      to: z.string().datetime().optional(),
+    }),
+  )
   .handler(async ({ context, data }) => {
-    const { getDb } = await import('@/lib/server/db.server');
-    const { funnelMetrics } = await import('@/services/funnels/funnel-analytics.service');
+    const { getDb } = await import("@/lib/server/db.server");
+    const { funnelMetrics } = await import("@/services/funnels/funnel-analytics.service");
     const now = new Date();
     let from: Date;
     let to: Date = now;
     switch (data.period) {
-      case 'today':
+      case "today":
         from = new Date(now.getFullYear(), now.getMonth(), now.getDate());
         break;
-      case 'yesterday': {
+      case "yesterday": {
         const y = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1);
         from = y;
         to = new Date(now.getFullYear(), now.getMonth(), now.getDate());
         break;
       }
-      case '7d':
+      case "7d":
         from = new Date(now.getTime() - 7 * 86400000);
         break;
-      case '30d':
+      case "30d":
         from = new Date(now.getTime() - 30 * 86400000);
         break;
-      case 'month':
+      case "month":
         from = new Date(now.getFullYear(), now.getMonth(), 1);
         break;
-      case 'custom':
+      case "custom":
         if (!data.from || !data.to) {
-          const { DomainError } = await import('@/lib/errors');
-          throw new DomainError('period custom requer from/to', 'INVALID_PERIOD');
+          const { DomainError } = await import("@/lib/errors");
+          throw new DomainError("period custom requer from/to", "INVALID_PERIOD");
         }
         from = new Date(data.from);
         to = new Date(data.to);

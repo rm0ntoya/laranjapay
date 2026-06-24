@@ -49,7 +49,9 @@ export function ConversionsTab({ funnelId }: { funnelId: string }) {
         data: {
           funnelId,
           period,
-          ...(period === "custom" ? { from: new Date(from).toISOString(), to: new Date(to).toISOString() } : {}),
+          ...(period === "custom"
+            ? { from: new Date(from).toISOString(), to: new Date(to).toISOString() }
+            : {}),
         },
       }),
     enabled: customReady,
@@ -74,14 +76,26 @@ export function ConversionsTab({ funnelId }: { funnelId: string }) {
 
       {period === "custom" && (
         <div className="flex flex-wrap items-center gap-3">
-          <Input type="date" value={from} onChange={(e) => setFrom(e.target.value)} className="w-auto" />
+          <Input
+            type="date"
+            value={from}
+            onChange={(e) => setFrom(e.target.value)}
+            className="w-auto"
+          />
           <span className="text-sm text-muted-foreground">até</span>
-          <Input type="date" value={to} onChange={(e) => setTo(e.target.value)} className="w-auto" />
+          <Input
+            type="date"
+            value={to}
+            onChange={(e) => setTo(e.target.value)}
+            className="w-auto"
+          />
         </div>
       )}
 
       {!customReady && (
-        <p className="text-sm text-muted-foreground">Selecione as datas de início e fim para visualizar os dados.</p>
+        <p className="text-sm text-muted-foreground">
+          Selecione as datas de início e fim para visualizar os dados.
+        </p>
       )}
 
       {customReady && isLoading && (
@@ -101,30 +115,48 @@ export function ConversionsTab({ funnelId }: { funnelId: string }) {
           <MetricCard label="Leads" value={data.leads.toLocaleString("pt-BR")} />
           <MetricCard label="PIX Gerados" value={data.pixCreated.toLocaleString("pt-BR")} />
           <MetricCard label="PIX Pagos" value={data.pixPaid.toLocaleString("pt-BR")} />
-          <MetricCard label="Taxa de Conversão" value={formatPct(data.conversionRate)} hint="PIX pagos / leads" />
+          <MetricCard
+            label="Taxa de Conversão"
+            value={formatPct(data.conversionRate)}
+            hint="PIX pagos / leads"
+          />
           <MetricCard label="Receita Total" value={formatBRL(data.revenueCents)} />
           <MetricCard label="Ticket Médio" value={formatBRL(data.avgTicketCents)} />
-          <MetricCard label="Assinaturas Ativas" value={data.activeSubscriptions.toLocaleString("pt-BR")} />
-          <MetricCard label="Assinaturas Expiradas" value={data.expiredSubscriptions.toLocaleString("pt-BR")} />
+          <MetricCard
+            label="Assinaturas Ativas"
+            value={data.activeSubscriptions.toLocaleString("pt-BR")}
+          />
+          <MetricCard
+            label="Assinaturas Expiradas"
+            value={data.expiredSubscriptions.toLocaleString("pt-BR")}
+          />
 
           <div className="rounded-2xl border border-border bg-card p-5 sm:col-span-2 lg:col-span-3">
             <p className="text-sm text-muted-foreground">Receita por Origem</p>
             <div className="mt-3 grid grid-cols-2 gap-4 sm:grid-cols-4">
               <div>
                 <p className="text-xs text-muted-foreground">Order Bump</p>
-                <p className="text-lg font-semibold tabular-nums">{formatBRL(data.orderBumpRevenueCents)}</p>
+                <p className="text-lg font-semibold tabular-nums">
+                  {formatBRL(data.orderBumpRevenueCents)}
+                </p>
               </div>
               <div>
                 <p className="text-xs text-muted-foreground">Upsell</p>
-                <p className="text-lg font-semibold tabular-nums">{formatBRL(data.upsellRevenueCents)}</p>
+                <p className="text-lg font-semibold tabular-nums">
+                  {formatBRL(data.upsellRevenueCents)}
+                </p>
               </div>
               <div>
                 <p className="text-xs text-muted-foreground">Downsell</p>
-                <p className="text-lg font-semibold tabular-nums">{formatBRL(data.downsellRevenueCents)}</p>
+                <p className="text-lg font-semibold tabular-nums">
+                  {formatBRL(data.downsellRevenueCents)}
+                </p>
               </div>
               <div>
                 <p className="text-xs text-muted-foreground">Pack</p>
-                <p className="text-lg font-semibold tabular-nums">{formatBRL(data.packRevenueCents)}</p>
+                <p className="text-lg font-semibold tabular-nums">
+                  {formatBRL(data.packRevenueCents)}
+                </p>
               </div>
             </div>
           </div>

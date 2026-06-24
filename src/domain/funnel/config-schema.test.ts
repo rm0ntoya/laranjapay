@@ -1,35 +1,53 @@
-import { describe, it, expect } from 'vitest';
-import { FunnelConfigSchema, defaultFunnelConfig, validateFunnelConfig } from './config-schema';
+import { describe, it, expect } from "vitest";
+import { FunnelConfigSchema, defaultFunnelConfig, validateFunnelConfig } from "./config-schema";
 
-describe('FunnelConfig schema', () => {
-  it('defaultFunnelConfig() é válido', () => {
+describe("FunnelConfig schema", () => {
+  it("defaultFunnelConfig() é válido", () => {
     expect(FunnelConfigSchema.safeParse(defaultFunnelConfig()).success).toBe(true);
   });
-  it('rejeita mais de 5 bots vinculados', () => {
+  it("rejeita mais de 5 bots vinculados", () => {
     const cfg = defaultFunnelConfig();
-    cfg.bots.linkedBotIds = ['a', 'b', 'c', 'd', 'e', 'f'];
+    cfg.bots.linkedBotIds = ["a", "b", "c", "d", "e", "f"];
     expect(FunnelConfigSchema.safeParse(cfg).success).toBe(false);
   });
-  it('rejeita mais de 10 planos', () => {
+  it("rejeita mais de 10 planos", () => {
     const cfg = defaultFunnelConfig();
     cfg.plans = Array.from({ length: 11 }, (_, i) => ({
-      id: `p${i}`, name: 'X', priceCents: 1000, duration: 'monthly' as const,
-      buttonColor: 'default' as const, deliveryMode: 'default' as const, delivery: null,
-      customOrderBump: null, priceVariation: { enabled: false, amountCents: 0, direction: 'random' as const },
+      id: `p${i}`,
+      name: "X",
+      priceCents: 1000,
+      duration: "monthly" as const,
+      buttonColor: "default" as const,
+      deliveryMode: "default" as const,
+      delivery: null,
+      customOrderBump: null,
+      priceVariation: { enabled: false, amountCents: 0, direction: "random" as const },
     }));
     expect(FunnelConfigSchema.safeParse(cfg).success).toBe(false);
   });
-  it('plano com preço negativo é inválido', () => {
+  it("plano com preço negativo é inválido", () => {
     const cfg = defaultFunnelConfig();
-    cfg.plans = [{ id: 'p', name: 'X', priceCents: -1, duration: 'monthly', buttonColor: 'default', deliveryMode: 'default', delivery: null, customOrderBump: null, priceVariation: { enabled: false, amountCents: 0, direction: 'random' } }];
+    cfg.plans = [
+      {
+        id: "p",
+        name: "X",
+        priceCents: -1,
+        duration: "monthly",
+        buttonColor: "default",
+        deliveryMode: "default",
+        delivery: null,
+        customOrderBump: null,
+        priceVariation: { enabled: false, amountCents: 0, direction: "random" },
+      },
+    ];
     expect(FunnelConfigSchema.safeParse(cfg).success).toBe(false);
   });
-  it('reminderDays só aceita valores permitidos', () => {
+  it("reminderDays só aceita valores permitidos", () => {
     const cfg = defaultFunnelConfig();
     cfg.subscription.reminderDays = [7, 99];
     expect(FunnelConfigSchema.safeParse(cfg).success).toBe(false);
   });
-  it('validateFunnelConfig retorna ok=false com erro legível p/ input inválido', () => {
+  it("validateFunnelConfig retorna ok=false com erro legível p/ input inválido", () => {
     const r = validateFunnelConfig({ version: 1 });
     expect(r.ok).toBe(false);
   });

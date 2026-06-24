@@ -1,9 +1,14 @@
-import { and, eq } from 'drizzle-orm';
-import type { DB } from '@/db/client';
-import { funnels, funnelSubscriptions, telegramContacts, type FunnelSubscription } from '@/db/schema';
-import type { PlanConfig } from '@/domain/funnel/config-types';
-import { logEvent } from './funnel-events.service';
-import { scheduleJob } from './funnel-jobs.service';
+import { and, eq } from "drizzle-orm";
+import type { DB } from "@/db/client";
+import {
+  funnels,
+  funnelSubscriptions,
+  telegramContacts,
+  type FunnelSubscription,
+} from "@/db/schema";
+import type { PlanConfig } from "@/domain/funnel/config-types";
+import { logEvent } from "./funnel-events.service";
+import { scheduleJob } from "./funnel-jobs.service";
 
 const DAY_MS = 86_400_000;
 
@@ -19,7 +24,7 @@ const DURATION_DAYS: Record<string, number | null> = {
 };
 
 /** ms do período de assinatura; `single`/`lifetime` → null (não recorrente). */
-export function durationToMs(duration: PlanConfig['duration']): number | null {
+export function durationToMs(duration: PlanConfig["duration"]): number | null {
   const days = DURATION_DAYS[duration];
   return days == null ? null : days * DAY_MS;
 }
@@ -36,7 +41,13 @@ export function durationToMs(duration: PlanConfig['duration']): number | null {
  */
 export async function criarOuRenovar(
   db: DB,
-  input: { userId: string; funnelId: string; contactId: string; planId: string; duration: PlanConfig['duration'] },
+  input: {
+    userId: string;
+    funnelId: string;
+    contactId: string;
+    planId: string;
+    duration: PlanConfig["duration"];
+  },
 ): Promise<FunnelSubscription | null> {
   const durationMs = durationToMs(input.duration);
   if (durationMs == null) return null; // não recorrente — nada a fazer.
@@ -51,7 +62,7 @@ export async function criarOuRenovar(
         eq(funnelSubscriptions.funnelId, input.funnelId),
         eq(funnelSubscriptions.contactId, input.contactId),
         eq(funnelSubscriptions.planId, input.planId),
-        eq(funnelSubscriptions.status, 'active'),
+        eq(funnelSubscriptions.status, "active"),
       ),
     );
 
@@ -72,7 +83,7 @@ export async function criarOuRenovar(
         funnelId: input.funnelId,
         contactId: input.contactId,
         planId: input.planId,
-        status: 'active',
+        status: "active",
         currentPeriodEnd: new Date(now + durationMs),
       })
       .returning();
@@ -99,7 +110,7 @@ export async function criarOuRenovar(
         funnelId: input.funnelId,
         botId: contact.botId,
         contactId: input.contactId,
-        kind: 'subscription_reminder',
+        kind: "subscription_reminder",
         scheduledAt: new Date(at),
         payload: { subscriptionId: subscription.id, day },
       });
@@ -111,7 +122,7 @@ export async function criarOuRenovar(
     funnelId: input.funnelId,
     botId: contact.botId,
     contactId: input.contactId,
-    kind: 'expiration_action',
+    kind: "expiration_action",
     scheduledAt: new Date(periodEnd),
     payload: { subscriptionId: subscription.id },
   });
@@ -142,14 +153,14 @@ export async function processarExpiracao(db: DB, subscriptionId: string): Promis
 
   await db
     .update(funnelSubscriptions)
-    .set({ status: 'expired', updatedAt: new Date() })
+    .set({ status: "expired", updatedAt: new Date() })
     .where(eq(funnelSubscriptions.id, subscription.id));
 
   const sub = funnel?.configJson.subscription;
   if (!sub) return;
 
   const actions = sub.expirationActions;
-  const enabledActions = (['kickFromGroup', 'removeVipStatus', 'markAsNonVip'] as const).filter(
+  const enabledActions = (["kickFromGroup", "removeVipStatus", "markAsNonVip"] as const).filter(
     (a) => actions[a],
   );
   for (const action of enabledActions) {
@@ -159,14 +170,14 @@ export async function processarExpiracao(db: DB, subscriptionId: string): Promis
       funnelId: subscription.funnelId,
       botId: contact?.botId ?? null,
       contactId: subscription.contactId,
-      type: 'subscription.expiration_action',
+      type: "subscription.expiration_action",
       payload: { action, subscriptionId: subscription.id },
     });
   }
 
   if (sub.expirationMessageEnabled && sub.expirationMessage && contact) {
-    const { getBotDecryptedToken } = await import('@/services/telegram-bot');
-    const { telegramFor } = await import('@/lib/telegram/client');
+    const { getBotDecryptedToken } = await import("@/services/telegram-bot");
+    const { telegramFor } = await import("@/lib/telegram/client");
     const { token } = await getBotDecryptedToken(db, contact.botId);
     const tg = telegramFor(token);
     await tg.sendMessage({ chatId: contact.chatId, text: sub.expirationMessage });

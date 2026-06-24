@@ -1,18 +1,18 @@
-import { z } from 'zod';
-import type { FunnelConfig } from './config-types';
+import { z } from "zod";
+import type { FunnelConfig } from "./config-types";
 
 const cents = z.number().int().min(0);
 
 export const MediaAssetSchema = z.object({
   id: z.string(),
-  type: z.enum(['image', 'video', 'audio', 'document']),
+  type: z.enum(["image", "video", "audio", "document"]),
   url: z.string(),
   telegramFileId: z.string().nullable().optional(),
   caption: z.string().nullable().optional(),
 });
 
 export const DeliveryConfigSchema = z.object({
-  type: z.enum(['telegram_group', 'telegram_channel', 'external_link', 'message', 'media']),
+  type: z.enum(["telegram_group", "telegram_channel", "external_link", "message", "media"]),
   chatId: z.string().nullable().optional(),
   inviteLink: z.string().nullable().optional(),
   externalUrl: z.string().nullable().optional(),
@@ -20,7 +20,11 @@ export const DeliveryConfigSchema = z.object({
   media: z.array(MediaAssetSchema).optional(),
 });
 
-const RedirectButtonSchema = z.object({ id: z.string(), text: z.string().max(64), url: z.string() });
+const RedirectButtonSchema = z.object({
+  id: z.string(),
+  text: z.string().max(64),
+  url: z.string(),
+});
 
 export const FunnelBotsConfigSchema = z.object({
   linkedBotIds: z.array(z.string()).max(5),
@@ -28,7 +32,12 @@ export const FunnelBotsConfigSchema = z.object({
   supportUsername: z.string().nullable(),
 });
 
-const MiniAppChatMessageSchema = z.object({ id: z.string(), author: z.string(), text: z.string(), avatarUrl: z.string().nullable().optional() });
+const MiniAppChatMessageSchema = z.object({
+  id: z.string(),
+  author: z.string(),
+  text: z.string(),
+  avatarUrl: z.string().nullable().optional(),
+});
 const MiniAppConfigSchema = z.object({
   enabled: z.boolean(),
   template: z.string().nullable(),
@@ -56,7 +65,7 @@ export const WelcomeConfigSchema = z.object({
 const PriceVariationConfigSchema = z.object({
   enabled: z.boolean(),
   amountCents: cents,
-  direction: z.enum(['random', 'increase', 'decrease']),
+  direction: z.enum(["random", "increase", "decrease"]),
 });
 const OrderBumpOfferConfigSchema = z.object({
   enabled: z.boolean(),
@@ -73,9 +82,18 @@ export const PlanConfigSchema = z.object({
   id: z.string(),
   name: z.string().min(1).max(120),
   priceCents: cents,
-  duration: z.enum(['single', 'daily', 'weekly', 'monthly', 'quarterly', 'semiannual', 'annual', 'lifetime']),
-  buttonColor: z.enum(['default', 'blue', 'green', 'red']),
-  deliveryMode: z.enum(['default', 'custom']),
+  duration: z.enum([
+    "single",
+    "daily",
+    "weekly",
+    "monthly",
+    "quarterly",
+    "semiannual",
+    "annual",
+    "lifetime",
+  ]),
+  buttonColor: z.enum(["default", "blue", "green", "red"]),
+  deliveryMode: z.enum(["default", "custom"]),
   delivery: DeliveryConfigSchema.nullable(),
   customOrderBump: OrderBumpOfferConfigSchema.nullable(),
   priceVariation: PriceVariationConfigSchema,
@@ -86,7 +104,7 @@ const OfferSequenceConfigSchema = z.object({
   enabled: z.boolean(),
   media: z.array(MediaAssetSchema).max(3),
   delayMinutes: z.number().int().min(0).max(43200),
-  discountType: z.enum(['percentage', 'fixed']),
+  discountType: z.enum(["percentage", "fixed"]),
   discountValue: z.number().int().min(0),
   message: z.string().max(4096),
   planIds: z.array(z.string()),
@@ -125,10 +143,13 @@ const PackConfigSchema = z.object({
   delivery: DeliveryConfigSchema,
   buttonText: z.string().max(64),
 });
-export const PacksConfigSchema = z.object({ enabled: z.boolean(), items: z.array(PackConfigSchema).max(20) });
+export const PacksConfigSchema = z.object({
+  enabled: z.boolean(),
+  items: z.array(PackConfigSchema).max(20),
+});
 
 const PaymentGeneratedTemplateSchema = z.object({
-  layout: z.enum(['default', 'compact', 'plan_confirmation', 'pix_code_only']),
+  layout: z.enum(["default", "compact", "plan_confirmation", "pix_code_only"]),
   showQrCode: z.boolean(),
   pixCodeSameMessage: z.boolean(),
   textBeforeQrCode: z.string().max(2048),
@@ -145,14 +166,22 @@ const PaymentApprovedTemplateSchema = z.object({
   accessButtonEnabled: z.boolean(),
   accessButtonText: z.string().max(64),
 });
-export const PaymentConfigSchema = z.object({ generated: PaymentGeneratedTemplateSchema, approved: PaymentApprovedTemplateSchema });
+export const PaymentConfigSchema = z.object({
+  generated: PaymentGeneratedTemplateSchema,
+  approved: PaymentApprovedTemplateSchema,
+});
 
 const REMINDER_DAYS = [14, 7, 5, 3, 2, 1, 0] as const;
 export const SubscriptionConfigSchema = z.object({
   renewalSpecificDeliveryEnabled: z.boolean(),
   renewalDelivery: DeliveryConfigSchema.nullable(),
   remindersBeforeExpirationEnabled: z.boolean(),
-  reminderDays: z.array(z.number().int().refine((d) => (REMINDER_DAYS as readonly number[]).includes(d), 'dia de lembrete inválido')),
+  reminderDays: z.array(
+    z
+      .number()
+      .int()
+      .refine((d) => (REMINDER_DAYS as readonly number[]).includes(d), "dia de lembrete inválido"),
+  ),
   reminderMedia: MediaAssetSchema.nullable(),
   reminderMessage: z.string().max(4096),
   expirationDayNotificationsEnabled: z.boolean(),
@@ -162,14 +191,18 @@ export const SubscriptionConfigSchema = z.object({
   expirationMessage: z.string().max(4096),
   renewalDiscountEnabled: z.boolean(),
   renewalDiscountPercentage: z.number().int().min(0).max(100),
-  expirationActions: z.object({ kickFromGroup: z.boolean(), removeVipStatus: z.boolean(), markAsNonVip: z.boolean() }),
+  expirationActions: z.object({
+    kickFromGroup: z.boolean(),
+    removeVipStatus: z.boolean(),
+    markAsNonVip: z.boolean(),
+  }),
 });
 
 export const RankingConfigSchema = z.object({
   enabled: z.boolean(),
   title: z.string().max(120),
-  criteria: z.enum(['amount_spent', 'purchase_count', 'subscription_time']),
-  period: z.enum(['daily', 'weekly', 'monthly', 'all_time']),
+  criteria: z.enum(["amount_spent", "purchase_count", "subscription_time"]),
+  period: z.enum(["daily", "weekly", "monthly", "all_time"]),
   limit: z.union([z.literal(3), z.literal(5), z.literal(10)]),
   messageTemplate: z.string().max(4096),
 });
@@ -178,7 +211,15 @@ export const CustomButtonConfigSchema = z.object({
   id: z.string(),
   enabled: z.boolean(),
   text: z.string().max(64),
-  action: z.enum(['show_plans', 'show_packs', 'show_ranking', 'support', 'external_url', 'renew_subscription', 'check_payment_status']),
+  action: z.enum([
+    "show_plans",
+    "show_packs",
+    "show_ranking",
+    "support",
+    "external_url",
+    "renew_subscription",
+    "check_payment_status",
+  ]),
   url: z.string().nullable(),
 });
 
@@ -198,7 +239,17 @@ export const FunnelConfigSchema: z.ZodType<FunnelConfig> = z.object({
 });
 
 function defaultOrderBumpOffer() {
-  return { enabled: false, name: '', priceCents: 0, description: '', ctaMessage: null, acceptButtonText: 'Adicionar', refuseButtonText: 'Não, obrigado', media: [], delivery: null };
+  return {
+    enabled: false,
+    name: "",
+    priceCents: 0,
+    description: "",
+    ctaMessage: null,
+    acceptButtonText: "Adicionar",
+    refuseButtonText: "Não, obrigado",
+    media: [],
+    delivery: null,
+  };
 }
 
 export function defaultFunnelConfig(): FunnelConfig {
@@ -206,32 +257,94 @@ export function defaultFunnelConfig(): FunnelConfig {
     version: 1,
     bots: { linkedBotIds: [], mediaCacheChatId: null, supportUsername: null },
     welcome: {
-      media: [], message: 'Olá {nome}! Bem-vindo. 👋', secondaryEnabled: false, secondaryMessage: null,
-      ctaEnabled: true, ctaText: 'Ver planos', redirectButtons: [],
-      miniApp: { enabled: false, template: null, telegramButtonText: 'Abrir', headerPhoto: null, groupName: '', personaName: '', fakeMembersCount: 0, fakeOnlineCount: 0, finalButtonText: 'Entrar', lockedFooterMessage: '', chatMessages: [] },
+      media: [],
+      message: "Olá {nome}! Bem-vindo. 👋",
+      secondaryEnabled: false,
+      secondaryMessage: null,
+      ctaEnabled: true,
+      ctaText: "Ver planos",
+      redirectButtons: [],
+      miniApp: {
+        enabled: false,
+        template: null,
+        telegramButtonText: "Abrir",
+        headerPhoto: null,
+        groupName: "",
+        personaName: "",
+        fakeMembersCount: 0,
+        fakeOnlineCount: 0,
+        finalButtonText: "Entrar",
+        lockedFooterMessage: "",
+        chatMessages: [],
+      },
     },
     plans: [],
     upsell: { enabled: false, defaultDelivery: null, sequences: [] },
-    downsell: { enabled: false, defaultDelivery: null, generalSequences: [], pixGeneratedSequences: [] },
-    orderBump: { reuseInitialIn: { upsell: false, downsell: false, packs: false }, initial: defaultOrderBumpOffer(), upsell: defaultOrderBumpOffer(), downsell: defaultOrderBumpOffer(), packs: defaultOrderBumpOffer() },
+    downsell: {
+      enabled: false,
+      defaultDelivery: null,
+      generalSequences: [],
+      pixGeneratedSequences: [],
+    },
+    orderBump: {
+      reuseInitialIn: { upsell: false, downsell: false, packs: false },
+      initial: defaultOrderBumpOffer(),
+      upsell: defaultOrderBumpOffer(),
+      downsell: defaultOrderBumpOffer(),
+      packs: defaultOrderBumpOffer(),
+    },
     packs: { enabled: false, items: [] },
     payment: {
-      generated: { layout: 'default', showQrCode: true, pixCodeSameMessage: false, textBeforeQrCode: 'Escaneie o QR Code para pagar:', textBeforePixCode: 'Ou copie o código PIX:', verifyStatusButtonEnabled: true, verifyStatusButtonText: 'Já paguei', copyCodeButtonEnabled: true, copyCodeButtonText: 'Copiar código', media: [] },
-      approved: { message: 'Pagamento aprovado! ✅ Seu acesso está liberado.', media: [], accessButtonEnabled: true, accessButtonText: 'Acessar' },
+      generated: {
+        layout: "default",
+        showQrCode: true,
+        pixCodeSameMessage: false,
+        textBeforeQrCode: "Escaneie o QR Code para pagar:",
+        textBeforePixCode: "Ou copie o código PIX:",
+        verifyStatusButtonEnabled: true,
+        verifyStatusButtonText: "Já paguei",
+        copyCodeButtonEnabled: true,
+        copyCodeButtonText: "Copiar código",
+        media: [],
+      },
+      approved: {
+        message: "Pagamento aprovado! ✅ Seu acesso está liberado.",
+        media: [],
+        accessButtonEnabled: true,
+        accessButtonText: "Acessar",
+      },
     },
     subscription: {
-      renewalSpecificDeliveryEnabled: false, renewalDelivery: null, remindersBeforeExpirationEnabled: true,
-      reminderDays: [7, 3, 1], reminderMedia: null, reminderMessage: 'Sua assinatura vence em breve. Renove para não perder o acesso.',
-      expirationDayNotificationsEnabled: false, expirationDayTimes: [], expirationMessageEnabled: false, expirationMedia: null,
-      expirationMessage: 'Sua assinatura expirou.', renewalDiscountEnabled: false, renewalDiscountPercentage: 0,
+      renewalSpecificDeliveryEnabled: false,
+      renewalDelivery: null,
+      remindersBeforeExpirationEnabled: true,
+      reminderDays: [7, 3, 1],
+      reminderMedia: null,
+      reminderMessage: "Sua assinatura vence em breve. Renove para não perder o acesso.",
+      expirationDayNotificationsEnabled: false,
+      expirationDayTimes: [],
+      expirationMessageEnabled: false,
+      expirationMedia: null,
+      expirationMessage: "Sua assinatura expirou.",
+      renewalDiscountEnabled: false,
+      renewalDiscountPercentage: 0,
       expirationActions: { kickFromGroup: false, removeVipStatus: false, markAsNonVip: false },
     },
-    ranking: { enabled: false, title: 'Top Assinantes', criteria: 'amount_spent', period: 'monthly', limit: 5, messageTemplate: '🏆 Top Assinantes:\n{ranking}' },
+    ranking: {
+      enabled: false,
+      title: "Top Assinantes",
+      criteria: "amount_spent",
+      period: "monthly",
+      limit: 5,
+      messageTemplate: "🏆 Top Assinantes:\n{ranking}",
+    },
     buttons: [],
   };
 }
 
-export function validateFunnelConfig(input: unknown): { ok: true; data: FunnelConfig } | { ok: false; error: string } {
+export function validateFunnelConfig(
+  input: unknown,
+): { ok: true; data: FunnelConfig } | { ok: false; error: string } {
   const r = FunnelConfigSchema.safeParse(input);
   return r.success ? { ok: true, data: r.data } : { ok: false, error: r.error.message };
 }

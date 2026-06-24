@@ -1,5 +1,9 @@
 import { nanoid } from "nanoid";
-import type { FunnelConfig, CustomButtonConfig, CustomButtonAction } from "@/domain/funnel/config-types";
+import type {
+  FunnelConfig,
+  CustomButtonConfig,
+  CustomButtonAction,
+} from "@/domain/funnel/config-types";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -20,7 +24,13 @@ function newButton(): CustomButtonConfig {
   return { id: nanoid(8), enabled: true, text: "", action: "show_plans", url: null };
 }
 
-export function ButtonsTab({ config, onChange }: { config: FunnelConfig; onChange: (c: FunnelConfig) => void }) {
+export function ButtonsTab({
+  config,
+  onChange,
+}: {
+  config: FunnelConfig;
+  onChange: (c: FunnelConfig) => void;
+}) {
   const buttons = config.buttons;
   const setButtons = (next: CustomButtonConfig[]) => onChange({ ...config, buttons: next });
   const setItem = (i: number, patch: Partial<CustomButtonConfig>) =>
@@ -34,7 +44,13 @@ export function ButtonsTab({ config, onChange }: { config: FunnelConfig; onChang
             <p className="font-medium">Botão {i + 1}</p>
             <div className="flex items-center gap-3">
               <Switch checked={b.enabled} onCheckedChange={(enabled) => setItem(i, { enabled })} />
-              <Button variant="ghost" size="sm" onClick={() => setButtons(buttons.filter((_, j) => j !== i))}>Remover</Button>
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => setButtons(buttons.filter((_, j) => j !== i))}
+              >
+                Remover
+              </Button>
             </div>
           </div>
           <Field label="Texto" htmlFor="">
@@ -49,17 +65,27 @@ export function ButtonsTab({ config, onChange }: { config: FunnelConfig; onChang
                 setItem(i, { action, url: action === "external_url" ? (b.url ?? "") : null });
               }}
             >
-              {ACTIONS.map((a) => <option key={a.value} value={a.value}>{a.label}</option>)}
+              {ACTIONS.map((a) => (
+                <option key={a.value} value={a.value}>
+                  {a.label}
+                </option>
+              ))}
             </select>
           </Field>
           {b.action === "external_url" && (
             <Field label="URL" htmlFor="">
-              <Input placeholder="https://..." value={b.url ?? ""} onChange={(e) => setItem(i, { url: e.target.value })} />
+              <Input
+                placeholder="https://..."
+                value={b.url ?? ""}
+                onChange={(e) => setItem(i, { url: e.target.value })}
+              />
             </Field>
           )}
         </div>
       ))}
-      <Button variant="outline" onClick={() => setButtons([...buttons, newButton()])}>+ Botão</Button>
+      <Button variant="outline" onClick={() => setButtons([...buttons, newButton()])}>
+        + Botão
+      </Button>
     </div>
   );
 }

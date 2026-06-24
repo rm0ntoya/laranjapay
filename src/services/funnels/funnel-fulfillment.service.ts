@@ -1,8 +1,8 @@
-import { and, eq, ne } from 'drizzle-orm';
-import type { DB } from '@/db/client';
-import { funnels, funnelSales, telegramContacts } from '@/db/schema';
-import { entregar } from './funnel-delivery.service';
-import { logEvent } from './funnel-events.service';
+import { and, eq, ne } from "drizzle-orm";
+import type { DB } from "@/db/client";
+import { funnels, funnelSales, telegramContacts } from "@/db/schema";
+import { entregar } from "./funnel-delivery.service";
+import { logEvent } from "./funnel-events.service";
 
 /**
  * Idempotente: marca a venda como paga e entrega o produto principal EXATAMENTE uma vez.
@@ -23,16 +23,19 @@ export async function fulfillPaidSale(db: DB, cobrancaId: string): Promise<void>
   // claim atômico: só UM caller transiciona status != 'paid' -> 'paid'.
   const claimed = await db
     .update(funnelSales)
-    .set({ status: 'paid', paidAt: new Date(), updatedAt: new Date() })
-    .where(and(eq(funnelSales.id, sale.id), ne(funnelSales.status, 'paid')))
+    .set({ status: "paid", paidAt: new Date(), updatedAt: new Date() })
+    .where(and(eq(funnelSales.id, sale.id), ne(funnelSales.status, "paid")))
     .returning();
   if (claimed.length === 0) return; // outro caller já reivindicou e entregou — nada a fazer.
   const updated = claimed[0];
 
   // Já comprou: cancela downsell pendentes (geral + PIX abandonado) para não incomodá-lo.
   {
-    const { cancelJobs } = await import('./funnel-jobs.service');
-    await cancelJobs(db, { contactId: updated.contactId, kinds: ['downsell_general', 'downsell_pix'] });
+    const { cancelJobs } = await import("./funnel-jobs.service");
+    await cancelJobs(db, {
+      contactId: updated.contactId,
+      kinds: ["downsell_general", "downsell_pix"],
+    });
   }
 
   const [funnel] = await db.select().from(funnels).where(eq(funnels.id, updated.funnelId));
@@ -43,11 +46,11 @@ export async function fulfillPaidSale(db: DB, cobrancaId: string): Promise<void>
     .where(eq(telegramContacts.id, updated.contactId));
   if (!contact) return;
 
-  const { getBotDecryptedToken } = await import('@/services/telegram-bot');
-  const { telegramFor } = await import('@/lib/telegram/client');
+  const { getBotDecryptedToken } = await import("@/services/telegram-bot");
+  const { telegramFor } = await import("@/lib/telegram/client");
   const { token } = await getBotDecryptedToken(db, updated.botId);
   const tg = telegramFor(token);
-  const vars: Record<string, string> = { nome: contact.firstName ?? '' };
+  const vars: Record<string, string> = { nome: contact.firstName ?? "" };
 
   await logEvent(db, {
     userId: updated.userId,
@@ -55,7 +58,7 @@ export async function fulfillPaidSale(db: DB, cobrancaId: string): Promise<void>
     botId: updated.botId,
     contactId: updated.contactId,
     saleId: updated.id,
-    type: 'payment.approved',
+    type: "payment.approved",
   });
 
   // mensagem de "pagamento aprovado"
@@ -64,7 +67,7 @@ export async function fulfillPaidSale(db: DB, cobrancaId: string): Promise<void>
 
   // entrega do produto: pack avulso OU plano principal
   const plan = funnel.configJson.plans.find((p) => p.id === updated.planId);
-  if (updated.source === 'pack' && updated.packId) {
+  if (updated.source === "pack" && updated.packId) {
     const pack = funnel.configJson.packs.items.find((p) => p.id === updated.packId);
     if (pack) await entregar(tg, contact.chatId, pack.delivery, vars);
   } else {
@@ -78,12 +81,12 @@ export async function fulfillPaidSale(db: DB, cobrancaId: string): Promise<void>
     botId: updated.botId,
     contactId: updated.contactId,
     saleId: updated.id,
-    type: 'delivery.completed',
+    type: "delivery.completed",
   });
 
   // Assinatura: se o plano é recorrente, cria/renova a assinatura e agenda lembretes + expiração.
   if (plan?.duration) {
-    const { durationToMs, criarOuRenovar } = await import('./funnel-subscription.service');
+    const { durationToMs, criarOuRenovar } = await import("./funnel-subscription.service");
     if (durationToMs(plan.duration) != null && updated.planId) {
       await criarOuRenovar(db, {
         userId: updated.userId,
@@ -98,7 +101,7 @@ export async function fulfillPaidSale(db: DB, cobrancaId: string): Promise<void>
   // Agenda upsell pós-pagamento: 1 job por sequência habilitada (scheduledAt = now + delayMinutes).
   const upsell = funnel.configJson.upsell;
   if (upsell.enabled) {
-    const { scheduleJob } = await import('./funnel-jobs.service');
+    const { scheduleJob } = await import("./funnel-jobs.service");
     const now = Date.now();
     for (const seq of upsell.sequences) {
       if (!seq.enabled) continue;
@@ -108,7 +111,7 @@ export async function fulfillPaidSale(db: DB, cobrancaId: string): Promise<void>
         botId: updated.botId,
         contactId: updated.contactId,
         saleId: updated.id,
-        kind: 'upsell',
+        kind: "upsell",
         scheduledAt: new Date(now + seq.delayMinutes * 60000),
         payload: { sequenceId: seq.id },
       });

@@ -1,8 +1,18 @@
 import type { ReactNode } from "react";
 import { Switch } from "@/components/ui/switch";
 
-export function ToggleCard({ title, description, enabled, onToggle, children }: {
-  title: string; description?: string; enabled: boolean; onToggle: (v: boolean) => void; children?: ReactNode;
+export function ToggleCard({
+  title,
+  description,
+  enabled,
+  onToggle,
+  children,
+}: {
+  title: string;
+  description?: string;
+  enabled: boolean;
+  onToggle: (v: boolean) => void;
+  children?: ReactNode;
 }) {
   return (
     <div className="rounded-2xl border border-border bg-card p-5">

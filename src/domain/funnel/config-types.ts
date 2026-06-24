@@ -1,6 +1,6 @@
 export type MediaAsset = {
   id: string;
-  type: 'image' | 'video' | 'audio' | 'document';
+  type: "image" | "video" | "audio" | "document";
   url: string;
   telegramFileId?: string | null;
   caption?: string | null;
@@ -9,7 +9,7 @@ export type MediaAsset = {
 export type RedirectButton = { id: string; text: string; url: string };
 
 export type DeliveryConfig = {
-  type: 'telegram_group' | 'telegram_channel' | 'external_link' | 'message' | 'media';
+  type: "telegram_group" | "telegram_channel" | "external_link" | "message" | "media";
   chatId?: string | null;
   inviteLink?: string | null;
   externalUrl?: string | null;
@@ -17,7 +17,7 @@ export type DeliveryConfig = {
   media?: MediaAsset[];
 };
 
-export type SaleItemType = 'plan' | 'order_bump' | 'upsell' | 'downsell' | 'pack' | 'renewal';
+export type SaleItemType = "plan" | "order_bump" | "upsell" | "downsell" | "pack" | "renewal";
 export type SaleItem = {
   id: string;
   type: SaleItemType;
@@ -34,7 +34,12 @@ export type FunnelBotsConfig = {
 };
 
 // ---- Aba Boas-vindas
-export type MiniAppChatMessage = { id: string; author: string; text: string; avatarUrl?: string | null };
+export type MiniAppChatMessage = {
+  id: string;
+  author: string;
+  text: string;
+  avatarUrl?: string | null;
+};
 export type MiniAppConfig = {
   enabled: boolean;
   template: string | null;
@@ -63,7 +68,7 @@ export type WelcomeConfig = {
 export type PriceVariationConfig = {
   enabled: boolean;
   amountCents: number;
-  direction: 'random' | 'increase' | 'decrease';
+  direction: "random" | "increase" | "decrease";
 };
 export type OrderBumpOfferConfig = {
   enabled: boolean;
@@ -80,9 +85,17 @@ export type PlanConfig = {
   id: string;
   name: string;
   priceCents: number;
-  duration: 'single' | 'daily' | 'weekly' | 'monthly' | 'quarterly' | 'semiannual' | 'annual' | 'lifetime';
-  buttonColor: 'default' | 'blue' | 'green' | 'red';
-  deliveryMode: 'default' | 'custom';
+  duration:
+    | "single"
+    | "daily"
+    | "weekly"
+    | "monthly"
+    | "quarterly"
+    | "semiannual"
+    | "annual"
+    | "lifetime";
+  buttonColor: "default" | "blue" | "green" | "red";
+  deliveryMode: "default" | "custom";
   delivery: DeliveryConfig | null;
   customOrderBump: OrderBumpOfferConfig | null;
   priceVariation: PriceVariationConfig;
@@ -94,7 +107,7 @@ export type OfferSequenceConfig = {
   enabled: boolean;
   media: MediaAsset[];
   delayMinutes: number;
-  discountType: 'percentage' | 'fixed';
+  discountType: "percentage" | "fixed";
   discountValue: number;
   message: string;
   planIds: string[];
@@ -139,7 +152,7 @@ export type PacksConfig = { enabled: boolean; items: PackConfig[] };
 
 // ---- Aba Pagamentos
 export type PaymentGeneratedTemplate = {
-  layout: 'default' | 'compact' | 'plan_confirmation' | 'pix_code_only';
+  layout: "default" | "compact" | "plan_confirmation" | "pix_code_only";
   showQrCode: boolean;
   pixCodeSameMessage: boolean;
   textBeforeQrCode: string;
@@ -156,7 +169,10 @@ export type PaymentApprovedTemplate = {
   accessButtonEnabled: boolean;
   accessButtonText: string;
 };
-export type PaymentConfig = { generated: PaymentGeneratedTemplate; approved: PaymentApprovedTemplate };
+export type PaymentConfig = {
+  generated: PaymentGeneratedTemplate;
+  approved: PaymentApprovedTemplate;
+};
 
 // ---- Aba Assinatura
 export type SubscriptionConfig = {
@@ -180,16 +196,21 @@ export type SubscriptionConfig = {
 export type RankingConfig = {
   enabled: boolean;
   title: string;
-  criteria: 'amount_spent' | 'purchase_count' | 'subscription_time';
-  period: 'daily' | 'weekly' | 'monthly' | 'all_time';
+  criteria: "amount_spent" | "purchase_count" | "subscription_time";
+  period: "daily" | "weekly" | "monthly" | "all_time";
   limit: 3 | 5 | 10;
   messageTemplate: string;
 };
 
 // ---- Aba Botões
 export type CustomButtonAction =
-  | 'show_plans' | 'show_packs' | 'show_ranking' | 'support'
-  | 'external_url' | 'renew_subscription' | 'check_payment_status';
+  | "show_plans"
+  | "show_packs"
+  | "show_ranking"
+  | "support"
+  | "external_url"
+  | "renew_subscription"
+  | "check_payment_status";
 export type CustomButtonConfig = {
   id: string;
   enabled: boolean;

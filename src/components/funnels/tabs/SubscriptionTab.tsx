@@ -9,13 +9,22 @@ import { ToggleCard } from "@/components/funnels/shared/ToggleCard";
 
 const REMINDER_DAY_OPTIONS = [14, 7, 5, 3, 2, 1, 0];
 
-export function SubscriptionTab({ config, onChange }: { config: FunnelConfig; onChange: (c: FunnelConfig) => void }) {
+export function SubscriptionTab({
+  config,
+  onChange,
+}: {
+  config: FunnelConfig;
+  onChange: (c: FunnelConfig) => void;
+}) {
   const sub = config.subscription;
-  const set = (patch: Partial<SubscriptionConfig>) => onChange({ ...config, subscription: { ...sub, ...patch } });
+  const set = (patch: Partial<SubscriptionConfig>) =>
+    onChange({ ...config, subscription: { ...sub, ...patch } });
 
   const toggleReminderDay = (day: number) => {
     const exists = sub.reminderDays.includes(day);
-    const reminderDays = exists ? sub.reminderDays.filter((d) => d !== day) : [...sub.reminderDays, day].sort((x, y) => y - x);
+    const reminderDays = exists
+      ? sub.reminderDays.filter((d) => d !== day)
+      : [...sub.reminderDays, day].sort((x, y) => y - x);
     set({ reminderDays });
   };
 
@@ -49,14 +58,20 @@ export function SubscriptionTab({ config, onChange }: { config: FunnelConfig; on
           <div className="flex flex-wrap gap-3">
             {REMINDER_DAY_OPTIONS.map((day) => (
               <label key={day} className="flex items-center gap-2 text-sm">
-                <Checkbox checked={sub.reminderDays.includes(day)} onCheckedChange={() => toggleReminderDay(day)} />
+                <Checkbox
+                  checked={sub.reminderDays.includes(day)}
+                  onCheckedChange={() => toggleReminderDay(day)}
+                />
                 {day === 0 ? "No dia" : `${day} dia${day > 1 ? "s" : ""}`}
               </label>
             ))}
           </div>
         </Field>
         <Field label="Mensagem do lembrete" htmlFor="">
-          <RichTextEditor value={sub.reminderMessage} onChange={(reminderMessage) => set({ reminderMessage })} />
+          <RichTextEditor
+            value={sub.reminderMessage}
+            onChange={(reminderMessage) => set({ reminderMessage })}
+          />
         </Field>
       </ToggleCard>
 
@@ -70,11 +85,19 @@ export function SubscriptionTab({ config, onChange }: { config: FunnelConfig; on
           <div className="space-y-2">
             {sub.expirationDayTimes.map((time, i) => (
               <div key={i} className="flex gap-2">
-                <Input type="time" value={time} onChange={(e) => setExpirationTime(i, e.target.value)} />
-                <Button variant="ghost" size="sm" onClick={() => removeExpirationTime(i)}>Remover</Button>
+                <Input
+                  type="time"
+                  value={time}
+                  onChange={(e) => setExpirationTime(i, e.target.value)}
+                />
+                <Button variant="ghost" size="sm" onClick={() => removeExpirationTime(i)}>
+                  Remover
+                </Button>
               </div>
             ))}
-            <Button variant="outline" size="sm" onClick={addExpirationTime}>+ Horário</Button>
+            <Button variant="outline" size="sm" onClick={addExpirationTime}>
+              + Horário
+            </Button>
           </div>
         </Field>
       </ToggleCard>
@@ -85,7 +108,10 @@ export function SubscriptionTab({ config, onChange }: { config: FunnelConfig; on
         enabled={sub.expirationMessageEnabled}
         onToggle={(expirationMessageEnabled) => set({ expirationMessageEnabled })}
       >
-        <RichTextEditor value={sub.expirationMessage} onChange={(expirationMessage) => set({ expirationMessage })} />
+        <RichTextEditor
+          value={sub.expirationMessage}
+          onChange={(expirationMessage) => set({ expirationMessage })}
+        />
       </ToggleCard>
 
       <ToggleCard
@@ -100,7 +126,9 @@ export function SubscriptionTab({ config, onChange }: { config: FunnelConfig; on
             min={0}
             max={100}
             value={sub.renewalDiscountPercentage}
-            onChange={(e) => set({ renewalDiscountPercentage: Math.min(100, Math.max(0, Number(e.target.value))) })}
+            onChange={(e) =>
+              set({ renewalDiscountPercentage: Math.min(100, Math.max(0, Number(e.target.value))) })
+            }
           />
         </Field>
       </ToggleCard>
@@ -111,21 +139,27 @@ export function SubscriptionTab({ config, onChange }: { config: FunnelConfig; on
           <label className="flex items-center gap-2 text-sm">
             <Checkbox
               checked={sub.expirationActions.kickFromGroup}
-              onCheckedChange={(v) => set({ expirationActions: { ...sub.expirationActions, kickFromGroup: !!v } })}
+              onCheckedChange={(v) =>
+                set({ expirationActions: { ...sub.expirationActions, kickFromGroup: !!v } })
+              }
             />
             Remover do grupo/canal
           </label>
           <label className="flex items-center gap-2 text-sm">
             <Checkbox
               checked={sub.expirationActions.removeVipStatus}
-              onCheckedChange={(v) => set({ expirationActions: { ...sub.expirationActions, removeVipStatus: !!v } })}
+              onCheckedChange={(v) =>
+                set({ expirationActions: { ...sub.expirationActions, removeVipStatus: !!v } })
+              }
             />
             Remover status VIP
           </label>
           <label className="flex items-center gap-2 text-sm">
             <Checkbox
               checked={sub.expirationActions.markAsNonVip}
-              onCheckedChange={(v) => set({ expirationActions: { ...sub.expirationActions, markAsNonVip: !!v } })}
+              onCheckedChange={(v) =>
+                set({ expirationActions: { ...sub.expirationActions, markAsNonVip: !!v } })
+              }
             />
             Marcar como não-VIP
           </label>

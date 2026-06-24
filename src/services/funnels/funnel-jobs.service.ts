@@ -1,10 +1,10 @@
 // src/services/funnels/funnel-jobs.service.ts
-import { and, eq, lte, inArray } from 'drizzle-orm';
-import type { DB } from '@/db/client';
-import { funnelJobs, funnels, telegramContacts, type FunnelJob } from '@/db/schema';
-import { logEvent } from './funnel-events.service';
+import { and, eq, lte, inArray } from "drizzle-orm";
+import type { DB } from "@/db/client";
+import { funnelJobs, funnels, telegramContacts, type FunnelJob } from "@/db/schema";
+import { logEvent } from "./funnel-events.service";
 
-type FunnelJobKind = FunnelJob['kind'];
+type FunnelJobKind = FunnelJob["kind"];
 
 /** Agenda um job pendente do funil (upsell/downsell/lembrete/expiração). */
 export async function scheduleJob(
@@ -30,7 +30,7 @@ export async function scheduleJob(
       saleId: input.saleId ?? null,
       kind: input.kind,
       scheduledAt: input.scheduledAt,
-      status: 'pending',
+      status: "pending",
       payloadJson: input.payload ?? {},
     })
     .returning();
@@ -48,14 +48,14 @@ export async function cancelJobs(
   if (input.kinds.length === 0) return 0;
   const conds = [
     eq(funnelJobs.contactId, input.contactId),
-    eq(funnelJobs.status, 'pending'),
+    eq(funnelJobs.status, "pending"),
     inArray(funnelJobs.kind, input.kinds),
   ];
   if (input.saleId) conds.push(eq(funnelJobs.saleId, input.saleId));
 
   const cancelled = await db
     .update(funnelJobs)
-    .set({ status: 'cancelled', updatedAt: new Date() })
+    .set({ status: "cancelled", updatedAt: new Date() })
     .where(and(...conds))
     .returning({ id: funnelJobs.id });
   return cancelled.length;
@@ -74,7 +74,7 @@ export async function processDueJobs(
   const due = await db
     .select()
     .from(funnelJobs)
-    .where(and(eq(funnelJobs.status, 'pending'), lte(funnelJobs.scheduledAt, now)))
+    .where(and(eq(funnelJobs.status, "pending"), lte(funnelJobs.scheduledAt, now)))
     .limit(100);
 
   let processed = 0;
@@ -82,23 +82,23 @@ export async function processDueJobs(
     // Claim atômico: só uma corrida consegue mudar pending→processing; as demais casam zero linhas.
     const [claimed] = await db
       .update(funnelJobs)
-      .set({ status: 'processing', updatedAt: new Date() })
-      .where(and(eq(funnelJobs.id, job.id), eq(funnelJobs.status, 'pending')))
+      .set({ status: "processing", updatedAt: new Date() })
+      .where(and(eq(funnelJobs.id, job.id), eq(funnelJobs.status, "pending")))
       .returning();
     if (!claimed) continue; // já reivindicado/processado por outra corrida — pula.
 
     try {
       switch (claimed.kind) {
-        case 'upsell':
+        case "upsell":
           await sendUpsellSequence(db, claimed);
           break;
-        case 'downsell_general':
-          await sendDownsellSequence(db, claimed, 'general');
+        case "downsell_general":
+          await sendDownsellSequence(db, claimed, "general");
           break;
-        case 'downsell_pix':
-          await sendDownsellSequence(db, claimed, 'pix');
+        case "downsell_pix":
+          await sendDownsellSequence(db, claimed, "pix");
           break;
-        case 'subscription_reminder':
+        case "subscription_reminder":
           // TODO(task 4.x): delegar lembrete de assinatura ao funnel-subscription.service.
           await logEvent(db, {
             userId: claimed.userId,
@@ -106,11 +106,11 @@ export async function processDueJobs(
             botId: claimed.botId,
             contactId: claimed.contactId,
             saleId: claimed.saleId,
-            type: 'job.processed',
+            type: "job.processed",
             payload: { kind: claimed.kind },
           });
           break;
-        case 'expiration_action':
+        case "expiration_action":
           // TODO(task 4.x): delegar ação de expiração ao funnel-subscription.service.
           await logEvent(db, {
             userId: claimed.userId,
@@ -118,21 +118,21 @@ export async function processDueJobs(
             botId: claimed.botId,
             contactId: claimed.contactId,
             saleId: claimed.saleId,
-            type: 'job.processed',
+            type: "job.processed",
             payload: { kind: claimed.kind },
           });
           break;
       }
       await db
         .update(funnelJobs)
-        .set({ status: 'done', updatedAt: new Date() })
+        .set({ status: "done", updatedAt: new Date() })
         .where(eq(funnelJobs.id, claimed.id));
     } catch (e) {
       // Isola a falha do job (bot deletado, erro de Telegram API, etc.) para não bloquear o batch.
       console.error(`[funnel-jobs] erro ao processar job ${claimed.id}:`, e);
       await db
         .update(funnelJobs)
-        .set({ status: 'failed', updatedAt: new Date() })
+        .set({ status: "failed", updatedAt: new Date() })
         .where(eq(funnelJobs.id, claimed.id));
     }
     processed++;
@@ -159,13 +159,18 @@ async function sendUpsellSequence(db: DB, job: FunnelJob): Promise<void> {
     .where(eq(telegramContacts.id, job.contactId));
   if (!contact) return;
 
-  const { getBotDecryptedToken } = await import('@/services/telegram-bot');
-  const { telegramFor } = await import('@/lib/telegram/client');
+  const { getBotDecryptedToken } = await import("@/services/telegram-bot");
+  const { telegramFor } = await import("@/lib/telegram/client");
   const { token } = await getBotDecryptedToken(db, job.botId);
   const tg = telegramFor(token);
 
   for (const m of seq.media) {
-    if (m.url) await tg.sendPhoto({ chatId: contact.chatId, photoUrl: m.url, caption: m.caption ?? undefined });
+    if (m.url)
+      await tg.sendPhoto({
+        chatId: contact.chatId,
+        photoUrl: m.url,
+        caption: m.caption ?? undefined,
+      });
   }
 
   const buttons: { label: string; value: string }[] = [
@@ -182,7 +187,7 @@ async function sendUpsellSequence(db: DB, job: FunnelJob): Promise<void> {
     botId: job.botId,
     contactId: job.contactId,
     saleId: job.saleId,
-    type: 'upsell.sent',
+    type: "upsell.sent",
     payload: { sequenceId: seq.id },
   });
 }
@@ -192,14 +197,18 @@ async function sendUpsellSequence(db: DB, job: FunnelJob): Promise<void> {
  * `variant='general'` busca em `downsell.generalSequences`; `'pix'` em `downsell.pixGeneratedSequences`.
  * O contato (chatId) vem do contactId do job. Loga `downsell.sent`.
  */
-async function sendDownsellSequence(db: DB, job: FunnelJob, variant: 'general' | 'pix'): Promise<void> {
+async function sendDownsellSequence(
+  db: DB,
+  job: FunnelJob,
+  variant: "general" | "pix",
+): Promise<void> {
   const sequenceId = (job.payloadJson as { sequenceId?: string }).sequenceId;
   if (!sequenceId) return;
 
   const [funnel] = await db.select().from(funnels).where(eq(funnels.id, job.funnelId));
   if (!funnel) return;
   const list =
-    variant === 'general'
+    variant === "general"
       ? funnel.configJson.downsell.generalSequences
       : funnel.configJson.downsell.pixGeneratedSequences;
   const seq = list.find((s) => s.id === sequenceId);
@@ -211,13 +220,18 @@ async function sendDownsellSequence(db: DB, job: FunnelJob, variant: 'general' |
     .where(eq(telegramContacts.id, job.contactId));
   if (!contact) return;
 
-  const { getBotDecryptedToken } = await import('@/services/telegram-bot');
-  const { telegramFor } = await import('@/lib/telegram/client');
+  const { getBotDecryptedToken } = await import("@/services/telegram-bot");
+  const { telegramFor } = await import("@/lib/telegram/client");
   const { token } = await getBotDecryptedToken(db, job.botId);
   const tg = telegramFor(token);
 
   for (const m of seq.media) {
-    if (m.url) await tg.sendPhoto({ chatId: contact.chatId, photoUrl: m.url, caption: m.caption ?? undefined });
+    if (m.url)
+      await tg.sendPhoto({
+        chatId: contact.chatId,
+        photoUrl: m.url,
+        caption: m.caption ?? undefined,
+      });
   }
 
   const buttons: { label: string; value: string }[] = [
@@ -234,7 +248,7 @@ async function sendDownsellSequence(db: DB, job: FunnelJob, variant: 'general' |
     botId: job.botId,
     contactId: job.contactId,
     saleId: job.saleId,
-    type: 'downsell.sent',
+    type: "downsell.sent",
     payload: { sequenceId: seq.id },
   });
 }
