@@ -204,6 +204,13 @@
 			"when": 1782900000000,
 			"tag": "0028_flow_executions_events_logs_jobs",
 			"breakpoints": true
+		},
+		{
+			"idx": 29,
+			"version": "7",
+			"when": 1782900050000,
+			"tag": "0029_funnels",
+			"breakpoints": true
 		}
 	]
 }
