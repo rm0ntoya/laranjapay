@@ -1,10 +1,10 @@
-import { eq, and } from 'drizzle-orm';
-import type { DB } from '@/db/client';
-import type { PixProvider } from '@/lib/payments/types';
+import { eq, and } from "drizzle-orm";
+import type { DB } from "@/db/client";
+import type { PixProvider } from "@/lib/payments/types";
 
-import { cobrancas, users, type Cobranca } from '@/db/schema';
-import { cashInFace } from '@/domain/fee/fee-engine';
-import { DomainError } from '@/lib/errors';
+import { cobrancas, users, type Cobranca } from "@/db/schema";
+import { cashInFace, MIN_PIX_CENTS } from "@/domain/fee/fee-engine";
+import { DomainError } from "@/lib/errors";
 
 const COBRANCA_TTL_MS = 30 * 60 * 1000;
 
@@ -37,48 +37,60 @@ export async function handleApiCashin(
   pix: PixProvider,
   input: ApiCashinInput,
 ): Promise<ApiCashinResult> {
-  if (!Number.isInteger(input.amountCents) || input.amountCents < 100) {
-    throw new DomainError('valor mínimo é R$ 1,00', 'INVALID_AMOUNT');
+  if (!Number.isInteger(input.amountCents) || input.amountCents < MIN_PIX_CENTS) {
+    throw new DomainError(
+      `valor mínimo é R$ ${(MIN_PIX_CENTS / 100).toFixed(2).replace(".", ",")}`,
+      "INVALID_AMOUNT",
+    );
   }
 
   // Idempotência por external_id por app
   if (input.externalId) {
-    const [existing] = await db.select().from(cobrancas).where(
-      and(eq(cobrancas.apiAppId, input.apiAppId), eq(cobrancas.externalId, input.externalId))
-    );
+    const [existing] = await db
+      .select()
+      .from(cobrancas)
+      .where(
+        and(eq(cobrancas.apiAppId, input.apiAppId), eq(cobrancas.externalId, input.externalId)),
+      );
     if (existing) return toResult(existing);
   }
 
-  const { resolveFeeConfig } = await import('@/services/fee');
+  const { resolveFeeConfig } = await import("@/services/fee");
   const feeCfg = await resolveFeeConfig(db, input.userId);
   const { feeCents, netCreditCents } = cashInFace(input.amountCents, feeCfg.cashIn);
 
-  const [user] = await db.select({ fullName: users.fullName, cpf: users.cpf })
-    .from(users).where(eq(users.id, input.userId));
-  if (!user) throw new DomainError('usuário não encontrado', 'NOT_FOUND');
+  const [user] = await db
+    .select({ fullName: users.fullName, cpf: users.cpf })
+    .from(users)
+    .where(eq(users.id, input.userId));
+  if (!user) throw new DomainError("usuário não encontrado", "NOT_FOUND");
 
   const expiresAt = new Date(Date.now() + COBRANCA_TTL_MS);
 
-  const [cob] = await db.insert(cobrancas).values({
-    userId: input.userId,
-    apiAppId: input.apiAppId,
-    externalId: input.externalId ?? null,
-    valorBaseCents: input.amountCents,
-    taxaCents: feeCents,
-    liquidoCents: netCreditCents,
-    descricao: input.descricao,
-    status: 'pending',
-    expiresAt,
-  }).returning();
+  const [cob] = await db
+    .insert(cobrancas)
+    .values({
+      userId: input.userId,
+      apiAppId: input.apiAppId,
+      externalId: input.externalId ?? null,
+      valorBaseCents: input.amountCents,
+      taxaCents: feeCents,
+      liquidoCents: netCreditCents,
+      descricao: input.descricao,
+      status: "pending",
+      expiresAt,
+    })
+    .returning();
 
   const qr = await pix.cashIn({
     amountCents: input.amountCents,
     externalId: cob.id,
-    description: input.descricao ?? 'Cobrança LaranjaPay',
-    payer: { name: user.fullName ?? 'Cliente LaranjaPay', document: user.cpf },
+    description: input.descricao ?? "Cobrança LaranjaPay",
+    payer: { name: user.fullName ?? "Cliente LaranjaPay", document: user.cpf },
   });
 
-  const [updated] = await db.update(cobrancas)
+  const [updated] = await db
+    .update(cobrancas)
     .set({ providerRef: qr.providerRef, qrCode: qr.copyPaste })
     .where(eq(cobrancas.id, cob.id))
     .returning();
@@ -90,16 +102,16 @@ function toResult(cob: Cobranca): ApiCashinResult {
   return {
     transactionId: cob.id,
     externalId: cob.externalId,
-    currency: 'BRL',
+    currency: "BRL",
     amount: cob.valorBaseCents / 100,
     fee: cob.taxaCents / 100,
-    paymentMethod: 'pix',
+    paymentMethod: "pix",
     paymentInfo: {
-      qrcode: cob.qrCode ?? '',
+      qrcode: cob.qrCode ?? "",
       expiration: 1800,
       expiresAt: cob.expiresAt.toISOString(),
     },
-    status: cob.status === 'paid' ? 'paid' : cob.status === 'expired' ? 'expired' : 'pending',
+    status: cob.status === "paid" ? "paid" : cob.status === "expired" ? "expired" : "pending",
     createdAt: cob.createdAt.toISOString(),
   };
 }

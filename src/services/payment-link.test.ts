@@ -1,54 +1,88 @@
-import { describe, it, expect, beforeAll, beforeEach } from 'vitest';
-import { ensureMigrated, truncateAll, testDb } from '@/test/db';
-import { createUser } from '@/test/factories';
-import { criarLink, listarLinks, getLinkById, pausarLink, ativarLink, getCheckoutView } from './payment-link';
+import { describe, it, expect, beforeAll, beforeEach } from "vitest";
+import { ensureMigrated, truncateAll, testDb } from "@/test/db";
+import { createUser } from "@/test/factories";
+import {
+  criarLink,
+  listarLinks,
+  getLinkById,
+  pausarLink,
+  ativarLink,
+  getCheckoutView,
+} from "./payment-link";
 
-describe('payment-link service (CRUD + view)', () => {
-  beforeAll(async () => { await ensureMigrated(); });
-  beforeEach(async () => { await truncateAll(); });
+describe("payment-link service (CRUD + view)", () => {
+  beforeAll(async () => {
+    await ensureMigrated();
+  });
+  beforeEach(async () => {
+    await truncateAll();
+  });
 
-  it('cria link fixed e gera slug', async () => {
+  it("cria link fixed e gera slug", async () => {
     const { user } = await createUser({});
-    const l = await criarLink(testDb, { userId: user.id, title: 'Doação', priceMode: 'fixed', amountCents: 5000 });
+    const l = await criarLink(testDb, {
+      userId: user.id,
+      title: "Doação",
+      priceMode: "fixed",
+      amountCents: 5000,
+    });
     expect(l.slug).toMatch(/^[0-9a-zA-Z]{12}$/);
     expect(l.amountCents).toBe(5000);
   });
 
-  it('rejeita cor inválida', async () => {
+  it("rejeita cor inválida", async () => {
     const { user } = await createUser({});
-    await expect(criarLink(testDb, { userId: user.id, title: 'x', priceMode: 'fixed', amountCents: 100, primaryColor: 'red' }))
-      .rejects.toThrow();
+    await expect(
+      criarLink(testDb, {
+        userId: user.id,
+        title: "x",
+        priceMode: "fixed",
+        amountCents: 100,
+        primaryColor: "red",
+      }),
+    ).rejects.toThrow();
   });
 
-  it('rejeita fixed sem amount', async () => {
+  it("rejeita fixed sem amount", async () => {
     const { user } = await createUser({});
-    await expect(criarLink(testDb, { userId: user.id, title: 'x', priceMode: 'fixed' }))
-      .rejects.toThrow();
+    await expect(
+      criarLink(testDb, { userId: user.id, title: "x", priceMode: "fixed" }),
+    ).rejects.toThrow();
   });
 
-  it('listar só do dono', async () => {
+  it("listar só do dono", async () => {
     const { user: a } = await createUser({});
     const { user: b } = await createUser({});
-    await criarLink(testDb, { userId: a.id, title: 'A', priceMode: 'fixed', amountCents: 100 });
+    await criarLink(testDb, { userId: a.id, title: "A", priceMode: "fixed", amountCents: 500 });
     expect(await listarLinks(testDb, b.id)).toHaveLength(0);
   });
 
-  it('pausar/ativar', async () => {
+  it("pausar/ativar", async () => {
     const { user } = await createUser({});
-    const l = await criarLink(testDb, { userId: user.id, title: 'A', priceMode: 'fixed', amountCents: 100 });
+    const l = await criarLink(testDb, {
+      userId: user.id,
+      title: "A",
+      priceMode: "fixed",
+      amountCents: 500,
+    });
     await pausarLink(testDb, { userId: user.id, id: l.id });
-    expect((await getLinkById(testDb, { userId: user.id, id: l.id }))!.status).toBe('paused');
+    expect((await getLinkById(testDb, { userId: user.id, id: l.id }))!.status).toBe("paused");
     await ativarLink(testDb, { userId: user.id, id: l.id });
-    expect((await getLinkById(testDb, { userId: user.id, id: l.id }))!.status).toBe('active');
+    expect((await getLinkById(testDb, { userId: user.id, id: l.id }))!.status).toBe("active");
   });
 
-  it('getCheckoutView retorna dados públicos e flags', async () => {
+  it("getCheckoutView retorna dados públicos e flags", async () => {
     const { user } = await createUser({});
-    const l = await criarLink(testDb, { userId: user.id, title: 'Produto X', priceMode: 'fixed', amountCents: 5000 });
+    const l = await criarLink(testDb, {
+      userId: user.id,
+      title: "Produto X",
+      priceMode: "fixed",
+      amountCents: 5000,
+    });
     const v = await getCheckoutView(testDb, l.slug);
     expect(v).not.toBeNull();
-    expect(v!.title).toBe('Produto X');
-    expect(v!.priceMode).toBe('fixed');
+    expect(v!.title).toBe("Produto X");
+    expect(v!.priceMode).toBe("fixed");
     expect(v!.amountCents).toBe(5000);
     expect(v!.expired).toBe(false);
     expect(v!.paused).toBe(false);
@@ -57,13 +91,19 @@ describe('payment-link service (CRUD + view)', () => {
     expect((v as unknown as Record<string, unknown>).userId).toBeUndefined();
   });
 
-  it('getCheckoutView marca expired', async () => {
+  it("getCheckoutView marca expired", async () => {
     const { user } = await createUser({});
-    const l = await criarLink(testDb, { userId: user.id, title: 'X', priceMode: 'fixed', amountCents: 100, expiresAt: new Date(Date.now() - 1000) });
+    const l = await criarLink(testDb, {
+      userId: user.id,
+      title: "X",
+      priceMode: "fixed",
+      amountCents: 500,
+      expiresAt: new Date(Date.now() - 1000),
+    });
     expect((await getCheckoutView(testDb, l.slug))!.expired).toBe(true);
   });
 
-  it('getCheckoutView null para slug inexistente', async () => {
-    expect(await getCheckoutView(testDb, 'naoexiste00')).toBeNull();
+  it("getCheckoutView null para slug inexistente", async () => {
+    expect(await getCheckoutView(testDb, "naoexiste00")).toBeNull();
   });
 });

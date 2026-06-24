@@ -64,12 +64,18 @@ function Receber() {
 
   const handleValorChange = (raw: string) => {
     const digits = raw.replace(/\D/g, "").slice(0, 9);
-    setValor(digits ? formatBRL(Number(digits) / 100).replace("R$", "").trim() : "");
+    setValor(
+      digits
+        ? formatBRL(Number(digits) / 100)
+            .replace("R$", "")
+            .trim()
+        : "",
+    );
   };
 
   const gerar = async () => {
-    if (numericValor < 0.01) {
-      setError("Informe um valor válido.");
+    if (numericValor < 5) {
+      setError("Valor mínimo é R$ 5,00.");
       return;
     }
     if (!payerNome.trim()) {
@@ -128,7 +134,8 @@ function Receber() {
               <CheckCircle2 className="mx-auto h-14 w-14 text-success" />
               <h2 className="text-xl font-bold text-foreground">Pagamento recebido!</h2>
               <p className="text-sm text-muted-foreground">
-                Você recebeu <span className="font-semibold text-foreground">{formatBRL(numericValor)}</span>.
+                Você recebeu{" "}
+                <span className="font-semibold text-foreground">{formatBRL(numericValor)}</span>.
               </p>
               <Link
                 to="/app"
@@ -140,7 +147,9 @@ function Receber() {
           ) : (
             <>
               <p className="text-sm text-muted-foreground">Valor a receber</p>
-              <p className="text-3xl font-bold tabular-nums text-foreground">{formatBRL(numericValor)}</p>
+              <p className="text-3xl font-bold tabular-nums text-foreground">
+                {formatBRL(numericValor)}
+              </p>
               {descricao && <p className="mt-1 text-sm text-muted-foreground">{descricao}</p>}
               <div className="mt-5 flex justify-center">
                 {qrImage ? (
@@ -169,7 +178,8 @@ function Receber() {
                 </div>
               </div>
               <div className="mt-5 flex items-center justify-center gap-2 rounded-xl bg-warning/15 py-2.5 text-sm font-medium text-warning-foreground">
-                <Loader2 className="h-4 w-4 animate-spin motion-reduce:animate-none" /> Aguardando pagamento
+                <Loader2 className="h-4 w-4 animate-spin motion-reduce:animate-none" /> Aguardando
+                pagamento
               </div>
               <button
                 onClick={() => setPaid(true)}
@@ -204,7 +214,9 @@ function Receber() {
 
         <label className="mb-1.5 block text-sm font-medium text-foreground">Valor</label>
         <div className="relative">
-          <span className="absolute left-4 top-1/2 -translate-y-1/2 text-lg font-semibold text-muted-foreground">R$</span>
+          <span className="absolute left-4 top-1/2 -translate-y-1/2 text-lg font-semibold text-muted-foreground">
+            R$
+          </span>
           <input
             inputMode="numeric"
             value={valor}
@@ -213,9 +225,16 @@ function Receber() {
             className="h-14 w-full rounded-xl border border-border bg-background pl-12 pr-4 text-2xl font-bold tabular-nums text-foreground outline-none focus:border-lp-orange-light focus:ring-2 focus:ring-lp-orange-light/40"
           />
         </div>
-        {error && <p role="alert" className="mt-1.5 text-sm text-destructive">{error}</p>}
+        {!error && <p className="mt-1.5 text-xs text-muted-foreground">Valor mínimo: R$ 5,00</p>}
+        {error && (
+          <p role="alert" className="mt-1.5 text-sm text-destructive">
+            {error}
+          </p>
+        )}
 
-        <label className="mb-1.5 mt-4 block text-sm font-medium text-foreground">Nome do pagador</label>
+        <label className="mb-1.5 mt-4 block text-sm font-medium text-foreground">
+          Nome do pagador
+        </label>
         <input
           value={payerNome}
           onChange={(e) => setPayerNome(e.target.value)}
@@ -223,7 +242,9 @@ function Receber() {
           className="h-11 w-full rounded-xl border border-border bg-background px-4 text-sm text-foreground outline-none focus:border-lp-orange-light focus:ring-2 focus:ring-lp-orange-light/40"
         />
 
-        <label className="mb-1.5 mt-4 block text-sm font-medium text-foreground">CPF/CNPJ do pagador</label>
+        <label className="mb-1.5 mt-4 block text-sm font-medium text-foreground">
+          CPF/CNPJ do pagador
+        </label>
         <input
           inputMode="numeric"
           value={payerDoc}
@@ -239,7 +260,9 @@ function Receber() {
           placeholder="Ex.: Pedido #123"
           className="h-11 w-full rounded-xl border border-border bg-background px-4 text-sm text-foreground outline-none focus:border-lp-orange-light focus:ring-2 focus:ring-lp-orange-light/40"
         />
-        <p className="mt-1 text-xs text-muted-foreground">Opcional — ajuda você a identificar esse recebimento depois.</p>
+        <p className="mt-1 text-xs text-muted-foreground">
+          Opcional — ajuda você a identificar esse recebimento depois.
+        </p>
 
         <button
           onClick={gerar}

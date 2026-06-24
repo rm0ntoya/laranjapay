@@ -46,7 +46,7 @@ export const NODE_DEFS: Record<NodeType, NodeDef> = {
     outputs: ["success"],
     fields: [
       { key: "productId", label: "Produto (id)", kind: "text" },
-      { key: "amountCents", label: "Valor (centavos)", kind: "number" },
+      { key: "amountCents", label: "Valor em centavos (mínimo 500 = R$ 5,00)", kind: "number" },
       { key: "expiresInMinutes", label: "Expira (min)", kind: "number" },
     ],
   },

@@ -34,7 +34,13 @@ export interface LinkEditorInitial {
 
 const reaisToCents = (s: string) => Math.round(parseFloat(s.replace(",", ".")) * 100);
 
-export function LinkEditor({ initial, mode }: { initial: LinkEditorInitial; mode: "novo" | "editar" }) {
+export function LinkEditor({
+  initial,
+  mode,
+}: {
+  initial: LinkEditorInitial;
+  mode: "novo" | "editar";
+}) {
   const navigate = useNavigate();
   const qc = useQueryClient();
   const [tab, setTab] = useState<"preco" | "aparencia" | "regras" | "cupons">("preco");
@@ -49,7 +55,9 @@ export function LinkEditor({ initial, mode }: { initial: LinkEditorInitial; mode
   const [bannerAssetId, setBannerAssetId] = useState<string | null>(initial.bannerAssetId ?? null);
   const [primaryColor, setPrimaryColor] = useState(initial.primaryColor ?? "#10b981");
   const [accentColor, setAccentColor] = useState(initial.accentColor ?? "#0ea5e9");
-  const [nameFieldMode, setNameFieldMode] = useState<FieldMode>(initial.nameFieldMode ?? "required");
+  const [nameFieldMode, setNameFieldMode] = useState<FieldMode>(
+    initial.nameFieldMode ?? "required",
+  );
   const [emailFieldMode, setEmailFieldMode] = useState<FieldMode>(initial.emailFieldMode ?? "off");
   const [cpfFieldMode, setCpfFieldMode] = useState<FieldMode>(initial.cpfFieldMode ?? "off");
   const [expiresAt, setExpiresAt] = useState(initial.expiresAt ?? "");
@@ -57,7 +65,10 @@ export function LinkEditor({ initial, mode }: { initial: LinkEditorInitial; mode
   const [uploading, setUploading] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
 
-  const { data: ofertas = [] } = useQuery({ queryKey: ["ofertas-ativas"], queryFn: () => listarOfertasAtivasFn() });
+  const { data: ofertas = [] } = useQuery({
+    queryKey: ["ofertas-ativas"],
+    queryFn: () => listarOfertasAtivasFn(),
+  });
 
   const buildPayload = () => ({
     title,
@@ -89,12 +100,19 @@ export function LinkEditor({ initial, mode }: { initial: LinkEditorInitial; mode
       toast.success(mode === "novo" ? "Link criado!" : "Link atualizado!");
       navigate({ to: "/app/links" });
     },
-    onError: (e: unknown) => toast.error((e as { message?: string })?.message ?? "Não foi possível salvar"),
+    onError: (e: unknown) =>
+      toast.error((e as { message?: string })?.message ?? "Não foi possível salvar"),
   });
 
   const handleFile = async (file: File) => {
-    if (!["image/png", "image/jpeg", "image/webp"].includes(file.type)) { toast.error("Use PNG, JPEG ou WebP"); return; }
-    if (file.size > 1_048_576) { toast.error("Imagem acima de 1 MB"); return; }
+    if (!["image/png", "image/jpeg", "image/webp"].includes(file.type)) {
+      toast.error("Use PNG, JPEG ou WebP");
+      return;
+    }
+    if (file.size > 1_048_576) {
+      toast.error("Imagem acima de 1 MB");
+      return;
+    }
     setUploading(true);
     try {
       const dataBase64 = await new Promise<string>((res, rej) => {
@@ -114,50 +132,141 @@ export function LinkEditor({ initial, mode }: { initial: LinkEditorInitial; mode
   };
 
   const tabBtn = (id: typeof tab, label: string) => (
-    <button onClick={() => setTab(id)} className={tab === id ? "rounded-lg bg-gradient-brand px-3 py-1.5 text-sm font-medium text-primary-foreground" : "rounded-lg px-3 py-1.5 text-sm font-medium text-muted-foreground hover:bg-muted"}>{label}</button>
+    <button
+      onClick={() => setTab(id)}
+      className={
+        tab === id
+          ? "rounded-lg bg-gradient-brand px-3 py-1.5 text-sm font-medium text-primary-foreground"
+          : "rounded-lg px-3 py-1.5 text-sm font-medium text-muted-foreground hover:bg-muted"
+      }
+    >
+      {label}
+    </button>
   );
 
   return (
     <div className="grid gap-6 lg:grid-cols-[1fr_380px]">
       <div className="space-y-5">
-        <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Título do link (ex.: Consultoria 1h)" className="w-full rounded-xl border border-border bg-background px-4 py-3 text-lg font-semibold" />
-        <textarea value={description} onChange={(e) => setDescription(e.target.value)} placeholder="Descrição (opcional)" rows={2} className="w-full rounded-xl border border-border bg-background px-4 py-3 text-sm" />
+        <input
+          value={title}
+          onChange={(e) => setTitle(e.target.value)}
+          placeholder="Título do link (ex.: Consultoria 1h)"
+          className="w-full rounded-xl border border-border bg-background px-4 py-3 text-lg font-semibold"
+        />
+        <textarea
+          value={description}
+          onChange={(e) => setDescription(e.target.value)}
+          placeholder="Descrição (opcional)"
+          rows={2}
+          className="w-full rounded-xl border border-border bg-background px-4 py-3 text-sm"
+        />
 
         <div className="flex flex-wrap gap-1 rounded-xl border border-border p-1">
-          {tabBtn("preco", "Preço")}{tabBtn("aparencia", "Aparência")}{tabBtn("regras", "Regras")}{tabBtn("cupons", "Cupons")}
+          {tabBtn("preco", "Preço")}
+          {tabBtn("aparencia", "Aparência")}
+          {tabBtn("regras", "Regras")}
+          {tabBtn("cupons", "Cupons")}
         </div>
 
         {tab === "preco" && (
           <div className="space-y-4 rounded-2xl border border-border bg-card p-5">
             <div className="flex flex-wrap gap-2">
               {(["fixed", "open", "offer"] as PriceMode[]).map((m) => (
-                <button key={m} onClick={() => setPriceMode(m)} className={priceMode === m ? "rounded-lg border-2 border-primary px-3 py-2 text-sm font-medium" : "rounded-lg border border-border px-3 py-2 text-sm text-muted-foreground"}>
-                  {m === "fixed" ? "Valor fixo" : m === "open" ? "Cliente escolhe" : "Oferta de produto"}
+                <button
+                  key={m}
+                  onClick={() => setPriceMode(m)}
+                  className={
+                    priceMode === m
+                      ? "rounded-lg border-2 border-primary px-3 py-2 text-sm font-medium"
+                      : "rounded-lg border border-border px-3 py-2 text-sm text-muted-foreground"
+                  }
+                >
+                  {m === "fixed"
+                    ? "Valor fixo"
+                    : m === "open"
+                      ? "Cliente escolhe"
+                      : "Oferta de produto"}
                 </button>
               ))}
             </div>
             {priceMode === "fixed" && (
-              <label className="block text-sm">Valor (R$)<input value={amount} onChange={(e) => setAmount(e.target.value)} inputMode="decimal" placeholder="0,00" className="mt-1 w-full rounded-xl border border-border bg-background px-4 py-2.5" /></label>
+              <label className="block text-sm">
+                Valor (R$)
+                <input
+                  value={amount}
+                  onChange={(e) => setAmount(e.target.value)}
+                  inputMode="decimal"
+                  placeholder="0,00"
+                  className="mt-1 w-full rounded-xl border border-border bg-background px-4 py-2.5"
+                />
+                <span className="mt-1 block text-xs text-muted-foreground">
+                  Valor mínimo: R$ 5,00
+                </span>
+              </label>
             )}
             {priceMode === "open" && (
               <div className="grid grid-cols-2 gap-3">
-                <label className="block text-sm">Mínimo (R$)<input value={min} onChange={(e) => setMin(e.target.value)} inputMode="decimal" placeholder="0,00" className="mt-1 w-full rounded-xl border border-border bg-background px-4 py-2.5" /></label>
-                <label className="block text-sm">Máximo (R$)<input value={max} onChange={(e) => setMax(e.target.value)} inputMode="decimal" placeholder="0,00" className="mt-1 w-full rounded-xl border border-border bg-background px-4 py-2.5" /></label>
+                <label className="block text-sm">
+                  Mínimo (R$)
+                  <input
+                    value={min}
+                    onChange={(e) => setMin(e.target.value)}
+                    inputMode="decimal"
+                    placeholder="0,00"
+                    className="mt-1 w-full rounded-xl border border-border bg-background px-4 py-2.5"
+                  />
+                  <span className="mt-1 block text-xs text-muted-foreground">
+                    Mínimo permitido: R$ 5,00
+                  </span>
+                </label>
+                <label className="block text-sm">
+                  Máximo (R$)
+                  <input
+                    value={max}
+                    onChange={(e) => setMax(e.target.value)}
+                    inputMode="decimal"
+                    placeholder="0,00"
+                    className="mt-1 w-full rounded-xl border border-border bg-background px-4 py-2.5"
+                  />
+                </label>
               </div>
             )}
             {priceMode === "offer" && (
-              <label className="block text-sm font-medium text-foreground" htmlFor="link-offer-select">
+              <label
+                className="block text-sm font-medium text-foreground"
+                htmlFor="link-offer-select"
+              >
                 Oferta
-                <select id="link-offer-select" value={offerId} onChange={(e) => setOfferId(e.target.value)} className="mt-1 w-full rounded-xl border border-border bg-background px-4 py-2.5 text-sm">
+                <select
+                  id="link-offer-select"
+                  value={offerId}
+                  onChange={(e) => setOfferId(e.target.value)}
+                  className="mt-1 w-full rounded-xl border border-border bg-background px-4 py-2.5 text-sm"
+                >
                   <option value="">Selecione...</option>
-                  {ofertas.map((o) => <option key={o.id} value={o.id}>{o.productName} — {o.internalName}</option>)}
+                  {ofertas.map((o) => (
+                    <option key={o.id} value={o.id}>
+                      {o.productName} — {o.internalName}
+                    </option>
+                  ))}
                 </select>
-                {ofertas.length === 0 && <span className="mt-1 block text-xs text-muted-foreground">Nenhuma oferta ativa. Crie um produto e defina um preço em "Produtos" primeiro.</span>}
+                {ofertas.length === 0 && (
+                  <span className="mt-1 block text-xs text-muted-foreground">
+                    Nenhuma oferta ativa. Crie um produto e defina um preço em "Produtos" primeiro.
+                  </span>
+                )}
               </label>
             )}
             <label className="flex items-center gap-3 rounded-xl border border-border p-3 text-sm">
-              <input type="checkbox" checked={feeMode === "pass"} onChange={(e) => setFeeMode(e.target.checked ? "pass" : "absorb")} />
-              <span><b>Repassar taxa ao cliente.</b> Ligado: o cliente paga a taxa por cima e você recebe o valor cheio. Desligado: a taxa sai do que você recebe.</span>
+              <input
+                type="checkbox"
+                checked={feeMode === "pass"}
+                onChange={(e) => setFeeMode(e.target.checked ? "pass" : "absorb")}
+              />
+              <span>
+                <b>Repassar taxa ao cliente.</b> Ligado: o cliente paga a taxa por cima e você
+                recebe o valor cheio. Desligado: a taxa sai do que você recebe.
+              </span>
             </label>
           </div>
         )}
@@ -166,39 +275,108 @@ export function LinkEditor({ initial, mode }: { initial: LinkEditorInitial; mode
           <div className="space-y-4 rounded-2xl border border-border bg-card p-5">
             <div>
               <p className="text-sm font-medium">Banner do checkout</p>
-              <input ref={fileRef} type="file" accept="image/png,image/jpeg,image/webp" hidden onChange={(e) => e.target.files?.[0] && handleFile(e.target.files[0])} />
-              <button onClick={() => fileRef.current?.click()} disabled={uploading} className="mt-2 inline-flex items-center gap-2 rounded-xl border border-border px-4 py-2.5 text-sm">
-                {uploading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />} {bannerAssetId ? "Trocar banner" : "Enviar banner"}
+              <input
+                ref={fileRef}
+                type="file"
+                accept="image/png,image/jpeg,image/webp"
+                hidden
+                onChange={(e) => e.target.files?.[0] && handleFile(e.target.files[0])}
+              />
+              <button
+                onClick={() => fileRef.current?.click()}
+                disabled={uploading}
+                className="mt-2 inline-flex items-center gap-2 rounded-xl border border-border px-4 py-2.5 text-sm"
+              >
+                {uploading ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <Upload className="h-4 w-4" />
+                )}{" "}
+                {bannerAssetId ? "Trocar banner" : "Enviar banner"}
               </button>
             </div>
             <div className="grid grid-cols-2 gap-4">
-              <label className="block text-sm">Cor primária<input type="color" value={primaryColor} onChange={(e) => setPrimaryColor(e.target.value)} className="mt-1 h-10 w-full rounded-lg border border-border" /></label>
-              <label className="block text-sm">Cor de destaque<input type="color" value={accentColor} onChange={(e) => setAccentColor(e.target.value)} className="mt-1 h-10 w-full rounded-lg border border-border" /></label>
+              <label className="block text-sm">
+                Cor primária
+                <input
+                  type="color"
+                  value={primaryColor}
+                  onChange={(e) => setPrimaryColor(e.target.value)}
+                  className="mt-1 h-10 w-full rounded-lg border border-border"
+                />
+              </label>
+              <label className="block text-sm">
+                Cor de destaque
+                <input
+                  type="color"
+                  value={accentColor}
+                  onChange={(e) => setAccentColor(e.target.value)}
+                  className="mt-1 h-10 w-full rounded-lg border border-border"
+                />
+              </label>
             </div>
           </div>
         )}
 
         {tab === "regras" && (
           <div className="space-y-4 rounded-2xl border border-border bg-card p-5">
-            <label className="block text-sm">Validade (opcional)<input type="date" value={expiresAt} onChange={(e) => setExpiresAt(e.target.value)} className="mt-1 w-full rounded-xl border border-border bg-background px-4 py-2.5" /></label>
-            <label className="block text-sm">Limite de pagamentos (opcional)<input value={maxUses} onChange={(e) => setMaxUses(e.target.value.replace(/\D/g, ""))} inputMode="numeric" placeholder="ilimitado" className="mt-1 w-full rounded-xl border border-border bg-background px-4 py-2.5" /></label>
+            <label className="block text-sm">
+              Validade (opcional)
+              <input
+                type="date"
+                value={expiresAt}
+                onChange={(e) => setExpiresAt(e.target.value)}
+                className="mt-1 w-full rounded-xl border border-border bg-background px-4 py-2.5"
+              />
+            </label>
+            <label className="block text-sm">
+              Limite de pagamentos (opcional)
+              <input
+                value={maxUses}
+                onChange={(e) => setMaxUses(e.target.value.replace(/\D/g, ""))}
+                inputMode="numeric"
+                placeholder="ilimitado"
+                className="mt-1 w-full rounded-xl border border-border bg-background px-4 py-2.5"
+              />
+            </label>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-              <label className="block text-sm" htmlFor="field-mode-name">Nome
-                <select id="field-mode-name" aria-label="Nome" value={nameFieldMode} onChange={(e) => setNameFieldMode(e.target.value as FieldMode)} className="mt-1 w-full rounded-xl border border-border bg-background px-3 py-2 text-sm">
+              <label className="block text-sm" htmlFor="field-mode-name">
+                Nome
+                <select
+                  id="field-mode-name"
+                  aria-label="Nome"
+                  value={nameFieldMode}
+                  onChange={(e) => setNameFieldMode(e.target.value as FieldMode)}
+                  className="mt-1 w-full rounded-xl border border-border bg-background px-3 py-2 text-sm"
+                >
                   <option value="off">Não coletar</option>
                   <option value="optional">Opcional</option>
                   <option value="required">Obrigatório</option>
                 </select>
               </label>
-              <label className="block text-sm" htmlFor="field-mode-email">Email
-                <select id="field-mode-email" aria-label="Email" value={emailFieldMode} onChange={(e) => setEmailFieldMode(e.target.value as FieldMode)} className="mt-1 w-full rounded-xl border border-border bg-background px-3 py-2 text-sm">
+              <label className="block text-sm" htmlFor="field-mode-email">
+                Email
+                <select
+                  id="field-mode-email"
+                  aria-label="Email"
+                  value={emailFieldMode}
+                  onChange={(e) => setEmailFieldMode(e.target.value as FieldMode)}
+                  className="mt-1 w-full rounded-xl border border-border bg-background px-3 py-2 text-sm"
+                >
                   <option value="off">Não coletar</option>
                   <option value="optional">Opcional</option>
                   <option value="required">Obrigatório</option>
                 </select>
               </label>
-              <label className="block text-sm" htmlFor="field-mode-cpf">CPF
-                <select id="field-mode-cpf" aria-label="CPF" value={cpfFieldMode} onChange={(e) => setCpfFieldMode(e.target.value as FieldMode)} className="mt-1 w-full rounded-xl border border-border bg-background px-3 py-2 text-sm">
+              <label className="block text-sm" htmlFor="field-mode-cpf">
+                CPF
+                <select
+                  id="field-mode-cpf"
+                  aria-label="CPF"
+                  value={cpfFieldMode}
+                  onChange={(e) => setCpfFieldMode(e.target.value as FieldMode)}
+                  className="mt-1 w-full rounded-xl border border-border bg-background px-3 py-2 text-sm"
+                >
                   <option value="off">Não coletar</option>
                   <option value="optional">Opcional</option>
                   <option value="required">Obrigatório</option>
@@ -210,23 +388,46 @@ export function LinkEditor({ initial, mode }: { initial: LinkEditorInitial; mode
 
         {tab === "cupons" && <CuponsTab linkId={initial.id} />}
 
-        <button onClick={() => salvar.mutate()} disabled={salvar.isPending} className="inline-flex items-center gap-2 rounded-xl bg-gradient-brand px-6 py-3 text-sm font-semibold text-primary-foreground shadow-soft disabled:opacity-60">
-          {salvar.isPending && <Loader2 className="h-4 w-4 animate-spin" />} {mode === "novo" ? "Criar link" : "Salvar alterações"}
+        <button
+          onClick={() => salvar.mutate()}
+          disabled={salvar.isPending}
+          className="inline-flex items-center gap-2 rounded-xl bg-gradient-brand px-6 py-3 text-sm font-semibold text-primary-foreground shadow-soft disabled:opacity-60"
+        >
+          {salvar.isPending && <Loader2 className="h-4 w-4 animate-spin" />}{" "}
+          {mode === "novo" ? "Criar link" : "Salvar alterações"}
         </button>
       </div>
 
       {/* Preview ao vivo */}
       <div className="lg:sticky lg:top-20 h-fit">
-        <p className="mb-2 text-xs font-medium text-muted-foreground">Pré-visualização do checkout</p>
+        <p className="mb-2 text-xs font-medium text-muted-foreground">
+          Pré-visualização do checkout
+        </p>
         <div className="overflow-hidden rounded-2xl border border-border shadow-elevated">
-          <div className="h-24" style={{ background: bannerAssetId ? `center/cover url(/api/link-asset/${bannerAssetId})` : `linear-gradient(135deg, ${primaryColor}, ${accentColor})` }} />
+          <div
+            className="h-24"
+            style={{
+              background: bannerAssetId
+                ? `center/cover url(/api/link-asset/${bannerAssetId})`
+                : `linear-gradient(135deg, ${primaryColor}, ${accentColor})`,
+            }}
+          />
           <div className="space-y-3 p-5">
             <p className="text-lg font-bold text-foreground">{title || "Título do link"}</p>
             {description && <p className="text-sm text-muted-foreground">{description}</p>}
             <p className="text-2xl font-bold" style={{ color: primaryColor }}>
-              {priceMode === "fixed" && amount ? `R$ ${amount}` : priceMode === "open" ? "Você escolhe" : "—"}
+              {priceMode === "fixed" && amount
+                ? `R$ ${amount}`
+                : priceMode === "open"
+                  ? "Você escolhe"
+                  : "—"}
             </p>
-            <button className="w-full rounded-xl py-3 text-sm font-semibold text-white" style={{ background: primaryColor }}>Pagar com PIX</button>
+            <button
+              className="w-full rounded-xl py-3 text-sm font-semibold text-white"
+              style={{ background: primaryColor }}
+            >
+              Pagar com PIX
+            </button>
           </div>
         </div>
       </div>
@@ -242,28 +443,90 @@ function CuponsTab({ linkId }: { linkId?: string }) {
   const [value, setValue] = useState("");
 
   const criar = useMutation({
-    mutationFn: () => criarCupomFn({ data: { code, discountType: type, discountValue: type === "percent" ? Math.round(parseFloat(value) * 100) : Math.round(parseFloat(value.replace(",", ".")) * 100), paymentLinkId: linkId ?? null } }),
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ["cupons"] }); setCode(""); setValue(""); toast.success("Cupom criado"); },
-    onError: (e: unknown) => toast.error((e as { message?: string })?.message ?? "Falha ao criar cupom"),
+    mutationFn: () =>
+      criarCupomFn({
+        data: {
+          code,
+          discountType: type,
+          discountValue:
+            type === "percent"
+              ? Math.round(parseFloat(value) * 100)
+              : Math.round(parseFloat(value.replace(",", ".")) * 100),
+          paymentLinkId: linkId ?? null,
+        },
+      }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["cupons"] });
+      setCode("");
+      setValue("");
+      toast.success("Cupom criado");
+    },
+    onError: (e: unknown) =>
+      toast.error((e as { message?: string })?.message ?? "Falha ao criar cupom"),
   });
-  const excluir = useMutation({ mutationFn: (id: string) => excluirCupomFn({ data: { id } }), onSuccess: () => qc.invalidateQueries({ queryKey: ["cupons"] }) });
+  const excluir = useMutation({
+    mutationFn: (id: string) => excluirCupomFn({ data: { id } }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["cupons"] }),
+  });
 
   return (
     <div className="space-y-4 rounded-2xl border border-border bg-card p-5">
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <input value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} placeholder="CÓDIGO" className="rounded-xl border border-border bg-background px-3 py-2 text-sm" />
-        <select value={type} onChange={(e) => setType(e.target.value as "percent")} className="rounded-xl border border-border bg-background px-3 py-2 text-sm"><option value="percent">%</option><option value="fixed">R$</option></select>
-        <input value={value} onChange={(e) => setValue(e.target.value)} inputMode="decimal" placeholder={type === "percent" ? "10" : "5,00"} className="rounded-xl border border-border bg-background px-3 py-2 text-sm" />
-        <button onClick={() => criar.mutate()} disabled={!code || !value || criar.isPending} className="rounded-xl bg-gradient-brand px-3 py-2 text-sm font-semibold text-primary-foreground disabled:opacity-60">Adicionar</button>
+        <input
+          value={code}
+          onChange={(e) => setCode(e.target.value.toUpperCase())}
+          placeholder="CÓDIGO"
+          className="rounded-xl border border-border bg-background px-3 py-2 text-sm"
+        />
+        <select
+          value={type}
+          onChange={(e) => setType(e.target.value as "percent")}
+          className="rounded-xl border border-border bg-background px-3 py-2 text-sm"
+        >
+          <option value="percent">%</option>
+          <option value="fixed">R$</option>
+        </select>
+        <input
+          value={value}
+          onChange={(e) => setValue(e.target.value)}
+          inputMode="decimal"
+          placeholder={type === "percent" ? "10" : "5,00"}
+          className="rounded-xl border border-border bg-background px-3 py-2 text-sm"
+        />
+        <button
+          onClick={() => criar.mutate()}
+          disabled={!code || !value || criar.isPending}
+          className="rounded-xl bg-gradient-brand px-3 py-2 text-sm font-semibold text-primary-foreground disabled:opacity-60"
+        >
+          Adicionar
+        </button>
       </div>
       <ul className="space-y-2">
         {cupons.map((c) => (
-          <li key={c.id} className="flex items-center justify-between rounded-xl border border-border px-3 py-2 text-sm">
-            <span><b>{c.code}</b> — {c.discountType === "percent" ? `${c.discountValue / 100}%` : `R$ ${(c.discountValue / 100).toFixed(2)}`} {c.redeemedCount > 0 && <span className="text-muted-foreground">· {c.redeemedCount} uso(s)</span>}</span>
-            <button onClick={() => excluir.mutate(c.id)} className="text-destructive hover:underline">Excluir</button>
+          <li
+            key={c.id}
+            className="flex items-center justify-between rounded-xl border border-border px-3 py-2 text-sm"
+          >
+            <span>
+              <b>{c.code}</b> —{" "}
+              {c.discountType === "percent"
+                ? `${c.discountValue / 100}%`
+                : `R$ ${(c.discountValue / 100).toFixed(2)}`}{" "}
+              {c.redeemedCount > 0 && (
+                <span className="text-muted-foreground">· {c.redeemedCount} uso(s)</span>
+              )}
+            </span>
+            <button
+              onClick={() => excluir.mutate(c.id)}
+              className="text-destructive hover:underline"
+            >
+              Excluir
+            </button>
           </li>
         ))}
-        {cupons.length === 0 && <li className="text-sm text-muted-foreground">Nenhum cupom ainda.</li>}
+        {cupons.length === 0 && (
+          <li className="text-sm text-muted-foreground">Nenhum cupom ainda.</li>
+        )}
       </ul>
     </div>
   );

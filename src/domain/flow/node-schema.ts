@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { MIN_PIX_CENTS } from "@/domain/fee/fee-engine";
 
 export type NodeType =
   | "trigger_start"
@@ -39,7 +40,7 @@ export const nodeConfigSchemas: Record<NodeType, z.ZodTypeAny> = {
   condition_button: z.object({}), // roteia pelos handles button_<value>; sem config
   create_pix_payment: z.object({
     productId: z.string().min(1),
-    amountCents: z.number().int().positive().optional(), // sobrepõe preço do produto
+    amountCents: z.number().int().min(MIN_PIX_CENTS).optional(), // sobrepõe preço do produto; mínimo PIX é R$5,00
     expiresInMinutes: z.number().int().positive().max(1440),
   }),
   send_pix: z.object({

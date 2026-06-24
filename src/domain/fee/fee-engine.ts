@@ -1,16 +1,19 @@
-import { assertCents } from '@/domain/money';
-import type { FeeSchedule } from '@/domain/fee/fee-config';
+import { assertCents } from "@/domain/money";
+import type { FeeSchedule } from "@/domain/fee/fee-config";
 
 /** fee(V) = ceil(V * bps / 10000) + fixed. Percentual arredonda PARA CIMA (favorece a casa). */
 export function fee(baseCents: number, s: FeeSchedule): number {
   assertCents(baseCents);
-  if (!Number.isInteger(s.percentBps) || s.percentBps < 0) throw new Error('invalid percentBps');
+  if (!Number.isInteger(s.percentBps) || s.percentBps < 0) throw new Error("invalid percentBps");
   assertCents(s.fixedCents);
   const pct = Math.ceil((baseCents * s.percentBps) / 10000);
   return pct + s.fixedCents;
 }
 
-export const MIN_CASH_IN_INVALID = 'cash-in value too low: net credit would be <= 0';
+export const MIN_CASH_IN_INVALID = "cash-in value too low: net credit would be <= 0";
+
+/** Valor mínimo de PIX aceito pelo provedor (GGPix) para cash-in. Abaixo disso, /pix/in rejeita. */
+export const MIN_PIX_CENTS = 500;
 
 export interface CashInResult {
   payerPaysCents: number;
@@ -31,9 +34,9 @@ export function cashInFace(valueCents: number, s: FeeSchedule): CashInResult {
  *  Estimativa fechada + correção do arredondamento (ceil) por incremento. */
 export function cashInNet(desiredNetCents: number, s: FeeSchedule): CashInResult {
   assertCents(desiredNetCents);
-  if (desiredNetCents <= 0) throw new Error('desired net must be > 0');
+  if (desiredNetCents <= 0) throw new Error("desired net must be > 0");
   const denom = 1 - s.percentBps / 10000;
-  if (denom <= 0) throw new Error('percentBps >= 100% is not invertible');
+  if (denom <= 0) throw new Error("percentBps >= 100% is not invertible");
   let face = Math.ceil((desiredNetCents + s.fixedCents) / denom);
   // corrige para garantir net >= desejado (ajuste de no máx alguns centavos)
   while (face - fee(face, s) < desiredNetCents) face += 1;
@@ -52,7 +55,7 @@ export interface CashOutResult {
 /** Usuário informa A (o recebedor recebe A). Debita A + fee(A). */
 export function cashOut(amountCents: number, s: FeeSchedule): CashOutResult {
   assertCents(amountCents);
-  if (amountCents <= 0) throw new Error('amount must be > 0');
+  if (amountCents <= 0) throw new Error("amount must be > 0");
   const feeCents = fee(amountCents, s);
   return { amountCents, feeCents, totalDebitCents: amountCents + feeCents };
 }

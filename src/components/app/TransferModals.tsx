@@ -300,12 +300,13 @@ function SendModal({ open, onClose }: { open: boolean; onClose: () => void }) {
               ? "Verificação de identidade pendente. Conclua o onboarding."
               : code === "INSUFFICIENT_FUNDS"
                 ? "Saldo insuficiente para esta transferência."
-                : (err as { message?: string })?.message ?? "Não foi possível concluir o envio.";
+                : ((err as { message?: string })?.message ?? "Não foi possível concluir o envio.");
       setError(msg);
       setPin("");
       setStep("key");
       // Em falhas não relacionadas ao PIN, a transação foi revertida — nova tentativa usa nova chave.
-      if (code !== "SECURITY_KEY_INVALID" && code !== "SECURITY_KEY_LOCKED") idempRef.current = null;
+      if (code !== "SECURITY_KEY_INVALID" && code !== "SECURITY_KEY_LOCKED")
+        idempRef.current = null;
     }
   };
 
@@ -370,7 +371,13 @@ function SendModal({ open, onClose }: { open: boolean; onClose: () => void }) {
                   </span>
                   <input
                     inputMode="numeric"
-                    value={custom ? formatBRL(Number(custom) / 100).replace("R$", "").trim() : ""}
+                    value={
+                      custom
+                        ? formatBRL(Number(custom) / 100)
+                            .replace("R$", "")
+                            .trim()
+                        : ""
+                    }
                     onChange={(e) => handleCustom(e.target.value)}
                     placeholder="Outro valor"
                     className="h-11 w-full rounded-xl border border-border bg-background pl-11 pr-4 text-sm font-semibold tabular-nums text-foreground outline-none focus:border-lp-orange-light focus:ring-2 focus:ring-lp-orange-light/40"
@@ -379,7 +386,9 @@ function SendModal({ open, onClose }: { open: boolean; onClose: () => void }) {
               </div>
             </div>
             <div>
-              <label className="mb-1.5 block text-sm font-medium text-foreground">Chave PIX do destinatário</label>
+              <label className="mb-1.5 block text-sm font-medium text-foreground">
+                Chave PIX do destinatário
+              </label>
               <input
                 value={chave}
                 onChange={(e) => setChave(e.target.value)}
@@ -387,7 +396,9 @@ function SendModal({ open, onClose }: { open: boolean; onClose: () => void }) {
                 className={inputCls()}
               />
               {chave.trim() && (
-                <p className="mt-1 text-xs text-muted-foreground">Tipo detectado: {pixKeyTypeLabel(tipoChave)}</p>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  Tipo detectado: {pixKeyTypeLabel(tipoChave)}
+                </p>
               )}
             </div>
             <div>
@@ -553,9 +564,18 @@ function SendModal({ open, onClose }: { open: boolean; onClose: () => void }) {
               <div className="mt-1 grid h-12 w-12 place-items-center rounded-full bg-success/15">
                 <CheckCircle2 className="h-7 w-7 text-success" />
               </div>
-              <h2 className="text-base font-bold text-foreground">Comprovante de transferência PIX</h2>
-              <p className="text-3xl font-bold tabular-nums text-foreground">{formatBRL(resultado.valor)}</p>
-              <p className="text-xs text-muted-foreground">{new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short" }).format(new Date())}</p>
+              <h2 className="text-base font-bold text-foreground">
+                Comprovante de transferência PIX
+              </h2>
+              <p className="text-3xl font-bold tabular-nums text-foreground">
+                {formatBRL(resultado.valor)}
+              </p>
+              <p className="text-xs text-muted-foreground">
+                {new Intl.DateTimeFormat("pt-BR", {
+                  dateStyle: "short",
+                  timeStyle: "short",
+                }).format(new Date())}
+              </p>
             </div>
             <dl className="space-y-2.5 px-6 py-5 text-sm">
               {[
@@ -569,7 +589,9 @@ function SendModal({ open, onClose }: { open: boolean; onClose: () => void }) {
               ].map(([k, v]) => (
                 <div key={k} className="flex items-start justify-between gap-3">
                   <dt className="text-muted-foreground">{k}</dt>
-                  <dd className="max-w-[60%] break-all text-right font-medium text-foreground">{v}</dd>
+                  <dd className="max-w-[60%] break-all text-right font-medium text-foreground">
+                    {v}
+                  </dd>
                 </div>
               ))}
             </dl>
@@ -580,7 +602,11 @@ function SendModal({ open, onClose }: { open: boolean; onClose: () => void }) {
               disabled={baixando}
               className="flex h-12 flex-1 items-center justify-center gap-2 rounded-xl border border-border bg-background text-sm font-semibold text-foreground hover:bg-muted disabled:opacity-60"
             >
-              {baixando ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}
+              {baixando ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <Download className="h-4 w-4" />
+              )}
               Exportar PDF
             </button>
             <button
@@ -624,7 +650,10 @@ function PseudoQR({ seed }: { seed: string }) {
           return (
             <div
               key={i}
-              className={cn("h-full w-full", finder ? "bg-[#0f2a23]" : on ? "bg-[#0f3b30]" : "bg-transparent")}
+              className={cn(
+                "h-full w-full",
+                finder ? "bg-[#0f2a23]" : on ? "bg-[#0f3b30]" : "bg-transparent",
+              )}
             />
           );
         })}
@@ -712,12 +741,18 @@ function ReceiveModal({ open, onClose }: { open: boolean; onClose: () => void })
 
   const handleValor = (raw: string) => {
     const digits = raw.replace(/\D/g, "").slice(0, 9);
-    setValor(digits ? formatBRL(Number(digits) / 100).replace("R$", "").trim() : "");
+    setValor(
+      digits
+        ? formatBRL(Number(digits) / 100)
+            .replace("R$", "")
+            .trim()
+        : "",
+    );
   };
 
   const gerar = async () => {
-    if (numericValor < 0.01) {
-      setError("Informe um valor válido.");
+    if (numericValor < 5) {
+      setError("Valor mínimo é R$ 5,00.");
       return;
     }
     if (!payerNome.trim()) {
@@ -744,7 +779,9 @@ function ReceiveModal({ open, onClose }: { open: boolean; onClose: () => void })
       setQrCode(cobranca.qrCode ?? "");
       setStep("charge");
     } catch {
-      setError("Não foi possível gerar a cobrança. Tente novamente.");
+      setError(
+        "Não foi possível gerar a cobrança. Verifique o valor mínimo (R$ 5,00) e tente novamente.",
+      );
     } finally {
       setLoading(false);
     }
@@ -788,6 +825,9 @@ function ReceiveModal({ open, onClose }: { open: boolean; onClose: () => void })
                   className="h-14 w-full rounded-xl border border-border bg-background pl-12 pr-4 text-2xl font-bold tabular-nums text-foreground outline-none focus:border-lp-orange-light focus:ring-2 focus:ring-lp-orange-light/40"
                 />
               </div>
+              {!error && (
+                <p className="mt-1.5 text-xs text-muted-foreground">Valor mínimo: R$ 5,00</p>
+              )}
               {error && (
                 <p role="alert" className="mt-1.5 text-sm text-destructive">
                   {error}
@@ -795,7 +835,9 @@ function ReceiveModal({ open, onClose }: { open: boolean; onClose: () => void })
               )}
             </div>
             <div>
-              <label className="mb-1.5 block text-sm font-medium text-foreground">Nome do pagador</label>
+              <label className="mb-1.5 block text-sm font-medium text-foreground">
+                Nome do pagador
+              </label>
               <input
                 value={payerNome}
                 onChange={(e) => setPayerNome(e.target.value)}
@@ -804,7 +846,9 @@ function ReceiveModal({ open, onClose }: { open: boolean; onClose: () => void })
               />
             </div>
             <div>
-              <label className="mb-1.5 block text-sm font-medium text-foreground">CPF/CNPJ do pagador</label>
+              <label className="mb-1.5 block text-sm font-medium text-foreground">
+                CPF/CNPJ do pagador
+              </label>
               <input
                 inputMode="numeric"
                 value={payerDoc}
