@@ -93,28 +93,10 @@ export async function processDueJobs(
           await sendUpsellSequence(db, claimed);
           break;
         case 'downsell_general':
-          // TODO(task 3.4/3.5): enviar downsell geral via telegram.
-          await logEvent(db, {
-            userId: claimed.userId,
-            funnelId: claimed.funnelId,
-            botId: claimed.botId,
-            contactId: claimed.contactId,
-            saleId: claimed.saleId,
-            type: 'job.processed',
-            payload: { kind: claimed.kind },
-          });
+          await sendDownsellSequence(db, claimed, 'general');
           break;
         case 'downsell_pix':
-          // TODO(task 3.4/3.5): enviar downsell de PIX abandonado via telegram.
-          await logEvent(db, {
-            userId: claimed.userId,
-            funnelId: claimed.funnelId,
-            botId: claimed.botId,
-            contactId: claimed.contactId,
-            saleId: claimed.saleId,
-            type: 'job.processed',
-            payload: { kind: claimed.kind },
-          });
+          await sendDownsellSequence(db, claimed, 'pix');
           break;
         case 'subscription_reminder':
           // TODO(task 4.x): delegar lembrete de assinatura ao funnel-subscription.service.
@@ -201,6 +183,58 @@ async function sendUpsellSequence(db: DB, job: FunnelJob): Promise<void> {
     contactId: job.contactId,
     saleId: job.saleId,
     type: 'upsell.sent',
+    payload: { sequenceId: seq.id },
+  });
+}
+
+/**
+ * Envia a sequência de downsell agendada (mensagem + mídia + botões accept/refuse) via Telegram.
+ * `variant='general'` busca em `downsell.generalSequences`; `'pix'` em `downsell.pixGeneratedSequences`.
+ * O contato (chatId) vem do contactId do job. Loga `downsell.sent`.
+ */
+async function sendDownsellSequence(db: DB, job: FunnelJob, variant: 'general' | 'pix'): Promise<void> {
+  const sequenceId = (job.payloadJson as { sequenceId?: string }).sequenceId;
+  if (!sequenceId) return;
+
+  const [funnel] = await db.select().from(funnels).where(eq(funnels.id, job.funnelId));
+  if (!funnel) return;
+  const list =
+    variant === 'general'
+      ? funnel.configJson.downsell.generalSequences
+      : funnel.configJson.downsell.pixGeneratedSequences;
+  const seq = list.find((s) => s.id === sequenceId);
+  if (!seq) return;
+
+  const [contact] = await db
+    .select()
+    .from(telegramContacts)
+    .where(eq(telegramContacts.id, job.contactId));
+  if (!contact) return;
+
+  const { getBotDecryptedToken } = await import('@/services/telegram-bot');
+  const { telegramFor } = await import('@/lib/telegram/client');
+  const { token } = await getBotDecryptedToken(db, job.botId);
+  const tg = telegramFor(token);
+
+  for (const m of seq.media) {
+    if (m.url) await tg.sendPhoto({ chatId: contact.chatId, photoUrl: m.url, caption: m.caption ?? undefined });
+  }
+
+  const buttons: { label: string; value: string }[] = [
+    { label: seq.acceptButtonText, value: `downsell_accept:${seq.id}` },
+  ];
+  if (!seq.hideRefuseButton) {
+    buttons.push({ label: seq.refuseButtonText, value: `downsell_refuse:${seq.id}` });
+  }
+  await tg.sendMessage({ chatId: contact.chatId, text: seq.message, buttons });
+
+  await logEvent(db, {
+    userId: job.userId,
+    funnelId: job.funnelId,
+    botId: job.botId,
+    contactId: job.contactId,
+    saleId: job.saleId,
+    type: 'downsell.sent',
     payload: { sequenceId: seq.id },
   });
 }

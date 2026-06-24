@@ -29,6 +29,12 @@ export async function fulfillPaidSale(db: DB, cobrancaId: string): Promise<void>
   if (claimed.length === 0) return; // outro caller já reivindicou e entregou — nada a fazer.
   const updated = claimed[0];
 
+  // Já comprou: cancela downsell pendentes (geral + PIX abandonado) para não incomodá-lo.
+  {
+    const { cancelJobs } = await import('./funnel-jobs.service');
+    await cancelJobs(db, { contactId: updated.contactId, kinds: ['downsell_general', 'downsell_pix'] });
+  }
+
   const [funnel] = await db.select().from(funnels).where(eq(funnels.id, updated.funnelId));
   if (!funnel) return;
   const [contact] = await db

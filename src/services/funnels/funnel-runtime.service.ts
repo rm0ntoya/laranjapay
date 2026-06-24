@@ -47,6 +47,26 @@ async function iniciarCobranca(db: DB, ctx: FunnelCtx, planId: string, opts: { w
   const withPix = await gerarPix(db, pix, sale.id);
   await sendPaymentGenerated(tg, chatId, withPix, plan, ctx.cfg.payment.generated);
   await logEvent(db, { userId: funnel.userId, funnelId: funnel.id, botId, contactId: contact.id, saleId: sale.id, type: 'payment.created' });
+
+  // Agenda downsell de PIX abandonado: 1 job por sequência habilitada (scheduledAt = now + delayMinutes).
+  const downsell = ctx.cfg.downsell;
+  if (downsell.enabled) {
+    const { scheduleJob } = await import('./funnel-jobs.service');
+    const now = Date.now();
+    for (const dseq of downsell.pixGeneratedSequences) {
+      if (!dseq.enabled) continue;
+      await scheduleJob(db, {
+        userId: funnel.userId,
+        funnelId: funnel.id,
+        botId,
+        contactId: contact.id,
+        saleId: sale.id,
+        kind: 'downsell_pix',
+        scheduledAt: new Date(now + dseq.delayMinutes * 60000),
+        payload: { sequenceId: dseq.id, saleId: sale.id },
+      });
+    }
+  }
 }
 
 export async function getActiveFunnelForBot(db: DB, botId: string): Promise<Funnel | null> {
@@ -88,6 +108,24 @@ export async function handleFunnelEvent(db: DB, input: { botId: string; ev: Norm
     await tg.sendMessage({ chatId: ev.chatId, text: renderVars(w.message, vars), buttons });
     if (w.secondaryEnabled && w.secondaryMessage) await tg.sendMessage({ chatId: ev.chatId, text: renderVars(w.secondaryMessage, vars) });
     await logEvent(db, { userId: funnel.userId, funnelId: funnel.id, botId, contactId: contact.id, type: 'welcome.sent' });
+
+    // Agenda downsell geral pós-/start: 1 job por sequência habilitada (scheduledAt = now + delayMinutes).
+    if (cfg.downsell.enabled) {
+      const { scheduleJob } = await import('./funnel-jobs.service');
+      const now = Date.now();
+      for (const dseq of cfg.downsell.generalSequences) {
+        if (!dseq.enabled) continue;
+        await scheduleJob(db, {
+          userId: funnel.userId,
+          funnelId: funnel.id,
+          botId,
+          contactId: contact.id,
+          kind: 'downsell_general',
+          scheduledAt: new Date(now + dseq.delayMinutes * 60000),
+          payload: { sequenceId: dseq.id },
+        });
+      }
+    }
     return;
   }
 
@@ -170,6 +208,42 @@ export async function handleFunnelEvent(db: DB, input: { botId: string; ev: Norm
     if (data.startsWith('upsell_refuse:')) {
       const seqId = data.slice('upsell_refuse:'.length);
       await logEvent(db, { userId: funnel.userId, funnelId: funnel.id, botId, contactId: contact.id, type: 'upsell.refused', payload: { sequenceId: seqId } });
+      return;
+    }
+
+    // ---- downsell aceito → carrinho com os planos da sequência + desconto → PIX (source downsell)
+    if (data.startsWith('downsell_accept:')) {
+      const seqId = data.slice('downsell_accept:'.length);
+      const seq =
+        cfg.downsell.generalSequences.find((s) => s.id === seqId) ??
+        cfg.downsell.pixGeneratedSequences.find((s) => s.id === seqId);
+      if (!seq) return;
+      const items: SaleItem[] = [];
+      for (const pid of seq.planIds) {
+        const plan = cfg.plans.find((p) => p.id === pid);
+        if (plan) items.push(planItem(plan));
+      }
+      if (items.length === 0) return;
+      await logEvent(db, { userId: funnel.userId, funnelId: funnel.id, botId, contactId: contact.id, type: 'downsell.accepted', payload: { sequenceId: seqId } });
+      const { criarCarrinho, gerarPix } = await import('./funnel-sales.service');
+      const { pix } = await import('@/lib/payments/instance');
+      const subtotalCents = items.reduce((s, it) => s + it.priceCents * it.quantity, 0);
+      const discountCents = applyDiscount(subtotalCents, { discountType: seq.discountType, discountValue: seq.discountValue });
+      const sale = await criarCarrinho(db, {
+        userId: funnel.userId, funnelId: funnel.id, botId, contactId: contact.id, source: 'downsell',
+        planId: seq.planIds[0] ?? null, items, discountCents,
+      });
+      const withPix = await gerarPix(db, pix, sale.id);
+      const refPlan = cfg.plans.find((p) => p.id === seq.planIds[0]);
+      if (refPlan) await sendPaymentGenerated(tg, ev.chatId, withPix, refPlan, cfg.payment.generated);
+      await logEvent(db, { userId: funnel.userId, funnelId: funnel.id, botId, contactId: contact.id, saleId: sale.id, type: 'payment.created' });
+      return;
+    }
+
+    // ---- downsell recusado → apenas registra a recusa
+    if (data.startsWith('downsell_refuse:')) {
+      const seqId = data.slice('downsell_refuse:'.length);
+      await logEvent(db, { userId: funnel.userId, funnelId: funnel.id, botId, contactId: contact.id, type: 'downsell.refused', payload: { sequenceId: seqId } });
       return;
     }
 
