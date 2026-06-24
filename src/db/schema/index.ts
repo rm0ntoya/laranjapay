@@ -34,3 +34,5 @@ export * from './message-logs';
 export * from './flow-jobs';
 export * from './funnels';
 export * from './funnel-bots';
+export * from './funnel-sales';
+export * from './funnel-events';

@@ -12,6 +12,10 @@ export const telegramContacts = pgTable('telegram_contacts', {
   lastName: text('last_name'),
   username: text('username'),
   languageCode: text('language_code'),
+  email: text('email'),
+  phone: text('phone'),
+  state: text('state'),
+  city: text('city'),
   origin: text('origin'),                               // start_parameter capturado
   affiliateCode: text('affiliate_code'),
   tags: jsonb('tags').$type<string[]>().notNull().default([]),
