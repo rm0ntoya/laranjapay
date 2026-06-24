@@ -1,3 +1,20 @@
+import {
+  Bot,
+  MessageCircle,
+  Package,
+  TrendingUp,
+  TrendingDown,
+  PlusCircle,
+  Box,
+  QrCode,
+  Repeat,
+  Trophy,
+  BarChart3,
+  MousePointerClick,
+  type LucideIcon,
+} from "lucide-react";
+import { cn } from "@/lib/utils";
+
 export type FunnelTabKey =
   | "bots"
   | "welcome"
@@ -11,19 +28,19 @@ export type FunnelTabKey =
   | "ranking"
   | "conversions"
   | "buttons";
-const TABS: { key: FunnelTabKey; label: string }[] = [
-  { key: "bots", label: "Bots" },
-  { key: "welcome", label: "Boas-vindas" },
-  { key: "plans", label: "Planos" },
-  { key: "upsell", label: "Upsell" },
-  { key: "downsell", label: "Downsell" },
-  { key: "orderBump", label: "Order Bump" },
-  { key: "packs", label: "Packs" },
-  { key: "payment", label: "Pagamentos" },
-  { key: "subscription", label: "Assinatura" },
-  { key: "ranking", label: "Top Assinantes" },
-  { key: "conversions", label: "Conversões" },
-  { key: "buttons", label: "Botões" },
+const TABS: { key: FunnelTabKey; label: string; icon: LucideIcon }[] = [
+  { key: "bots", label: "Bots", icon: Bot },
+  { key: "welcome", label: "Boas-vindas", icon: MessageCircle },
+  { key: "plans", label: "Planos", icon: Package },
+  { key: "upsell", label: "Upsell", icon: TrendingUp },
+  { key: "downsell", label: "Downsell", icon: TrendingDown },
+  { key: "orderBump", label: "Order Bump", icon: PlusCircle },
+  { key: "packs", label: "Packs", icon: Box },
+  { key: "payment", label: "Pagamentos", icon: QrCode },
+  { key: "subscription", label: "Assinatura", icon: Repeat },
+  { key: "ranking", label: "Top Assinantes", icon: Trophy },
+  { key: "conversions", label: "Conversões", icon: BarChart3 },
+  { key: "buttons", label: "Botões", icon: MousePointerClick },
 ];
 export function FunnelTabs({
   active,
@@ -33,20 +50,26 @@ export function FunnelTabs({
   onChange: (k: FunnelTabKey) => void;
 }) {
   return (
-    <div className="flex flex-wrap gap-1 rounded-xl border border-border p-1 overflow-x-auto">
-      {TABS.map((t) => (
-        <button
-          key={t.key}
-          onClick={() => onChange(t.key)}
-          className={
-            active === t.key
-              ? "rounded-lg bg-primary px-3 py-2 text-sm font-medium text-primary-foreground"
-              : "rounded-lg px-3 py-2 text-sm text-muted-foreground hover:bg-muted"
-          }
-        >
-          {t.label}
-        </button>
-      ))}
+    <div className="flex flex-wrap gap-1 overflow-x-auto rounded-xl border border-border bg-card p-1">
+      {TABS.map((t) => {
+        const Icon = t.icon;
+        const isActive = active === t.key;
+        return (
+          <button
+            key={t.key}
+            onClick={() => onChange(t.key)}
+            className={cn(
+              "flex items-center gap-1.5 whitespace-nowrap rounded-lg px-3 py-2 text-sm font-medium transition-colors",
+              isActive
+                ? "bg-gradient-brand text-primary-foreground shadow-soft"
+                : "text-muted-foreground hover:bg-muted",
+            )}
+          >
+            <Icon className="h-4 w-4" />
+            {t.label}
+          </button>
+        );
+      })}
     </div>
   );
 }
