@@ -62,10 +62,15 @@ export async function fulfillPaidSale(db: DB, cobrancaId: string): Promise<void>
   const approved = funnel.configJson.payment.approved;
   if (approved.message) await tg.sendMessage({ chatId: contact.chatId, text: approved.message });
 
-  // entrega do plano principal
+  // entrega do produto: pack avulso OU plano principal
   const plan = funnel.configJson.plans.find((p) => p.id === updated.planId);
-  const delivery = plan?.delivery ?? null;
-  if (delivery) await entregar(tg, contact.chatId, delivery, vars);
+  if (updated.source === 'pack' && updated.packId) {
+    const pack = funnel.configJson.packs.items.find((p) => p.id === updated.packId);
+    if (pack) await entregar(tg, contact.chatId, pack.delivery, vars);
+  } else {
+    const delivery = plan?.delivery ?? null;
+    if (delivery) await entregar(tg, contact.chatId, delivery, vars);
+  }
 
   await logEvent(db, {
     userId: updated.userId,

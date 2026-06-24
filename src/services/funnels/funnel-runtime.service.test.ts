@@ -47,6 +47,46 @@ describe('funnel-runtime', () => {
     expect(sales[0].providerChargeId).toBeTruthy();
   });
 
+  describe('packs', () => {
+    const packId = 'pack1';
+    const enablePacks = async () => {
+      const cfg = defaultFunnelConfig();
+      cfg.bots.linkedBotIds = [botId];
+      cfg.plans = [{ id: planId, name: 'VIP', priceCents: 4990, duration: 'monthly', buttonColor: 'default', deliveryMode: 'default', delivery: { type: 'message', message: 'Bem-vindo VIP' }, customOrderBump: null, priceVariation: { enabled: false, amountCents: 0, direction: 'random' } }];
+      cfg.packs = { enabled: true, items: [
+        { id: packId, enabled: true, name: 'Pack Fotos', priceCents: 2990, description: 'Coleção', media: [], delivery: { type: 'message', message: 'Aqui está seu pack' }, buttonText: 'Comprar' },
+        { id: 'packOff', enabled: false, name: 'Off', priceCents: 1000, description: '', media: [], delivery: { type: 'message', message: 'x' }, buttonText: 'Comprar' },
+      ] };
+      await atualizarConfig(testDb, userId, funnelId, cfg);
+    };
+
+    it('show_packs envia botões dos packs habilitados e registra packs.shown', async () => {
+      await enablePacks();
+      await handleFunnelEvent(testDb, { botId, ev: cb('show_packs') });
+      const evs = await testDb.select().from(funnelEvents).where(eq(funnelEvents.funnelId, funnelId));
+      expect(evs.some((e) => e.type === 'packs.shown')).toBe(true);
+    });
+
+    it('pack:<id> cria venda source=pack pix_created', async () => {
+      await enablePacks();
+      await handleFunnelEvent(testDb, { botId, ev: cb(`pack:${packId}`) });
+      const sales = await testDb.select().from(funnelSales).where(eq(funnelSales.funnelId, funnelId));
+      expect(sales.length).toBe(1);
+      expect(sales[0].source).toBe('pack');
+      expect(sales[0].packId).toBe(packId);
+      expect(sales[0].status).toBe('pix_created');
+      expect(sales[0].providerChargeId).toBeTruthy();
+      expect(sales[0].totalCents).toBe(2990);
+    });
+
+    it('pack:<id> de pack desabilitado não cria venda', async () => {
+      await enablePacks();
+      await handleFunnelEvent(testDb, { botId, ev: cb('pack:packOff') });
+      const sales = await testDb.select().from(funnelSales).where(eq(funnelSales.funnelId, funnelId));
+      expect(sales.length).toBe(0);
+    });
+  });
+
   describe('order bump', () => {
     const enableCustomBump = async () => {
       const cfg = defaultFunnelConfig();

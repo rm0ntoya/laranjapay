@@ -87,4 +87,24 @@ describe('fulfillPaidSale', () => {
     await fulfillPaidSale(testDb, cobrancaId); // 2ª vez não reentrega
     expect(sharedMock.sent.filter((m) => m.text.includes('t.me/+vip')).length).toBe(1);
   });
+
+  it('venda de pack entrega via delivery do pack', async () => {
+    const cfg = defaultFunnelConfig();
+    cfg.packs = { enabled: true, items: [
+      { id: 'pk1', enabled: true, name: 'Pack Fotos', priceCents: 2990, description: '', media: [], delivery: { type: 'message', message: 'Seu pack entregue' }, buttonText: 'Comprar' },
+    ] };
+    await atualizarConfig(testDb, userId, funnelId, cfg);
+    const [cob] = await testDb
+      .insert(cobrancas)
+      .values({ userId, valorBaseCents: 2990, taxaCents: 0, liquidoCents: 2990, status: 'paid', expiresAt: new Date(Date.now() + 60000) })
+      .returning();
+    await testDb.insert(funnelSales).values({
+      userId, funnelId, botId, contactId,
+      source: 'pack', packId: 'pk1', status: 'pix_created', providerChargeId: cob.id,
+      itemsJson: [{ id: 'pk1', type: 'pack', name: 'Pack Fotos', priceCents: 2990, quantity: 1 }],
+      subtotalCents: 2990, totalCents: 2990,
+    });
+    await fulfillPaidSale(testDb, cob.id);
+    expect(sharedMock.sent.filter((m) => m.text.includes('Seu pack entregue')).length).toBe(1);
+  });
 });

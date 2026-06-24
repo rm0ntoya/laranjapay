@@ -45,7 +45,7 @@ async function iniciarCobranca(db: DB, ctx: FunnelCtx, planId: string, opts: { w
     items,
   });
   const withPix = await gerarPix(db, pix, sale.id);
-  await sendPaymentGenerated(tg, chatId, withPix, plan, ctx.cfg.payment.generated);
+  await sendPaymentGenerated(tg, chatId, withPix, plan.name, ctx.cfg.payment.generated);
   await logEvent(db, { userId: funnel.userId, funnelId: funnel.id, botId, contactId: contact.id, saleId: sale.id, type: 'payment.created' });
 
   // Agenda downsell de PIX abandonado: 1 job por sequência habilitada (scheduledAt = now + delayMinutes).
@@ -141,6 +141,35 @@ export async function handleFunnelEvent(db: DB, input: { botId: string; ev: Norm
       return;
     }
 
+    // ---- mostrar packs (produtos avulsos)
+    if (data === 'show_packs') {
+      if (!cfg.packs.enabled) return;
+      const enabled = cfg.packs.items.filter((p) => p.enabled);
+      if (enabled.length === 0) return;
+      const buttons = enabled.map((p) => ({ label: `${p.name} — R$ ${(p.priceCents / 100).toFixed(2).replace('.', ',')}`, value: `pack:${p.id}` }));
+      await tg.sendMessage({ chatId: ev.chatId, text: 'Escolha seu pack:', buttons });
+      await logEvent(db, { userId: funnel.userId, funnelId: funnel.id, botId, contactId: contact.id, type: 'packs.shown' });
+      return;
+    }
+
+    // ---- pack selecionado → carrinho avulso → PIX (source pack)
+    if (data.startsWith('pack:')) {
+      const packId = data.slice('pack:'.length);
+      const pack = cfg.packs.items.find((p) => p.id === packId && p.enabled);
+      if (!pack) return;
+      await logEvent(db, { userId: funnel.userId, funnelId: funnel.id, botId, contactId: contact.id, type: 'pack.selected', payload: { packId } });
+      const { criarCarrinho, gerarPix } = await import('./funnel-sales.service');
+      const { pix } = await import('@/lib/payments/instance');
+      const items: SaleItem[] = [{ id: pack.id, type: 'pack', name: pack.name, priceCents: pack.priceCents, quantity: 1 }];
+      const sale = await criarCarrinho(db, {
+        userId: funnel.userId, funnelId: funnel.id, botId, contactId: contact.id, source: 'pack', packId: pack.id, items,
+      });
+      const withPix = await gerarPix(db, pix, sale.id);
+      await sendPaymentGenerated(tg, ev.chatId, withPix, pack.name, cfg.payment.generated);
+      await logEvent(db, { userId: funnel.userId, funnelId: funnel.id, botId, contactId: contact.id, saleId: sale.id, type: 'payment.created' });
+      return;
+    }
+
     // ---- plano selecionado → oferta de order bump OU cobrança direta
     if (data.startsWith('plan:')) {
       const planId = data.slice('plan:'.length);
@@ -199,7 +228,7 @@ export async function handleFunnelEvent(db: DB, input: { botId: string; ev: Norm
       });
       const withPix = await gerarPix(db, pix, sale.id);
       const refPlan = cfg.plans.find((p) => p.id === seq.planIds[0]);
-      if (refPlan) await sendPaymentGenerated(tg, ev.chatId, withPix, refPlan, cfg.payment.generated);
+      if (refPlan) await sendPaymentGenerated(tg, ev.chatId, withPix, refPlan.name, cfg.payment.generated);
       await logEvent(db, { userId: funnel.userId, funnelId: funnel.id, botId, contactId: contact.id, saleId: sale.id, type: 'payment.created' });
       return;
     }
@@ -235,7 +264,7 @@ export async function handleFunnelEvent(db: DB, input: { botId: string; ev: Norm
       });
       const withPix = await gerarPix(db, pix, sale.id);
       const refPlan = cfg.plans.find((p) => p.id === seq.planIds[0]);
-      if (refPlan) await sendPaymentGenerated(tg, ev.chatId, withPix, refPlan, cfg.payment.generated);
+      if (refPlan) await sendPaymentGenerated(tg, ev.chatId, withPix, refPlan.name, cfg.payment.generated);
       await logEvent(db, { userId: funnel.userId, funnelId: funnel.id, botId, contactId: contact.id, saleId: sale.id, type: 'payment.created' });
       return;
     }
@@ -262,11 +291,11 @@ async function sendPaymentGenerated(
   tg: import('@/lib/telegram/types').TelegramClient,
   chatId: string,
   sale: typeof funnelSales.$inferSelect,
-  plan: PlanConfig,
+  itemName: string,
   tpl: import('@/domain/funnel/config-types').PaymentGeneratedTemplate,
 ): Promise<void> {
   const total = `R$ ${(sale.totalCents / 100).toFixed(2).replace('.', ',')}`;
-  const text = `${tpl.textBeforePixCode}\n${sale.pixCopyPaste ?? ''}\n\nPlano: ${plan.name}\nTotal: ${total}`;
+  const text = `${tpl.textBeforePixCode}\n${sale.pixCopyPaste ?? ''}\n\nProduto: ${itemName}\nTotal: ${total}`;
   const buttons: { label: string; value: string }[] = [];
   if (tpl.verifyStatusButtonEnabled) buttons.push({ label: tpl.verifyStatusButtonText, value: `check:${sale.id}` });
   await tg.sendMessage({ chatId, text, buttons });
