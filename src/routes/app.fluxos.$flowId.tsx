@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useState } from "react";
-import { useQuery, useMutation } from "@tanstack/react-query";
+import { useMemo, useState } from "react";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Loader2, Save, Rocket } from "lucide-react";
 import { toast } from "sonner";
 import { obterFlowFn, salvarRascunhoFn, publicarFlowFn } from "@/lib/api/flow.functions";
@@ -15,6 +15,7 @@ export const Route = createFileRoute("/app/fluxos/$flowId")({
 
 function BuilderPage() {
   const { flowId } = Route.useParams();
+  const qc = useQueryClient();
   const { data, isLoading } = useQuery({
     queryKey: ["flow", flowId],
     queryFn: () => obterFlowFn({ data: { flowId } }),
@@ -24,12 +25,19 @@ function BuilderPage() {
   // `obterFlowFn` retorna `draft.nodesJson`/`draft.edgesJson` tipados como JSON
   // genérico (serialização do TanStack Start — ver flow.functions.ts), mas o
   // shape em runtime é exatamente FlowNode[]/FlowEdge[]; cast local necessário.
-  const current: FlowGraph | null = data
-    ? {
-        nodes: data.draft.nodesJson as unknown as FlowNode[],
-        edges: data.draft.edgesJson as unknown as FlowEdge[],
-      }
-    : null;
+  // Memoizado em `data` (não recriado a cada render) para que o `useEffect` de
+  // FlowCanvas só re-sincronize quando o fetch realmente trouxer dados novos,
+  // não a cada re-render do componente pai.
+  const current: FlowGraph | null = useMemo(
+    () =>
+      data
+        ? {
+            nodes: data.draft.nodesJson as unknown as FlowNode[],
+            edges: data.draft.edgesJson as unknown as FlowEdge[],
+          }
+        : null,
+    [data],
+  );
 
   const salvar = useMutation({
     mutationFn: () => {
@@ -37,12 +45,18 @@ function BuilderPage() {
       if (!g) throw new Error("Fluxo ainda não carregado");
       return salvarRascunhoFn({ data: { flowId, nodes: g.nodes, edges: g.edges } });
     },
-    onSuccess: () => toast.success("Rascunho salvo"),
+    onSuccess: () => {
+      toast.success("Rascunho salvo");
+      qc.invalidateQueries({ queryKey: ["flow", flowId] });
+    },
     onError: (e: unknown) => toast.error((e as { message?: string })?.message ?? "Falha ao salvar"),
   });
   const publicar = useMutation({
     mutationFn: () => publicarFlowFn({ data: { flowId } }),
-    onSuccess: () => toast.success("Fluxo publicado!"),
+    onSuccess: () => {
+      toast.success("Fluxo publicado!");
+      qc.invalidateQueries({ queryKey: ["flow", flowId] });
+    },
     onError: (e: unknown) => toast.error((e as { message?: string })?.message ?? "Fluxo inválido"),
   });
 

@@ -1,4 +1,4 @@
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import {
   ReactFlow,
   Background,
@@ -50,6 +50,17 @@ export function FlowCanvas({
   const [rfNodes, setRfNodes] = useState<Node[]>(() => toRf(initial.nodes));
   const [rfEdges, setRfEdges] = useState<Edge[]>(() => toRfEdges(initial.edges));
   const [selected, setSelected] = useState<string | null>(null);
+
+  // O `useState` inicial só roda na primeira montagem. Se o pai buscar dados novos
+  // (ex.: após publicar, o React Query invalida e re-fetch) e `initial` mudar de
+  // referência, o canvas precisa re-sincronizar — sem isso, fica preso no snapshot
+  // do primeiro carregamento mesmo com dados novos disponíveis.
+  useEffect(() => {
+    setModel(initial);
+    setRfNodes(toRf(initial.nodes));
+    setRfEdges(toRfEdges(initial.edges));
+    setSelected(null);
+  }, [initial]);
 
   const sync = useCallback(
     (next: FlowGraph) => {
