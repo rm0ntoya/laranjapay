@@ -76,6 +76,20 @@ export async function fulfillPaidSale(db: DB, cobrancaId: string): Promise<void>
     type: 'delivery.completed',
   });
 
+  // Assinatura: se o plano é recorrente, cria/renova a assinatura e agenda lembretes + expiração.
+  if (plan?.duration) {
+    const { durationToMs, criarOuRenovar } = await import('./funnel-subscription.service');
+    if (durationToMs(plan.duration) != null && updated.planId) {
+      await criarOuRenovar(db, {
+        userId: updated.userId,
+        funnelId: updated.funnelId,
+        contactId: updated.contactId,
+        planId: updated.planId,
+        duration: plan.duration,
+      });
+    }
+  }
+
   // Agenda upsell pós-pagamento: 1 job por sequência habilitada (scheduledAt = now + delayMinutes).
   const upsell = funnel.configJson.upsell;
   if (upsell.enabled) {
