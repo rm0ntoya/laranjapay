@@ -46,4 +46,48 @@ describe('funnel-runtime', () => {
     expect(sales[0].status).toBe('pix_created');
     expect(sales[0].providerChargeId).toBeTruthy();
   });
+
+  describe('order bump', () => {
+    const enableCustomBump = async () => {
+      const cfg = defaultFunnelConfig();
+      cfg.bots.linkedBotIds = [botId];
+      cfg.plans = [{ id: planId, name: 'VIP', priceCents: 4990, duration: 'monthly', buttonColor: 'default', deliveryMode: 'default', delivery: { type: 'message', message: 'Bem-vindo VIP' },
+        customOrderBump: { enabled: true, name: 'eBook Bônus', priceCents: 1000, description: 'Material extra', ctaMessage: 'Quer adicionar?', acceptButtonText: 'Sim', refuseButtonText: 'Não', media: [], delivery: null },
+        priceVariation: { enabled: false, amountCents: 0, direction: 'random' } }];
+      await atualizarConfig(testDb, userId, funnelId, cfg);
+    };
+
+    it('plan:<id> com bump custom envia oferta e NÃO cria venda', async () => {
+      await enableCustomBump();
+      await handleFunnelEvent(testDb, { botId, ev: cb(`plan:${planId}`) });
+      const sales = await testDb.select().from(funnelSales).where(eq(funnelSales.funnelId, funnelId));
+      expect(sales.length).toBe(0);
+      const evs = await testDb.select().from(funnelEvents).where(eq(funnelEvents.funnelId, funnelId));
+      expect(evs.some((e) => e.type === 'order_bump.shown')).toBe(true);
+    });
+
+    it('bump_yes cria venda com 2 itens (plano + bump)', async () => {
+      await enableCustomBump();
+      await handleFunnelEvent(testDb, { botId, ev: cb(`plan:${planId}`) });
+      await handleFunnelEvent(testDb, { botId, ev: cb(`bump_yes:${planId}`) });
+      const sales = await testDb.select().from(funnelSales).where(eq(funnelSales.funnelId, funnelId));
+      expect(sales.length).toBe(1);
+      expect(sales[0].itemsJson.length).toBe(2);
+      expect(sales[0].totalCents).toBe(4990 + 1000);
+      const evs = await testDb.select().from(funnelEvents).where(eq(funnelEvents.funnelId, funnelId));
+      expect(evs.some((e) => e.type === 'order_bump.accepted')).toBe(true);
+    });
+
+    it('bump_no cria venda só com plano (1 item)', async () => {
+      await enableCustomBump();
+      await handleFunnelEvent(testDb, { botId, ev: cb(`plan:${planId}`) });
+      await handleFunnelEvent(testDb, { botId, ev: cb(`bump_no:${planId}`) });
+      const sales = await testDb.select().from(funnelSales).where(eq(funnelSales.funnelId, funnelId));
+      expect(sales.length).toBe(1);
+      expect(sales[0].itemsJson.length).toBe(1);
+      expect(sales[0].totalCents).toBe(4990);
+      const evs = await testDb.select().from(funnelEvents).where(eq(funnelEvents.funnelId, funnelId));
+      expect(evs.some((e) => e.type === 'order_bump.refused')).toBe(true);
+    });
+  });
 });

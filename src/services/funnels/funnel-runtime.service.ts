@@ -4,7 +4,50 @@ import type { DB } from '@/db/client';
 import type { NormalizedEvent } from '@/lib/telegram/types';
 import { funnels, funnelBots, funnelSales, type Funnel } from '@/db/schema';
 import { renderVars, saudacao } from '@/domain/funnel/variables';
-import type { PlanConfig } from '@/domain/funnel/config-types';
+import { applyPriceVariation } from '@/domain/funnel/cart';
+import type { PlanConfig, OrderBumpOfferConfig, SaleItem } from '@/domain/funnel/config-types';
+
+type FunnelCtx = {
+  tg: import('@/lib/telegram/types').TelegramClient;
+  funnel: Funnel;
+  botId: string;
+  contact: { id: string; firstName: string | null; username: string | null };
+  chatId: string;
+  vars: Record<string, string>;
+  cfg: Funnel['configJson'];
+};
+
+function bumpForPlan(ctx: FunnelCtx, plan: PlanConfig): OrderBumpOfferConfig | null {
+  if (plan.customOrderBump?.enabled) return plan.customOrderBump;
+  if (ctx.cfg.orderBump.initial.enabled) return ctx.cfg.orderBump.initial;
+  return null;
+}
+
+function planItem(plan: PlanConfig): SaleItem {
+  const priceCents = plan.priceVariation.enabled ? applyPriceVariation(plan.priceCents, plan.priceVariation) : plan.priceCents;
+  return { id: plan.id, type: 'plan', name: plan.name, priceCents, quantity: 1 };
+}
+
+async function iniciarCobranca(db: DB, ctx: FunnelCtx, planId: string, opts: { withBump: boolean }): Promise<void> {
+  const { tg, funnel, botId, contact, chatId } = ctx;
+  const plan = ctx.cfg.plans.find((p) => p.id === planId);
+  if (!plan) return;
+  const { logEvent } = await import('./funnel-events.service');
+  const { criarCarrinho, gerarPix } = await import('./funnel-sales.service');
+  const { pix } = await import('@/lib/payments/instance');
+  const items: SaleItem[] = [planItem(plan)];
+  if (opts.withBump) {
+    const bump = bumpForPlan(ctx, plan);
+    if (bump) items.push({ id: `bump:${plan.id}`, type: 'order_bump', name: bump.name, priceCents: bump.priceCents, quantity: 1 });
+  }
+  const sale = await criarCarrinho(db, {
+    userId: funnel.userId, funnelId: funnel.id, botId, contactId: contact.id, source: 'main_plan', planId,
+    items,
+  });
+  const withPix = await gerarPix(db, pix, sale.id);
+  await sendPaymentGenerated(tg, chatId, withPix, plan, ctx.cfg.payment.generated);
+  await logEvent(db, { userId: funnel.userId, funnelId: funnel.id, botId, contactId: contact.id, saleId: sale.id, type: 'payment.created' });
+}
 
 export async function getActiveFunnelForBot(db: DB, botId: string): Promise<Funnel | null> {
   const rows = await db.select({ f: funnels }).from(funnelBots)
@@ -34,6 +77,7 @@ export async function handleFunnelEvent(db: DB, input: { botId: string; ev: Norm
   const tg = telegramFor(token);
   const contact = await upsertContact(db, { userId: funnel.userId, botId, ev });
   const vars = contactVars(contact, bot.name, bot.username ?? '');
+  const ctx: FunnelCtx = { tg, funnel, botId, contact, chatId: ev.chatId, vars, cfg };
 
   // ---- /start
   if (ev.kind === 'start') {
@@ -59,21 +103,39 @@ export async function handleFunnelEvent(db: DB, input: { botId: string; ev: Norm
       return;
     }
 
-    // ---- plano selecionado → carrinho + PIX + mensagem de pagamento
+    // ---- plano selecionado → oferta de order bump OU cobrança direta
     if (data.startsWith('plan:')) {
       const planId = data.slice('plan:'.length);
       const plan = cfg.plans.find((p) => p.id === planId);
       if (!plan) return;
       await logEvent(db, { userId: funnel.userId, funnelId: funnel.id, botId, contactId: contact.id, type: 'plan.selected', payload: { planId } });
-      const { criarCarrinho, gerarPix } = await import('./funnel-sales.service');
-      const { pix } = await import('@/lib/payments/instance');
-      const sale = await criarCarrinho(db, {
-        userId: funnel.userId, funnelId: funnel.id, botId, contactId: contact.id, source: 'main_plan', planId,
-        items: [{ id: plan.id, type: 'plan', name: plan.name, priceCents: plan.priceCents, quantity: 1 }],
-      });
-      const withPix = await gerarPix(db, pix, sale.id);
-      await sendPaymentGenerated(tg, ev.chatId, withPix, plan, cfg.payment.generated);
-      await logEvent(db, { userId: funnel.userId, funnelId: funnel.id, botId, contactId: contact.id, saleId: sale.id, type: 'payment.created' });
+      const bump = bumpForPlan(ctx, plan);
+      if (bump) {
+        const parts = [bump.name, bump.description, bump.ctaMessage].filter(Boolean) as string[];
+        await tg.sendMessage({ chatId: ev.chatId, text: parts.join('\n\n'), buttons: [
+          { label: bump.acceptButtonText, value: `bump_yes:${planId}` },
+          { label: bump.refuseButtonText, value: `bump_no:${planId}` },
+        ] });
+        await logEvent(db, { userId: funnel.userId, funnelId: funnel.id, botId, contactId: contact.id, type: 'order_bump.shown', payload: { planId } });
+        return;
+      }
+      await iniciarCobranca(db, ctx, planId, { withBump: false });
+      return;
+    }
+
+    // ---- order bump aceito → carrinho com plano + bump → PIX
+    if (data.startsWith('bump_yes:')) {
+      const planId = data.slice('bump_yes:'.length);
+      await logEvent(db, { userId: funnel.userId, funnelId: funnel.id, botId, contactId: contact.id, type: 'order_bump.accepted', payload: { planId } });
+      await iniciarCobranca(db, ctx, planId, { withBump: true });
+      return;
+    }
+
+    // ---- order bump recusado → carrinho só com plano → PIX
+    if (data.startsWith('bump_no:')) {
+      const planId = data.slice('bump_no:'.length);
+      await logEvent(db, { userId: funnel.userId, funnelId: funnel.id, botId, contactId: contact.id, type: 'order_bump.refused', payload: { planId } });
+      await iniciarCobranca(db, ctx, planId, { withBump: false });
       return;
     }
 
