@@ -90,3 +90,48 @@ export const funnelUnlinkBotFn = createServerFn({ method: 'POST' })
     await desvincularBot(getDb(), context.userId, data.funnelId, data.botId);
     return { ok: true as const };
   });
+
+export const getFunnelAnalyticsFn = createServerFn({ method: 'GET' })
+  .middleware([authMiddleware])
+  .inputValidator(z.object({
+    funnelId: z.string().uuid(),
+    period: z.enum(['today', 'yesterday', '7d', '30d', 'month', 'custom']),
+    from: z.string().datetime().optional(),
+    to: z.string().datetime().optional(),
+  }))
+  .handler(async ({ context, data }) => {
+    const { getDb } = await import('@/lib/server/db.server');
+    const { funnelMetrics } = await import('@/services/funnels/funnel-analytics.service');
+    const now = new Date();
+    let from: Date;
+    let to: Date = now;
+    switch (data.period) {
+      case 'today':
+        from = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+        break;
+      case 'yesterday': {
+        const y = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1);
+        from = y;
+        to = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+        break;
+      }
+      case '7d':
+        from = new Date(now.getTime() - 7 * 86400000);
+        break;
+      case '30d':
+        from = new Date(now.getTime() - 30 * 86400000);
+        break;
+      case 'month':
+        from = new Date(now.getFullYear(), now.getMonth(), 1);
+        break;
+      case 'custom':
+        if (!data.from || !data.to) {
+          const { DomainError } = await import('@/lib/errors');
+          throw new DomainError('period custom requer from/to', 'INVALID_PERIOD');
+        }
+        from = new Date(data.from);
+        to = new Date(data.to);
+        break;
+    }
+    return funnelMetrics(getDb(), { userId: context.userId, funnelId: data.funnelId, from, to });
+  });
