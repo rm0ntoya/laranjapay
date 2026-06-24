@@ -1,0 +1,92 @@
+import { createServerFn } from '@tanstack/react-start';
+import { z } from 'zod';
+import { authMiddleware } from '@/lib/auth-middleware';
+
+type JsonValue = string | number | boolean | null | JsonValue[] | { [k: string]: JsonValue };
+type SerializableFunnel = Record<string, JsonValue>;
+
+export const createFunnelFn = createServerFn({ method: 'POST' })
+  .middleware([authMiddleware])
+  .inputValidator(z.object({ name: z.string().min(1).max(120), description: z.string().max(500).optional(), country: z.enum(['BR', 'GLOBAL']).optional() }))
+  .handler(async ({ context, data }) => {
+    const { getDb } = await import('@/lib/server/db.server');
+    const { criarFunnel } = await import('@/services/funnels/funnel.service');
+    return (await criarFunnel(getDb(), { userId: context.userId, ...data })) as unknown as SerializableFunnel;
+  });
+
+export const listFunnelsFn = createServerFn({ method: 'GET' })
+  .middleware([authMiddleware])
+  .handler(async ({ context }) => {
+    const { getDb } = await import('@/lib/server/db.server');
+    const { listarFunnels } = await import('@/services/funnels/funnel.service');
+    return (await listarFunnels(getDb(), context.userId)) as unknown as SerializableFunnel[];
+  });
+
+export const getFunnelFn = createServerFn({ method: 'GET' })
+  .middleware([authMiddleware])
+  .inputValidator(z.object({ funnelId: z.string().uuid() }))
+  .handler(async ({ context, data }) => {
+    const { getDb } = await import('@/lib/server/db.server');
+    const { obterFunnel } = await import('@/services/funnels/funnel.service');
+    return (await obterFunnel(getDb(), context.userId, data.funnelId)) as unknown as SerializableFunnel;
+  });
+
+export const updateFunnelConfigFn = createServerFn({ method: 'POST' })
+  .middleware([authMiddleware])
+  .inputValidator(z.object({ funnelId: z.string().uuid(), config: z.unknown() }))
+  .handler(async ({ context, data }) => {
+    const { getDb } = await import('@/lib/server/db.server');
+    const { atualizarConfig } = await import('@/services/funnels/funnel-config.service');
+    const { validateFunnelConfig } = await import('@/domain/funnel/config-schema');
+    const v = validateFunnelConfig(data.config);
+    if (!v.ok) { const { DomainError } = await import('@/lib/errors'); throw new DomainError(`config inválida: ${v.error}`, 'INVALID_CONFIG'); }
+    return (await atualizarConfig(getDb(), context.userId, data.funnelId, v.data)) as unknown as SerializableFunnel;
+  });
+
+export const updateFunnelStatusFn = createServerFn({ method: 'POST' })
+  .middleware([authMiddleware])
+  .inputValidator(z.object({ funnelId: z.string().uuid(), status: z.enum(['draft', 'active', 'paused', 'archived']) }))
+  .handler(async ({ context, data }) => {
+    const { getDb } = await import('@/lib/server/db.server');
+    const { atualizarStatus } = await import('@/services/funnels/funnel.service');
+    return (await atualizarStatus(getDb(), context.userId, data.funnelId, data.status)) as unknown as SerializableFunnel;
+  });
+
+export const duplicateFunnelFn = createServerFn({ method: 'POST' })
+  .middleware([authMiddleware])
+  .inputValidator(z.object({ funnelId: z.string().uuid() }))
+  .handler(async ({ context, data }) => {
+    const { getDb } = await import('@/lib/server/db.server');
+    const { duplicarFunnel } = await import('@/services/funnels/funnel.service');
+    return (await duplicarFunnel(getDb(), context.userId, data.funnelId)) as unknown as SerializableFunnel;
+  });
+
+export const deleteFunnelFn = createServerFn({ method: 'POST' })
+  .middleware([authMiddleware])
+  .inputValidator(z.object({ funnelId: z.string().uuid() }))
+  .handler(async ({ context, data }) => {
+    const { getDb } = await import('@/lib/server/db.server');
+    const { arquivarFunnel } = await import('@/services/funnels/funnel.service');
+    await arquivarFunnel(getDb(), context.userId, data.funnelId);
+    return { ok: true as const };
+  });
+
+export const funnelLinkBotFn = createServerFn({ method: 'POST' })
+  .middleware([authMiddleware])
+  .inputValidator(z.object({ funnelId: z.string().uuid(), botId: z.string().uuid() }))
+  .handler(async ({ context, data }) => {
+    const { getDb } = await import('@/lib/server/db.server');
+    const { vincularBot } = await import('@/services/funnels/funnel-config.service');
+    await vincularBot(getDb(), context.userId, data.funnelId, data.botId);
+    return { ok: true as const };
+  });
+
+export const funnelUnlinkBotFn = createServerFn({ method: 'POST' })
+  .middleware([authMiddleware])
+  .inputValidator(z.object({ funnelId: z.string().uuid(), botId: z.string().uuid() }))
+  .handler(async ({ context, data }) => {
+    const { getDb } = await import('@/lib/server/db.server');
+    const { desvincularBot } = await import('@/services/funnels/funnel-config.service');
+    await desvincularBot(getDb(), context.userId, data.funnelId, data.botId);
+    return { ok: true as const };
+  });
