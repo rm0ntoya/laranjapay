@@ -37,3 +37,4 @@ export * from './funnel-bots';
 export * from './funnel-sales';
 export * from './funnel-events';
 export * from './funnel-jobs';
+export * from './funnel-subscriptions';

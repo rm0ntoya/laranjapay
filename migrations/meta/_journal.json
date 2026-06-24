@@ -225,6 +225,13 @@
 			"when": 1782900150000,
 			"tag": "0031_funnel_jobs",
 			"breakpoints": true
+		},
+		{
+			"idx": 32,
+			"version": "7",
+			"when": 1782900200000,
+			"tag": "0032_funnel_subscriptions",
+			"breakpoints": true
 		}
 	]
 }
