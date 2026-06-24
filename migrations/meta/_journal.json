@@ -218,6 +218,13 @@
 			"when": 1782900100000,
 			"tag": "0030_funnel_sales_events",
 			"breakpoints": true
+		},
+		{
+			"idx": 31,
+			"version": "7",
+			"when": 1782900150000,
+			"tag": "0031_funnel_jobs",
+			"breakpoints": true
 		}
 	]
 }
