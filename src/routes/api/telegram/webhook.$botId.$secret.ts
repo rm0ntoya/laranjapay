@@ -7,8 +7,8 @@ export const Route = createFileRoute("/api/telegram/webhook/$botId/$secret")({
       POST: async ({ request, params }) => {
         const rawBody = await request.text();
         const { db } = await import("@/db/client");
-        const { handleTelegramUpdate } = await import("@/services/flow/handle-telegram-update");
-        const { status } = await handleTelegramUpdate(db, {
+        const { handleFunnelWebhook } = await import("@/services/telegram/funnel-webhook.service");
+        const { status } = await handleFunnelWebhook(db, {
           botId: params.botId,
           secret: params.secret,
           secretHeader: request.headers.get("x-telegram-bot-api-secret-token"),
