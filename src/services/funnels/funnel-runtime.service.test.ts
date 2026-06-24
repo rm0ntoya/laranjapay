@@ -1,9 +1,11 @@
 // src/services/funnels/funnel-runtime.service.test.ts
-import { describe, it, expect, beforeAll, beforeEach } from 'vitest';
+import { describe, it, expect, beforeAll, beforeEach, vi } from 'vitest';
 import { eq } from 'drizzle-orm';
 import { ensureMigrated, truncateAll, testDb } from '@/test/db';
 import { createUser } from '@/test/factories';
-import { telegramBots, funnelBots, funnelSales, funnelEvents } from '@/db/schema';
+import { telegramBots, funnelBots, funnelSales, funnelEvents, telegramContacts } from '@/db/schema';
+import { createMockTelegram } from '@/lib/telegram/mock';
+import * as telegramClient from '@/lib/telegram/client';
 import { encryptSecret } from '@/lib/crypto/secret-box';
 import { criarFunnel } from './funnel.service';
 import { atualizarConfig } from './funnel-config.service';
@@ -29,6 +31,14 @@ beforeEach(async () => {
 
 const start: NormalizedEvent = { kind: 'start', telegramUserId: '900', chatId: '900', firstName: 'Bia', lastName: null, username: 'bia', languageCode: 'pt', text: '/start', startParameter: null, callbackData: null, callbackQueryId: null };
 const cb = (data: string): NormalizedEvent => ({ ...start, kind: 'callback_query', callbackData: data, callbackQueryId: 'q1', text: null });
+
+// Roda handleFunnelEvent com um mock Telegram compartilhado para inspecionar `sent`.
+async function handleFunnelEventCapturing(ev: NormalizedEvent): Promise<ReturnType<typeof createMockTelegram>> {
+  const tg = createMockTelegram();
+  const spy = vi.spyOn(telegramClient, 'telegramFor').mockReturnValue(tg);
+  try { await handleFunnelEvent(testDb, { botId, ev }); } finally { spy.mockRestore(); }
+  return tg;
+}
 
 describe('funnel-runtime', () => {
   it('/start envia boas-vindas e registra evento', async () => {
@@ -84,6 +94,39 @@ describe('funnel-runtime', () => {
       await handleFunnelEvent(testDb, { botId, ev: cb('pack:packOff') });
       const sales = await testDb.select().from(funnelSales).where(eq(funnelSales.funnelId, funnelId));
       expect(sales.length).toBe(0);
+    });
+  });
+
+  describe('ranking (top assinantes)', () => {
+    const enableRanking = async (contactId: string) => {
+      const cfg = defaultFunnelConfig();
+      cfg.bots.linkedBotIds = [botId];
+      cfg.ranking = { enabled: true, title: 'Top', criteria: 'amount_spent', period: 'all_time', limit: 5, messageTemplate: 'Ranking:\n{ranking}' };
+      await atualizarConfig(testDb, userId, funnelId, cfg);
+      // seed venda paga p/ o contato
+      await testDb.insert(funnelSales).values({
+        userId, funnelId, botId, contactId, status: 'paid', source: 'main_plan',
+        totalCents: 19900, subtotalCents: 19900, paidAt: new Date(),
+      } as never);
+    };
+
+    it('show_ranking envia mensagem com ranking formatado e registra ranking.viewed', async () => {
+      // cria o contato via /start (Bia, chatId 900)
+      await handleFunnelEvent(testDb, { botId, ev: start });
+      const [contact] = await testDb.select().from(telegramContacts).where(eq(telegramContacts.botId, botId));
+      await enableRanking(contact.id);
+      const tg = await handleFunnelEventCapturing(cb('show_ranking'));
+      const msg = tg.sent.find((m) => m.text.includes('Ranking:'));
+      expect(msg).toBeTruthy();
+      expect(msg!.text).toContain('1. Bia — R$ 199,00');
+      const evs = await testDb.select().from(funnelEvents).where(eq(funnelEvents.funnelId, funnelId));
+      expect(evs.some((e) => e.type === 'ranking.viewed')).toBe(true);
+    });
+
+    it('show_ranking não envia quando ranking desabilitado', async () => {
+      await handleFunnelEvent(testDb, { botId, ev: start });
+      const tg = await handleFunnelEventCapturing(cb('show_ranking'));
+      expect(tg.sent.some((m) => m.text?.includes('Ranking'))).toBe(false);
     });
   });
 

@@ -152,6 +152,25 @@ export async function handleFunnelEvent(db: DB, input: { botId: string; ev: Norm
       return;
     }
 
+    // ---- mostrar ranking de top assinantes
+    if (data === 'show_ranking') {
+      if (!cfg.ranking.enabled) return;
+      const { topAssinantes } = await import('./funnel-analytics.service');
+      const entries = await topAssinantes(db, {
+        funnelId: funnel.id, criteria: cfg.ranking.criteria, period: cfg.ranking.period, limit: cfg.ranking.limit,
+      });
+      const fmt = (v: number) =>
+        cfg.ranking.criteria === 'amount_spent'
+          ? `R$ ${(v / 100).toFixed(2).replace('.', ',')}`
+          : cfg.ranking.criteria === 'subscription_time'
+            ? `${v} dia${v === 1 ? '' : 's'}`
+            : `${v}`;
+      const ranking = entries.map((e, i) => `${i + 1}. ${e.name} — ${fmt(e.value)}`).join('\n');
+      await tg.sendMessage({ chatId: ev.chatId, text: renderVars(cfg.ranking.messageTemplate, { ...vars, ranking }) });
+      await logEvent(db, { userId: funnel.userId, funnelId: funnel.id, botId, contactId: contact.id, type: 'ranking.viewed' });
+      return;
+    }
+
     // ---- pack selecionado → carrinho avulso → PIX (source pack)
     if (data.startsWith('pack:')) {
       const packId = data.slice('pack:'.length);
