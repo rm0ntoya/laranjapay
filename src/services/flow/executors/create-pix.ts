@@ -1,4 +1,4 @@
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { registerExecutor, type NodeExecutor } from "./index";
 import { cobrancas, products } from "@/db/schema";
 
@@ -17,7 +17,10 @@ export const createPixExecutor: NodeExecutor = {
   type: "create_pix_payment",
   async execute(ctx, config) {
     const c = config as unknown as Cfg;
-    const [prod] = await ctx.db.select().from(products).where(eq(products.id, c.productId));
+    const [prod] = await ctx.db
+      .select()
+      .from(products)
+      .where(and(eq(products.id, c.productId), eq(products.userId, ctx.userId)));
     const valorCents = c.amountCents ?? 0;
     if (!prod || valorCents <= 0) {
       // sem produto/valor válido não dá pra cobrar — encerra com erro de fluxo

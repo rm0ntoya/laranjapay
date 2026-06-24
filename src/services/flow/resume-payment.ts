@@ -1,4 +1,4 @@
-import { eq } from "drizzle-orm";
+import { and, eq, isNotNull } from "drizzle-orm";
 import type { DB } from "@/db/client";
 import { cobrancas, flowExecutions, flowVersions } from "@/db/schema";
 import type { FlowGraph } from "@/domain/flow/node-schema";
@@ -10,12 +10,23 @@ export async function resumeAfterPayment(db: DB, cobrancaId: string): Promise<vo
   const [cob] = await db.select().from(cobrancas).where(eq(cobrancas.id, cobrancaId));
   if (!cob?.flowExecutionId) return;
 
+  // Claim atômico: UPDATE com as mesmas condições que antes eram só lidas via SELECT.
+  // Zera waitingFor (que só faz sentido com status='waiting') como marcador de "já reivindicado" —
+  // se o cron (flow-jobs.ts) já tiver vencido essa corrida e mudado waitingFor antes, esta UPDATE
+  // não casa nenhuma linha (WHERE falha) e devolve array vazio, então não prosseguimos.
   const [exec] = await db
-    .select()
-    .from(flowExecutions)
-    .where(eq(flowExecutions.id, cob.flowExecutionId));
-  if (!exec || exec.status !== "waiting" || exec.waitingFor !== "payment" || !exec.currentNodeId)
-    return;
+    .update(flowExecutions)
+    .set({ waitingFor: null })
+    .where(
+      and(
+        eq(flowExecutions.id, cob.flowExecutionId),
+        eq(flowExecutions.status, "waiting"),
+        eq(flowExecutions.waitingFor, "payment"),
+        isNotNull(flowExecutions.currentNodeId),
+      ),
+    )
+    .returning();
+  if (!exec || !exec.currentNodeId) return;
 
   const [version] = await db
     .select()

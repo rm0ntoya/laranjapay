@@ -1,4 +1,4 @@
-import { and, eq, lte } from "drizzle-orm";
+import { and, eq, isNotNull, lte } from "drizzle-orm";
 import type { DB } from "@/db/client";
 import { flowJobs, flowExecutions, flowVersions, telegramContacts } from "@/db/schema";
 import type { FlowGraph } from "@/domain/flow/node-schema";
@@ -23,16 +23,23 @@ export async function processDueJobs(
   let processed = 0;
   for (const job of due) {
     try {
+      // Claim atômico: UPDATE com as mesmas condições que antes eram só lidas via SELECT.
+      // Zera waitingFor (só faz sentido com status='waiting') como marcador de "já reivindicado" —
+      // se o webhook (resume-payment.ts) já tiver vencido essa corrida e mudado waitingFor antes,
+      // esta UPDATE não casa nenhuma linha (WHERE falha) e devolve array vazio, então pulamos o job.
       const [exec] = await db
-        .select()
-        .from(flowExecutions)
-        .where(eq(flowExecutions.id, job.executionId));
-      if (
-        exec &&
-        exec.status === "waiting" &&
-        exec.waitingFor === "payment" &&
-        exec.currentNodeId
-      ) {
+        .update(flowExecutions)
+        .set({ waitingFor: null })
+        .where(
+          and(
+            eq(flowExecutions.id, job.executionId),
+            eq(flowExecutions.status, "waiting"),
+            eq(flowExecutions.waitingFor, "payment"),
+            isNotNull(flowExecutions.currentNodeId),
+          ),
+        )
+        .returning();
+      if (exec && exec.currentNodeId) {
         const [version] = await db
           .select()
           .from(flowVersions)
