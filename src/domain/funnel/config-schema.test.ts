@@ -3,8 +3,60 @@ import {
   FunnelConfigSchema,
   defaultFunnelConfig,
   validateFunnelConfig,
+  normalizeFunnelConfig,
   MediaAssetSchema,
 } from "./config-schema";
+
+describe("normalizeFunnelConfig (compatibilidade com configs antigas salvas no banco)", () => {
+  it("backfilla upsellPlans ausente (config salva antes do campo existir)", () => {
+    const old = defaultFunnelConfig();
+    // simula config antiga do banco: sem a chave upsellPlans
+    delete (old as Partial<typeof old>).upsellPlans;
+    const normalized = normalizeFunnelConfig(old);
+    expect(normalized.upsellPlans).toEqual([]);
+    expect(FunnelConfigSchema.safeParse(normalized).success).toBe(true);
+  });
+  it("backfilla repeatEveryHours/repeatMaxTimes ausentes numa sequência antiga", () => {
+    const old = defaultFunnelConfig();
+    old.downsell.generalSequences = [
+      {
+        id: "s1",
+        enabled: true,
+        media: [],
+        delayMinutes: 5,
+        discountType: "percentage",
+        discountValue: 0,
+        message: "x",
+        planIds: [],
+        acceptButtonText: "a",
+        refuseButtonText: "b",
+        hideRefuseButton: false,
+        delivery: null,
+      } as unknown as (typeof old.downsell.generalSequences)[number],
+    ];
+    const normalized = normalizeFunnelConfig(old);
+    expect(normalized.downsell.generalSequences[0].repeatEveryHours).toBeNull();
+    expect(normalized.downsell.generalSequences[0].repeatMaxTimes).toBe(0);
+    expect(FunnelConfigSchema.safeParse(normalized).success).toBe(true);
+  });
+  it("não altera uma config já completa", () => {
+    const cfg = defaultFunnelConfig();
+    cfg.upsellPlans = [
+      {
+        id: "u1",
+        name: "VIP",
+        priceCents: 1000,
+        duration: "monthly",
+        buttonColor: "default",
+        deliveryMode: "default",
+        delivery: null,
+        customOrderBump: null,
+        priceVariation: { enabled: false, amountCents: 0, direction: "random" },
+      },
+    ];
+    expect(normalizeFunnelConfig(cfg).upsellPlans).toEqual(cfg.upsellPlans);
+  });
+});
 
 describe("FunnelConfig schema", () => {
   it("defaultFunnelConfig() é válido", () => {

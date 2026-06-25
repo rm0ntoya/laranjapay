@@ -6,6 +6,7 @@ import { funnels, funnelBots, funnelSales, type Funnel } from "@/db/schema";
 import { renderVars, saudacao } from "@/domain/funnel/variables";
 import { applyPriceVariation, applyDiscount } from "@/domain/funnel/cart";
 import { findPlanById } from "@/domain/funnel/plans";
+import { normalizeFunnelConfig } from "@/domain/funnel/config-schema";
 import type { PlanConfig, OrderBumpOfferConfig, SaleItem } from "@/domain/funnel/config-types";
 import { sendMediaAssets } from "@/lib/telegram/send-media";
 
@@ -138,7 +139,7 @@ export async function handleFunnelEvent(
 
   const funnel = await getActiveFunnelForBot(db, botId);
   if (!funnel) return;
-  const cfg = funnel.configJson;
+  const cfg = normalizeFunnelConfig(funnel.configJson);
   const { bot, token } = await getBotDecryptedToken(db, botId);
   const tg = telegramFor(token);
   const contact = await upsertContact(db, { userId: funnel.userId, botId, ev });

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { FunnelConfig } from "./config-types";
+import type { FunnelConfig, OfferSequenceConfig } from "./config-types";
 
 const cents = z.number().int().min(0);
 
@@ -351,4 +351,44 @@ export function validateFunnelConfig(
 ): { ok: true; data: FunnelConfig } | { ok: false; error: string } {
   const r = FunnelConfigSchema.safeParse(input);
   return r.success ? { ok: true, data: r.data } : { ok: false, error: r.error.message };
+}
+
+function normalizeSequence(s: Partial<OfferSequenceConfig>): OfferSequenceConfig {
+  return {
+    repeatEveryHours: null,
+    repeatMaxTimes: 0,
+    ...s,
+  } as OfferSequenceConfig;
+}
+
+/**
+ * Backfilla campos que não existiam quando a config foi salva (ex.: `upsellPlans`,
+ * `repeatEveryHours`/`repeatMaxTimes`), aplicado sempre que uma config é carregada do banco
+ * — sem isso, configs antigas quebram a UI ao acessar campo ausente e falham na validação
+ * Zod ao salvar (já que os campos novos não são opcionais no schema).
+ */
+export function normalizeFunnelConfig(raw: unknown): FunnelConfig {
+  const r = (raw ?? {}) as Partial<FunnelConfig>;
+  const d = defaultFunnelConfig();
+  return {
+    ...d,
+    ...r,
+    plans: r.plans ?? d.plans,
+    upsellPlans: r.upsellPlans ?? d.upsellPlans,
+    upsell: {
+      ...d.upsell,
+      ...r.upsell,
+      sequences: (r.upsell?.sequences ?? d.upsell.sequences).map(normalizeSequence),
+    },
+    downsell: {
+      ...d.downsell,
+      ...r.downsell,
+      generalSequences: (r.downsell?.generalSequences ?? d.downsell.generalSequences).map(
+        normalizeSequence,
+      ),
+      pixGeneratedSequences: (
+        r.downsell?.pixGeneratedSequences ?? d.downsell.pixGeneratedSequences
+      ).map(normalizeSequence),
+    },
+  };
 }

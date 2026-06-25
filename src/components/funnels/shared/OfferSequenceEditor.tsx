@@ -55,7 +55,7 @@ export function OfferSequenceEditor({
           <Field label="Repetir até (vezes)" htmlFor="">
             <Input
               type="number"
-              value={String(s.repeatMaxTimes)}
+              value={String(s.repeatMaxTimes ?? 0)}
               onChange={(e) => onChange({ repeatMaxTimes: Math.max(0, Number(e.target.value)) })}
             />
           </Field>

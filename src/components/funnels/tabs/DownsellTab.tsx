@@ -66,7 +66,7 @@ export function DownsellTab({
             <OfferSequenceEditor
               key={s.id}
               sequence={s}
-              plans={[...config.plans, ...config.upsellPlans]}
+              plans={[...config.plans, ...(config.upsellPlans ?? [])]}
               onChange={(patch) => setSequence(i, patch)}
               onRemove={() => removeSequence(i)}
               showRepeat={subTab === "general"}

@@ -34,6 +34,7 @@ export function UpsellTab({
   onChange: (c: FunnelConfig) => void;
 }) {
   const u = config.upsell;
+  const upsellPlans = config.upsellPlans ?? []; // ausente em configs salvas antes do campo existir
   const set = (patch: Partial<typeof u>) => onChange({ ...config, upsell: { ...u, ...patch } });
   const setSequence = (i: number, patch: Partial<OfferSequenceConfig>) =>
     set({ sequences: u.sequences.map((s, j) => (j === i ? { ...s, ...patch } : s)) });
@@ -52,7 +53,7 @@ export function UpsellTab({
             <OfferSequenceEditor
               key={s.id}
               sequence={s}
-              plans={[...config.plans, ...config.upsellPlans]}
+              plans={[...config.plans, ...upsellPlans]}
               onChange={(patch) => setSequence(i, patch)}
               onRemove={() => removeSequence(i)}
             />
@@ -73,8 +74,8 @@ export function UpsellTab({
           Nunca aparecem em "Escolha seu plano" — só oferecidos aqui, via sequência.
         </p>
         <PlanEditorList
-          plans={config.upsellPlans}
-          onChange={(upsellPlans) => onChange({ ...config, upsellPlans })}
+          plans={upsellPlans}
+          onChange={(next) => onChange({ ...config, upsellPlans: next })}
           max={10}
         />
       </div>

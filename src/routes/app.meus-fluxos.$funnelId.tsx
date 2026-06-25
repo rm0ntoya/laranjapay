@@ -24,6 +24,7 @@ import { SubscriptionTab } from "@/components/funnels/tabs/SubscriptionTab";
 import { ButtonsTab } from "@/components/funnels/tabs/ButtonsTab";
 import { ConversionsTab } from "@/components/funnels/tabs/ConversionsTab";
 import type { FunnelConfig } from "@/domain/funnel/config-types";
+import { normalizeFunnelConfig } from "@/domain/funnel/config-schema";
 
 export const Route = createFileRoute("/app/meus-fluxos/$funnelId")({ component: FunnelEditor });
 
@@ -35,7 +36,7 @@ function FunnelEditor() {
     queryFn: () => getFunnelFn({ data: { funnelId } }),
   });
   const initial = useMemo(
-    () => (data ? (data.configJson as unknown as FunnelConfig) : null),
+    () => (data ? normalizeFunnelConfig(data.configJson) : null),
     [data],
   );
   const [config, setConfig] = useState<FunnelConfig | null>(null);
