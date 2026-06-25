@@ -6,6 +6,7 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
 } from "@/components/ui/dropdown-menu";
+import { FunnelStatusBadge } from "@/components/funnels/shared/FunnelStatusBadge";
 
 type FunnelStatus = "draft" | "active" | "paused" | "archived";
 
@@ -16,13 +17,6 @@ const STATUS_OPTIONS: { value: FunnelStatus; label: string }[] = [
   { value: "archived", label: "Arquivado" },
 ];
 
-const STATUS_LABEL: Record<string, string> = {
-  draft: "Rascunho",
-  active: "Ativo",
-  paused: "Pausado",
-  archived: "Arquivado",
-};
-
 export function FunnelHeader({
   name,
   status,
@@ -32,8 +26,6 @@ export function FunnelHeader({
   status: string;
   onStatusChange: (s: FunnelStatus) => void;
 }) {
-  const isActive = status === "active";
-
   return (
     <div className="relative overflow-hidden rounded-2xl border border-border bg-card p-6">
       <div
@@ -48,20 +40,7 @@ export function FunnelHeader({
           <div>
             <h1 className="text-xl font-bold tracking-tight text-foreground">{name}</h1>
             <div className="mt-1.5">
-              <span
-                className={cn(
-                  "inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold",
-                  isActive ? "bg-success/15 text-success" : "bg-muted text-muted-foreground",
-                )}
-              >
-                <span
-                  className={cn(
-                    "h-1.5 w-1.5 rounded-full",
-                    isActive ? "bg-success" : "bg-muted-foreground",
-                  )}
-                />
-                {STATUS_LABEL[status] ?? status}
-              </span>
+              <FunnelStatusBadge status={status} />
             </div>
           </div>
         </div>

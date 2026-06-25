@@ -1,14 +1,15 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { Workflow, Loader2, ChevronRight } from "lucide-react";
+import { Workflow, Loader2, ChevronRight, PlusCircle } from "lucide-react";
 import { toast } from "sonner";
 import { listFunnelsFn, createFunnelFn } from "@/lib/api/funnel.functions";
-import { PageHeader } from "@/components/ui/page-header";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
+import { cn } from "@/lib/utils";
+import { FunnelStatusBadge } from "@/components/funnels/shared/FunnelStatusBadge";
 
 export const Route = createFileRoute("/app/meus-fluxos/")({
   head: () => ({ meta: [{ title: "Meus Fluxos — LaranjaPay" }] }),
@@ -31,13 +32,54 @@ function MeusFluxosPage() {
     },
     onError: (e: unknown) => toast.error((e as { message?: string })?.message ?? "Falha ao criar"),
   });
+
+  const totalFunnels = funnels.length;
+  const activeFunnels = funnels.filter((f) => f.status === "active").length;
+  const draftFunnels = funnels.filter((f) => f.status === "draft").length;
+
   return (
-    <div className="space-y-6">
-      <PageHeader
-        title="Meus Fluxos"
-        subtitle="Crie funis de venda no Telegram, estilo SharkBot."
-      />
+    <div className="mx-auto w-full max-w-5xl space-y-6">
+      {/* Banner */}
+      <div className="relative overflow-hidden rounded-2xl border border-border bg-card p-6">
+        <div
+          className="pointer-events-none absolute -right-16 -top-16 h-48 w-48 rounded-full opacity-[0.12]"
+          style={{ background: "var(--gradient-brand)" }}
+        />
+        <div className="relative flex items-start gap-4">
+          <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-lp-orange/15 text-lp-orange-light">
+            <Workflow className="h-6 w-6" />
+          </span>
+          <div>
+            <h2 className="text-lg font-semibold text-foreground">Meus Fluxos</h2>
+            <p className="mt-1 text-sm text-muted-foreground">
+              Crie funis de venda no Telegram, estilo SharkBot.
+            </p>
+          </div>
+        </div>
+      </div>
+
+      {/* Stats */}
+      <div className="grid grid-cols-3 gap-3">
+        <div className="rounded-xl border border-border bg-card p-4">
+          <p className="text-2xl font-bold text-foreground">{totalFunnels}</p>
+          <p className="text-xs text-muted-foreground">Total de funis</p>
+        </div>
+        <div className="rounded-xl border border-border bg-card p-4">
+          <p className="text-2xl font-bold text-success">{activeFunnels}</p>
+          <p className="text-xs text-muted-foreground">Ativos</p>
+        </div>
+        <div className="rounded-xl border border-border bg-card p-4">
+          <p className="text-2xl font-bold text-muted-foreground">{draftFunnels}</p>
+          <p className="text-xs text-muted-foreground">Rascunhos</p>
+        </div>
+      </div>
+
+      {/* Criar funil */}
       <div className="rounded-2xl border border-border bg-card p-5">
+        <div className="mb-4 flex items-center gap-2">
+          <PlusCircle className="h-4 w-4 text-lp-orange-light" />
+          <h3 className="text-sm font-semibold text-foreground">Novo funil</h3>
+        </div>
         <div className="grid gap-4 sm:grid-cols-[1fr_auto] sm:items-end">
           <Field label="Nome do funil" htmlFor="funnel-nome">
             <Input
@@ -52,6 +94,7 @@ function MeusFluxosPage() {
           </Button>
         </div>
       </div>
+
       {isLoading ? (
         <div className="flex justify-center p-10">
           <Loader2 className="size-6 animate-spin text-muted-foreground" />
@@ -64,23 +107,42 @@ function MeusFluxosPage() {
         />
       ) : (
         <ul className="grid gap-3">
-          {funnels.map((f) => (
-            <li key={f.id as string}>
-              <Link
-                to="/app/meus-fluxos/$funnelId"
-                params={{ funnelId: f.id as string }}
-                className="rounded-2xl border border-border bg-card p-4 flex items-center justify-between hover:border-primary/50 transition"
-              >
-                <div>
-                  <p className="font-medium flex items-center gap-2">
-                    <Workflow className="size-4" /> {f.name as string}
-                  </p>
-                  <p className="text-sm text-muted-foreground">{f.status as string}</p>
-                </div>
-                <ChevronRight className="size-4 text-muted-foreground" />
-              </Link>
-            </li>
-          ))}
+          {funnels.map((f) => {
+            const status = f.status as string;
+            const isActive = status === "active";
+            const plansCount =
+              (f.configJson as { plans?: unknown[] } | undefined)?.plans?.length ?? 0;
+            return (
+              <li key={f.id as string}>
+                <Link
+                  to="/app/meus-fluxos/$funnelId"
+                  params={{ funnelId: f.id as string }}
+                  className="flex items-center justify-between gap-4 rounded-2xl border border-border bg-card p-4 transition hover:border-lp-orange-light/40 hover:shadow-soft"
+                >
+                  <div className="flex items-center gap-3">
+                    <span
+                      className={cn(
+                        "grid h-10 w-10 shrink-0 place-items-center rounded-full",
+                        isActive ? "bg-success/15 text-success" : "bg-muted text-muted-foreground",
+                      )}
+                    >
+                      <Workflow className="h-5 w-5" />
+                    </span>
+                    <div>
+                      <div className="flex items-center gap-2">
+                        <p className="font-medium text-foreground">{f.name as string}</p>
+                        <FunnelStatusBadge status={status} />
+                      </div>
+                      <p className="text-sm text-muted-foreground">
+                        {plansCount} plano(s) configurado(s)
+                      </p>
+                    </div>
+                  </div>
+                  <ChevronRight className="size-4 shrink-0 text-muted-foreground" />
+                </Link>
+              </li>
+            );
+          })}
         </ul>
       )}
     </div>
