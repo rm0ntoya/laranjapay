@@ -73,4 +73,40 @@ describe("createRealTelegram", () => {
     const banBody = JSON.parse((spy.mock.calls[0][1] as RequestInit).body as string);
     expect(banBody).toEqual({ chat_id: '-100123', user_id: '999' });
   });
+  it('sendVideo chama sendVideo da Bot API', async () => {
+    const spy = stubFetch({ message_id: 1 });
+    const tg = createRealTelegram('TOK');
+    await tg.sendVideo({ chatId: '5', videoUrl: 'https://x.com/v.mp4', caption: 'oi' });
+    expect((spy.mock.calls[0][0] as string)).toContain('/sendVideo');
+    const body = JSON.parse((spy.mock.calls[0][1] as RequestInit).body as string);
+    expect(body).toEqual({ chat_id: '5', video: 'https://x.com/v.mp4', caption: 'oi', reply_markup: undefined });
+  });
+  it('sendVoice chama sendVoice da Bot API', async () => {
+    const spy = stubFetch({ message_id: 1 });
+    const tg = createRealTelegram('TOK');
+    await tg.sendVoice({ chatId: '5', voiceUrl: 'https://x.com/a.ogg' });
+    expect((spy.mock.calls[0][0] as string)).toContain('/sendVoice');
+  });
+  it('sendVideoNote chama sendVideoNote da Bot API (sem caption)', async () => {
+    const spy = stubFetch({ message_id: 1 });
+    const tg = createRealTelegram('TOK');
+    await tg.sendVideoNote({ chatId: '5', videoNoteUrl: 'https://x.com/n.mp4' });
+    expect((spy.mock.calls[0][0] as string)).toContain('/sendVideoNote');
+    const body = JSON.parse((spy.mock.calls[0][1] as RequestInit).body as string);
+    expect(body).toEqual({ chat_id: '5', video_note: 'https://x.com/n.mp4' });
+  });
+  it('sendDocument chama sendDocument da Bot API', async () => {
+    const spy = stubFetch({ message_id: 1 });
+    const tg = createRealTelegram('TOK');
+    await tg.sendDocument({ chatId: '5', documentUrl: 'https://x.com/d.pdf' });
+    expect((spy.mock.calls[0][0] as string)).toContain('/sendDocument');
+  });
+  it('sendChatAction chama sendChatAction da Bot API', async () => {
+    const spy = stubFetch(true);
+    const tg = createRealTelegram('TOK');
+    await tg.sendChatAction('5', 'typing');
+    expect((spy.mock.calls[0][0] as string)).toContain('/sendChatAction');
+    const body = JSON.parse((spy.mock.calls[0][1] as RequestInit).body as string);
+    expect(body).toEqual({ chat_id: '5', action: 'typing' });
+  });
 });
