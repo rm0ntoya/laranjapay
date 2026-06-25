@@ -1,4 +1,5 @@
 import type { DeliveryConfig } from "@/domain/funnel/config-types";
+import { Info } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 
@@ -37,11 +38,21 @@ export function DeliverySelector({
         ))}
       </select>
       {(value.type === "telegram_group" || value.type === "telegram_channel") && (
-        <Input
-          placeholder="chat_id ou @username"
-          value={value.chatId ?? ""}
-          onChange={(e) => onChange({ ...value, chatId: e.target.value })}
-        />
+        <>
+          <Input
+            placeholder="chat_id ou @username"
+            value={value.chatId ?? ""}
+            onChange={(e) => onChange({ ...value, chatId: e.target.value })}
+          />
+          <div className="flex items-start gap-2 rounded-xl border border-warning/30 bg-warning/10 p-3 text-xs leading-relaxed text-warning-foreground">
+            <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+            <span>
+              O bot precisa ser administrador deste grupo/canal com permissão de remover membros e
+              criar links de convite — sem isso, a entrega e a remoção automática falham
+              silenciosamente (caem no link estático configurado, sem antifraude de uso único).
+            </span>
+          </div>
+        </>
       )}
       {value.type === "external_link" && (
         <Input
