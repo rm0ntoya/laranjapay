@@ -4,7 +4,7 @@ import { createRealTelegram } from "./real";
 afterEach(() => vi.restoreAllMocks());
 
 function stubFetch(json: unknown, ok = true) {
-  return vi.spyOn(globalThis, "fetch").mockResolvedValue(
+  return vi.spyOn(globalThis, "fetch").mockImplementation(async () =>
     new Response(JSON.stringify({ ok, result: json, description: ok ? undefined : "boom" }), {
       status: 200,
     }),
@@ -53,5 +53,24 @@ describe("createRealTelegram", () => {
   it("lança quando a API responde ok:false", async () => {
     stubFetch(null, false);
     await expect(createRealTelegram("TOK").getMe()).rejects.toThrow("boom");
+  });
+  it('createInviteLink chama createChatInviteLink com member_limit e retorna o link', async () => {
+    const spy = stubFetch({ invite_link: 'https://t.me/+abc123' });
+    const tg = createRealTelegram('TOK');
+    const r = await tg.createInviteLink('-100123', { memberLimit: 1 });
+    expect(r.inviteLink).toBe('https://t.me/+abc123');
+    const body = JSON.parse((spy.mock.calls[0][1] as RequestInit).body as string);
+    expect(body).toEqual({ chat_id: '-100123', member_limit: 1 });
+    expect((spy.mock.calls[0][0] as string)).toContain('createChatInviteLink');
+  });
+  it('kickMember bane e desbane o membro (kick sem ban permanente)', async () => {
+    const spy = stubFetch(true);
+    const tg = createRealTelegram('TOK');
+    await tg.kickMember('-100123', '999');
+    expect(spy).toHaveBeenCalledTimes(2);
+    expect((spy.mock.calls[0][0] as string)).toContain('banChatMember');
+    expect((spy.mock.calls[1][0] as string)).toContain('unbanChatMember');
+    const banBody = JSON.parse((spy.mock.calls[0][1] as RequestInit).body as string);
+    expect(banBody).toEqual({ chat_id: '-100123', user_id: '999' });
   });
 });

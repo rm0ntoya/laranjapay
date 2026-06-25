@@ -52,5 +52,17 @@ export function createRealTelegram(token: string): TelegramClient {
     async answerCallbackQuery(id, text) {
       await call("answerCallbackQuery", { callback_query_id: id, text });
     },
+    async createInviteLink(chatId, opts) {
+      const r = await call<{ invite_link: string }>("createChatInviteLink", {
+        chat_id: chatId,
+        ...(opts?.memberLimit != null ? { member_limit: opts.memberLimit } : {}),
+        ...(opts?.expireUnixSeconds != null ? { expire_date: opts.expireUnixSeconds } : {}),
+      });
+      return { inviteLink: r.invite_link };
+    },
+    async kickMember(chatId, telegramUserId) {
+      await call("banChatMember", { chat_id: chatId, user_id: telegramUserId });
+      await call("unbanChatMember", { chat_id: chatId, user_id: telegramUserId });
+    },
   };
 }

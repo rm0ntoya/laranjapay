@@ -53,4 +53,9 @@ export interface TelegramClient {
   sendMessage(input: SendMessageInput): Promise<SendMessageResponse>;
   sendPhoto(input: SendPhotoInput): Promise<SendPhotoResponse>;
   answerCallbackQuery(callbackQueryId: string, text?: string): Promise<void>;
+  createInviteLink(
+    chatId: string,
+    opts?: { memberLimit?: number; expireUnixSeconds?: number },
+  ): Promise<{ inviteLink: string }>;
+  kickMember(chatId: string, telegramUserId: string): Promise<void>;
 }
