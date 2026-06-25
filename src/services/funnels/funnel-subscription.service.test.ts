@@ -1,14 +1,20 @@
-import { describe, it, expect, beforeAll, beforeEach } from "vitest";
+import { describe, it, expect, beforeAll, beforeEach, vi } from "vitest";
 import { eq } from "drizzle-orm";
 import { ensureMigrated, truncateAll, testDb } from "@/test/db";
 import { createUser } from "@/test/factories";
 import { telegramBots, telegramContacts, funnelJobs, funnelSubscriptions } from "@/db/schema";
+import { encryptSecret } from "@/lib/crypto/secret-box";
+import { createMockTelegram } from "@/lib/telegram/mock";
 import { criarFunnel } from "./funnel.service";
 import { atualizarConfig } from "./funnel-config.service";
 import { defaultFunnelConfig } from "@/domain/funnel/config-schema";
-import { durationToMs, criarOuRenovar } from "./funnel-subscription.service";
+import { durationToMs, criarOuRenovar, processarExpiracao } from "./funnel-subscription.service";
 
 const DAY = 86_400_000;
+const contactTelegramUserId = "1";
+
+const sharedMock = createMockTelegram();
+vi.mock("@/lib/telegram/client", () => ({ telegramFor: () => sharedMock }));
 
 let userId: string;
 let funnelId: string;
@@ -17,21 +23,34 @@ let contactId: string;
 
 beforeAll(async () => {
   await ensureMigrated();
+  process.env.TOKEN_ENC_KEY = Buffer.alloc(32, 4).toString("base64");
+  process.env.TELEGRAM_FAKE = "1";
 });
 
 beforeEach(async () => {
   await truncateAll();
+  sharedMock.kicked.length = 0;
+  sharedMock.sent.length = 0;
+  sharedMock.kickMember = async (chatId: string, telegramUserId: string) => {
+    sharedMock.kicked.push({ chatId, telegramUserId });
+  };
   const { user } = await createUser();
   userId = user.id;
   funnelId = (await criarFunnel(testDb, { userId, name: "F" })).id;
   const [b] = await testDb
     .insert(telegramBots)
-    .values({ userId, name: "B", tokenEncrypted: "x", tokenMask: "****0", webhookSecret: "s" })
+    .values({
+      userId,
+      name: "B",
+      tokenEncrypted: encryptSecret("1:TOK"),
+      tokenMask: "****0",
+      webhookSecret: "s",
+    })
     .returning();
   botId = b.id;
   const [c] = await testDb
     .insert(telegramContacts)
-    .values({ userId, botId, telegramUserId: "1", chatId: "1" })
+    .values({ userId, botId, telegramUserId: contactTelegramUserId, chatId: "1" })
     .returning();
   contactId = c.id;
   const cfg = defaultFunnelConfig();
@@ -118,5 +137,76 @@ describe("criarOuRenovar", () => {
     expect(subs).toHaveLength(0);
     const jobs = await testDb.select().from(funnelJobs).where(eq(funnelJobs.contactId, contactId));
     expect(jobs).toHaveLength(0);
+  });
+});
+
+describe("processarExpiracao", () => {
+  it("processarExpiracao chama kickMember quando kickFromGroup habilitado e plano tem grupo configurado", async () => {
+    const cfg = defaultFunnelConfig();
+    cfg.plans = [
+      {
+        id: "p1",
+        name: "VIP 7 dias",
+        priceCents: 4990,
+        duration: "weekly",
+        buttonColor: "default",
+        deliveryMode: "custom",
+        delivery: { type: "telegram_group", chatId: "-100777" },
+        customOrderBump: null,
+        priceVariation: { enabled: false, amountCents: 0, direction: "random" },
+      },
+    ];
+    cfg.subscription.expirationActions = {
+      kickFromGroup: true,
+      removeVipStatus: false,
+      markAsNonVip: false,
+    };
+    await atualizarConfig(testDb, userId, funnelId, cfg);
+
+    const sub = await criarOuRenovar(testDb, {
+      userId,
+      funnelId,
+      contactId,
+      planId: "p1",
+      duration: "weekly",
+    });
+    await processarExpiracao(testDb, sub!.id);
+
+    expect(sharedMock.kicked).toEqual([{ chatId: "-100777", telegramUserId: contactTelegramUserId }]);
+  });
+
+  it("processarExpiracao nao quebra se kickMember falhar (best-effort)", async () => {
+    const cfg = defaultFunnelConfig();
+    cfg.plans = [
+      {
+        id: "p1",
+        name: "VIP",
+        priceCents: 4990,
+        duration: "weekly",
+        buttonColor: "default",
+        deliveryMode: "custom",
+        delivery: { type: "telegram_group", chatId: "-100777" },
+        customOrderBump: null,
+        priceVariation: { enabled: false, amountCents: 0, direction: "random" },
+      },
+    ];
+    cfg.subscription.expirationActions = {
+      kickFromGroup: true,
+      removeVipStatus: false,
+      markAsNonVip: false,
+    };
+    await atualizarConfig(testDb, userId, funnelId, cfg);
+    sharedMock.kickMember = async () => {
+      throw new Error("sem permissao");
+    };
+
+    const sub = await criarOuRenovar(testDb, {
+      userId,
+      funnelId,
+      contactId,
+      planId: "p1",
+      duration: "weekly",
+    });
+    await expect(processarExpiracao(testDb, sub!.id)).resolves.not.toThrow();
   });
 });

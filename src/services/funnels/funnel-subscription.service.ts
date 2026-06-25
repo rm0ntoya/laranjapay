@@ -134,9 +134,11 @@ export async function criarOuRenovar(
  * Processa a expiração de uma assinatura: marca `expired`, executa as `expirationActions`
  * (best-effort) e envia a `expirationMessage` se habilitada.
  *
- * As ações de Telegram (kickFromGroup/removeVipStatus/markAsNonVip) NÃO têm API de
- * gerenciamento de grupo conectada neste codebase ainda — por ora apenas logamos um evento
- * por ação (`subscription.expiration_action`). Nenhuma chamada real de kick é feita.
+ * `kickFromGroup` remove o membro de verdade via `tg.kickMember` quando o plano da assinatura
+ * tem um delivery de grupo/canal (`telegram_group`/`telegram_channel`) com `chatId`.
+ * `removeVipStatus`/`markAsNonVip` permanecem log-only (não há API de "status VIP" no Telegram).
+ * Cada ação é isolada em try/catch: a falha de uma não impede as outras nem a mensagem de
+ * expiração. Logamos um evento `subscription.expiration_action` por ação habilitada.
  */
 export async function processarExpiracao(db: DB, subscriptionId: string): Promise<void> {
   const [subscription] = await db
@@ -163,8 +165,27 @@ export async function processarExpiracao(db: DB, subscriptionId: string): Promis
   const enabledActions = (["kickFromGroup", "removeVipStatus", "markAsNonVip"] as const).filter(
     (a) => actions[a],
   );
+  const { getBotDecryptedToken } = await import("@/services/telegram-bot");
+  const { telegramFor } = await import("@/lib/telegram/client");
+  const plan = funnel?.configJson.plans.find((p) => p.id === subscription.planId);
+
   for (const action of enabledActions) {
-    // best-effort: sem API de group-management ligada, só registramos o evento.
+    try {
+      if (
+        action === "kickFromGroup" &&
+        contact &&
+        plan?.delivery &&
+        (plan.delivery.type === "telegram_group" || plan.delivery.type === "telegram_channel") &&
+        plan.delivery.chatId
+      ) {
+        const { token } = await getBotDecryptedToken(db, contact.botId);
+        const tg = telegramFor(token);
+        await tg.kickMember(plan.delivery.chatId, contact.telegramUserId);
+      }
+      // removeVipStatus/markAsNonVip: sem API de "status VIP" própria no Telegram — best-effort/log.
+    } catch (e) {
+      console.error(`[funnel-subscription] acao de expiracao '${action}' falhou`, e);
+    }
     await logEvent(db, {
       userId: subscription.userId,
       funnelId: subscription.funnelId,
