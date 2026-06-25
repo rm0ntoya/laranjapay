@@ -5,6 +5,7 @@ import type { NormalizedEvent } from "@/lib/telegram/types";
 import { funnels, funnelBots, funnelSales, type Funnel } from "@/db/schema";
 import { renderVars, saudacao } from "@/domain/funnel/variables";
 import { applyPriceVariation, applyDiscount } from "@/domain/funnel/cart";
+import { findPlanById } from "@/domain/funnel/plans";
 import type { PlanConfig, OrderBumpOfferConfig, SaleItem } from "@/domain/funnel/config-types";
 
 type FunnelCtx = {
@@ -379,7 +380,7 @@ export async function handleFunnelEvent(
       if (!seq) return;
       const items: SaleItem[] = [];
       for (const pid of seq.planIds) {
-        const plan = cfg.plans.find((p) => p.id === pid);
+        const plan = findPlanById(cfg, pid);
         if (plan) items.push(planItem(plan));
       }
       if (items.length === 0) return;
@@ -409,7 +410,7 @@ export async function handleFunnelEvent(
         discountCents,
       });
       const withPix = await gerarPix(db, pix, sale.id);
-      const refPlan = cfg.plans.find((p) => p.id === seq.planIds[0]);
+      const refPlan = findPlanById(cfg, seq.planIds[0] ?? "");
       if (refPlan)
         await sendPaymentGenerated(tg, ev.chatId, withPix, refPlan.name, cfg.payment.generated);
       await logEvent(db, {
@@ -446,7 +447,7 @@ export async function handleFunnelEvent(
       if (!seq) return;
       const items: SaleItem[] = [];
       for (const pid of seq.planIds) {
-        const plan = cfg.plans.find((p) => p.id === pid);
+        const plan = findPlanById(cfg, pid);
         if (plan) items.push(planItem(plan));
       }
       if (items.length === 0) return;
@@ -476,7 +477,7 @@ export async function handleFunnelEvent(
         discountCents,
       });
       const withPix = await gerarPix(db, pix, sale.id);
-      const refPlan = cfg.plans.find((p) => p.id === seq.planIds[0]);
+      const refPlan = findPlanById(cfg, seq.planIds[0] ?? "");
       if (refPlan)
         await sendPaymentGenerated(tg, ev.chatId, withPix, refPlan.name, cfg.payment.generated);
       await logEvent(db, {

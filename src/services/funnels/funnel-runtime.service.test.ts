@@ -392,4 +392,108 @@ describe("funnel-runtime", () => {
       expect(last.text).toContain("confirmado");
     });
   });
+
+  describe("upsell/downsell resolvem upsellPlans", () => {
+    it("upsell com planId em upsellPlans resolve e gera PIX corretamente", async () => {
+      const cfg = defaultFunnelConfig();
+      cfg.bots.linkedBotIds = [botId];
+      cfg.plans = [
+        {
+          id: planId,
+          name: "VIP",
+          priceCents: 4990,
+          duration: "monthly",
+          buttonColor: "default",
+          deliveryMode: "default",
+          delivery: { type: "message", message: "ok" },
+          customOrderBump: null,
+          priceVariation: { enabled: false, amountCents: 0, direction: "random" },
+        },
+      ];
+      cfg.upsellPlans = [
+        {
+          id: "up1",
+          name: "Upgrade VIP+",
+          priceCents: 9990,
+          duration: "monthly",
+          buttonColor: "default",
+          deliveryMode: "default",
+          delivery: { type: "message", message: "upgrade ok" },
+          customOrderBump: null,
+          priceVariation: { enabled: false, amountCents: 0, direction: "random" },
+        },
+      ];
+      cfg.upsell = {
+        enabled: true,
+        defaultDelivery: null,
+        sequences: [
+          {
+            id: "seq1",
+            enabled: true,
+            media: [],
+            delayMinutes: 0,
+            discountType: "percentage",
+            discountValue: 0,
+            message: "Upgrade?",
+            planIds: ["up1"],
+            acceptButtonText: "Sim",
+            refuseButtonText: "Não",
+            hideRefuseButton: false,
+            delivery: null,
+          },
+        ],
+      };
+      await atualizarConfig(testDb, userId, funnelId, cfg);
+      const { atualizarStatus } = await import("./funnel.service");
+      await atualizarStatus(testDb, userId, funnelId, "active");
+
+      await handleFunnelEvent(testDb, { botId, ev: cb("upsell_accept:seq1") });
+      const sales = await testDb
+        .select()
+        .from(funnelSales)
+        .where(eq(funnelSales.funnelId, funnelId));
+      const upsellSale = sales.find((s) => s.source === "upsell");
+      expect(upsellSale?.status).toBe("pix_created");
+      expect(upsellSale?.totalCents).toBe(9990);
+    });
+
+    it("show_plans nunca lista planos de upsellPlans", async () => {
+      const cfg = defaultFunnelConfig();
+      cfg.bots.linkedBotIds = [botId];
+      cfg.plans = [
+        {
+          id: planId,
+          name: "Visível",
+          priceCents: 4990,
+          duration: "monthly",
+          buttonColor: "default",
+          deliveryMode: "default",
+          delivery: null,
+          customOrderBump: null,
+          priceVariation: { enabled: false, amountCents: 0, direction: "random" },
+        },
+      ];
+      cfg.upsellPlans = [
+        {
+          id: "hidden1",
+          name: "Oculto",
+          priceCents: 9990,
+          duration: "monthly",
+          buttonColor: "default",
+          deliveryMode: "default",
+          delivery: null,
+          customOrderBump: null,
+          priceVariation: { enabled: false, amountCents: 0, direction: "random" },
+        },
+      ];
+      await atualizarConfig(testDb, userId, funnelId, cfg);
+      const { atualizarStatus } = await import("./funnel.service");
+      await atualizarStatus(testDb, userId, funnelId, "active");
+
+      const tg = await handleFunnelEventCapturing(cb("show_plans"));
+      const lastMsg = tg.sent[tg.sent.length - 1];
+      expect(lastMsg.buttons?.some((b) => b.value === "plan:hidden1")).toBe(false);
+      expect(lastMsg.buttons?.some((b) => b.value === `plan:${planId}`)).toBe(true);
+    });
+  });
 });
