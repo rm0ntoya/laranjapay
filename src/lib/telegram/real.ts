@@ -4,7 +4,7 @@ const API = "https://api.telegram.org";
 
 function inlineKeyboard(buttons?: { label: string; value: string }[]) {
   if (!buttons?.length) return undefined;
-  return { inline_keyboard: [buttons.map((b) => ({ text: b.label, callback_data: b.value }))] };
+  return { inline_keyboard: buttons.map((b) => [{ text: b.label, callback_data: b.value }]) };
 }
 
 /** Adapter real da Telegram Bot API. Egress direto (Telegram não exige IP whitelist). */

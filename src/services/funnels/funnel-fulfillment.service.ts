@@ -86,6 +86,10 @@ async function deliver(db: DB, updated: FunnelSale): Promise<void> {
 
   // mensagem de "pagamento aprovado"
   const approved = funnel.configJson.payment.approved;
+  for (const m of approved.media) {
+    if (m.url)
+      await tg.sendPhoto({ chatId: contact.chatId, photoUrl: m.url, caption: m.caption ?? undefined });
+  }
   if (approved.message) await tg.sendMessage({ chatId: contact.chatId, text: approved.message });
 
   // entrega do produto: pack avulso OU plano principal

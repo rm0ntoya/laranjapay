@@ -31,6 +31,25 @@ describe("createRealTelegram", () => {
       callback_data: "buy",
     });
   });
+  it("cada botao fica em sua propria linha do teclado (1 por linha, nao lado a lado)", async () => {
+    const spy = stubFetch({ message_id: 100 });
+    const tg = createRealTelegram("TOK");
+    await tg.sendMessage({
+      chatId: "5",
+      text: "Escolha seu plano:",
+      buttons: [
+        { label: "1 Dia — R$ 9,90", value: "plan:a" },
+        { label: "7 Dias — R$ 14,90", value: "plan:b" },
+        { label: "30 Dias — R$ 25,90", value: "plan:c" },
+      ],
+    });
+    const body = JSON.parse((spy.mock.calls[0][1] as RequestInit).body as string);
+    expect(body.reply_markup.inline_keyboard).toEqual([
+      [{ text: "1 Dia — R$ 9,90", callback_data: "plan:a" }],
+      [{ text: "7 Dias — R$ 14,90", callback_data: "plan:b" }],
+      [{ text: "30 Dias — R$ 25,90", callback_data: "plan:c" }],
+    ]);
+  });
   it("lança quando a API responde ok:false", async () => {
     stubFetch(null, false);
     await expect(createRealTelegram("TOK").getMe()).rejects.toThrow("boom");
