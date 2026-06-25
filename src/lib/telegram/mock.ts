@@ -94,5 +94,8 @@ export function createMockTelegram(): TelegramClient & {
     async kickMember(chatId, telegramUserId) {
       kicked.push({ chatId, telegramUserId });
     },
+    async getChatMember(_chatId, _userId) {
+      return { status: "administrator", canInviteUsers: true, canRestrictMembers: true };
+    },
   };
 }

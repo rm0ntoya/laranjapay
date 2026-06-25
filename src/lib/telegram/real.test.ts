@@ -115,4 +115,10 @@ describe("createRealTelegram", () => {
     const body = JSON.parse((spy.mock.calls[0][1] as RequestInit).body as string);
     expect(body).toEqual({ chat_id: "5", action: "typing" });
   });
+  it("getChatMember chama getChatMember da Bot API e mapeia o status", async () => {
+    stubFetch({ status: "administrator", can_invite_users: true, can_restrict_members: true });
+    const tg = createRealTelegram("TOK");
+    const r = await tg.getChatMember("-100123", "999");
+    expect(r).toEqual({ status: "administrator", canInviteUsers: true, canRestrictMembers: true });
+  });
 });

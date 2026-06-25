@@ -76,6 +76,8 @@ export type BotMe = {
   firstName: string;
 };
 
+export type ChatMemberStatus = "creator" | "administrator" | "member" | "restricted" | "left" | "kicked";
+
 /** Cliente Telegram para enviar mensagens e fotos, gerenciar webhook. */
 export interface TelegramClient {
   getMe(): Promise<BotMe>;
@@ -94,4 +96,9 @@ export interface TelegramClient {
   sendVideoNote(input: SendVideoNoteInput): Promise<{ messageId: number }>;
   sendDocument(input: SendDocumentInput): Promise<{ messageId: number }>;
   sendChatAction(chatId: string, action: ChatAction): Promise<void>;
+  getChatMember(chatId: string, userId: string): Promise<{
+    status: ChatMemberStatus;
+    canInviteUsers?: boolean;
+    canRestrictMembers?: boolean;
+  }>;
 }

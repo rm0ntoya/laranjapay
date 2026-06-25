@@ -109,5 +109,16 @@ export function createRealTelegram(token: string): TelegramClient {
       await call("banChatMember", { chat_id: chatId, user_id: telegramUserId });
       await call("unbanChatMember", { chat_id: chatId, user_id: telegramUserId });
     },
+    async getChatMember(chatId, userId) {
+      const r = await call<{ status: string; can_invite_users?: boolean; can_restrict_members?: boolean }>(
+        "getChatMember",
+        { chat_id: chatId, user_id: userId },
+      );
+      return {
+        status: r.status as import("./types").ChatMemberStatus,
+        canInviteUsers: r.can_invite_users,
+        canRestrictMembers: r.can_restrict_members,
+      };
+    },
   };
 }
