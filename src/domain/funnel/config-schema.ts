@@ -112,6 +112,8 @@ const OfferSequenceConfigSchema = z.object({
   refuseButtonText: z.string().max(64),
   hideRefuseButton: z.boolean(),
   delivery: DeliveryConfigSchema.nullable(),
+  repeatEveryHours: z.number().int().min(1).nullable(),
+  repeatMaxTimes: z.number().int().min(0).max(20),
 });
 export const UpsellConfigSchema = z.object({
   enabled: z.boolean(),

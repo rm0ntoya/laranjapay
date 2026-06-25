@@ -107,6 +107,8 @@ beforeEach(async () => {
         refuseButtonText: "Não, obrigado",
         hideRefuseButton: false,
         delivery: null,
+        repeatEveryHours: null,
+        repeatMaxTimes: 0,
       },
       {
         id: "seqDisabled",
@@ -121,6 +123,8 @@ beforeEach(async () => {
         refuseButtonText: "Não",
         hideRefuseButton: false,
         delivery: null,
+        repeatEveryHours: null,
+        repeatMaxTimes: 0,
       },
     ],
   };

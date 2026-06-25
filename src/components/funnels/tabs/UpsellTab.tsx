@@ -21,6 +21,8 @@ export function newOfferSequence(): OfferSequenceConfig {
     refuseButtonText: "Não, obrigado",
     hideRefuseButton: false,
     delivery: null,
+    repeatEveryHours: null,
+    repeatMaxTimes: 0,
   };
 }
 

@@ -440,6 +440,8 @@ describe("funnel-runtime", () => {
             refuseButtonText: "Não",
             hideRefuseButton: false,
             delivery: null,
+            repeatEveryHours: null,
+            repeatMaxTimes: 0,
           },
         ],
       };

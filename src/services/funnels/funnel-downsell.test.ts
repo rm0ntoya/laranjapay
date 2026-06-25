@@ -45,6 +45,8 @@ const seq = (over: Partial<OfferSequenceConfig> & { id: string }): OfferSequence
   refuseButtonText: "Não, obrigado",
   hideRefuseButton: false,
   delivery: null,
+  repeatEveryHours: null,
+  repeatMaxTimes: 0,
   ...over,
 });
 

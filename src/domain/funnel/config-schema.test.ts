@@ -65,4 +65,22 @@ describe("FunnelConfig schema", () => {
     }));
     expect(FunnelConfigSchema.safeParse(cfg).success).toBe(false);
   });
+  it("rejeita repeatEveryHours invalido (<=0) quando setado", () => {
+    const cfg = defaultFunnelConfig();
+    cfg.downsell.generalSequences = [{
+      id: 's1', enabled: true, media: [], delayMinutes: 5, discountType: 'percentage', discountValue: 0,
+      message: 'x', planIds: [], acceptButtonText: 'a', refuseButtonText: 'b', hideRefuseButton: false,
+      delivery: null, repeatEveryHours: 0, repeatMaxTimes: 3,
+    }];
+    expect(FunnelConfigSchema.safeParse(cfg).success).toBe(false);
+  });
+  it("aceita repeatEveryHours null com repeatMaxTimes 0 (default, sem repeticao)", () => {
+    const cfg = defaultFunnelConfig();
+    cfg.downsell.generalSequences = [{
+      id: 's1', enabled: true, media: [], delayMinutes: 5, discountType: 'percentage', discountValue: 0,
+      message: 'x', planIds: [], acceptButtonText: 'a', refuseButtonText: 'b', hideRefuseButton: false,
+      delivery: null, repeatEveryHours: null, repeatMaxTimes: 0,
+    }];
+    expect(FunnelConfigSchema.safeParse(cfg).success).toBe(true);
+  });
 });

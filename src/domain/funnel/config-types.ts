@@ -115,6 +115,8 @@ export type OfferSequenceConfig = {
   refuseButtonText: string;
   hideRefuseButton: boolean;
   delivery: DeliveryConfig | null;
+  repeatEveryHours: number | null;
+  repeatMaxTimes: number;
 };
 export type UpsellConfig = {
   enabled: boolean;
