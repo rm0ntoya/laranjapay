@@ -38,3 +38,4 @@ export * from './funnel-sales';
 export * from './funnel-events';
 export * from './funnel-jobs';
 export * from './funnel-subscriptions';
+export * from './telegram-bot-chats';

@@ -232,6 +232,13 @@
 			"when": 1782900200000,
 			"tag": "0032_funnel_subscriptions",
 			"breakpoints": true
+		},
+		{
+			"idx": 33,
+			"version": "7",
+			"when": 1782900300000,
+			"tag": "0033_telegram_bot_chats",
+			"breakpoints": true
 		}
 	]
 }
