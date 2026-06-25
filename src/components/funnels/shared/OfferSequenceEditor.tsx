@@ -12,11 +12,13 @@ export function OfferSequenceEditor({
   plans,
   onChange,
   onRemove,
+  showRepeat = false,
 }: {
   sequence: OfferSequenceConfig;
   plans: PlanConfig[];
   onChange: (patch: Partial<OfferSequenceConfig>) => void;
   onRemove: () => void;
+  showRepeat?: boolean;
 }) {
   const s = sequence;
   return (
@@ -37,6 +39,28 @@ export function OfferSequenceEditor({
           onChange={(e) => onChange({ delayMinutes: Number(e.target.value) })}
         />
       </Field>
+      {showRepeat && (
+        <div className="grid grid-cols-2 gap-2">
+          <Field label="Repetir a cada (horas)" htmlFor="">
+            <Input
+              type="number"
+              placeholder="Deixe vazio p/ não repetir"
+              value={s.repeatEveryHours == null ? "" : String(s.repeatEveryHours)}
+              onChange={(e) => {
+                const v = e.target.value.trim();
+                onChange({ repeatEveryHours: v === "" ? null : Math.max(1, Number(v)) });
+              }}
+            />
+          </Field>
+          <Field label="Repetir até (vezes)" htmlFor="">
+            <Input
+              type="number"
+              value={String(s.repeatMaxTimes)}
+              onChange={(e) => onChange({ repeatMaxTimes: Math.max(0, Number(e.target.value)) })}
+            />
+          </Field>
+        </div>
+      )}
       <div className="grid grid-cols-2 gap-2">
         <Field label="Tipo de desconto" htmlFor="">
           <select
