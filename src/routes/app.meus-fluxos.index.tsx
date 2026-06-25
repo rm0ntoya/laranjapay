@@ -52,7 +52,8 @@ function MeusFluxosPage() {
           <div>
             <h2 className="text-lg font-semibold text-foreground">Meus Fluxos</h2>
             <p className="mt-1 text-sm text-muted-foreground">
-              Crie funis de venda no Telegram, estilo SharkBot.
+              Monte a jornada de venda completa do seu bot no Telegram: boas-vindas, planos,
+              cobrança PIX e entrega automática.
             </p>
           </div>
         </div>
