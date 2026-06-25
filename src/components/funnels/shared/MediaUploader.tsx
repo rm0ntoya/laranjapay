@@ -30,19 +30,31 @@ export function MediaUploader({
             className="h-10 w-36 shrink-0 rounded-lg border border-border bg-background px-2 text-sm"
             value={m.type}
             onChange={(e) =>
-              onChange(value.map((x, j) => (j === i ? { ...x, type: e.target.value as MediaAsset["type"] } : x)))
+              onChange(
+                value.map((x, j) =>
+                  j === i ? { ...x, type: e.target.value as MediaAsset["type"] } : x,
+                ),
+              )
             }
           >
             {TYPES.map((t) => (
-              <option key={t} value={t}>{TYPE_LABELS[t]}</option>
+              <option key={t} value={t}>
+                {TYPE_LABELS[t]}
+              </option>
             ))}
           </select>
           <Input
             value={m.url}
             placeholder="URL da mídia"
-            onChange={(e) => onChange(value.map((x, j) => (j === i ? { ...x, url: e.target.value } : x)))}
+            onChange={(e) =>
+              onChange(value.map((x, j) => (j === i ? { ...x, url: e.target.value } : x)))
+            }
           />
-          <Button variant="ghost" size="sm" onClick={() => onChange(value.filter((_, j) => j !== i))}>
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => onChange(value.filter((_, j) => j !== i))}
+          >
             Remover
           </Button>
         </div>

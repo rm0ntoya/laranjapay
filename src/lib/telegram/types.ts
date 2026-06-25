@@ -29,14 +29,35 @@ export type SendPhotoInput = {
   buttons?: { label: string; value: string }[];
 };
 
-export type SendVideoInput = { chatId: string; videoUrl: string; caption?: string; buttons?: { label: string; value: string }[] };
-export type SendAudioInput = { chatId: string; audioUrl: string; caption?: string; buttons?: { label: string; value: string }[] };
+export type SendVideoInput = {
+  chatId: string;
+  videoUrl: string;
+  caption?: string;
+  buttons?: { label: string; value: string }[];
+};
+export type SendAudioInput = {
+  chatId: string;
+  audioUrl: string;
+  caption?: string;
+  buttons?: { label: string; value: string }[];
+};
 export type SendVoiceInput = { chatId: string; voiceUrl: string; caption?: string };
 export type SendVideoNoteInput = { chatId: string; videoNoteUrl: string };
-export type SendDocumentInput = { chatId: string; documentUrl: string; caption?: string; buttons?: { label: string; value: string }[] };
+export type SendDocumentInput = {
+  chatId: string;
+  documentUrl: string;
+  caption?: string;
+  buttons?: { label: string; value: string }[];
+};
 export type ChatAction =
-  | 'typing' | 'upload_photo' | 'record_video' | 'upload_video'
-  | 'record_voice' | 'upload_voice' | 'upload_document' | 'upload_video_note';
+  | "typing"
+  | "upload_photo"
+  | "record_video"
+  | "upload_video"
+  | "record_voice"
+  | "upload_voice"
+  | "upload_document"
+  | "upload_video_note";
 
 /** Resposta de enviar mensagem. */
 export type SendMessageResponse = {

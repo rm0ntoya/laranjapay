@@ -8,13 +8,26 @@ import { DeliverySelector } from "@/components/funnels/shared/DeliverySelector";
 import { ToggleCard } from "@/components/funnels/shared/ToggleCard";
 
 const DURATIONS: PlanConfig["duration"][] = [
-  "single", "daily", "weekly", "monthly", "quarterly", "semiannual", "annual", "lifetime",
+  "single",
+  "daily",
+  "weekly",
+  "monthly",
+  "quarterly",
+  "semiannual",
+  "annual",
+  "lifetime",
 ];
 
 export function newPlan(): PlanConfig {
   return {
-    id: nanoid(8), name: "", priceCents: 500, duration: "monthly", buttonColor: "default",
-    deliveryMode: "default", delivery: null, customOrderBump: null,
+    id: nanoid(8),
+    name: "",
+    priceCents: 500,
+    duration: "monthly",
+    buttonColor: "default",
+    deliveryMode: "default",
+    delivery: null,
+    customOrderBump: null,
     priceVariation: { enabled: false, amountCents: 0, direction: "random" },
   };
 }
@@ -36,7 +49,11 @@ export function PlanEditorList({
         <div key={p.id} className="rounded-2xl border border-border bg-card p-5 space-y-3">
           <div className="flex items-center justify-between">
             <p className="font-medium">Plano {i + 1}</p>
-            <Button variant="ghost" size="sm" onClick={() => onChange(plans.filter((_, j) => j !== i))}>
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => onChange(plans.filter((_, j) => j !== i))}
+            >
               Remover
             </Button>
           </div>
@@ -44,7 +61,10 @@ export function PlanEditorList({
             <Input value={p.name} onChange={(e) => setPlan(i, { name: e.target.value })} />
           </Field>
           <Field label="Preço" htmlFor="">
-            <MoneyInput valueCents={p.priceCents} onChange={(priceCents) => setPlan(i, { priceCents })} />
+            <MoneyInput
+              valueCents={p.priceCents}
+              onChange={(priceCents) => setPlan(i, { priceCents })}
+            />
           </Field>
           <Field label="Duração" htmlFor="">
             <select
@@ -52,17 +72,29 @@ export function PlanEditorList({
               value={p.duration}
               onChange={(e) => setPlan(i, { duration: e.target.value as PlanConfig["duration"] })}
             >
-              {DURATIONS.map((d) => <option key={d} value={d}>{d}</option>)}
+              {DURATIONS.map((d) => (
+                <option key={d} value={d}>
+                  {d}
+                </option>
+              ))}
             </select>
           </Field>
           <ToggleCard
             title="Entrega personalizada"
             enabled={p.deliveryMode === "custom"}
             onToggle={(on) =>
-              setPlan(i, { deliveryMode: on ? "custom" : "default", delivery: on ? (p.delivery ?? { type: "message", message: "" }) : null })
+              setPlan(i, {
+                deliveryMode: on ? "custom" : "default",
+                delivery: on ? (p.delivery ?? { type: "message", message: "" }) : null,
+              })
             }
           >
-            {p.delivery && <DeliverySelector value={p.delivery} onChange={(delivery) => setPlan(i, { delivery })} />}
+            {p.delivery && (
+              <DeliverySelector
+                value={p.delivery}
+                onChange={(delivery) => setPlan(i, { delivery })}
+              />
+            )}
           </ToggleCard>
           <ToggleCard
             title="Variação de preço"
@@ -74,13 +106,24 @@ export function PlanEditorList({
               <Input
                 type="number"
                 value={String(p.priceVariation.amountCents)}
-                onChange={(e) => setPlan(i, { priceVariation: { ...p.priceVariation, amountCents: Number(e.target.value) } })}
+                onChange={(e) =>
+                  setPlan(i, {
+                    priceVariation: { ...p.priceVariation, amountCents: Number(e.target.value) },
+                  })
+                }
               />
             </Field>
             <select
               className="h-10 w-full rounded-lg border border-border bg-background px-3 text-sm"
               value={p.priceVariation.direction}
-              onChange={(e) => setPlan(i, { priceVariation: { ...p.priceVariation, direction: e.target.value as "random" | "increase" | "decrease" } })}
+              onChange={(e) =>
+                setPlan(i, {
+                  priceVariation: {
+                    ...p.priceVariation,
+                    direction: e.target.value as "random" | "increase" | "decrease",
+                  },
+                })
+              }
             >
               <option value="random">Aleatória</option>
               <option value="increase">Aumentar</option>
@@ -90,7 +133,9 @@ export function PlanEditorList({
         </div>
       ))}
       {plans.length < max && (
-        <Button variant="outline" onClick={() => onChange([...plans, newPlan()])}>+ Plano</Button>
+        <Button variant="outline" onClick={() => onChange([...plans, newPlan()])}>
+          + Plano
+        </Button>
       )}
     </div>
   );

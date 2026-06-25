@@ -24,7 +24,10 @@ export async function entregar(
           const r = await tg.createInviteLink(delivery.chatId, { memberLimit: 1 });
           link = r.inviteLink;
         } catch (e) {
-          console.error("[funnel-delivery] createInviteLink falhou (bot sem permissao de admin?)", e);
+          console.error(
+            "[funnel-delivery] createInviteLink falhou (bot sem permissao de admin?)",
+            e,
+          );
         }
       }
       await tg.sendMessage({ chatId, text: `Acesso liberado! Entre aqui:\n${link}` });

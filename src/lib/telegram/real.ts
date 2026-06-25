@@ -54,31 +54,43 @@ export function createRealTelegram(token: string): TelegramClient {
     },
     async sendVideo(i) {
       const r = await call<{ message_id: number }>("sendVideo", {
-        chat_id: i.chatId, video: i.videoUrl, caption: i.caption, reply_markup: inlineKeyboard(i.buttons),
+        chat_id: i.chatId,
+        video: i.videoUrl,
+        caption: i.caption,
+        reply_markup: inlineKeyboard(i.buttons),
       });
       return { messageId: r.message_id };
     },
     async sendAudio(i) {
       const r = await call<{ message_id: number }>("sendAudio", {
-        chat_id: i.chatId, audio: i.audioUrl, caption: i.caption, reply_markup: inlineKeyboard(i.buttons),
+        chat_id: i.chatId,
+        audio: i.audioUrl,
+        caption: i.caption,
+        reply_markup: inlineKeyboard(i.buttons),
       });
       return { messageId: r.message_id };
     },
     async sendVoice(i) {
       const r = await call<{ message_id: number }>("sendVoice", {
-        chat_id: i.chatId, voice: i.voiceUrl, caption: i.caption,
+        chat_id: i.chatId,
+        voice: i.voiceUrl,
+        caption: i.caption,
       });
       return { messageId: r.message_id };
     },
     async sendVideoNote(i) {
       const r = await call<{ message_id: number }>("sendVideoNote", {
-        chat_id: i.chatId, video_note: i.videoNoteUrl,
+        chat_id: i.chatId,
+        video_note: i.videoNoteUrl,
       });
       return { messageId: r.message_id };
     },
     async sendDocument(i) {
       const r = await call<{ message_id: number }>("sendDocument", {
-        chat_id: i.chatId, document: i.documentUrl, caption: i.caption, reply_markup: inlineKeyboard(i.buttons),
+        chat_id: i.chatId,
+        document: i.documentUrl,
+        caption: i.caption,
+        reply_markup: inlineKeyboard(i.buttons),
       });
       return { messageId: r.message_id };
     },

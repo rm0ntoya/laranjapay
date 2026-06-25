@@ -1,5 +1,10 @@
 import { describe, it, expect } from "vitest";
-import { FunnelConfigSchema, defaultFunnelConfig, validateFunnelConfig, MediaAssetSchema } from "./config-schema";
+import {
+  FunnelConfigSchema,
+  defaultFunnelConfig,
+  validateFunnelConfig,
+  MediaAssetSchema,
+} from "./config-schema";
 
 describe("FunnelConfig schema", () => {
   it("defaultFunnelConfig() é válido", () => {
@@ -59,34 +64,66 @@ describe("FunnelConfig schema", () => {
   it("rejeita mais de 10 upsellPlans", () => {
     const cfg = defaultFunnelConfig();
     cfg.upsellPlans = Array.from({ length: 11 }, (_, i) => ({
-      id: `up${i}`, name: 'X', priceCents: 1000, duration: 'monthly' as const,
-      buttonColor: 'default' as const, deliveryMode: 'default' as const, delivery: null,
-      customOrderBump: null, priceVariation: { enabled: false, amountCents: 0, direction: 'random' as const },
+      id: `up${i}`,
+      name: "X",
+      priceCents: 1000,
+      duration: "monthly" as const,
+      buttonColor: "default" as const,
+      deliveryMode: "default" as const,
+      delivery: null,
+      customOrderBump: null,
+      priceVariation: { enabled: false, amountCents: 0, direction: "random" as const },
     }));
     expect(FunnelConfigSchema.safeParse(cfg).success).toBe(false);
   });
   it("rejeita repeatEveryHours invalido (<=0) quando setado", () => {
     const cfg = defaultFunnelConfig();
-    cfg.downsell.generalSequences = [{
-      id: 's1', enabled: true, media: [], delayMinutes: 5, discountType: 'percentage', discountValue: 0,
-      message: 'x', planIds: [], acceptButtonText: 'a', refuseButtonText: 'b', hideRefuseButton: false,
-      delivery: null, repeatEveryHours: 0, repeatMaxTimes: 3,
-    }];
+    cfg.downsell.generalSequences = [
+      {
+        id: "s1",
+        enabled: true,
+        media: [],
+        delayMinutes: 5,
+        discountType: "percentage",
+        discountValue: 0,
+        message: "x",
+        planIds: [],
+        acceptButtonText: "a",
+        refuseButtonText: "b",
+        hideRefuseButton: false,
+        delivery: null,
+        repeatEveryHours: 0,
+        repeatMaxTimes: 3,
+      },
+    ];
     expect(FunnelConfigSchema.safeParse(cfg).success).toBe(false);
   });
   it("aceita repeatEveryHours null com repeatMaxTimes 0 (default, sem repeticao)", () => {
     const cfg = defaultFunnelConfig();
-    cfg.downsell.generalSequences = [{
-      id: 's1', enabled: true, media: [], delayMinutes: 5, discountType: 'percentage', discountValue: 0,
-      message: 'x', planIds: [], acceptButtonText: 'a', refuseButtonText: 'b', hideRefuseButton: false,
-      delivery: null, repeatEveryHours: null, repeatMaxTimes: 0,
-    }];
+    cfg.downsell.generalSequences = [
+      {
+        id: "s1",
+        enabled: true,
+        media: [],
+        delayMinutes: 5,
+        discountType: "percentage",
+        discountValue: 0,
+        message: "x",
+        planIds: [],
+        acceptButtonText: "a",
+        refuseButtonText: "b",
+        hideRefuseButton: false,
+        delivery: null,
+        repeatEveryHours: null,
+        repeatMaxTimes: 0,
+      },
+    ];
     expect(FunnelConfigSchema.safeParse(cfg).success).toBe(true);
   });
   it("MediaAssetSchema aceita os 6 tipos de mídia", () => {
-    const types = ['image', 'video', 'audio', 'voice', 'video_note', 'document'] as const;
+    const types = ["image", "video", "audio", "voice", "video_note", "document"] as const;
     for (const type of types) {
-      const r = MediaAssetSchema.safeParse({ id: 'm1', type, url: 'https://x.com/a' });
+      const r = MediaAssetSchema.safeParse({ id: "m1", type, url: "https://x.com/a" });
       expect(r.success).toBe(true);
     }
   });
