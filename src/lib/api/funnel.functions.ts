@@ -172,3 +172,30 @@ export const getFunnelAnalyticsFn = createServerFn({ method: "GET" })
     }
     return funnelMetrics(getDb(), { userId: context.userId, funnelId: data.funnelId, from, to });
   });
+
+export const testarPermissaoGrupoFn = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .inputValidator(z.object({ funnelId: z.string().uuid(), chatId: z.string().min(1) }))
+  .handler(async ({ context, data }) => {
+    const { getDb } = await import("@/lib/server/db.server");
+    const { obterFunnel } = await import("@/services/funnels/funnel.service");
+    const { getBotDecryptedToken } = await import("@/services/telegram-bot");
+    const { telegramFor } = await import("@/lib/telegram/client");
+    const { DomainError } = await import("@/lib/errors");
+    const db = getDb();
+    const funnel = await obterFunnel(db, context.userId, data.funnelId);
+    const botId = funnel.configJson.bots.linkedBotIds[0];
+    if (!botId) throw new DomainError("nenhum bot vinculado a este funil", "NO_BOT_LINKED");
+    const { bot, token } = await getBotDecryptedToken(db, botId);
+    const tg = telegramFor(token);
+    try {
+      const r = await tg.getChatMember(data.chatId, bot.telegramBotId ?? "");
+      return {
+        isAdmin: r.status === "administrator" || r.status === "creator",
+        canInviteUsers: r.canInviteUsers ?? false,
+        canRestrictMembers: r.canRestrictMembers ?? false,
+      };
+    } catch {
+      return { isAdmin: false, canInviteUsers: false, canRestrictMembers: false };
+    }
+  });

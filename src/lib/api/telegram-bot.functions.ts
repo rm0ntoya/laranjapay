@@ -56,3 +56,26 @@ export const setupWebhookFn = createServerFn({ method: "POST" })
     const { setupWebhook } = await import("@/services/telegram-bot");
     return setupWebhook(getDb(), context.userId, data.botId);
   });
+
+export const listarChatsBotFn = createServerFn({ method: "GET" })
+  .middleware([authMiddleware])
+  .inputValidator(z.object({ botId: z.string().uuid() }))
+  .handler(async ({ context, data }) => {
+    const { getDb } = await import("@/lib/server/db.server");
+    const { listarChatsDoBot } = await import("@/services/telegram-bot-chats.service");
+    return listarChatsDoBot(getDb(), context.userId, data.botId);
+  });
+
+export const atualizarChatsBotFn = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .inputValidator(z.object({ botId: z.string().uuid() }))
+  .handler(async ({ context, data }) => {
+    const { getDb } = await import("@/lib/server/db.server");
+    const { atualizarChatsDoBot } = await import("@/services/telegram-bot-chats.service");
+    const { getBotDecryptedToken } = await import("@/services/telegram-bot");
+    const { telegramFor } = await import("@/lib/telegram/client");
+    const db = getDb();
+    const { token } = await getBotDecryptedToken(db, data.botId);
+    await atualizarChatsDoBot(db, telegramFor(token), context.userId, data.botId);
+    return { ok: true as const };
+  });
