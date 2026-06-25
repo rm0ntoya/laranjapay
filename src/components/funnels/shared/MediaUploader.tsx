@@ -3,6 +3,16 @@ import type { MediaAsset } from "@/domain/funnel/config-types";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 
+const TYPE_LABELS: Record<MediaAsset["type"], string> = {
+  image: "Imagem",
+  video: "Vídeo",
+  audio: "Áudio (arquivo)",
+  voice: "Nota de voz",
+  video_note: "Nota de vídeo (redondo)",
+  document: "Documento",
+};
+const TYPES = Object.keys(TYPE_LABELS) as MediaAsset["type"][];
+
 export function MediaUploader({
   value,
   onChange,
@@ -16,18 +26,23 @@ export function MediaUploader({
     <div className="space-y-2">
       {value.map((m, i) => (
         <div key={m.id} className="flex gap-2">
+          <select
+            className="h-10 w-36 shrink-0 rounded-lg border border-border bg-background px-2 text-sm"
+            value={m.type}
+            onChange={(e) =>
+              onChange(value.map((x, j) => (j === i ? { ...x, type: e.target.value as MediaAsset["type"] } : x)))
+            }
+          >
+            {TYPES.map((t) => (
+              <option key={t} value={t}>{TYPE_LABELS[t]}</option>
+            ))}
+          </select>
           <Input
             value={m.url}
             placeholder="URL da mídia"
-            onChange={(e) =>
-              onChange(value.map((x, j) => (j === i ? { ...x, url: e.target.value } : x)))
-            }
+            onChange={(e) => onChange(value.map((x, j) => (j === i ? { ...x, url: e.target.value } : x)))}
           />
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => onChange(value.filter((_, j) => j !== i))}
-          >
+          <Button variant="ghost" size="sm" onClick={() => onChange(value.filter((_, j) => j !== i))}>
             Remover
           </Button>
         </div>
