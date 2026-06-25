@@ -79,9 +79,9 @@ function FunnelEditor() {
       <div>
         {tab === "bots" && <BotsTab funnelId={funnelId} config={current} onChange={onChange} />}
         {tab === "welcome" && <WelcomeTab config={current} onChange={onChange} />}
-        {tab === "plans" && <PlansTab config={current} onChange={onChange} />}
+        {tab === "plans" && <PlansTab config={current} onChange={onChange} funnelId={funnelId} />}
         {tab === "orderBump" && <OrderBumpTab config={current} onChange={onChange} />}
-        {tab === "upsell" && <UpsellTab config={current} onChange={onChange} />}
+        {tab === "upsell" && <UpsellTab config={current} onChange={onChange} funnelId={funnelId} />}
         {tab === "downsell" && <DownsellTab config={current} onChange={onChange} />}
         {tab === "packs" && <PacksTab config={current} onChange={onChange} />}
         {tab === "payment" && <PaymentTab config={current} onChange={onChange} />}

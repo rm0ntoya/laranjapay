@@ -1,7 +1,10 @@
+import { useMutation } from "@tanstack/react-query";
 import type { DeliveryConfig } from "@/domain/funnel/config-types";
 import { Info } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { Button } from "@/components/ui/button";
+import { testarPermissaoGrupoFn } from "@/lib/api/funnel.functions";
 
 const TYPES: DeliveryConfig["type"][] = [
   "telegram_group",
@@ -20,10 +23,16 @@ const LABELS: Record<DeliveryConfig["type"], string> = {
 export function DeliverySelector({
   value,
   onChange,
+  funnelId,
 }: {
   value: DeliveryConfig;
   onChange: (d: DeliveryConfig) => void;
+  funnelId?: string;
 }) {
+  const testar = useMutation({
+    mutationFn: () =>
+      testarPermissaoGrupoFn({ data: { funnelId: funnelId!, chatId: value.chatId ?? "" } }),
+  });
   return (
     <div className="space-y-2">
       <select
@@ -52,6 +61,29 @@ export function DeliverySelector({
               silenciosamente (caem no link estático configurado, sem antifraude de uso único).
             </span>
           </div>
+          {funnelId && value.chatId && (
+            <div className="space-y-1.5">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => testar.mutate()}
+                disabled={testar.isPending}
+              >
+                Testar permissões
+              </Button>
+              {testar.data && (
+                <p
+                  className={
+                    testar.data.isAdmin ? "text-xs text-success" : "text-xs text-destructive"
+                  }
+                >
+                  {testar.data.isAdmin
+                    ? "✅ Bot é admin — pode convidar e remover membros."
+                    : "⚠️ Bot não é admin deste grupo/canal — adicione como admin com permissão de convidar e remover."}
+                </p>
+              )}
+            </div>
+          )}
         </>
       )}
       {value.type === "external_link" && (

@@ -29,9 +29,11 @@ export function newOfferSequence(): OfferSequenceConfig {
 export function UpsellTab({
   config,
   onChange,
+  funnelId,
 }: {
   config: FunnelConfig;
   onChange: (c: FunnelConfig) => void;
+  funnelId?: string;
 }) {
   const u = config.upsell;
   const upsellPlans = config.upsellPlans ?? []; // ausente em configs salvas antes do campo existir
@@ -77,6 +79,7 @@ export function UpsellTab({
           plans={upsellPlans}
           onChange={(next) => onChange({ ...config, upsellPlans: next })}
           max={10}
+          funnelId={funnelId}
         />
       </div>
     </div>

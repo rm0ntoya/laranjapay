@@ -36,10 +36,12 @@ export function PlanEditorList({
   plans,
   onChange,
   max,
+  funnelId,
 }: {
   plans: PlanConfig[];
   onChange: (plans: PlanConfig[]) => void;
   max: number;
+  funnelId?: string;
 }) {
   const setPlan = (i: number, patch: Partial<PlanConfig>) =>
     onChange(plans.map((p, j) => (j === i ? { ...p, ...patch } : p)));
@@ -93,6 +95,7 @@ export function PlanEditorList({
               <DeliverySelector
                 value={p.delivery}
                 onChange={(delivery) => setPlan(i, { delivery })}
+                funnelId={funnelId}
               />
             )}
           </ToggleCard>
