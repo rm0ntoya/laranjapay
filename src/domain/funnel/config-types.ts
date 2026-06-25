@@ -1,6 +1,6 @@
 export type MediaAsset = {
   id: string;
-  type: "image" | "video" | "audio" | "document";
+  type: "image" | "video" | "audio" | "voice" | "video_note" | "document";
   url: string;
   telegramFileId?: string | null;
   caption?: string | null;

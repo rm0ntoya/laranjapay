@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { FunnelConfigSchema, defaultFunnelConfig, validateFunnelConfig } from "./config-schema";
+import { FunnelConfigSchema, defaultFunnelConfig, validateFunnelConfig, MediaAssetSchema } from "./config-schema";
 
 describe("FunnelConfig schema", () => {
   it("defaultFunnelConfig() é válido", () => {
@@ -82,5 +82,12 @@ describe("FunnelConfig schema", () => {
       delivery: null, repeatEveryHours: null, repeatMaxTimes: 0,
     }];
     expect(FunnelConfigSchema.safeParse(cfg).success).toBe(true);
+  });
+  it("MediaAssetSchema aceita os 6 tipos de mídia", () => {
+    const types = ['image', 'video', 'audio', 'voice', 'video_note', 'document'] as const;
+    for (const type of types) {
+      const r = MediaAssetSchema.safeParse({ id: 'm1', type, url: 'https://x.com/a' });
+      expect(r.success).toBe(true);
+    }
   });
 });

@@ -5,7 +5,7 @@ const cents = z.number().int().min(0);
 
 export const MediaAssetSchema = z.object({
   id: z.string(),
-  type: z.enum(["image", "video", "audio", "document"]),
+  type: z.enum(["image", "video", "audio", "voice", "video_note", "document"]),
   url: z.string(),
   telegramFileId: z.string().nullable().optional(),
   caption: z.string().nullable().optional(),
