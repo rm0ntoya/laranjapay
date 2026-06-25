@@ -10,6 +10,7 @@ import {
   type FunnelJob,
 } from "@/db/schema";
 import { renderVars } from "@/domain/funnel/variables";
+import { sendMediaAssets } from "@/lib/telegram/send-media";
 import { logEvent } from "./funnel-events.service";
 
 type FunnelJobKind = FunnelJob["kind"];
@@ -160,14 +161,7 @@ async function sendUpsellSequence(db: DB, job: FunnelJob): Promise<void> {
   const { token } = await getBotDecryptedToken(db, job.botId);
   const tg = telegramFor(token);
 
-  for (const m of seq.media) {
-    if (m.url)
-      await tg.sendPhoto({
-        chatId: contact.chatId,
-        photoUrl: m.url,
-        caption: m.caption ?? undefined,
-      });
-  }
+  await sendMediaAssets(tg, contact.chatId, seq.media);
 
   const buttons: { label: string; value: string }[] = [
     { label: seq.acceptButtonText, value: `upsell_accept:${seq.id}` },
@@ -221,14 +215,7 @@ async function sendDownsellSequence(
   const { token } = await getBotDecryptedToken(db, job.botId);
   const tg = telegramFor(token);
 
-  for (const m of seq.media) {
-    if (m.url)
-      await tg.sendPhoto({
-        chatId: contact.chatId,
-        photoUrl: m.url,
-        caption: m.caption ?? undefined,
-      });
-  }
+  await sendMediaAssets(tg, contact.chatId, seq.media);
 
   const buttons: { label: string; value: string }[] = [
     { label: seq.acceptButtonText, value: `downsell_accept:${seq.id}` },

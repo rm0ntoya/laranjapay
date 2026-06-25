@@ -7,6 +7,7 @@ import { renderVars, saudacao } from "@/domain/funnel/variables";
 import { applyPriceVariation, applyDiscount } from "@/domain/funnel/cart";
 import { findPlanById } from "@/domain/funnel/plans";
 import type { PlanConfig, OrderBumpOfferConfig, SaleItem } from "@/domain/funnel/config-types";
+import { sendMediaAssets } from "@/lib/telegram/send-media";
 
 type FunnelCtx = {
   tg: import("@/lib/telegram/types").TelegramClient;
@@ -154,9 +155,7 @@ export async function handleFunnelEvent(
       type: "telegram.start",
     });
     const w = cfg.welcome;
-    for (const m of w.media) {
-      if (m.url) await tg.sendPhoto({ chatId: ev.chatId, photoUrl: m.url, caption: m.caption ?? undefined });
-    }
+    await sendMediaAssets(tg, ev.chatId, w.media);
     const buttons: { label: string; value: string }[] = [];
     if (w.ctaEnabled) buttons.push({ label: w.ctaText, value: "show_plans" });
     await tg.sendMessage({ chatId: ev.chatId, text: renderVars(w.message, vars), buttons });
@@ -317,9 +316,7 @@ export async function handleFunnelEvent(
       });
       const bump = bumpForPlan(ctx, plan);
       if (bump) {
-        for (const m of bump.media) {
-          if (m.url) await tg.sendPhoto({ chatId: ev.chatId, photoUrl: m.url, caption: m.caption ?? undefined });
-        }
+        await sendMediaAssets(tg, ev.chatId, bump.media);
         const parts = [bump.name, bump.description, bump.ctaMessage].filter(Boolean) as string[];
         await tg.sendMessage({
           chatId: ev.chatId,
@@ -530,9 +527,7 @@ async function sendPaymentGenerated(
   itemName: string,
   tpl: import("@/domain/funnel/config-types").PaymentGeneratedTemplate,
 ): Promise<void> {
-  for (const m of tpl.media) {
-    if (m.url) await tg.sendPhoto({ chatId, photoUrl: m.url, caption: m.caption ?? undefined });
-  }
+  await sendMediaAssets(tg, chatId, tpl.media);
   const total = `R$ ${(sale.totalCents / 100).toFixed(2).replace(".", ",")}`;
   const text = `${tpl.textBeforePixCode}\n${sale.pixCopyPaste ?? ""}\n\nProduto: ${itemName}\nTotal: ${total}`;
   const buttons: { label: string; value: string }[] = [];

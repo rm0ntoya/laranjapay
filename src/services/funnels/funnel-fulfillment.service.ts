@@ -2,6 +2,7 @@ import { and, eq, ne } from "drizzle-orm";
 import type { DB } from "@/db/client";
 import { funnels, funnelSales, telegramContacts, type FunnelSale } from "@/db/schema";
 import { entregar } from "./funnel-delivery.service";
+import { sendMediaAssets } from "@/lib/telegram/send-media";
 import { logEvent } from "./funnel-events.service";
 
 /**
@@ -86,10 +87,7 @@ async function deliver(db: DB, updated: FunnelSale): Promise<void> {
 
   // mensagem de "pagamento aprovado"
   const approved = funnel.configJson.payment.approved;
-  for (const m of approved.media) {
-    if (m.url)
-      await tg.sendPhoto({ chatId: contact.chatId, photoUrl: m.url, caption: m.caption ?? undefined });
-  }
+  await sendMediaAssets(tg, contact.chatId, approved.media);
   if (approved.message) await tg.sendMessage({ chatId: contact.chatId, text: approved.message });
 
   // entrega do produto: pack avulso OU plano principal

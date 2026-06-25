@@ -1,6 +1,7 @@
 import type { TelegramClient } from "@/lib/telegram/types";
 import type { DeliveryConfig } from "@/domain/funnel/config-types";
 import { renderVars } from "@/domain/funnel/variables";
+import { sendMediaAssets } from "@/lib/telegram/send-media";
 
 export async function entregar(
   tg: TelegramClient,
@@ -33,9 +34,7 @@ export async function entregar(
       await tg.sendMessage({ chatId, text: renderVars(delivery.message ?? "", vars) });
       return;
     case "media": {
-      for (const m of delivery.media ?? []) {
-        if (m.url) await tg.sendPhoto({ chatId, photoUrl: m.url, caption: m.caption ?? undefined });
-      }
+      await sendMediaAssets(tg, chatId, delivery.media ?? []);
       return;
     }
   }
