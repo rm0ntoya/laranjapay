@@ -4,6 +4,7 @@ import type { DB } from "@/db/client";
 import {
   funnelJobs,
   funnels,
+  funnelSales,
   funnelSubscriptions,
   telegramContacts,
   type FunnelJob,
@@ -246,6 +247,36 @@ async function sendDownsellSequence(
     type: "downsell.sent",
     payload: { sequenceId: seq.id },
   });
+
+  // Loop de repetição: só para downsell geral, reagenda enquanto não atingir o teto
+  // E só se o contato ainda não tem venda paga neste funil (re-checa no disparo, não só ao agendar).
+  if (variant === "general" && seq.repeatEveryHours != null) {
+    const repeatCount = (job.payloadJson as { repeatCount?: number }).repeatCount ?? 0;
+    if (repeatCount < seq.repeatMaxTimes) {
+      const paidSales = await db
+        .select({ id: funnelSales.id })
+        .from(funnelSales)
+        .where(
+          and(
+            eq(funnelSales.funnelId, job.funnelId),
+            eq(funnelSales.contactId, job.contactId),
+            eq(funnelSales.status, "paid"),
+          ),
+        )
+        .limit(1);
+      if (paidSales.length === 0) {
+        await scheduleJob(db, {
+          userId: job.userId,
+          funnelId: job.funnelId,
+          botId: job.botId,
+          contactId: job.contactId,
+          kind: "downsell_general",
+          scheduledAt: new Date(Date.now() + seq.repeatEveryHours * 3600000),
+          payload: { sequenceId: seq.id, repeatCount: repeatCount + 1 },
+        });
+      }
+    }
+  }
 }
 
 /**

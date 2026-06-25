@@ -1,6 +1,6 @@
 // src/services/funnels/funnel-jobs.service.test.ts
 import { describe, it, expect, beforeAll, beforeEach, vi } from "vitest";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { ensureMigrated, truncateAll, testDb } from "@/test/db";
 import { createUser } from "@/test/factories";
 import {
@@ -202,5 +202,101 @@ describe("funnel-jobs.service", () => {
     expect(events).toHaveLength(1);
     const [jobRow] = await testDb.select().from(funnelJobs).where(eq(funnelJobs.id, job.id));
     expect(jobRow.status).toBe("done");
+  });
+
+  it("downsell_general com repeatEveryHours reagenda se o contato ainda nao comprou", async () => {
+    const cfg = defaultFunnelConfig();
+    cfg.downsell.generalSequences = [
+      {
+        id: "seq1",
+        enabled: true,
+        media: [],
+        delayMinutes: 0,
+        discountType: "percentage",
+        discountValue: 0,
+        message: "Volte!",
+        planIds: [],
+        acceptButtonText: "Sim",
+        refuseButtonText: "Não",
+        hideRefuseButton: false,
+        delivery: null,
+        repeatEveryHours: 6,
+        repeatMaxTimes: 3,
+      },
+    ];
+    await atualizarConfig(testDb, userId, funnelId, cfg);
+
+    await scheduleJob(testDb, {
+      userId,
+      funnelId,
+      botId,
+      contactId,
+      kind: "downsell_general",
+      scheduledAt: new Date(Date.now() - 1000),
+      payload: { sequenceId: "seq1", repeatCount: 0 },
+    });
+
+    const { processed } = await processDueJobs(testDb);
+    expect(processed).toBe(1);
+
+    const pending = await testDb
+      .select()
+      .from(funnelJobs)
+      .where(
+        and(
+          eq(funnelJobs.contactId, contactId),
+          eq(funnelJobs.kind, "downsell_general"),
+          eq(funnelJobs.status, "pending"),
+        ),
+      );
+    expect(pending.length).toBe(1);
+    expect((pending[0].payloadJson as { repeatCount?: number }).repeatCount).toBe(1);
+  });
+
+  it("downsell_general NAO reagenda se repeatCount ja atingiu repeatMaxTimes", async () => {
+    const cfg = defaultFunnelConfig();
+    cfg.downsell.generalSequences = [
+      {
+        id: "seq1",
+        enabled: true,
+        media: [],
+        delayMinutes: 0,
+        discountType: "percentage",
+        discountValue: 0,
+        message: "Volte!",
+        planIds: [],
+        acceptButtonText: "Sim",
+        refuseButtonText: "Não",
+        hideRefuseButton: false,
+        delivery: null,
+        repeatEveryHours: 6,
+        repeatMaxTimes: 2,
+      },
+    ];
+    await atualizarConfig(testDb, userId, funnelId, cfg);
+
+    await scheduleJob(testDb, {
+      userId,
+      funnelId,
+      botId,
+      contactId,
+      kind: "downsell_general",
+      scheduledAt: new Date(Date.now() - 1000),
+      payload: { sequenceId: "seq1", repeatCount: 2 },
+    });
+
+    await processDueJobs(testDb);
+
+    const pending = await testDb
+      .select()
+      .from(funnelJobs)
+      .where(
+        and(
+          eq(funnelJobs.contactId, contactId),
+          eq(funnelJobs.kind, "downsell_general"),
+          eq(funnelJobs.status, "pending"),
+        ),
+      );
+    expect(pending.length).toBe(0);
   });
 });
