@@ -4,6 +4,7 @@ import type { DB } from "@/db/client";
 import { telegramBots, messageLogs } from "@/db/schema";
 import { normalizeUpdate } from "@/lib/telegram/normalize";
 import { handleFunnelEvent } from "@/services/funnels/funnel-runtime.service";
+import { upsertBotChat } from "@/services/telegram-bot-chats.service";
 
 function safeEqual(a: string, b: string): boolean {
   const ba = Buffer.from(a);
@@ -28,6 +29,19 @@ export async function handleFunnelWebhook(
   } catch {
     return { status: 200 };
   }
+  if ((raw as { my_chat_member?: unknown }).my_chat_member) {
+    try {
+      await upsertBotChat(
+        db,
+        bot.id,
+        (raw as { my_chat_member: Parameters<typeof upsertBotChat>[2] }).my_chat_member,
+      );
+    } catch (e) {
+      console.error("[funnel-webhook] upsertBotChat falhou", e);
+    }
+    return { status: 200 };
+  }
+
   const ev = normalizeUpdate(raw);
   if (!ev) return { status: 200 };
 

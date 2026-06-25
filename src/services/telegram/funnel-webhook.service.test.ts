@@ -1,13 +1,15 @@
 import { describe, it, expect, beforeAll } from "vitest";
+import { eq } from "drizzle-orm";
 import { ensureMigrated, truncateAll, testDb } from "@/test/db";
 import { createUser } from "@/test/factories";
-import { telegramBots, funnelBots } from "@/db/schema";
+import { telegramBots, funnelBots, telegramBotChats } from "@/db/schema";
 import { encryptSecret } from "@/lib/crypto/secret-box";
 import { criarFunnel } from "@/services/funnels/funnel.service";
 import { atualizarStatus } from "@/services/funnels/funnel.service";
 import { handleFunnelWebhook } from "./funnel-webhook.service";
 
 let botId: string;
+let userId: string;
 let secret: string;
 beforeAll(async () => {
   process.env.TELEGRAM_FAKE = "1";
@@ -15,6 +17,7 @@ beforeAll(async () => {
   await ensureMigrated();
   await truncateAll();
   const { user } = await createUser();
+  userId = user.id;
   secret = "sekret123";
   const [b] = await testDb
     .insert(telegramBots)
@@ -75,5 +78,37 @@ describe("handleFunnelWebhook", () => {
         })
       ).status,
     ).toBe(200);
+  });
+  it("update my_chat_member salva o chat sem disparar handleFunnelEvent", async () => {
+    const [bot] = await testDb
+      .insert(telegramBots)
+      .values({
+        userId,
+        name: "B",
+        tokenEncrypted: "x",
+        tokenMask: "****0",
+        webhookSecret: "s123",
+        status: "active",
+      })
+      .returning();
+    const body = JSON.stringify({
+      my_chat_member: {
+        chat: { id: -100999, title: "Canal X", type: "channel" },
+        new_chat_member: { status: "administrator", can_invite_users: true },
+      },
+    });
+    const r = await handleFunnelWebhook(testDb, {
+      botId: bot.id,
+      secret: "s123",
+      secretHeader: null,
+      rawBody: body,
+    });
+    expect(r.status).toBe(200);
+    const chats = await testDb
+      .select()
+      .from(telegramBotChats)
+      .where(eq(telegramBotChats.botId, bot.id));
+    expect(chats.length).toBe(1);
+    expect(chats[0].chatTitle).toBe("Canal X");
   });
 });

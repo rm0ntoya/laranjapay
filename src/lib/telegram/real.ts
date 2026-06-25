@@ -28,7 +28,7 @@ export function createRealTelegram(token: string): TelegramClient {
       await call("setWebhook", {
         url,
         secret_token: secretToken,
-        allowed_updates: ["message", "callback_query"],
+        allowed_updates: ["message", "callback_query", "my_chat_member"],
       });
     },
     async sendMessage(i: SendMessageInput) {
