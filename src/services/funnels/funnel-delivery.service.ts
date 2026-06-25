@@ -17,7 +17,15 @@ export async function entregar(
       return;
     case "telegram_group":
     case "telegram_channel": {
-      const link = delivery.inviteLink ?? delivery.chatId ?? "";
+      let link = delivery.inviteLink ?? delivery.chatId ?? "";
+      if (delivery.chatId) {
+        try {
+          const r = await tg.createInviteLink(delivery.chatId, { memberLimit: 1 });
+          link = r.inviteLink;
+        } catch (e) {
+          console.error("[funnel-delivery] createInviteLink falhou (bot sem permissao de admin?)", e);
+        }
+      }
       await tg.sendMessage({ chatId, text: `Acesso liberado! Entre aqui:\n${link}` });
       return;
     }
