@@ -228,6 +228,7 @@ export const FunnelConfigSchema: z.ZodType<FunnelConfig> = z.object({
   bots: FunnelBotsConfigSchema,
   welcome: WelcomeConfigSchema,
   plans: z.array(PlanConfigSchema).max(10),
+  upsellPlans: z.array(PlanConfigSchema).max(10),
   upsell: UpsellConfigSchema,
   downsell: DownsellConfigSchema,
   orderBump: OrderBumpConfigSchema,
@@ -279,6 +280,7 @@ export function defaultFunnelConfig(): FunnelConfig {
       },
     },
     plans: [],
+    upsellPlans: [],
     upsell: { enabled: false, defaultDelivery: null, sequences: [] },
     downsell: {
       enabled: false,

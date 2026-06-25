@@ -51,4 +51,18 @@ describe("FunnelConfig schema", () => {
     const r = validateFunnelConfig({ version: 1 });
     expect(r.ok).toBe(false);
   });
+  it("defaultFunnelConfig() inclui upsellPlans vazio e válido", () => {
+    const cfg = defaultFunnelConfig();
+    expect(cfg.upsellPlans).toEqual([]);
+    expect(FunnelConfigSchema.safeParse(cfg).success).toBe(true);
+  });
+  it("rejeita mais de 10 upsellPlans", () => {
+    const cfg = defaultFunnelConfig();
+    cfg.upsellPlans = Array.from({ length: 11 }, (_, i) => ({
+      id: `up${i}`, name: 'X', priceCents: 1000, duration: 'monthly' as const,
+      buttonColor: 'default' as const, deliveryMode: 'default' as const, delivery: null,
+      customOrderBump: null, priceVariation: { enabled: false, amountCents: 0, direction: 'random' as const },
+    }));
+    expect(FunnelConfigSchema.safeParse(cfg).success).toBe(false);
+  });
 });

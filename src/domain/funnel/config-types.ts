@@ -225,6 +225,7 @@ export type FunnelConfig = {
   bots: FunnelBotsConfig;
   welcome: WelcomeConfig;
   plans: PlanConfig[];
+  upsellPlans: PlanConfig[];
   upsell: UpsellConfig;
   downsell: DownsellConfig;
   orderBump: OrderBumpConfig;
