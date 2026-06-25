@@ -3,6 +3,7 @@ import type { FunnelConfig, OfferSequenceConfig } from "@/domain/funnel/config-t
 import { Button } from "@/components/ui/button";
 import { ToggleCard } from "@/components/funnels/shared/ToggleCard";
 import { OfferSequenceEditor } from "@/components/funnels/shared/OfferSequenceEditor";
+import { PlanEditorList } from "@/components/funnels/shared/PlanEditorList";
 
 const MAX_SEQUENCES = 20;
 
@@ -49,7 +50,7 @@ export function UpsellTab({
             <OfferSequenceEditor
               key={s.id}
               sequence={s}
-              plans={config.plans}
+              plans={[...config.plans, ...config.upsellPlans]}
               onChange={(patch) => setSequence(i, patch)}
               onRemove={() => removeSequence(i)}
             />
@@ -64,6 +65,17 @@ export function UpsellTab({
           )}
         </div>
       </ToggleCard>
+      <div className="rounded-2xl border border-border bg-card p-5">
+        <p className="mb-1 font-medium">Planos exclusivos de upsell</p>
+        <p className="mb-4 text-sm text-muted-foreground">
+          Nunca aparecem em "Escolha seu plano" — só oferecidos aqui, via sequência.
+        </p>
+        <PlanEditorList
+          plans={config.upsellPlans}
+          onChange={(upsellPlans) => onChange({ ...config, upsellPlans })}
+          max={10}
+        />
+      </div>
     </div>
   );
 }
