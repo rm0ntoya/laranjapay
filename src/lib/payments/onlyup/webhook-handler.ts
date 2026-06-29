@@ -53,13 +53,17 @@ export async function handleOnlyUpWebhook(rawBody: string): Promise<Response> {
         await processTransferEvent(db, {
           providerEventId,
           transacaoId: ev.externalId,
+          // Map canceled → 'failed' because processTransferEvent only accepts 'success' | 'failed'.
           status: ev.status === 'paid' ? 'success' : 'failed',
           providerRef: ev.providerRef || undefined,
         });
       }
     } catch (err) {
-      // transação/cobrança desconhecida (webhook de teste/retry) — ack mesmo assim.
-      if (!(err instanceof NotFoundError)) throw err;
+      if (err instanceof NotFoundError) {
+        console.warn('[onlyup-webhook] entidade não encontrada', err);
+      } else {
+        console.error('[onlyup-webhook] erro inesperado', err);
+      }
     }
   }
 
