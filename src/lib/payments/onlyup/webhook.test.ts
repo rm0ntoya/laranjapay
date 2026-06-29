@@ -44,6 +44,38 @@ describe('parseOnlyUpEvent', () => {
     expect(event!.status).toBe('paid');
   });
 
+  it('extrai externalId de infoAdicionais (campo merchant do /cob)', () => {
+    const body = JSON.stringify({
+      pix: [{
+        txid: 'txid789',
+        endToEndId: 'E...',
+        valor: '25.00',
+        horario: '2024-01-02T10:00:00Z',
+        infoAdicionais: [{ nome: 'ref', valor: 'ext-ref-from-cob' }],
+        pagador: { nome: 'Maria', cpf: '98765432100' },
+      }],
+    });
+
+    const event = parseOnlyUpEvent(body);
+    expect(event).not.toBeNull();
+    expect(event!.type).toBe('PIX_IN');
+    expect(event!.externalId).toBe('ext-ref-from-cob');
+    expect(event!.providerRef).toBe('in:txid789');
+    expect(event!.status).toBe('paid');
+  });
+
+  it('mapeia status DEVOLVIDA como failed no cash-out', () => {
+    const body = JSON.stringify({
+      idempotencyKey: 'ext-devolvida',
+      status: 'DEVOLVIDA',
+      endToEndId: 'E111',
+    });
+
+    const event = parseOnlyUpEvent(body);
+    expect(event).not.toBeNull();
+    expect(event!.status).toBe('failed');
+  });
+
   it('parseia evento cash-out', () => {
     const body = JSON.stringify({
       idempotencyKey: 'ext-456',

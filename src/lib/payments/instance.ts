@@ -29,10 +29,15 @@ function buildOnlyUp(): PixProvider {
     mtlsKey: process.env.ONLYUP_MTLS_KEY ?? '',
   });
 
+  const pixKey = process.env.ONLYUP_PIX_KEY ?? '';
+  if (!pixKey) {
+    console.warn('[onlyup] ONLYUP_PIX_KEY não definido — cashIn vai falhar na API');
+  }
+
   return createRealOnlyUp({
     pixBaseUrl: process.env.ONLYUP_PIX_BASE_URL ?? 'https://api.pix.onlyup.com.br',
     accountsBaseUrl: process.env.ONLYUP_ACCOUNTS_BASE_URL ?? 'https://accounts.onlyup.com.br/api/v2',
-    pixKey: process.env.ONLYUP_PIX_KEY ?? '',
+    pixKey,
     auth,
   });
 }

@@ -15,9 +15,27 @@ function mapStatus(raw: unknown): TxStatus {
     case 'CONCLUIDA': return 'paid';
     case 'REMOVIDA_PELO_USUARIO_RECEBEDOR':
     case 'REMOVIDA_PELO_PSP': return 'canceled';
-    case 'FALHA': return 'failed';
+    case 'FALHA':
+    case 'DEVOLVIDA': return 'failed';
     default: return 'pending';
   }
+}
+
+/**
+ * Extrai o externalId de uma entrada PIX do webhook.
+ * Prioridade: infoAdicionais[nome=ref] (metadado do merchant, ecoado do /cob)
+ * → infoPagador no formato "ref:{id}" (legado/fallback)
+ * → txid como último recurso.
+ */
+function extractExternalId(entry: Record<string, unknown>, txid: string): string {
+  const adicionals = Array.isArray(entry.infoAdicionais) ? (entry.infoAdicionais as Array<Record<string, unknown>>) : [];
+  const refItem = adicionals.find(i => String(i.nome ?? '') === 'ref');
+  if (refItem?.valor) return String(refItem.valor);
+
+  const infoPagador = String(entry.infoPagador ?? '');
+  if (infoPagador.startsWith('ref:')) return infoPagador.slice(4);
+
+  return txid;
 }
 
 /**
@@ -40,8 +58,9 @@ export function validateOnlyUpHeader(
 /**
  * Parseia evento webhook da OnlyUp.
  *
- * Cash-in: payload BACEN com campo `pix` (array). O externalId está em
- * `infoPagador` no formato "ref:{externalId}".
+ * Cash-in: payload BACEN com campo `pix` (array). O externalId é extraído de
+ * `infoAdicionais[nome=ref]` (metadado do merchant ecoado do /cob) ou, como
+ * fallback, de `infoPagador` no formato "ref:{externalId}".
  *
  * Cash-out: payload com `idempotencyKey` (que é o externalId que enviamos).
  */
@@ -60,9 +79,7 @@ export function parseOnlyUpEvent(rawBody: string): OnlyUpEvent | null {
     const txid = String(entry.txid ?? '');
     if (!txid) return null;
 
-    // externalId embutido no infoPagador como "ref:{externalId}"
-    const info = String(entry.infoPagador ?? '');
-    const externalId = info.startsWith('ref:') ? info.slice(4) : txid;
+    const externalId = extractExternalId(entry, txid);
 
     const pagador = entry.pagador as Record<string, unknown> | null | undefined;
     return {
