@@ -208,7 +208,11 @@ export function createRealOnlyUp(cfg: RealOnlyUpConfig): PixProvider {
           gatewayFeeCents: null,
           netAmountCents: null,
           endToEndId: json.endToEndId != null ? String(json.endToEndId) : null,
-          paidAt: json.pix != null ? String((json.pix as Array<Record<string, unknown>>)[0]?.horario ?? '') : null,
+          paidAt: json.pix != null
+            ? ((json.pix as Array<Record<string, unknown>>)[0]?.horario != null
+              ? String((json.pix as Array<Record<string, unknown>>)[0].horario)
+              : null)
+            : null,
           counterparty: null,
         };
       }
