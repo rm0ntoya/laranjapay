@@ -20,7 +20,7 @@ export const transacoes = pgTable('transacoes', {
   liquidoCents: bigint('liquido_cents', { mode: 'number' }).notNull(),
   contraparte: text('contraparte'),
   providerRef: text('provider_ref'),
-  provider: text('provider').notNull().default('ggpix'),
+  provider: text('provider').notNull().default('onlyup'),
   // idempotency key determinística por intenção do cliente (cash-out) ou cobrança (cash-in)
   idempotencyKey: text('idempotency_key').notNull().unique(),
   externalId: text('external_id'),

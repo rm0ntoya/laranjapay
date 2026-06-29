@@ -17,7 +17,7 @@ export const cobrancas = pgTable('cobrancas', {
   custoGatewayCents: bigint('custo_gateway_cents', { mode: 'number' }).notNull().default(0),
   descricao: text('descricao'),
   providerRef: text('provider_ref'),
-  provider: text('provider').notNull().default('ggpix'),
+  provider: text('provider').notNull().default('onlyup'),
   // payload copia-e-cola (EMV) retornado pelo gateway
   qrCode: text('qr_code'),
   status: cobrancaStatus('status').notNull().default('pending'),

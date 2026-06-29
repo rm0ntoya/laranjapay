@@ -239,6 +239,13 @@
 			"when": 1782900300000,
 			"tag": "0033_telegram_bot_chats",
 			"breakpoints": true
+		},
+		{
+			"idx": 34,
+			"version": "7",
+			"when": 1782900400000,
+			"tag": "0034_onlyup_provider_default",
+			"breakpoints": true
 		}
 	]
 }
