@@ -60,4 +60,33 @@ describe('getOnlyUpToken', () => {
     });
     await expect(auth.getToken()).rejects.toThrow('onlyup: token falhou (401)');
   });
+
+  it('refresca token quando faltam menos de 30s para expirar', async () => {
+    const nowSpy = vi.spyOn(Date, 'now').mockReturnValue(1_000_000);
+
+    mockFetch.mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => ({ access_token: 'tok-fresh', expires_in: 300, token_type: 'Bearer' }),
+    });
+
+    const { createOnlyUpAuth } = await import('./auth');
+    const auth = createOnlyUpAuth({
+      clientId: 'id1', clientSecret: 'sec1',
+      tokenUrl: 'https://api.pix.onlyup.com/oauth/token',
+      mtlsCert: '', mtlsKey: '',
+      fetchImpl: mockFetch as unknown as typeof fetch,
+    });
+
+    // Prime cache at t=1_000_000; token expires at t=1_000_000 + 300_000 = 1_300_000
+    await auth.getToken();
+    expect(mockFetch).toHaveBeenCalledOnce();
+
+    // Advance to t=1_275_000 — only 25s before expiry (within 30s window → should refresh)
+    nowSpy.mockReturnValue(1_275_000);
+    await auth.getToken();
+    expect(mockFetch).toHaveBeenCalledTimes(2);
+
+    nowSpy.mockRestore();
+  });
 });
