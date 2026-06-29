@@ -71,6 +71,7 @@ import { Route as AdminUsuariosUserIdRouteImport } from './routes/admin.usuarios
 import { Route as AdminAfiliadosContasRouteImport } from './routes/admin.afiliados.contas'
 import { Route as AppBotsBotIdDashboardRouteImport } from './routes/app.bots.$botId.dashboard'
 import { Route as ApiWebhookGgpixTokenRouteImport } from './routes/api/webhook/ggpix.$token'
+import { Route as ApiWebhookOnlyupTokenRouteImport } from './routes/api/webhook/onlyup.$token'
 import { Route as ApiV2TransactionsCashoutRouteImport } from './routes/api/v2/transactions/cashout'
 import { Route as ApiV2TransactionsCashinRouteImport } from './routes/api/v2/transactions/cashin'
 import { Route as ApiV2OauthTokenRouteImport } from './routes/api/v2/oauth/token'
@@ -387,6 +388,11 @@ const ApiWebhookGgpixTokenRoute = ApiWebhookGgpixTokenRouteImport.update({
   path: '/api/webhook/ggpix/$token',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiWebhookOnlyupTokenRoute = ApiWebhookOnlyupTokenRouteImport.update({
+  id: '/api/webhook/onlyup/$token',
+  path: '/api/webhook/onlyup/$token',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiV2TransactionsCashoutRoute =
   ApiV2TransactionsCashoutRouteImport.update({
     id: '/api/v2/transactions/cashout',
@@ -481,6 +487,7 @@ export interface FileRoutesByFullPath {
   '/api/v2/transactions/cashin': typeof ApiV2TransactionsCashinRoute
   '/api/v2/transactions/cashout': typeof ApiV2TransactionsCashoutRoute
   '/api/webhook/ggpix/$token': typeof ApiWebhookGgpixTokenRoute
+  '/api/webhook/onlyup/$token': typeof ApiWebhookOnlyupTokenRoute
   '/app/bots/$botId/dashboard': typeof AppBotsBotIdDashboardRoute
   '/api/telegram/webhook/$botId/$secret': typeof ApiTelegramWebhookBotIdSecretRoute
   '/api/v2/account/transactions/list': typeof ApiV2AccountTransactionsListRoute
@@ -541,6 +548,7 @@ export interface FileRoutesByTo {
   '/api/v2/transactions/cashin': typeof ApiV2TransactionsCashinRoute
   '/api/v2/transactions/cashout': typeof ApiV2TransactionsCashoutRoute
   '/api/webhook/ggpix/$token': typeof ApiWebhookGgpixTokenRoute
+  '/api/webhook/onlyup/$token': typeof ApiWebhookOnlyupTokenRoute
   '/app/bots/$botId/dashboard': typeof AppBotsBotIdDashboardRoute
   '/api/telegram/webhook/$botId/$secret': typeof ApiTelegramWebhookBotIdSecretRoute
   '/api/v2/account/transactions/list': typeof ApiV2AccountTransactionsListRoute
@@ -611,6 +619,7 @@ export interface FileRoutesById {
   '/api/v2/transactions/cashin': typeof ApiV2TransactionsCashinRoute
   '/api/v2/transactions/cashout': typeof ApiV2TransactionsCashoutRoute
   '/api/webhook/ggpix/$token': typeof ApiWebhookGgpixTokenRoute
+  '/api/webhook/onlyup/$token': typeof ApiWebhookOnlyupTokenRoute
   '/app/bots/$botId/dashboard': typeof AppBotsBotIdDashboardRoute
   '/api/telegram/webhook/$botId/$secret': typeof ApiTelegramWebhookBotIdSecretRoute
   '/api/v2/account/transactions/list': typeof ApiV2AccountTransactionsListRoute
@@ -682,6 +691,7 @@ export interface FileRouteTypes {
     | '/api/v2/transactions/cashin'
     | '/api/v2/transactions/cashout'
     | '/api/webhook/ggpix/$token'
+    | '/api/webhook/onlyup/$token'
     | '/app/bots/$botId/dashboard'
     | '/api/telegram/webhook/$botId/$secret'
     | '/api/v2/account/transactions/list'
@@ -742,6 +752,7 @@ export interface FileRouteTypes {
     | '/api/v2/transactions/cashin'
     | '/api/v2/transactions/cashout'
     | '/api/webhook/ggpix/$token'
+    | '/api/webhook/onlyup/$token'
     | '/app/bots/$botId/dashboard'
     | '/api/telegram/webhook/$botId/$secret'
     | '/api/v2/account/transactions/list'
@@ -811,6 +822,7 @@ export interface FileRouteTypes {
     | '/api/v2/transactions/cashin'
     | '/api/v2/transactions/cashout'
     | '/api/webhook/ggpix/$token'
+    | '/api/webhook/onlyup/$token'
     | '/app/bots/$botId/dashboard'
     | '/api/telegram/webhook/$botId/$secret'
     | '/api/v2/account/transactions/list'
@@ -842,6 +854,7 @@ export interface RootRouteChildren {
   ApiV2TransactionsCashinRoute: typeof ApiV2TransactionsCashinRoute
   ApiV2TransactionsCashoutRoute: typeof ApiV2TransactionsCashoutRoute
   ApiWebhookGgpixTokenRoute: typeof ApiWebhookGgpixTokenRoute
+  ApiWebhookOnlyupTokenRoute: typeof ApiWebhookOnlyupTokenRoute
   ApiTelegramWebhookBotIdSecretRoute: typeof ApiTelegramWebhookBotIdSecretRoute
   ApiV2AccountTransactionsListRoute: typeof ApiV2AccountTransactionsListRoute
 }
@@ -1282,6 +1295,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiWebhookGgpixTokenRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/webhook/onlyup/$token': {
+      id: '/api/webhook/onlyup/$token'
+      path: '/api/webhook/onlyup/$token'
+      fullPath: '/api/webhook/onlyup/$token'
+      preLoaderRoute: typeof ApiWebhookOnlyupTokenRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/v2/transactions/cashout': {
       id: '/api/v2/transactions/cashout'
       path: '/api/v2/transactions/cashout'
@@ -1530,6 +1550,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiV2TransactionsCashinRoute: ApiV2TransactionsCashinRoute,
   ApiV2TransactionsCashoutRoute: ApiV2TransactionsCashoutRoute,
   ApiWebhookGgpixTokenRoute: ApiWebhookGgpixTokenRoute,
+  ApiWebhookOnlyupTokenRoute: ApiWebhookOnlyupTokenRoute,
   ApiTelegramWebhookBotIdSecretRoute: ApiTelegramWebhookBotIdSecretRoute,
   ApiV2AccountTransactionsListRoute: ApiV2AccountTransactionsListRoute,
 }
