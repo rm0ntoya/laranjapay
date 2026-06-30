@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useRef } from "react";
+import { useCallback, useEffect, useState, useRef } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { Link } from "@tanstack/react-router";
 import { useTheme } from "@/hooks/use-theme";
@@ -26,7 +26,11 @@ import {
   Workflow,
   Sun,
   Moon,
+  TrendingDown,
+  ChevronRight,
+  Loader2,
 } from "lucide-react";
+import { calcularTaxaPublicaFn } from "@/lib/api/cobranca.functions";
 import { Component as Globe } from "@/components/ui/interactive-globe";
 import FeatureSections from "@/components/ui/feature-sections";
 import { NavBar as TubelightNav } from "@/components/ui/tubelight-navbar";
@@ -898,6 +902,175 @@ function AnonymitySection() {
   );
 }
 
+/* ----------------------------- Fee Calculator ----------------------------- */
+
+type CalcResult = { payerPaysReais: number; feeReais: number; netCreditReais: number; feePercentBps: number; feeFixedCents: number } | null;
+
+function formatBRLCalc(n: number) {
+  return n.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+
+function FeeCalculator() {
+  const [raw, setRaw] = useState("10000"); // 100,00 em centavos string
+  const [result, setResult] = useState<CalcResult>(null);
+  const [loading, setLoading] = useState(false);
+  const debounce = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const numericCents = Number(raw.replace(/\D/g, "")) || 0;
+  const numericReais = numericCents / 100;
+
+  const handleInput = (v: string) => {
+    const digits = v.replace(/\D/g, "").slice(0, 9);
+    setRaw(digits || "0");
+  };
+
+  const calc = useCallback(async (valorReais: number) => {
+    if (valorReais < 0.01) { setResult(null); return; }
+    setLoading(true);
+    try {
+      const r = await calcularTaxaPublicaFn({ data: { valorReais, feeMode: 'absorb' } });
+      setResult(r);
+    } catch { setResult(null); }
+    finally { setLoading(false); }
+  }, []);
+
+  useEffect(() => {
+    if (debounce.current) clearTimeout(debounce.current);
+    debounce.current = setTimeout(() => calc(numericReais), 400);
+    return () => { if (debounce.current) clearTimeout(debounce.current); };
+  }, [numericReais, calc]);
+
+  // Initial load
+  useEffect(() => { calc(100); }, [calc]);
+
+  const displayValue = numericCents
+    ? formatBRLCalc(numericCents / 100)
+    : "0,00";
+
+  const feeLabel = result
+    ? `${(result.feePercentBps / 100).toFixed(result.feePercentBps % 100 === 0 ? 0 : 1)}%${result.feeFixedCents > 0 ? ` + R$ ${formatBRLCalc(result.feeFixedCents / 100)}` : ''}`
+    : "—";
+
+  return (
+    <section id="simulador" className="mx-auto max-w-6xl px-5 py-20">
+      <Reveal>
+        <div className="mb-12 text-center">
+          <span className="inline-flex items-center gap-2 rounded-full border border-border bg-card/70 px-3.5 py-1.5 text-xs font-medium text-muted-foreground backdrop-blur">
+            <TrendingDown className="h-3.5 w-3.5 text-lp-orange-light" />
+            Menor taxa do mercado
+          </span>
+          <h2 className="mt-4 text-3xl font-bold tracking-tight text-foreground md:text-4xl">
+            Simule quanto você vai <span className="text-gradient-brand">receber</span>
+          </h2>
+          <p className="mt-3 text-muted-foreground">
+            Calcule em tempo real usando a menor taxa disponível na plataforma.
+          </p>
+        </div>
+      </Reveal>
+
+      <Reveal delay={80}>
+        <div className="mx-auto max-w-2xl">
+          <div className="relative overflow-hidden rounded-3xl border border-border bg-card shadow-elevated">
+            {/* Glow decorativo */}
+            <div className="pointer-events-none absolute -right-20 -top-20 h-64 w-64 rounded-full bg-lp-orange-light/15 blur-3xl" />
+            <div className="pointer-events-none absolute -bottom-20 -left-20 h-64 w-64 rounded-full bg-lp-orange/10 blur-3xl" />
+
+            <div className="relative grid md:grid-cols-2">
+              {/* Coluna esquerda — input */}
+              <div className="flex flex-col justify-between border-b border-border p-8 md:border-b-0 md:border-r">
+                <div>
+                  <p className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">Você cobra</p>
+                  <div className="mt-3 flex items-baseline gap-1.5">
+                    <span className="text-2xl font-bold text-muted-foreground">R$</span>
+                    <input
+                      inputMode="numeric"
+                      value={displayValue}
+                      onChange={(e) => handleInput(e.target.value)}
+                      className="w-full bg-transparent text-4xl font-black tabular-nums text-foreground outline-none placeholder:text-muted-foreground/30 md:text-5xl"
+                      aria-label="Valor a cobrar"
+                    />
+                  </div>
+                </div>
+
+                {/* Presets rápidos */}
+                <div className="mt-6 flex flex-wrap gap-2">
+                  {[50, 100, 500, 1000].map((v) => (
+                    <button
+                      key={v}
+                      type="button"
+                      onClick={() => setRaw(String(v * 100))}
+                      className={`rounded-full border px-3 py-1 text-xs font-semibold transition-all cursor-pointer ${
+                        numericReais === v
+                          ? "border-lp-orange bg-lp-orange/10 text-lp-orange"
+                          : "border-border text-muted-foreground hover:border-lp-orange/50 hover:text-foreground"
+                      }`}
+                    >
+                      R$ {v.toLocaleString('pt-BR')}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* Coluna direita — resultado */}
+              <div className="relative flex flex-col justify-between p-8">
+                <div>
+                  <p className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">Você recebe</p>
+                  <div className="mt-3 flex items-baseline gap-1.5">
+                    <span className="text-2xl font-bold text-muted-foreground">R$</span>
+                    <span className={`text-4xl font-black tabular-nums transition-all md:text-5xl ${loading ? 'animate-pulse text-muted-foreground/40' : 'text-success'}`}>
+                      {loading ? "..." : result ? formatBRLCalc(result.netCreditReais) : "—"}
+                    </span>
+                  </div>
+                </div>
+
+                {/* Breakdown */}
+                <div className="mt-6 space-y-2.5 text-sm">
+                  <div className="flex items-center justify-between">
+                    <span className="text-muted-foreground">Valor cobrado</span>
+                    <span className="tabular-nums font-medium text-foreground">
+                      {result ? `R$ ${formatBRLCalc(result.payerPaysReais)}` : "—"}
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <span className="flex items-center gap-1.5 text-muted-foreground">
+                      Taxa
+                      <span className="rounded-full bg-lp-orange/10 px-1.5 py-0.5 text-[10px] font-bold text-lp-orange">
+                        {loading ? <Loader2 className="inline h-2.5 w-2.5 animate-spin" /> : feeLabel}
+                      </span>
+                    </span>
+                    <span className="tabular-nums text-muted-foreground">
+                      {result ? `− R$ ${formatBRLCalc(result.feeReais)}` : "—"}
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between border-t border-border pt-2.5 font-semibold">
+                    <span className="text-foreground">Crédito líquido</span>
+                    <span className={`tabular-nums ${loading ? 'text-muted-foreground/40' : 'text-success'}`}>
+                      {result ? `R$ ${formatBRLCalc(result.netCreditReais)}` : "—"}
+                    </span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Rodapé */}
+            <div className="flex flex-col items-center justify-between gap-4 border-t border-border bg-muted/30 px-8 py-5 sm:flex-row">
+              <p className="text-center text-xs text-muted-foreground sm:text-left">
+                Simulação usa a menor taxa configurada. Sua conta pode ter taxa personalizada.
+              </p>
+              <Link
+                to="/auth"
+                className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-gradient-brand px-5 py-2.5 text-sm font-semibold text-primary-foreground shadow-elevated transition-transform hover:scale-[1.03]"
+              >
+                Começar agora <ChevronRight className="h-4 w-4" />
+              </Link>
+            </div>
+          </div>
+        </div>
+      </Reveal>
+    </section>
+  );
+}
+
 /* ----------------------------- CTA ----------------------------- */
 
 function CTA() {
@@ -1021,6 +1194,7 @@ export function LandingPage() {
         <ApiSection />
         <AnonymitySection />
         <Security />
+        <FeeCalculator />
         <CTA />
       </main>
       <Footer />
