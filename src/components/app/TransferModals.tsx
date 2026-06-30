@@ -662,8 +662,15 @@ function PseudoQR({ seed }: { seed: string }) {
   );
 }
 
+const WALLET_META = {
+  onlyup: { label: "PIX Principal", emoji: "⚡", minReais: 1, color: "border-lp-orange bg-lp-orange/8 text-lp-orange" },
+  ggpix:  { label: "PIX Plus",      emoji: "💎", minReais: 5, color: "border-sky-500 bg-sky-500/8 text-sky-500" },
+} as const;
+type ReceiveWallet = keyof typeof WALLET_META;
+
 function ReceiveModal({ open, onClose }: { open: boolean; onClose: () => void }) {
   const [step, setStep] = useState<ReceiveStep>("form");
+  const [wallet, setWallet] = useState<ReceiveWallet>("onlyup");
   const [valor, setValor] = useState("");
   const [descricao, setDescricao] = useState("");
   const [payerNome, setPayerNome] = useState("");
@@ -687,6 +694,7 @@ function ReceiveModal({ open, onClose }: { open: boolean; onClose: () => void })
 
   const reset = useCallback(() => {
     setStep("form");
+    setWallet("onlyup");
     setValor("");
     setDescricao("");
     setPayerNome("");
@@ -751,8 +759,9 @@ function ReceiveModal({ open, onClose }: { open: boolean; onClose: () => void })
   };
 
   const gerar = async () => {
-    if (numericValor < 5) {
-      setError("Valor mínimo é R$ 5,00.");
+    const minReais = WALLET_META[wallet].minReais;
+    if (numericValor < minReais) {
+      setError(`Valor mínimo é ${formatBRL(minReais)}.`);
       return;
     }
     if (!payerNome.trim()) {
@@ -770,6 +779,7 @@ function ReceiveModal({ open, onClose }: { open: boolean; onClose: () => void })
       const cobranca = await criarCobrancaFn({
         data: {
           valorReais: numericValor,
+          wallet,
           descricao: descricao || undefined,
           payerName: payerNome.trim(),
           payerDocument: docDigits,
@@ -780,7 +790,7 @@ function ReceiveModal({ open, onClose }: { open: boolean; onClose: () => void })
       setStep("charge");
     } catch {
       setError(
-        "Não foi possível gerar a cobrança. Verifique o valor mínimo (R$ 5,00) e tente novamente.",
+        `Não foi possível gerar a cobrança. Verifique o valor mínimo (${formatBRL(WALLET_META[wallet].minReais)}) e tente novamente.`,
       );
     } finally {
       setLoading(false);
@@ -811,6 +821,30 @@ function ReceiveModal({ open, onClose }: { open: boolean; onClose: () => void })
             tint="bg-success/15"
           />
           <div className="space-y-4">
+            {/* Wallet selector */}
+            <div>
+              <label className="mb-1.5 block text-sm font-medium text-foreground">Carteira de recebimento</label>
+              <div className="grid grid-cols-2 gap-2">
+                {(Object.keys(WALLET_META) as ReceiveWallet[]).map((w) => {
+                  const m = WALLET_META[w];
+                  const active = wallet === w;
+                  return (
+                    <button
+                      key={w}
+                      type="button"
+                      onClick={() => { setWallet(w); setError(""); }}
+                      className={cn(
+                        "flex flex-col items-start gap-0.5 rounded-xl border-2 p-3 text-left transition-all",
+                        active ? m.color : "border-border hover:bg-muted",
+                      )}
+                    >
+                      <span className="text-base font-bold">{m.emoji} {m.label}</span>
+                      <span className="text-xs text-muted-foreground">mín. {formatBRL(m.minReais)}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
             <div>
               <label className="mb-1.5 block text-sm font-medium text-foreground">Valor</label>
               <div className="relative">
@@ -826,7 +860,7 @@ function ReceiveModal({ open, onClose }: { open: boolean; onClose: () => void })
                 />
               </div>
               {!error && (
-                <p className="mt-1.5 text-xs text-muted-foreground">Valor mínimo: R$ 5,00</p>
+                <p className="mt-1.5 text-xs text-muted-foreground">Valor mínimo: {formatBRL(WALLET_META[wallet].minReais)}</p>
               )}
               {error && (
                 <p role="alert" className="mt-1.5 text-sm text-destructive">
