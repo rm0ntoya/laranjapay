@@ -36,10 +36,14 @@ export const statusSegurancaFn = createServerFn({ method: 'GET' })
       docOk = false;
     }
 
+    const { users } = await import('@/db/schema');
+    const [userRow] = await db.select({ kycStatus: users.kycStatus }).from(users).where(eq(users.id, userId));
+    const kycStatus = userRow?.kycStatus ?? null;
+
     const [row] = await db.select({ userId: securityKeys.userId })
       .from(securityKeys)
       .where(eq(securityKeys.userId, userId));
     const pinOk = !!row;
 
-    return { docOk, pinOk, twoFaOk: false as const };
+    return { docOk, pinOk, twoFaOk: false as const, kycStatus };
   });

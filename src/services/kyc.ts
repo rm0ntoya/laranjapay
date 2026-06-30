@@ -64,18 +64,34 @@ export async function processKycWebhook(db: DB, ev: KycWebhookEvent): Promise<{ 
       .where(eq(kycSessions.userId, ev.vendorData));
     await tx.update(users).set({ kycStatus: internal }).where(eq(users.id, ev.vendorData));
 
+    const [u] = await tx.select({ email: users.email, fullName: users.fullName })
+      .from(users).where(eq(users.id, ev.vendorData));
+
     if (internal === 'approved') {
       await criarNotificacao(tx, ev.vendorData, {
         tipo: 'kyc_aprovado',
         titulo: 'Verificação aprovada',
         mensagem: 'Sua verificação de identidade foi aprovada. Agora você pode enviar PIX.',
       });
+      if (u?.email) {
+        const { sendKycApprovedEmail } = await import('@/lib/email/send');
+        await sendKycApprovedEmail(u.email, u.fullName ?? 'Usuário').catch(console.error);
+      }
     } else if (internal === 'rejected') {
       await criarNotificacao(tx, ev.vendorData, {
         tipo: 'kyc_rejeitado',
         titulo: 'Verificação não aprovada',
         mensagem: 'Sua verificação de identidade não foi aprovada. Você pode tentar novamente em Configurações.',
       });
+      const appUrl = process.env.APP_URL ?? 'https://www.laranja.site';
+      if (u?.email) {
+        const { sendKycRejectedEmail } = await import('@/lib/email/send');
+        await sendKycRejectedEmail(
+          u.email,
+          u.fullName ?? 'Usuário',
+          `${appUrl}/app/config/seguranca?contestar=1`,
+        ).catch(console.error);
+      }
     }
 
     return { processed: true };

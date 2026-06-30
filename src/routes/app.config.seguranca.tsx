@@ -3,9 +3,11 @@ import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Lock, KeyRound, LogOut, Eye, EyeOff, ShieldCheck, ShieldAlert, Smartphone, Copy, Loader2, AlertTriangle } from "lucide-react";
 import QRCode from "qrcode";
+import { z } from "zod";
 import { definirPinFn, statusSegurancaFn } from "@/lib/api/seguranca.functions";
 import { changePasswordFn } from "@/lib/api/verification.functions";
 import { start2faFn, enable2faFn, disable2faFn, status2faFn } from "@/lib/api/two-factor.functions";
+import { contestarKycFn } from "@/lib/api/kyc.functions";
 import { useMutation } from "@tanstack/react-query";
 
 function AlterarSenhaCard() {
@@ -353,6 +355,7 @@ function TwoFactorCard() {
 }
 
 export const Route = createFileRoute("/app/config/seguranca")({
+  validateSearch: z.object({ contestar: z.string().optional() }),
   head: () => ({ meta: [{ title: "Segurança — LaranjaPay" }] }),
   component: Seguranca,
   loader: () => statusSegurancaFn(),
@@ -381,6 +384,7 @@ function PasswordInput({ label, value, onChange, helper }: { label: string; valu
 
 function Seguranca() {
   const status = Route.useLoaderData();
+  const { contestar } = Route.useSearch();
   const router = useRouter();
   const [p1, setP1] = useState("");
   const [p2, setP2] = useState("");
@@ -391,6 +395,14 @@ function Seguranca() {
   const [logoutOpen, setLogoutOpen] = useState(false);
   const [savingPin, setSavingPin] = useState(false);
   const [pinStatus, setPinStatus] = useState(status);
+  const [showContest, setShowContest] = useState(contestar === "1");
+  const [contestMsg, setContestMsg] = useState("");
+  const [contestSent, setContestSent] = useState(false);
+  const contestMut = useMutation({
+    mutationFn: () => contestarKycFn({ data: { mensagem: contestMsg } }),
+    onSuccess: () => { setContestSent(true); toast.success("Contestação enviada!"); },
+    onError: () => toast.error("Não foi possível enviar a contestação."),
+  });
 
   useEffect(() => { setPinStatus(status); }, [status]);
 
@@ -431,6 +443,44 @@ function Seguranca() {
   return (
     <div className="mx-auto max-w-md space-y-5">
       <AlterarSenhaCard />
+
+      {/* KYC reprovado: contestação */}
+      {status.kycStatus === "rejected" && (
+        <div className="rounded-2xl border border-amber-200 bg-amber-50 p-5 space-y-3">
+          <div className="flex items-center gap-2">
+            <span className="text-amber-600 font-semibold">⚠️ Verificação reprovada</span>
+          </div>
+          <p className="text-sm text-amber-700">Sua verificação de identidade não foi aprovada.</p>
+          {contestSent ? (
+            <p className="text-sm text-green-700 font-medium">✅ Contestação enviada! Nossa equipe entrará em contato.</p>
+          ) : showContest ? (
+            <div className="space-y-3">
+              <textarea
+                value={contestMsg}
+                onChange={(e) => setContestMsg(e.target.value)}
+                placeholder="Descreva por que acredita que a reprovação foi um erro..."
+                className="w-full rounded-xl border border-border bg-background p-3 text-sm resize-none"
+                rows={4}
+              />
+              <div className="flex gap-3">
+                <button onClick={() => setShowContest(false)} className="px-4 py-2 text-sm border border-border rounded-xl">Cancelar</button>
+                <button
+                  onClick={() => contestMut.mutate()}
+                  disabled={contestMut.isPending || contestMsg.length < 10}
+                  className="px-4 py-2 text-sm bg-foreground text-background rounded-xl font-semibold disabled:opacity-50"
+                >
+                  {contestMut.isPending ? "Enviando..." : "Enviar contestação"}
+                </button>
+              </div>
+            </div>
+          ) : (
+            <button onClick={() => setShowContest(true)} className="px-4 py-2 text-sm bg-amber-600 text-white rounded-xl font-semibold">
+              Contestar reprovação
+            </button>
+          )}
+        </div>
+      )}
+
       {/* Status de segurança */}
       <section className="rounded-2xl border border-border bg-card p-6">
         <h2 className="mb-3 text-base font-semibold text-foreground">Status de segurança</h2>
