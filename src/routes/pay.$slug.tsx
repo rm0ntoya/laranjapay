@@ -14,6 +14,39 @@ export const Route = createFileRoute("/pay/$slug")({
 });
 
 const brl = (n: number) => new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(n);
+const ACCENT = "#FF6B35";
+const FONT = "'Plus Jakarta Sans', sans-serif";
+
+function LaranjaPayLogo({ size = 22, textSize = 13 }: { size?: number; textSize?: number }) {
+  return (
+    <div style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
+      <svg width={size} height={size} viewBox="0 0 28 28" fill="none">
+        <rect width="28" height="28" rx="7" fill={ACCENT} />
+        <path d="M16 3L8 15h6L10 25l12-12h-6z" fill="white" />
+      </svg>
+      <span style={{ fontWeight: 700, fontSize: textSize, fontFamily: FONT }}>
+        Laranja<span style={{ color: ACCENT }}>Pay</span>
+      </span>
+    </div>
+  );
+}
+
+function LockIcon() {
+  return (
+    <svg width="10" height="12" viewBox="0 0 10 12" fill="currentColor">
+      <rect x="1.5" y="5" width="7" height="7" rx="1.5" />
+      <path d="M3.5 5V3.5a1.5 1.5 0 013 0V5" stroke="currentColor" strokeWidth="1.3" fill="none" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+function EmBreveBtn() {
+  return (
+    <button disabled style={{ width: "100%", padding: "13px 0", background: "rgba(255,255,255,0.05)", color: "rgba(255,255,255,0.4)", border: "1px solid rgba(255,255,255,0.08)", borderRadius: 10, fontSize: 14, fontWeight: 700, cursor: "not-allowed", fontFamily: FONT }}>
+      🚧 Em breve
+    </button>
+  );
+}
 
 function CheckoutPage() {
   const { slug } = Route.useParams();
@@ -73,6 +106,7 @@ function CheckoutPage() {
   if (view.exhausted) return <Centered title="Limite atingido" subtitle="Este link já atingiu o número máximo de pagamentos." />;
 
   if (view.checkoutTemplate === "formal") return <FormalCheckout view={view} />;
+  if (view.checkoutTemplate === "simples") return <SimplesCheckout view={view} />;
   if (view.checkoutTemplate === "completo") return <CompletoCheckout view={view} />;
 
   if (view.checkoutTemplate === "creator") {
@@ -88,11 +122,7 @@ function CheckoutPage() {
     );
   }
 
-  const primary = view.primaryColor;
-  const banner = view.bannerAssetId
-    ? `center/cover url(/api/link-asset/${view.bannerAssetId})`
-    : `linear-gradient(135deg, ${view.primaryColor}, ${view.accentColor})`;
-
+  // Default layout
   const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
   const nameOk = view.fields.name !== "required" || !!payerName.trim();
   const emailOk = view.fields.email !== "required" ? (!payerEmail || EMAIL_RE.test(payerEmail)) : (!!payerEmail && EMAIL_RE.test(payerEmail));
@@ -112,27 +142,22 @@ function CheckoutPage() {
 
   return (
     <div className="min-h-dvh" style={{ background: "#FAFAF8", fontFamily: "'Jost', sans-serif", color: "#0D0D0D" }}>
-      {/* Top bar */}
       <div className="flex items-center justify-between px-6 py-4" style={{ borderBottom: "1px solid rgba(13,13,13,0.06)" }}>
         <span className="text-sm font-semibold tracking-tight text-zinc-800">laranjapay</span>
         <span className="flex items-center gap-1.5 text-xs font-medium" style={{ color: "rgba(13,13,13,0.35)" }}>
           <Lock className="h-3.5 w-3.5" style={{ color: GREEN }} /> PIX
         </span>
       </div>
-
       <div className="mx-auto max-w-md px-6 py-10">
         {paid ? (
           <div className="grid place-items-center gap-4 py-16 text-center">
             <CheckCircle2 className="h-16 w-16" style={{ color: GREEN }} />
             <p className="text-2xl font-semibold" style={{ fontFamily: "'Bebas Neue', sans-serif", letterSpacing: "0.04em", fontSize: "clamp(1.5rem, 5vw, 2rem)" }}>PAGAMENTO CONFIRMADO!</p>
             <p className="text-sm" style={{ color: "rgba(13,13,13,0.5)" }}>Obrigado. Você já pode fechar esta página.</p>
-            {view.hasDelivery && (
-              <p className="text-sm" style={{ color: "rgba(13,13,13,0.5)" }}>✉️ Seu acesso foi enviado por email.</p>
-            )}
+            {view.hasDelivery && <p className="text-sm" style={{ color: "rgba(13,13,13,0.5)" }}>✉️ Seu acesso foi enviado por email.</p>}
           </div>
         ) : result ? (
           <div className="space-y-6">
-            {/* Price header */}
             <div>
               <p className="font-bold leading-none" style={{ fontSize: "clamp(3rem, 10vw, 5rem)", fontFamily: "'Bebas Neue', sans-serif", letterSpacing: "-0.02em", color: "#0D0D0D" }}>{brl(result.valor)}</p>
               <div className="mt-1 h-px" style={{ background: "rgba(13,13,13,0.12)" }} />
@@ -158,22 +183,17 @@ function CheckoutPage() {
           </div>
         ) : (
           <div className="space-y-8">
-            {/* Editorial price block */}
             <div>
               <p className="font-bold leading-none" style={{ fontSize: "clamp(3rem, 10vw, 5rem)", fontFamily: "'Bebas Neue', sans-serif", letterSpacing: "-0.02em", color: "#0D0D0D" }}>{displayValue}</p>
               <div className="mt-2 h-px" style={{ background: "rgba(13,13,13,0.12)" }} />
               <p className="mt-3 text-lg font-semibold tracking-tight">{view.title}</p>
               {view.description && <p className="mt-1 text-sm" style={{ color: "rgba(13,13,13,0.5)" }}>{view.description}</p>}
             </div>
-
-            {/* PIX badge */}
             <div className="flex items-center gap-2">
               <div className="flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold" style={{ background: `${GREEN}18`, color: GREEN }}>
                 <QrCode className="h-3.5 w-3.5" /> PIX — Aprovação imediata
               </div>
             </div>
-
-            {/* Form */}
             <div className="space-y-0">
               {view.priceMode === "open" && (
                 <div className="border-b py-3" style={{ borderColor: "rgba(13,13,13,0.12)" }}>
@@ -204,10 +224,8 @@ function CheckoutPage() {
                 <input id="checkout-coupon" value={coupon} onChange={(e) => setCoupon(e.target.value.toUpperCase())} placeholder="CUPOM10" className="w-full bg-transparent py-1 text-base font-medium outline-none placeholder:text-black/20" />
               </div>
             </div>
-
             {view.feeMode === "pass" && <p className="text-xs" style={{ color: "rgba(13,13,13,0.4)" }}>A taxa de processamento será somada ao valor.</p>}
             {criar.isError && <p className="text-sm text-red-500">{(criar.error as { message?: string })?.message ?? "Não foi possível gerar o pagamento."}</p>}
-
             <div className="space-y-3">
               <button onClick={() => criar.mutate()} disabled={criar.isPending || !canSubmit} className="flex w-full items-center justify-center gap-2 rounded-xl py-4 text-sm font-bold tracking-wider uppercase transition-all disabled:opacity-50" style={{ background: "#0D0D0D", color: GREEN }}>
                 {criar.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : `Pagar ${displayValue !== "Você escolhe" ? displayValue : ""} com PIX`}
@@ -222,6 +240,989 @@ function CheckoutPage() {
     </div>
   );
 }
+
+// ─── FORMAL ──────────────────────────────────────────────────────────────────
+
+function FormalCheckout({ view }: { view: CheckoutView }) {
+  const { slug } = Route.useParams();
+  const [activeMethod, setActiveMethod] = useState<"card" | "pix" | "boleto">("pix");
+  const [payerName, setPayerName] = useState("");
+  const [payerEmail, setPayerEmail] = useState("");
+  const [payerCpf, setPayerCpf] = useState("");
+  const [coupon, setCoupon] = useState("");
+  const [result, setResult] = useState<{ cobrancaId: string; qrCode: string; valor: number } | null>(null);
+  const [qrImage, setQrImage] = useState("");
+  const [paid, setPaid] = useState(false);
+  const [copied, setCopied] = useState(false);
+
+  useEffect(() => {
+    if (!result?.qrCode) { setQrImage(""); return; }
+    let active = true;
+    QRCode.toDataURL(result.qrCode, { margin: 1, width: 180 })
+      .then((url) => { if (active) setQrImage(url); })
+      .catch(() => { if (active) setQrImage(""); });
+    return () => { active = false; };
+  }, [result?.qrCode]);
+
+  const pollStatus = (cobrancaId: string) => {
+    const iv = setInterval(async () => {
+      const s = await getCheckoutStatusFn({ data: { cobrancaId } });
+      if (s.status === "paid") { setPaid(true); clearInterval(iv); }
+      if (s.status === "expired" || s.status === "not_found") clearInterval(iv);
+    }, 3000);
+    setTimeout(() => clearInterval(iv), 30 * 60 * 1000);
+  };
+
+  const criar = useMutation({
+    mutationFn: () => criarCheckoutCobrancaFn({ data: {
+      slug,
+      payerName: payerName || undefined,
+      payerEmail: payerEmail || undefined,
+      payerCpf: payerCpf || undefined,
+      couponCode: coupon || undefined,
+    } }),
+    onSuccess: (r) => { setResult({ cobrancaId: r.cobrancaId, qrCode: r.qrCode, valor: r.valorExibicao }); pollStatus(r.cobrancaId); },
+  });
+
+  const displayValue = view.priceMode === "fixed" && view.amountCents
+    ? brl(view.amountCents / 100)
+    : view.amountCents ? brl(view.amountCents / 100) : "—";
+
+  const nameOk = view.fields.name !== "required" || !!payerName.trim();
+
+  const inp: React.CSSProperties = {
+    width: "100%", background: "#141414", border: "1.5px solid rgba(255,255,255,.08)",
+    borderRadius: 9, padding: "10px 13px", color: "#fff", fontWeight: 500,
+    fontSize: 13, fontFamily: FONT, outline: "none", boxSizing: "border-box",
+  };
+
+  const tabMethods = [
+    { id: "card" as const, label: "💳 Cartão" },
+    { id: "pix" as const, label: "⚡ PIX" },
+    { id: "boleto" as const, label: "📄 Boleto" },
+  ];
+
+  return (
+    <div style={{ minHeight: "100dvh", background: "#0f0f0f", color: "#fff", fontFamily: FONT }}>
+      <style>{`@keyframes pixBlink{0%,100%{opacity:1}50%{opacity:0}}`}</style>
+
+      {/* Top bar */}
+      <div style={{ padding: "12px 20px", borderBottom: "1px solid rgba(255,255,255,.05)", display: "flex", alignItems: "center", justifyContent: "space-between", background: "#0a0a0a" }}>
+        <LaranjaPayLogo size={22} textSize={13} />
+        <div style={{ display: "flex", alignItems: "center", gap: 5, fontSize: 11, fontWeight: 500, color: "rgba(255,255,255,.35)" }}>
+          <LockIcon /> Checkout Seguro
+        </div>
+      </div>
+
+      {/* Breadcrumb */}
+      <div style={{ padding: "8px 20px", background: "#080808", borderBottom: "1px solid rgba(255,255,255,.04)", display: "flex", alignItems: "center", gap: 7, fontSize: 11, fontWeight: 500 }}>
+        <span style={{ color: "rgba(255,255,255,.22)" }}>✓ Carrinho</span>
+        <span style={{ color: "rgba(255,255,255,.14)" }}>›</span>
+        <span style={{ color: "rgba(255,255,255,.22)" }}>✓ Dados</span>
+        <span style={{ color: "rgba(255,255,255,.14)" }}>›</span>
+        <span style={{ color: "#fff", fontWeight: 700, borderBottom: `1.5px solid ${ACCENT}`, paddingBottom: 1 }}>Pagamento</span>
+        <span style={{ color: "rgba(255,255,255,.14)" }}>›</span>
+        <span style={{ color: "rgba(255,255,255,.22)" }}>Confirmação</span>
+      </div>
+
+      {/* 2-col body */}
+      <div style={{ maxWidth: 960, margin: "0 auto", display: "flex", flexWrap: "wrap" }}>
+        {/* Form col */}
+        <div style={{ flex: "1 1 320px", padding: "22px 20px" }}>
+          {paid ? (
+            <div style={{ display: "grid", placeItems: "center", gap: 16, padding: "56px 0", textAlign: "center" }}>
+              <CheckCircle2 style={{ width: 56, height: 56, color: "#22c55e" }} />
+              <p style={{ fontSize: 20, fontWeight: 700 }}>Pagamento confirmado!</p>
+              <p style={{ fontSize: 13, color: "rgba(255,255,255,.4)" }}>Obrigado. Você já pode fechar esta página.</p>
+              {view.hasDelivery && <p style={{ fontSize: 13, color: "rgba(255,255,255,.4)" }}>✉️ Seu acesso foi enviado por email.</p>}
+            </div>
+          ) : result ? (
+            <div style={{ textAlign: "center", paddingTop: 4 }}>
+              <div style={{ fontSize: 13, color: "rgba(255,255,255,.4)", marginBottom: 12 }}>Escaneie com o app do seu banco</div>
+              {qrImage && (
+                <div style={{ display: "inline-block", background: "#fff", padding: 12, borderRadius: 12, marginBottom: 12 }}>
+                  <img src={qrImage} alt="QR Code PIX" width={130} height={130} />
+                </div>
+              )}
+              <div style={{ background: "#141414", border: "1px solid rgba(255,255,255,.07)", borderRadius: 9, padding: "10px 13px", display: "flex", alignItems: "center", gap: 10, marginBottom: 10, textAlign: "left" }}>
+                <span style={{ fontFamily: "monospace", fontSize: 11, color: "rgba(255,255,255,.3)", flex: 1, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{result.qrCode}</span>
+                <button onClick={() => { navigator.clipboard?.writeText(result.qrCode); setCopied(true); setTimeout(() => setCopied(false), 1500); }} style={{ background: copied ? "#22c55e" : ACCENT, color: "#fff", borderRadius: 6, padding: "5px 11px", fontSize: 11, fontWeight: 600, cursor: "pointer", whiteSpace: "nowrap", flexShrink: 0, border: "none", fontFamily: FONT }}>
+                  {copied ? "Copiado!" : "Copiar"}
+                </button>
+              </div>
+              <div style={{ display: "inline-flex", alignItems: "center", gap: 7, background: "rgba(249,115,22,.07)", border: "1px solid rgba(249,115,22,.15)", borderRadius: 20, padding: "6px 14px" }}>
+                <div style={{ width: 7, height: 7, borderRadius: "50%", background: "#F97316", animation: "pixBlink 1.2s infinite" }} />
+                <span style={{ fontSize: 12, fontWeight: 600, color: "#F97316" }}>Aguardando · {brl(result.valor)}</span>
+              </div>
+            </div>
+          ) : (
+            <>
+              <div style={{ fontWeight: 700, fontSize: 16, marginBottom: 16 }}>Informações de Pagamento</div>
+
+              {/* Email + CPF grid */}
+              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10, marginBottom: 12 }}>
+                <div>
+                  <label style={{ display: "block", fontSize: 11, fontWeight: 500, color: "rgba(255,255,255,.4)", marginBottom: 5 }}>E-mail</label>
+                  <input value={payerEmail} onChange={e => setPayerEmail(e.target.value)} type="email" placeholder="seu@email.com" style={inp} />
+                </div>
+                {view.fields.cpf !== "off" ? (
+                  <div>
+                    <label style={{ display: "block", fontSize: 11, fontWeight: 500, color: "rgba(255,255,255,.4)", marginBottom: 5 }}>CPF</label>
+                    <input value={payerCpf} onChange={e => setPayerCpf(e.target.value)} placeholder="000.000.000-00" style={inp} />
+                  </div>
+                ) : <div />}
+              </div>
+
+              {view.fields.name !== "off" && (
+                <div style={{ marginBottom: 12 }}>
+                  <label style={{ display: "block", fontSize: 11, fontWeight: 500, color: "rgba(255,255,255,.4)", marginBottom: 5 }}>
+                    Nome {view.fields.name !== "required" && <span style={{ fontWeight: 400, color: "rgba(255,255,255,.25)" }}>(opcional)</span>}
+                  </label>
+                  <input value={payerName} onChange={e => setPayerName(e.target.value)} placeholder="Seu nome completo" style={inp} />
+                </div>
+              )}
+
+              {/* Method label + tabs */}
+              <div style={{ fontSize: 11, fontWeight: 500, color: "rgba(255,255,255,.4)", marginBottom: 7 }}>Método de Pagamento</div>
+              <div style={{ display: "flex", background: "#141414", borderRadius: 9, padding: 3, gap: 2, marginBottom: 14 }}>
+                {tabMethods.map(({ id, label }) => (
+                  <button key={id} onClick={() => setActiveMethod(id)} style={{ flex: 1, padding: "8px 4px", textAlign: "center", cursor: "pointer", fontSize: 12, fontWeight: 600, fontFamily: FONT, borderRadius: 7, transition: "all .15s", border: "none", background: activeMethod === id ? `${ACCENT}22` : "transparent", color: activeMethod === id ? ACCENT : "rgba(255,255,255,.4)" }}>
+                    {label}
+                  </button>
+                ))}
+              </div>
+
+              {/* Tab content */}
+              {activeMethod === "card" && (
+                <div>
+                  <div style={{ marginBottom: 10 }}>
+                    <label style={{ display: "block", fontSize: 11, fontWeight: 500, color: "rgba(255,255,255,.4)", marginBottom: 5 }}>Número do Cartão</label>
+                    <input inputMode="numeric" placeholder="0000 0000 0000 0000" style={inp} readOnly />
+                  </div>
+                  <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 10, marginBottom: 10 }}>
+                    <div>
+                      <label style={{ display: "block", fontSize: 11, fontWeight: 500, color: "rgba(255,255,255,.4)", marginBottom: 5 }}>Validade</label>
+                      <input placeholder="MM/AA" style={inp} readOnly />
+                    </div>
+                    <div>
+                      <label style={{ display: "block", fontSize: 11, fontWeight: 500, color: "rgba(255,255,255,.4)", marginBottom: 5 }}>CVV</label>
+                      <input placeholder="•••" style={inp} readOnly />
+                    </div>
+                    <div>
+                      <label style={{ display: "block", fontSize: 11, fontWeight: 500, color: "rgba(255,255,255,.4)", marginBottom: 5 }}>Nome</label>
+                      <input placeholder="No cartão" style={inp} readOnly />
+                    </div>
+                  </div>
+                  <div>
+                    <label style={{ display: "block", fontSize: 11, fontWeight: 500, color: "rgba(255,255,255,.4)", marginBottom: 5 }}>Parcelamento</label>
+                    <select style={{ ...inp, appearance: "none" }}>
+                      <option>1× de {displayValue} sem juros</option>
+                      <option>2× sem juros</option>
+                      <option>3× sem juros</option>
+                    </select>
+                  </div>
+                </div>
+              )}
+
+              {activeMethod === "pix" && (
+                <div style={{ textAlign: "center", padding: "4px 0" }}>
+                  <div style={{ fontSize: 13, color: "rgba(255,255,255,.4)" }}>
+                    QR Code PIX gerado após confirmação
+                  </div>
+                </div>
+              )}
+
+              {activeMethod === "boleto" && (
+                <div style={{ textAlign: "center", padding: "4px 0" }}>
+                  <div style={{ fontSize: 13, color: "rgba(255,255,255,.4)", marginBottom: 8 }}>Boleto gerado após confirmação</div>
+                </div>
+              )}
+
+              {/* Submit */}
+              <div style={{ marginTop: 16 }}>
+                {criar.isError && <p style={{ fontSize: 13, color: "#f87171", marginBottom: 8 }}>{(criar.error as { message?: string })?.message ?? "Não foi possível gerar o pagamento."}</p>}
+                {activeMethod === "pix" ? (
+                  <button onClick={() => criar.mutate()} disabled={criar.isPending || !nameOk} style={{ background: ACCENT, color: "#fff", borderRadius: 10, padding: 13, textAlign: "center", fontSize: 14, fontWeight: 700, cursor: "pointer", width: "100%", border: "none", opacity: (criar.isPending || !nameOk) ? 0.6 : 1, fontFamily: FONT }}>
+                    {criar.isPending ? "Aguarde…" : `Pagar ${displayValue} →`}
+                  </button>
+                ) : (
+                  <EmBreveBtn />
+                )}
+                <div style={{ textAlign: "center", marginTop: 8, fontSize: 11, color: "rgba(255,255,255,.22)" }}>🔒 Pagamento seguro · PCI DSS · SSL 256-bit</div>
+              </div>
+            </>
+          )}
+        </div>
+
+        {/* Summary col */}
+        <div style={{ width: 192, flexShrink: 0, padding: "22px 16px", background: "#080808", borderLeft: "1px solid rgba(255,255,255,.04)" }}>
+          <div style={{ fontWeight: 700, fontSize: 13, marginBottom: 14 }}>Resumo</div>
+          <div style={{ display: "flex", gap: 9, marginBottom: 14, paddingBottom: 12, borderBottom: "1px solid rgba(255,255,255,.05)" }}>
+            <div style={{ width: 40, height: 40, borderRadius: 8, flexShrink: 0, background: "linear-gradient(135deg,#1c1c1c,#2c2020)" }} />
+            <div>
+              <div style={{ fontWeight: 600, fontSize: 12, color: "rgba(255,255,255,.85)", lineHeight: 1.3 }}>{view.title}</div>
+              {view.description && <div style={{ fontSize: 11, color: "rgba(255,255,255,.3)", marginTop: 2 }}>{view.description.slice(0, 28)}{view.description.length > 28 ? "…" : ""}</div>}
+            </div>
+          </div>
+
+          <label style={{ display: "block", fontSize: 10, fontWeight: 500, color: "rgba(255,255,255,.3)", marginBottom: 5 }}>Cupom de desconto</label>
+          <div style={{ display: "flex", gap: 4, marginBottom: 14 }}>
+            <input value={coupon} onChange={e => setCoupon(e.target.value.toUpperCase())} placeholder="PROMO10" style={{ flex: 1, minWidth: 0, background: "#141414", border: "1px solid rgba(255,255,255,.07)", borderRadius: 6, padding: "7px 9px", color: "#fff", fontSize: 11, fontWeight: 500, outline: "none", fontFamily: FONT }} />
+            <div style={{ background: "#222", borderRadius: 6, padding: "7px 9px", fontSize: 11, fontWeight: 600, color: "rgba(255,255,255,.6)", cursor: "pointer", flexShrink: 0 }}>OK</div>
+          </div>
+
+          <div style={{ fontSize: 11, marginBottom: 3, display: "flex", justifyContent: "space-between", color: "rgba(255,255,255,.4)" }}><span>Subtotal</span><span>{displayValue}</span></div>
+          <div style={{ fontSize: 14, fontWeight: 700, display: "flex", justifyContent: "space-between", paddingTop: 10, borderTop: "1px solid rgba(255,255,255,.07)" }}><span>Total</span><span>{displayValue}</span></div>
+
+          <div style={{ marginTop: 14, display: "grid", gridTemplateColumns: "1fr 1fr", gap: 4 }}>
+            {["SSL 256", "PCI DSS", "PIX ⚡", "Seguro"].map(t => (
+              <div key={t} style={{ background: "#141414", borderRadius: 5, padding: 5, textAlign: "center", fontSize: 9, fontWeight: 500, color: "rgba(255,255,255,.3)" }}>{t}</div>
+            ))}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ─── SIMPLES ─────────────────────────────────────────────────────────────────
+
+function SimplesCheckout({ view }: { view: CheckoutView }) {
+  const { slug } = Route.useParams();
+  const [mode, setMode] = useState<"card" | "pix">("card");
+  const [payerName, setPayerName] = useState("");
+  const [payerEmail, setPayerEmail] = useState("");
+  const [payerCpf, setPayerCpf] = useState("");
+  const [result, setResult] = useState<{ cobrancaId: string; qrCode: string; valor: number } | null>(null);
+  const [qrImage, setQrImage] = useState("");
+  const [paid, setPaid] = useState(false);
+  const [copied, setCopied] = useState(false);
+
+  useEffect(() => {
+    if (!result?.qrCode) { setQrImage(""); return; }
+    let active = true;
+    QRCode.toDataURL(result.qrCode, { margin: 1, width: 200 })
+      .then((url) => { if (active) setQrImage(url); })
+      .catch(() => { if (active) setQrImage(""); });
+    return () => { active = false; };
+  }, [result?.qrCode]);
+
+  const pollStatus = (cobrancaId: string) => {
+    const iv = setInterval(async () => {
+      const s = await getCheckoutStatusFn({ data: { cobrancaId } });
+      if (s.status === "paid") { setPaid(true); clearInterval(iv); }
+      if (s.status === "expired" || s.status === "not_found") clearInterval(iv);
+    }, 3000);
+    setTimeout(() => clearInterval(iv), 30 * 60 * 1000);
+  };
+
+  const criar = useMutation({
+    mutationFn: () => criarCheckoutCobrancaFn({ data: {
+      slug,
+      payerName: payerName || undefined,
+      payerEmail: payerEmail || undefined,
+      payerCpf: payerCpf || undefined,
+    } }),
+    onSuccess: (r) => { setResult({ cobrancaId: r.cobrancaId, qrCode: r.qrCode, valor: r.valorExibicao }); pollStatus(r.cobrancaId); },
+  });
+
+  const displayValue = view.amountCents ? brl(view.amountCents / 100) : "—";
+  const nameOk = view.fields.name !== "required" || !!payerName.trim();
+
+  const inp: React.CSSProperties = {
+    width: "100%", background: "#141414", border: "1.5px solid rgba(255,255,255,.08)",
+    borderRadius: 9, padding: "12px 14px", color: "#fff", fontWeight: 500,
+    fontSize: 14, fontFamily: FONT, outline: "none", boxSizing: "border-box",
+  };
+
+  return (
+    <div style={{ minHeight: "100dvh", background: "#0f0f0f", color: "#fff", fontFamily: FONT, display: "flex", flexDirection: "column", alignItems: "center" }}>
+      <style>{`@keyframes pixBlink{0%,100%{opacity:1}50%{opacity:0}}`}</style>
+
+      <div style={{ width: "100%", maxWidth: 440 }}>
+        {/* Logo */}
+        <div style={{ padding: 20, textAlign: "center", borderBottom: "1px solid rgba(255,255,255,.05)" }}>
+          <LaranjaPayLogo size={24} textSize={15} />
+        </div>
+
+        {/* Product section */}
+        <div style={{ padding: "24px 28px", background: "#080808", borderBottom: "1px solid rgba(255,255,255,.05)", textAlign: "center" }}>
+          <div style={{ width: 80, height: 80, borderRadius: 16, background: "linear-gradient(135deg,#1e1030,#0d1a2e)", margin: "0 auto 14px", display: "flex", alignItems: "center", justifyContent: "center" }}>
+            <svg width="32" height="32" viewBox="0 0 32 32" fill="none">
+              <path d="M8 10h16M8 16h10M8 22h12" stroke="rgba(255,255,255,.25)" strokeWidth="2" strokeLinecap="round" />
+              <rect x="3" y="4" width="26" height="24" rx="3" stroke="rgba(255,255,255,.15)" strokeWidth="1.5" />
+            </svg>
+          </div>
+          <div style={{ fontWeight: 700, fontSize: 20, lineHeight: 1.2 }}>{view.title}</div>
+          {view.description && <div style={{ fontSize: 13, color: "rgba(255,255,255,.4)", marginTop: 4 }}>{view.description}</div>}
+          <div style={{ fontWeight: 800, fontSize: 36, lineHeight: 1.1, marginTop: 14 }}>{displayValue}</div>
+        </div>
+
+        {/* Form */}
+        <div style={{ padding: "24px 28px" }}>
+          {paid ? (
+            <div style={{ textAlign: "center", padding: "40px 0" }}>
+              <CheckCircle2 style={{ width: 56, height: 56, color: ACCENT, margin: "0 auto 16px" }} />
+              <p style={{ fontSize: 20, fontWeight: 700, marginBottom: 8 }}>Pagamento confirmado!</p>
+              <p style={{ fontSize: 13, color: "rgba(255,255,255,.4)" }}>Obrigado. Você já pode fechar esta página.</p>
+              {view.hasDelivery && <p style={{ fontSize: 13, color: "rgba(255,255,255,.4)", marginTop: 4 }}>✉️ Seu acesso foi enviado por email.</p>}
+            </div>
+          ) : result ? (
+            <div>
+              <div style={{ textAlign: "center", marginBottom: 16, fontSize: 13, color: "rgba(255,255,255,.4)" }}>Escaneie com o app do seu banco</div>
+              {qrImage && (
+                <div style={{ display: "flex", justifyContent: "center", marginBottom: 14 }}>
+                  <div style={{ background: "#fff", padding: 10, borderRadius: 10 }}>
+                    <img src={qrImage} alt="QR Code PIX" width={160} height={160} />
+                  </div>
+                </div>
+              )}
+              <button onClick={() => { navigator.clipboard?.writeText(result.qrCode); setCopied(true); setTimeout(() => setCopied(false), 1500); }} style={{ background: copied ? "#22c55e" : ACCENT, color: "#fff", borderRadius: 10, padding: "14px 0", textAlign: "center", fontSize: 16, fontWeight: 800, cursor: "pointer", width: "100%", border: "none", fontFamily: FONT, marginBottom: 10 }}>
+                {copied ? "✓ Copiado!" : "Copiar código PIX ⚡"}
+              </button>
+              <div style={{ display: "flex", justifyContent: "center" }}>
+                <div style={{ display: "inline-flex", alignItems: "center", gap: 6, background: "rgba(249,115,22,.07)", border: "1px solid rgba(249,115,22,.15)", borderRadius: 20, padding: "6px 13px" }}>
+                  <div style={{ width: 6, height: 6, borderRadius: "50%", background: "#F97316", animation: "pixBlink 1.2s infinite" }} />
+                  <span style={{ fontSize: 12, fontWeight: 600, color: "#F97316" }}>Aguardando · {brl(result.valor)}</span>
+                </div>
+              </div>
+            </div>
+          ) : mode === "card" ? (
+            <>
+              <div style={{ marginBottom: 12 }}>
+                <label style={{ display: "block", fontSize: 12, fontWeight: 500, color: "rgba(255,255,255,.4)", marginBottom: 6 }}>E-mail</label>
+                <input type="email" placeholder="seu@email.com" style={inp} readOnly />
+              </div>
+              <div style={{ marginBottom: 12 }}>
+                <label style={{ display: "block", fontSize: 12, fontWeight: 500, color: "rgba(255,255,255,.4)", marginBottom: 6 }}>Número do Cartão</label>
+                <input inputMode="numeric" placeholder="0000 0000 0000 0000" style={inp} readOnly />
+              </div>
+              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12, marginBottom: 20 }}>
+                <div>
+                  <label style={{ display: "block", fontSize: 12, fontWeight: 500, color: "rgba(255,255,255,.4)", marginBottom: 6 }}>Validade</label>
+                  <input placeholder="MM/AA" style={inp} readOnly />
+                </div>
+                <div>
+                  <label style={{ display: "block", fontSize: 12, fontWeight: 500, color: "rgba(255,255,255,.4)", marginBottom: 6 }}>CVV</label>
+                  <input placeholder="•••" style={inp} readOnly />
+                </div>
+              </div>
+              <EmBreveBtn />
+              <div style={{ textAlign: "center", marginTop: 12, fontSize: 12, color: "rgba(255,255,255,.28)" }}>
+                ou pague com{" "}
+                <span onClick={() => setMode("pix")} style={{ color: ACCENT, cursor: "pointer" }}>PIX com desconto ⚡</span>
+              </div>
+            </>
+          ) : (
+            /* PIX mode */
+            <>
+              {view.fields.name !== "off" && (
+                <div style={{ marginBottom: 12 }}>
+                  <label style={{ display: "block", fontSize: 12, fontWeight: 500, color: "rgba(255,255,255,.4)", marginBottom: 6 }}>
+                    Nome {view.fields.name !== "required" && <span style={{ fontWeight: 400, color: "rgba(255,255,255,.25)" }}>(opcional)</span>}
+                  </label>
+                  <input value={payerName} onChange={e => setPayerName(e.target.value)} placeholder="Seu nome completo" style={inp} />
+                </div>
+              )}
+              <div style={{ marginBottom: 12 }}>
+                <label style={{ display: "block", fontSize: 12, fontWeight: 500, color: "rgba(255,255,255,.4)", marginBottom: 6 }}>E-mail</label>
+                <input value={payerEmail} onChange={e => setPayerEmail(e.target.value)} type="email" placeholder="seu@email.com" style={inp} />
+              </div>
+              {view.fields.cpf !== "off" && (
+                <div style={{ marginBottom: 12 }}>
+                  <label style={{ display: "block", fontSize: 12, fontWeight: 500, color: "rgba(255,255,255,.4)", marginBottom: 6 }}>CPF</label>
+                  <input value={payerCpf} onChange={e => setPayerCpf(e.target.value)} placeholder="000.000.000-00" style={inp} />
+                </div>
+              )}
+              {criar.isError && <p style={{ fontSize: 13, color: "#f87171", marginBottom: 8 }}>{(criar.error as { message?: string })?.message ?? "Não foi possível gerar o pagamento."}</p>}
+              <button onClick={() => criar.mutate()} disabled={criar.isPending || !nameOk} style={{ background: ACCENT, color: "#fff", borderRadius: 10, padding: "15px 0", textAlign: "center", fontSize: 16, fontWeight: 800, cursor: "pointer", width: "100%", border: "none", marginBottom: 12, opacity: (criar.isPending || !nameOk) ? 0.6 : 1, fontFamily: FONT }}>
+                {criar.isPending ? "Aguarde…" : `Comprar com PIX · ${displayValue}`}
+              </button>
+              <div style={{ textAlign: "center", fontSize: 12, color: "rgba(255,255,255,.28)", cursor: "pointer" }} onClick={() => setMode("card")}>← Voltar para cartão</div>
+            </>
+          )}
+
+          {!paid && !result && (
+            <div style={{ textAlign: "center", marginTop: 14, fontSize: 11, color: "rgba(255,255,255,.2)" }}>🔒 Pagamento 100% seguro · SSL · PCI DSS</div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ─── COMPLETO ─────────────────────────────────────────────────────────────────
+
+function CompletoCheckout({ view }: { view: CheckoutView }) {
+  const { slug } = Route.useParams();
+  const [activeTab, setActiveTab] = useState<"pix" | "card" | "boleto" | "wallet">("pix");
+  const [payerName, setPayerName] = useState("");
+  const [payerEmail, setPayerEmail] = useState("");
+  const [payerCpf, setPayerCpf] = useState("");
+  const [coupon, setCoupon] = useState("");
+  const [result, setResult] = useState<{ cobrancaId: string; qrCode: string; valor: number } | null>(null);
+  const [qrImage, setQrImage] = useState("");
+  const [paid, setPaid] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const [showSummary, setShowSummary] = useState(false);
+
+  useEffect(() => {
+    if (!result?.qrCode) { setQrImage(""); return; }
+    let active = true;
+    QRCode.toDataURL(result.qrCode, { margin: 1, width: 200 })
+      .then((url) => { if (active) setQrImage(url); })
+      .catch(() => { if (active) setQrImage(""); });
+    return () => { active = false; };
+  }, [result?.qrCode]);
+
+  const pollStatus = (cobrancaId: string) => {
+    const iv = setInterval(async () => {
+      const s = await getCheckoutStatusFn({ data: { cobrancaId } });
+      if (s.status === "paid") { setPaid(true); clearInterval(iv); }
+      if (s.status === "expired" || s.status === "not_found") clearInterval(iv);
+    }, 3000);
+    setTimeout(() => clearInterval(iv), 30 * 60 * 1000);
+  };
+
+  const criar = useMutation({
+    mutationFn: () => criarCheckoutCobrancaFn({ data: {
+      slug,
+      payerName: payerName || undefined,
+      payerEmail: payerEmail || undefined,
+      payerCpf: payerCpf || undefined,
+      couponCode: coupon || undefined,
+    } }),
+    onSuccess: (r) => { setResult({ cobrancaId: r.cobrancaId, qrCode: r.qrCode, valor: r.valorExibicao }); pollStatus(r.cobrancaId); },
+  });
+
+  const displayValue = view.priceMode === "fixed" && view.amountCents
+    ? brl(view.amountCents / 100)
+    : view.amountCents ? brl(view.amountCents / 100) : "—";
+
+  const nameOk = view.fields.name !== "required" || !!payerName.trim();
+
+  const inp: React.CSSProperties = {
+    width: "100%", background: "#141414", border: "1.5px solid rgba(255,255,255,.08)",
+    borderRadius: 9, padding: "10px 13px", color: "#fff", fontWeight: 500,
+    fontSize: 13, fontFamily: FONT, outline: "none", boxSizing: "border-box",
+  };
+
+  const steps = ["Carrinho", "Dados", "Pagamento", "Confirmação"] as const;
+  const activeStepIdx = 2;
+
+  const methods = [
+    { id: "card" as const, icon: "💳", label: "Cartão" },
+    { id: "pix" as const, icon: "⚡", label: "PIX" },
+    { id: "boleto" as const, icon: "📄", label: "Boleto" },
+    { id: "wallet" as const, icon: "💰", label: "Carteira" },
+  ];
+
+  return (
+    <div style={{ minHeight: "100dvh", background: "#0f0f0f", color: "#fff", fontFamily: FONT }}>
+      <style>{`@keyframes pixBlink{0%,100%{opacity:1}50%{opacity:0}}`}</style>
+
+      {/* Steps bar */}
+      <div style={{ padding: "14px 20px", borderBottom: "1px solid rgba(255,255,255,.05)", display: "flex", alignItems: "center", maxWidth: 800, margin: "0 auto" }}>
+        {steps.map((step, i) => (
+          <div key={step} style={{ display: "contents" }}>
+            <div style={{ display: "flex", alignItems: "center", gap: 5, flexShrink: 0 }}>
+              <div style={{ width: 22, height: 22, borderRadius: "50%", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 10, fontWeight: 700, background: i < activeStepIdx ? "rgba(255,255,255,.1)" : i === activeStepIdx ? ACCENT : "transparent", border: i < activeStepIdx ? "none" : i === activeStepIdx ? "none" : "1.5px solid rgba(255,255,255,.15)", color: i < activeStepIdx ? "rgba(255,255,255,.45)" : i === activeStepIdx ? "#fff" : "rgba(255,255,255,.25)" }}>
+                {i < activeStepIdx ? "✓" : i + 1}
+              </div>
+              <span style={{ fontSize: 11, fontWeight: i === activeStepIdx ? 700 : 500, color: i === activeStepIdx ? "#fff" : i < activeStepIdx ? "rgba(255,255,255,.35)" : "rgba(255,255,255,.25)" }}>{step}</span>
+            </div>
+            {i < steps.length - 1 && (
+              <div style={{ flex: 1, height: i === activeStepIdx - 1 ? 1.5 : 1, background: i === activeStepIdx - 1 ? ACCENT : "rgba(255,255,255,.08)", margin: "0 8px" }} />
+            )}
+          </div>
+        ))}
+      </div>
+
+      {/* Collapsible summary */}
+      <button onClick={() => setShowSummary(v => !v)} style={{ width: "100%", padding: "12px 20px", background: "#080808", borderBottom: "1px solid rgba(255,255,255,.05)", border: "none", borderTop: "none", cursor: "pointer", textAlign: "left", fontFamily: FONT }}>
+        <div style={{ maxWidth: 800, margin: "0 auto", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+          <span style={{ fontSize: 12, fontWeight: 500, color: "rgba(255,255,255,.5)", display: "flex", alignItems: "center", gap: 6 }}>
+            🛒 {showSummary ? "Ocultar" : "Ver"} resumo do pedido
+            <span style={{ color: "rgba(255,255,255,.25)" }}>{showSummary ? "▲" : "▼"}</span>
+          </span>
+          <span style={{ fontSize: 15, fontWeight: 700, color: "#4ade80" }}>{displayValue}</span>
+        </div>
+        {showSummary && (
+          <div style={{ maxWidth: 800, margin: "14px auto 0", display: "flex", gap: 10, alignItems: "center" }}>
+            <div style={{ width: 36, height: 36, borderRadius: 7, background: "linear-gradient(135deg,#1c1c1c,#282828)", flexShrink: 0 }} />
+            <div style={{ flex: 1 }}>
+              <div style={{ fontSize: 12, fontWeight: 600 }}>{view.title}</div>
+              {view.description && <div style={{ fontSize: 11, color: "rgba(255,255,255,.35)", marginTop: 2 }}>{view.description.length > 60 ? `${view.description.slice(0, 60)}…` : view.description}</div>}
+            </div>
+            <div style={{ fontSize: 13, fontWeight: 700, flexShrink: 0 }}>{displayValue}</div>
+          </div>
+        )}
+      </button>
+
+      {/* Body */}
+      <div style={{ maxWidth: 800, margin: "0 auto", padding: "22px 20px" }}>
+        {paid ? (
+          <div style={{ display: "grid", placeItems: "center", gap: 14, padding: "56px 0", textAlign: "center" }}>
+            <CheckCircle2 style={{ width: 56, height: 56, color: "#22c55e" }} />
+            <p style={{ fontSize: 20, fontWeight: 700 }}>Pagamento confirmado!</p>
+            <p style={{ fontSize: 13, color: "rgba(255,255,255,.4)" }}>Obrigado. Você já pode fechar esta página.</p>
+            {view.hasDelivery && <p style={{ fontSize: 13, color: "rgba(255,255,255,.4)" }}>✉️ Seu acesso foi enviado por email.</p>}
+          </div>
+        ) : result ? (
+          <div style={{ textAlign: "center", padding: "6px 0" }}>
+            <div style={{ fontSize: 13, color: "rgba(255,255,255,.4)", marginBottom: 12 }}>Escaneie com o app do seu banco</div>
+            {qrImage && (
+              <div style={{ display: "inline-block", background: "#fff", padding: 12, borderRadius: 12, marginBottom: 12 }}>
+                <img src={qrImage} alt="QR Code PIX" width={160} height={160} />
+              </div>
+            )}
+            <div style={{ background: "#141414", border: "1px solid rgba(255,255,255,.07)", borderRadius: 9, padding: "10px 13px", display: "flex", alignItems: "center", gap: 10, marginBottom: 10, textAlign: "left" }}>
+              <span style={{ fontFamily: "monospace", fontSize: 11, color: "rgba(255,255,255,.3)", flex: 1, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{result.qrCode}</span>
+              <button onClick={() => { navigator.clipboard?.writeText(result.qrCode); setCopied(true); setTimeout(() => setCopied(false), 1500); }} style={{ background: copied ? "#22c55e" : ACCENT, color: "#fff", borderRadius: 6, padding: "5px 11px", fontSize: 11, fontWeight: 600, cursor: "pointer", whiteSpace: "nowrap", flexShrink: 0, border: "none", fontFamily: FONT }}>
+                {copied ? "Copiado!" : "Copiar"}
+              </button>
+            </div>
+            <div style={{ display: "inline-flex", alignItems: "center", gap: 7, background: "rgba(249,115,22,.07)", border: "1px solid rgba(249,115,22,.15)", borderRadius: 20, padding: "6px 14px" }}>
+              <div style={{ width: 7, height: 7, borderRadius: "50%", background: "#F97316", animation: "pixBlink 1.2s infinite" }} />
+              <span style={{ fontSize: 12, fontWeight: 600, color: "#F97316" }}>Aguardando · {brl(result.valor)}</span>
+            </div>
+          </div>
+        ) : (
+          <>
+            <div style={{ fontWeight: 700, fontSize: 15, marginBottom: 14 }}>Forma de Pagamento</div>
+
+            {/* Method grid */}
+            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr 1fr", gap: 8, marginBottom: 18 }}>
+              {methods.map(({ id, icon, label }) => (
+                <button key={id} onClick={() => setActiveTab(id)} style={{ padding: "12px 8px", border: `2px solid ${activeTab === id ? ACCENT : "rgba(255,255,255,.08)"}`, borderRadius: 10, cursor: "pointer", textAlign: "center", background: activeTab === id ? `${ACCENT}12` : "#141414", transition: "all .15s", fontFamily: FONT }}>
+                  <div style={{ fontSize: 20, marginBottom: 5 }}>{icon}</div>
+                  <div style={{ fontSize: 11, fontWeight: 600, color: activeTab === id ? ACCENT : "rgba(255,255,255,.55)" }}>{label}</div>
+                </button>
+              ))}
+            </div>
+
+            {/* PIX form */}
+            {activeTab === "pix" && (
+              <div>
+                {view.fields.name !== "off" && (
+                  <div style={{ marginBottom: 10 }}>
+                    <label style={{ display: "block", fontSize: 11, fontWeight: 500, color: "rgba(255,255,255,.4)", marginBottom: 5 }}>
+                      Nome {view.fields.name !== "required" && <span style={{ fontWeight: 400, color: "rgba(255,255,255,.25)" }}>(opcional)</span>}
+                    </label>
+                    <input value={payerName} onChange={e => setPayerName(e.target.value)} placeholder="João Silva" style={inp} />
+                  </div>
+                )}
+                <div style={{ marginBottom: 10 }}>
+                  <label style={{ display: "block", fontSize: 11, fontWeight: 500, color: "rgba(255,255,255,.4)", marginBottom: 5 }}>E-mail</label>
+                  <input value={payerEmail} onChange={e => setPayerEmail(e.target.value)} type="email" placeholder="seu@email.com" style={inp} />
+                </div>
+                {view.fields.cpf !== "off" && (
+                  <div style={{ marginBottom: 10 }}>
+                    <label style={{ display: "block", fontSize: 11, fontWeight: 500, color: "rgba(255,255,255,.4)", marginBottom: 5 }}>CPF</label>
+                    <input value={payerCpf} onChange={e => setPayerCpf(e.target.value)} placeholder="000.000.000-00" style={inp} />
+                  </div>
+                )}
+                <div style={{ textAlign: "center", padding: "6px 0" }}>
+                  <div style={{ display: "inline-block", background: "#fff", padding: 12, borderRadius: 12, marginBottom: 12, opacity: 0.4 }}>
+                    <QrCode style={{ width: 80, height: 80, color: "#111" }} />
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* Card form */}
+            {activeTab === "card" && (
+              <div>
+                <div style={{ marginBottom: 10 }}>
+                  <label style={{ display: "block", fontSize: 11, fontWeight: 500, color: "rgba(255,255,255,.4)", marginBottom: 5 }}>Número do Cartão</label>
+                  <input inputMode="numeric" placeholder="0000 0000 0000 0000" style={inp} readOnly />
+                </div>
+                <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 10, marginBottom: 10 }}>
+                  <div>
+                    <label style={{ display: "block", fontSize: 11, fontWeight: 500, color: "rgba(255,255,255,.4)", marginBottom: 5 }}>Validade</label>
+                    <input placeholder="MM/AA" style={inp} readOnly />
+                  </div>
+                  <div>
+                    <label style={{ display: "block", fontSize: 11, fontWeight: 500, color: "rgba(255,255,255,.4)", marginBottom: 5 }}>CVV</label>
+                    <input placeholder="•••" style={inp} readOnly />
+                  </div>
+                  <div>
+                    <label style={{ display: "block", fontSize: 11, fontWeight: 500, color: "rgba(255,255,255,.4)", marginBottom: 5 }}>Nome</label>
+                    <input placeholder="No cartão" style={inp} readOnly />
+                  </div>
+                </div>
+                <div>
+                  <label style={{ display: "block", fontSize: 11, fontWeight: 500, color: "rgba(255,255,255,.4)", marginBottom: 5 }}>Parcelamento</label>
+                  <select style={{ ...inp, appearance: "none" }}>
+                    <option>1× de {displayValue} sem juros</option>
+                  </select>
+                </div>
+              </div>
+            )}
+
+            {/* Boleto */}
+            {activeTab === "boleto" && (
+              <div style={{ textAlign: "center", padding: "6px 0" }}>
+                <div style={{ fontSize: 13, color: "rgba(255,255,255,.4)", marginBottom: 12 }}>Boleto gerado após confirmação</div>
+                <div style={{ background: "#fff", borderRadius: 10, padding: "14px 10px 10px", marginBottom: 12 }}>
+                  <svg width="100%" height="48" viewBox="0 0 280 48" preserveAspectRatio="none">
+                    <rect width="280" height="48" fill="white" />
+                    <path fill="#111" d="M6,0h2v48h-2zM10,0h1v48h-1zM13,0h3v48h-3zM18,0h1v48h-1zM21,0h2v48h-2zM25,0h1v48h-1zM28,0h3v48h-3zM33,0h2v48h-2zM37,0h1v48h-1zM40,0h2v48h-2zM44,0h3v48h-3zM49,0h1v48h-1zM52,0h2v48h-2zM56,0h1v48h-1zM59,0h3v48h-3zM64,0h2v48h-2zM68,0h1v48h-1zM71,0h2v48h-2zM75,0h3v48h-3zM80,0h1v48h-1zM83,0h2v48h-2zM87,0h1v48h-1zM90,0h3v48h-3zM95,0h2v48h-2zM99,0h1v48h-1zM102,0h2v48h-2zM106,0h3v48h-3zM111,0h1v48h-1zM114,0h2v48h-2zM118,0h1v48h-1zM121,0h3v48h-3zM126,0h2v48h-2zM130,0h1v48h-1zM133,0h2v48h-2zM137,0h3v48h-3zM142,0h1v48h-1zM145,0h2v48h-2zM149,0h1v48h-1zM152,0h3v48h-3zM157,0h2v48h-2zM161,0h1v48h-1zM164,0h2v48h-2zM168,0h3v48h-3zM173,0h1v48h-1zM176,0h2v48h-2zM180,0h1v48h-1zM183,0h3v48h-3zM188,0h2v48h-2zM192,0h1v48h-1zM195,0h2v48h-2zM199,0h3v48h-3zM204,0h1v48h-1zM207,0h2v48h-2zM211,0h1v48h-1zM214,0h3v48h-3zM219,0h2v48h-2zM223,0h1v48h-1zM226,0h2v48h-2zM230,0h3v48h-3zM235,0h1v48h-1zM238,0h2v48h-2zM242,0h1v48h-1zM245,0h3v48h-3zM250,0h2v48h-2zM254,0h1v48h-1zM257,0h2v48h-2zM261,0h3v48h-3zM266,0h2v48h-2zM270,0h1v48h-1zM273,0h3v48h-3z" />
+                  </svg>
+                  <div style={{ fontSize: 9, fontFamily: "monospace", color: "#555", marginTop: 5 }}>Boleto gerado após pagamento</div>
+                </div>
+              </div>
+            )}
+
+            {/* Wallet */}
+            {activeTab === "wallet" && (
+              <div>
+                <div style={{ fontSize: 13, color: "rgba(255,255,255,.4)", marginBottom: 12 }}>Selecione sua carteira digital</div>
+                <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 8 }}>
+                  {["Google Pay", "Apple Pay", "PayPal"].map(w => (
+                    <div key={w} style={{ padding: "14px 8px", background: "#141414", border: "1.5px solid rgba(255,255,255,.08)", borderRadius: 10, textAlign: "center", cursor: "default" }}>
+                      <div style={{ fontSize: 13, fontWeight: 700, color: "rgba(255,255,255,.7)" }}>{w}</div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* Coupon + total */}
+            <div style={{ marginTop: 16, paddingTop: 16, borderTop: "1px solid rgba(255,255,255,.06)" }}>
+              <div style={{ display: "flex", gap: 8, marginBottom: 12 }}>
+                <input value={coupon} onChange={e => setCoupon(e.target.value.toUpperCase())} placeholder="Código de desconto" style={{ flex: 1, background: "#141414", border: "1px solid rgba(255,255,255,.07)", borderRadius: 8, padding: "9px 12px", color: "#fff", fontSize: 12, fontWeight: 500, outline: "none", fontFamily: FONT }} />
+                <div style={{ background: "#222", borderRadius: 8, padding: "9px 14px", fontSize: 12, fontWeight: 600, color: "rgba(255,255,255,.6)", cursor: "pointer", flexShrink: 0 }}>Aplicar</div>
+              </div>
+              <div style={{ background: "#0a0a0a", border: "1px solid rgba(255,255,255,.06)", borderRadius: 10, padding: "12px 14px", marginBottom: 14 }}>
+                <div style={{ display: "flex", justifyContent: "space-between", fontSize: 12, color: "rgba(255,255,255,.4)", marginBottom: 3 }}><span>Subtotal</span><span>{displayValue}</span></div>
+                <div style={{ display: "flex", justifyContent: "space-between", fontSize: 15, fontWeight: 700, paddingTop: 8, borderTop: "1px solid rgba(255,255,255,.06)", marginTop: 8 }}><span>Total</span><span>{displayValue}</span></div>
+              </div>
+
+              {criar.isError && <p style={{ fontSize: 13, color: "#f87171", marginBottom: 8 }}>{(criar.error as { message?: string })?.message ?? "Não foi possível gerar o pagamento."}</p>}
+
+              <div style={{ display: "flex", gap: 10 }}>
+                <div style={{ flexShrink: 0, border: "1.5px solid rgba(255,255,255,.1)", borderRadius: 10, padding: "12px 18px", fontSize: 14, fontWeight: 600, color: "rgba(255,255,255,.5)", cursor: "default" }}>← Voltar</div>
+                {activeTab === "pix" ? (
+                  <button onClick={() => criar.mutate()} disabled={criar.isPending || !nameOk} style={{ flex: 1, background: ACCENT, color: "#fff", borderRadius: 10, padding: 12, textAlign: "center", fontSize: 14, fontWeight: 700, cursor: "pointer", border: "none", opacity: (criar.isPending || !nameOk) ? 0.6 : 1, fontFamily: FONT }}>
+                    {criar.isPending ? "Aguarde…" : "Confirmar Pagamento →"}
+                  </button>
+                ) : (
+                  <div style={{ flex: 1 }}><EmBreveBtn /></div>
+                )}
+              </div>
+              <div style={{ textAlign: "center", marginTop: 9, fontSize: 11, color: "rgba(255,255,255,.2)" }}>🔒 SSL · PCI DSS Nível 1 · Dados criptografados</div>
+            </div>
+          </>
+        )}
+      </div>
+    </div>
+  );
+}
+
+// ─── CREATOR ─────────────────────────────────────────────────────────────────
+
+function CreatorCheckout({
+  view,
+  slug,
+  selectedPackIndex,
+  setSelectedPackIndex,
+  creatorPayMethod,
+  setCreatorPayMethod,
+}: {
+  view: CheckoutView;
+  slug: string;
+  selectedPackIndex: number;
+  setSelectedPackIndex: (i: number) => void;
+  creatorPayMethod: "pix" | "card";
+  setCreatorPayMethod: (m: "pix" | "card") => void;
+}) {
+  const packs = view.creatorPacks ?? [];
+  const selectedPack = packs[selectedPackIndex] ?? packs[0];
+
+  const [payerName, setPayerName] = useState("");
+  const [payerEmail, setPayerEmail] = useState("");
+  const [result, setResult] = useState<{ cobrancaId: string; qrCode: string; valor: number } | null>(null);
+  const [qrImage, setQrImage] = useState("");
+  const [paid, setPaid] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const [showSubscribeForm, setShowSubscribeForm] = useState(false);
+  const [subEmail, setSubEmail] = useState("");
+  const [subName, setSubName] = useState("");
+  const [subscribed, setSubscribed] = useState(false);
+  const [subscribing, setSubscribing] = useState(false);
+
+  useEffect(() => {
+    if (!result?.qrCode) { setQrImage(""); return; }
+    let active = true;
+    QRCode.toDataURL(result.qrCode, { margin: 1, width: 200 })
+      .then((url) => { if (active) setQrImage(url); })
+      .catch(() => { if (active) setQrImage(""); });
+    return () => { active = false; };
+  }, [result?.qrCode]);
+
+  const pollStatus = (cobrancaId: string) => {
+    const iv = setInterval(async () => {
+      const s = await getCheckoutStatusFn({ data: { cobrancaId } });
+      if (s.status === "paid") { setPaid(true); clearInterval(iv); }
+      if (s.status === "expired" || s.status === "not_found") clearInterval(iv);
+    }, 3000);
+    setTimeout(() => clearInterval(iv), 30 * 60 * 1000);
+  };
+
+  const criar = useMutation({
+    mutationFn: () => criarCheckoutCobrancaFn({ data: {
+      slug,
+      payerName: payerName || undefined,
+      payerEmail: payerEmail || undefined,
+      amountCents: selectedPack?.priceCents,
+    } }),
+    onSuccess: (r) => {
+      setResult({ cobrancaId: r.cobrancaId, qrCode: r.qrCode, valor: r.valorExibicao });
+      pollStatus(r.cobrancaId);
+    },
+  });
+
+  const previewIds = view.previewAssetIds ?? [];
+  const freePreviewIds = previewIds.slice(0, 2);
+  const lockedIds = previewIds.slice(2);
+  const packPrice = selectedPack ? brl(selectedPack.priceCents / 100) : "";
+  const nameOk = view.fields.name !== "required" || !!payerName.trim();
+
+  const inp: React.CSSProperties = {
+    width: "100%", background: "#141414", border: "1.5px solid rgba(255,255,255,.08)",
+    borderRadius: 9, padding: "10px 13px", color: "#fff", fontWeight: 500,
+    fontSize: 13, fontFamily: FONT, outline: "none", boxSizing: "border-box",
+  };
+
+  return (
+    <div style={{ minHeight: "100dvh", background: "#0f0f0f", color: "#fff", fontFamily: FONT }}>
+      <style>{`@keyframes pixBlink{0%,100%{opacity:1}50%{opacity:0}}`}</style>
+
+      {/* Creator header */}
+      <div style={{ padding: "18px 20px", background: "linear-gradient(160deg,#1a0f05,#0d0d0d)", borderBottom: "1px solid rgba(255,255,255,.06)", display: "flex", alignItems: "center", gap: 13, maxWidth: 520, margin: "0 auto" }}>
+        {view.avatarAssetId ? (
+          <img src={`/api/link-asset/${view.avatarAssetId}`} style={{ width: 52, height: 52, borderRadius: "50%", flexShrink: 0, border: `2px solid rgba(249,115,22,.25)`, objectFit: "cover" }} alt="avatar" />
+        ) : (
+          <div style={{ width: 52, height: 52, borderRadius: "50%", flexShrink: 0, background: "linear-gradient(135deg,#3a1f0a,#1a1030)", border: "2px solid rgba(249,115,22,.25)", display: "flex", alignItems: "center", justifyContent: "center" }}>
+            <span style={{ fontWeight: 800, fontSize: 20, color: "rgba(249,155,22,.5)" }}>{(view.title[0] ?? "C").toUpperCase()}</span>
+          </div>
+        )}
+        <div style={{ flex: 1, minWidth: 0 }}>
+          <div style={{ fontWeight: 700, fontSize: 17 }}>@{view.title.toLowerCase().replace(/\s+/g, "_")}</div>
+          <div style={{ fontSize: 12, color: "rgba(255,255,255,.4)", marginTop: 2 }}>⭐ 4.9 · {view.subscriberCount ?? 847} seguidores · {previewIds.length + 62} conteúdos</div>
+          {view.description && <div style={{ fontSize: 12, color: "rgba(255,255,255,.5)", marginTop: 4 }}>{view.description}</div>}
+        </div>
+        <div style={{ flexShrink: 0 }}>
+          {subscribed ? (
+            <span style={{ border: "1px solid #22c55e", color: "#22c55e", borderRadius: 20, padding: "7px 15px", fontSize: 12, fontWeight: 600 }}>✓ Seguindo</span>
+          ) : (
+            <button onClick={() => setShowSubscribeForm(true)} style={{ border: "1.5px solid rgba(255,255,255,.18)", borderRadius: 20, padding: "7px 15px", fontSize: 12, fontWeight: 600, cursor: "pointer", background: "transparent", color: "#fff", fontFamily: FONT }}>
+              + Seguir
+            </button>
+          )}
+        </div>
+      </div>
+
+      {/* Subscribe modal */}
+      {showSubscribeForm && !subscribed && (
+        <div style={{ position: "fixed", inset: 0, zIndex: 50, display: "flex", alignItems: "flex-end", justifyContent: "center", background: "rgba(0,0,0,.7)" }} onClick={() => setShowSubscribeForm(false)}>
+          <div style={{ width: "100%", maxWidth: 440, padding: 24, background: "#1a1a1a", border: "1px solid rgba(255,255,255,.08)", borderRadius: "16px 16px 0 0" }} onClick={e => e.stopPropagation()}>
+            <h3 style={{ fontSize: 18, fontWeight: 700, marginBottom: 16 }}>Seguir {view.title}</h3>
+            <input value={subName} onChange={e => setSubName(e.target.value)} placeholder="Seu nome (opcional)" style={{ ...inp, marginBottom: 10 }} />
+            <input value={subEmail} onChange={e => setSubEmail(e.target.value)} placeholder="Seu email *" type="email" style={{ ...inp, marginBottom: 14 }} />
+            <button
+              disabled={!subEmail.includes("@") || subscribing}
+              onClick={async () => {
+                setSubscribing(true);
+                try {
+                  await subscribeLinkFn({ data: { linkId: view.linkId, email: subEmail, name: subName || undefined } });
+                  setSubscribed(true);
+                  setShowSubscribeForm(false);
+                } catch { /* ignore */ } finally { setSubscribing(false); }
+              }}
+              style={{ background: ACCENT, color: "#fff", borderRadius: 12, padding: "12px 0", width: "100%", fontSize: 14, fontWeight: 700, border: "none", cursor: "pointer", fontFamily: FONT, opacity: !subEmail.includes("@") || subscribing ? 0.5 : 1 }}
+            >
+              {subscribing ? "Inscrevendo…" : "Seguir"}
+            </button>
+          </div>
+        </div>
+      )}
+
+      <div style={{ maxWidth: 520, margin: "0 auto" }}>
+        {/* Free preview */}
+        {freePreviewIds.length > 0 && (
+          <div style={{ padding: "14px 18px", borderBottom: "1px solid rgba(255,255,255,.06)" }}>
+            <div style={{ fontSize: 12, fontWeight: 600, color: "rgba(255,255,255,.5)", marginBottom: 10, display: "flex", alignItems: "center", gap: 7 }}>
+              👁 Prévia Gratuita <span style={{ fontSize: 11, fontWeight: 400, color: "rgba(255,255,255,.25)" }}>2 de {previewIds.length + 62} itens</span>
+            </div>
+            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
+              {freePreviewIds.map((id) => (
+                <div key={id} style={{ aspectRatio: "16/10", borderRadius: 10, overflow: "hidden" }}>
+                  <img src={`/api/link-asset/${id}`} alt="preview" style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+                </div>
+              ))}
+              {freePreviewIds.length === 0 && (
+                <>
+                  <div style={{ aspectRatio: "16/10", borderRadius: 10, background: "linear-gradient(160deg,#1e1030,#0a1520)", display: "flex", alignItems: "flex-end", padding: 8 }}>
+                    <span style={{ fontSize: 10, color: "rgba(255,255,255,.35)", background: "rgba(0,0,0,.4)", borderRadius: 4, padding: "2px 6px" }}>prévia_1.jpg</span>
+                  </div>
+                  <div style={{ aspectRatio: "16/10", borderRadius: 10, background: "linear-gradient(160deg,#0a1520,#1e1030)", display: "flex", alignItems: "center", justifyContent: "center" }}>
+                    <div style={{ width: 34, height: 34, borderRadius: "50%", background: "rgba(255,255,255,.15)", display: "flex", alignItems: "center", justifyContent: "center" }}>
+                      <svg width="12" height="14" viewBox="0 0 12 14" fill="white"><path d="M1 1l10 6-10 6z" /></svg>
+                    </div>
+                  </div>
+                </>
+              )}
+            </div>
+          </div>
+        )}
+
+        {/* Locked grid */}
+        <div style={{ padding: "14px 18px", borderBottom: "1px solid rgba(255,255,255,.06)" }}>
+          <div style={{ fontSize: 12, fontWeight: 600, color: "rgba(255,255,255,.5)", marginBottom: 10, display: "flex", alignItems: "center", gap: 7 }}>
+            🔒 Conteúdo Exclusivo <span style={{ fontSize: 11, fontWeight: 400, color: "rgba(255,255,255,.25)" }}>{lockedIds.length + 58} itens bloqueados</span>
+          </div>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(5,1fr)", gap: 6 }}>
+            {[0, 1, 2, 3].map((i) => (
+              <div key={i} style={{ aspectRatio: "1", borderRadius: 7, overflow: "hidden", position: "relative" }}>
+                {lockedIds[i] ? (
+                  <img src={`/api/link-asset/${lockedIds[i]}`} alt="" style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover", filter: "blur(8px)", transform: "scale(1.15)" }} />
+                ) : (
+                  <div style={{ position: "absolute", inset: 0, background: `linear-gradient(135deg,#2a1525,#1a1030)`, filter: "blur(3px)", transform: "scale(1.15)" }} />
+                )}
+                <div style={{ position: "absolute", inset: 0, background: "rgba(0,0,0,.35)", display: "flex", alignItems: "center", justifyContent: "center" }}>
+                  <svg width="12" height="14" viewBox="0 0 12 14" fill="rgba(255,255,255,.6)">
+                    <rect x="1.5" y="6" width="9" height="8" rx="1.5" />
+                    <path d="M3.5 6V4.5a2.5 2.5 0 015 0V6" stroke="rgba(255,255,255,.6)" strokeWidth="1.3" fill="none" strokeLinecap="round" />
+                  </svg>
+                </div>
+              </div>
+            ))}
+            <div style={{ aspectRatio: "1", borderRadius: 7, background: "#141414", display: "flex", alignItems: "center", justifyContent: "center" }}>
+              <span style={{ fontSize: 12, fontWeight: 700, color: "rgba(255,255,255,.4)" }}>+{lockedIds.length + 54}</span>
+            </div>
+          </div>
+        </div>
+
+        {/* Pack selector */}
+        {packs.length > 0 && (
+          <div style={{ padding: "14px 18px", borderBottom: "1px solid rgba(255,255,255,.06)" }}>
+            <div style={{ fontWeight: 700, fontSize: 14, marginBottom: 12 }}>Escolha seu Pack</div>
+            <div style={{ display: "grid", gridTemplateColumns: `repeat(${Math.min(packs.length, 3)}, 1fr)`, gap: 8, marginBottom: 12 }}>
+              {packs.map((pack, i) => (
+                <button key={i} onClick={() => setSelectedPackIndex(i)} style={{ padding: "12px 8px", border: `2px solid ${selectedPackIndex === i ? ACCENT : "rgba(255,255,255,.08)"}`, borderRadius: 10, cursor: "pointer", textAlign: "center", transition: "all .15s", background: "transparent", position: "relative", fontFamily: FONT }}>
+                  {pack.featured && (
+                    <div style={{ position: "absolute", top: -10, left: "50%", transform: "translateX(-50%)", background: ACCENT, color: "#fff", fontSize: 9, fontWeight: 700, padding: "2px 8px", borderRadius: 10, whiteSpace: "nowrap", letterSpacing: ".05em" }}>⭐ POPULAR</div>
+                  )}
+                  <div style={{ fontSize: 12, fontWeight: 600, color: "rgba(255,255,255,.55)", marginBottom: 3 }}>{pack.label}</div>
+                  <div style={{ fontWeight: 800, fontSize: 20, color: "#fff" }}>{brl(pack.priceCents / 100)}</div>
+                  {pack.description && <div style={{ fontSize: 11, color: "rgba(255,255,255,.3)", marginTop: 3 }}>{pack.description}</div>}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* Payment section */}
+        <div style={{ padding: "14px 18px" }}>
+          <div style={{ fontWeight: 700, fontSize: 14, marginBottom: 11 }}>Pagamento</div>
+
+          {paid ? (
+            <div style={{ textAlign: "center", padding: "40px 0" }}>
+              <CheckCircle2 style={{ width: 56, height: 56, color: ACCENT, margin: "0 auto 14px" }} />
+              <p style={{ fontSize: 18, fontWeight: 700, marginBottom: 8 }}>Acesso desbloqueado!</p>
+              <p style={{ fontSize: 13, color: "rgba(255,255,255,.4)" }}>Verifique seu email para as instruções de acesso.</p>
+              {view.hasDelivery && <p style={{ fontSize: 13, color: "rgba(255,255,255,.4)", marginTop: 4 }}>✉️ Seu acesso foi enviado por email.</p>}
+            </div>
+          ) : result ? (
+            <div>
+              <div style={{ textAlign: "center", marginBottom: 12, fontSize: 13, color: "rgba(255,255,255,.5)" }}>Escaneie o QR ou copie o código PIX</div>
+              {qrImage && (
+                <div style={{ display: "flex", justifyContent: "center", marginBottom: 12 }}>
+                  <div style={{ background: "#fff", padding: 10, borderRadius: 10 }}>
+                    <img src={qrImage} alt="QR Code PIX" width={160} height={160} />
+                  </div>
+                </div>
+              )}
+              <div style={{ background: "#141414", border: "1px solid rgba(255,255,255,.07)", borderRadius: 9, padding: "10px 13px", display: "flex", alignItems: "center", gap: 10, marginBottom: 10 }}>
+                <span style={{ fontFamily: "monospace", fontSize: 11, color: "rgba(255,255,255,.3)", flex: 1, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{result.qrCode}</span>
+                <button onClick={() => { navigator.clipboard?.writeText(result.qrCode); setCopied(true); setTimeout(() => setCopied(false), 1500); }} style={{ background: copied ? "#22c55e" : ACCENT, color: "#fff", borderRadius: 6, padding: "5px 11px", fontSize: 11, fontWeight: 600, cursor: "pointer", flexShrink: 0, border: "none", fontFamily: FONT }}>
+                  {copied ? "Copiado!" : "Copiar"}
+                </button>
+              </div>
+              <div style={{ display: "flex", justifyContent: "center" }}>
+                <div style={{ display: "inline-flex", alignItems: "center", gap: 7, background: "rgba(249,115,22,.07)", border: "1px solid rgba(249,115,22,.15)", borderRadius: 20, padding: "6px 14px" }}>
+                  <div style={{ width: 7, height: 7, borderRadius: "50%", background: "#F97316", animation: "pixBlink 1.2s infinite" }} />
+                  <span style={{ fontSize: 12, fontWeight: 600, color: "#F97316" }}>Aguardando · {brl(result.valor)}</span>
+                </div>
+              </div>
+            </div>
+          ) : (
+            <>
+              <div style={{ marginBottom: 11 }}>
+                <label style={{ display: "block", fontSize: 11, fontWeight: 500, color: "rgba(255,255,255,.4)", marginBottom: 5 }}>E-mail para receber o acesso</label>
+                <input value={payerEmail} onChange={e => setPayerEmail(e.target.value)} type="email" placeholder="seu@email.com" style={inp} />
+              </div>
+
+              {view.fields.name !== "off" && (
+                <div style={{ marginBottom: 11 }}>
+                  <label style={{ display: "block", fontSize: 11, fontWeight: 500, color: "rgba(255,255,255,.4)", marginBottom: 5 }}>
+                    Nome {view.fields.name !== "required" && <span style={{ fontWeight: 400, color: "rgba(255,255,255,.25)" }}>(opcional)</span>}
+                  </label>
+                  <input value={payerName} onChange={e => setPayerName(e.target.value)} placeholder="Seu nome completo" style={inp} />
+                </div>
+              )}
+
+              {/* Cartão / PIX toggle */}
+              <div style={{ display: "flex", gap: 6, marginBottom: 11 }}>
+                <button onClick={() => setCreatorPayMethod("card")} style={{ flex: 1, padding: "9px 6px", border: `2px solid ${creatorPayMethod === "card" ? ACCENT : "rgba(255,255,255,.08)"}`, borderRadius: 8, cursor: "pointer", textAlign: "center", fontSize: 12, fontWeight: 600, color: creatorPayMethod === "card" ? ACCENT : "rgba(255,255,255,.55)", background: creatorPayMethod === "card" ? `${ACCENT}12` : "transparent", transition: "all .15s", fontFamily: FONT }}>
+                  💳 Cartão
+                </button>
+                <button onClick={() => setCreatorPayMethod("pix")} style={{ flex: 1, padding: "9px 6px", border: `2px solid ${creatorPayMethod === "pix" ? ACCENT : "rgba(255,255,255,.08)"}`, borderRadius: 8, cursor: "pointer", textAlign: "center", fontSize: 12, fontWeight: 600, color: creatorPayMethod === "pix" ? ACCENT : "rgba(255,255,255,.55)", background: creatorPayMethod === "pix" ? `${ACCENT}12` : "transparent", transition: "all .15s", fontFamily: FONT }}>
+                  ⚡ PIX
+                </button>
+              </div>
+
+              {creatorPayMethod === "card" && (
+                <div style={{ marginBottom: 11 }}>
+                  <input inputMode="numeric" placeholder="0000 0000 0000 0000" style={{ ...inp, marginBottom: 9, letterSpacing: ".05em" }} readOnly />
+                  <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 9 }}>
+                    <input placeholder="MM/AA" style={inp} readOnly />
+                    <input placeholder="CVV" style={inp} readOnly />
+                  </div>
+                </div>
+              )}
+
+              {creatorPayMethod === "pix" && (
+                <div style={{ background: "#141414", border: "1px solid rgba(255,255,255,.07)", borderRadius: 9, padding: 14, textAlign: "center", marginBottom: 14 }}>
+                  <div style={{ fontSize: 13, fontWeight: 600, color: "rgba(255,255,255,.6)", marginBottom: 5 }}>⚡ Pague via PIX</div>
+                  <div style={{ fontSize: 12, color: "rgba(255,255,255,.35)" }}>QR Code gerado após confirmação · Acesso imediato</div>
+                </div>
+              )}
+
+              {criar.isError && (
+                <p style={{ fontSize: 13, color: "#f87171", marginBottom: 8 }}>{(criar.error as { message?: string })?.message ?? "Não foi possível gerar o pagamento."}</p>
+              )}
+
+              {creatorPayMethod === "pix" ? (
+                <button onClick={() => criar.mutate()} disabled={criar.isPending || !payerEmail || !nameOk} style={{ background: ACCENT, color: "#fff", borderRadius: 10, padding: "14px 0", textAlign: "center", fontSize: 15, fontWeight: 800, cursor: "pointer", width: "100%", border: "none", marginBottom: 8, opacity: (criar.isPending || !payerEmail || !nameOk) ? 0.6 : 1, fontFamily: FONT }}>
+                  {criar.isPending ? "Aguarde…" : `🔓 Desbloquear ${selectedPack ? `${selectedPack.label} · ${packPrice}` : "agora"}`}
+                </button>
+              ) : (
+                <div style={{ marginBottom: 8 }}><EmBreveBtn /></div>
+              )}
+
+              <div style={{ textAlign: "center", fontSize: 11, color: "rgba(255,255,255,.22)" }}>Acesso imediato · Pagamento discreto e seguro</div>
+            </>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ─── HELPERS (legacy / unused but kept) ──────────────────────────────────────
 
 function ProductHeader({ banner, title, description }: { banner: string; title: string; description: string | null }) {
   return (
@@ -257,7 +1258,6 @@ function PaymentDetailsPanel({ title, displayValue, feeMode, primary }: { title:
           <p className="truncate font-semibold text-foreground">{title}</p>
         </div>
       </div>
-
       <div className="space-y-3 rounded-2xl border border-border bg-muted/40 p-4">
         <p className="text-sm font-semibold text-foreground">Detalhes do pagamento</p>
         <div className="flex items-center justify-between text-sm text-muted-foreground">
@@ -275,859 +1275,9 @@ function PaymentDetailsPanel({ title, displayValue, feeMode, primary }: { title:
           <span className="tabular-nums">{displayValue}</span>
         </div>
       </div>
-
       <p className="flex items-center justify-center gap-1.5 text-xs font-medium text-muted-foreground">
         <ShieldCheck className="h-4 w-4" /> Pagamento 100% seguro e criptografado via LaranjaPay
       </p>
-    </div>
-  );
-}
-
-function CreatorCheckout({
-  view,
-  slug,
-  selectedPackIndex,
-  setSelectedPackIndex,
-  creatorPayMethod,
-  setCreatorPayMethod,
-}: {
-  view: CheckoutView;
-  slug: string;
-  selectedPackIndex: number;
-  setSelectedPackIndex: (i: number) => void;
-  creatorPayMethod: "pix" | "card";
-  setCreatorPayMethod: (m: "pix" | "card") => void;
-}) {
-  const packs = view.creatorPacks ?? [];
-  const selectedPack = packs[selectedPackIndex] ?? packs[0];
-
-  const [payerName, setPayerName] = useState("");
-  const [payerEmail, setPayerEmail] = useState("");
-  const [cardNumber, setCardNumber] = useState("");
-  const [cardExpiry, setCardExpiry] = useState("");
-  const [cardCvv, setCardCvv] = useState("");
-  const [result, setResult] = useState<{ cobrancaId: string; qrCode: string; valor: number } | null>(null);
-  const [qrImage, setQrImage] = useState("");
-  const [paid, setPaid] = useState(false);
-  const [copied, setCopied] = useState(false);
-  const [showSubscribeForm, setShowSubscribeForm] = useState(false);
-  const [subEmail, setSubEmail] = useState("");
-  const [subName, setSubName] = useState("");
-  const [subscribed, setSubscribed] = useState(false);
-  const [subscribing, setSubscribing] = useState(false);
-
-  useEffect(() => {
-    if (!result?.qrCode) { setQrImage(""); return; }
-    let active = true;
-    QRCode.toDataURL(result.qrCode, { margin: 1, width: 200 })
-      .then((url) => { if (active) setQrImage(url); })
-      .catch(() => { if (active) setQrImage(""); });
-    return () => { active = false; };
-  }, [result?.qrCode]);
-
-  const pollStatus = (cobrancaId: string) => {
-    const iv = setInterval(async () => {
-      const s = await getCheckoutStatusFn({ data: { cobrancaId } });
-      if (s.status === "paid") { setPaid(true); clearInterval(iv); }
-      if (s.status === "expired" || s.status === "not_found") clearInterval(iv);
-    }, 3000);
-    setTimeout(() => clearInterval(iv), 30 * 60 * 1000);
-  };
-
-  const nameOk = view.fields.name !== "required" || !!payerName.trim();
-
-  const criar = useMutation({
-    mutationFn: () =>
-      criarCheckoutCobrancaFn({
-        data: {
-          slug,
-          payerName: payerName || undefined,
-          payerEmail: payerEmail || undefined,
-          amountCents: selectedPack?.priceCents,
-        },
-      }),
-    onSuccess: (r) => {
-      setResult({ cobrancaId: r.cobrancaId, qrCode: r.qrCode, valor: r.valorExibicao });
-      pollStatus(r.cobrancaId);
-    },
-  });
-
-  const previewIds = view.previewAssetIds ?? [];
-  const freePreviewIds = previewIds.slice(0, 2);
-  const lockedCount = Math.max(0, previewIds.length - 2);
-  // Placeholder locked grid items (blurred)
-  const LOCKED_PLACEHOLDERS = 4;
-
-  const packPrice = selectedPack ? brl(selectedPack.priceCents / 100) : "";
-
-  return (
-    <div className="min-h-dvh text-white" style={{ background: "#0a0a0a", fontFamily: "'DM Sans', sans-serif" }}>
-      {/* Animated banner */}
-      <div className="relative h-48 overflow-hidden" style={{ background: "linear-gradient(135deg, #1a0a2e, #0a1a2e, #2e1a0a)", animation: "meshShift 8s ease infinite alternate" }}>
-        <style>{`
-          @keyframes meshShift {
-            0% { background-position: 0% 50%; }
-            100% { background-position: 100% 50%; }
-          }
-          @keyframes meshMove {
-            0%,100% { transform: translate(0,0) scale(1); }
-            50% { transform: translate(20px, -10px) scale(1.05); }
-          }
-        `}</style>
-        <div className="absolute inset-0 opacity-30" style={{ backgroundImage: "radial-gradient(circle at 20% 50%, #FF6B35 0%, transparent 50%), radial-gradient(circle at 80% 20%, #6B35FF 0%, transparent 50%), radial-gradient(circle at 60% 80%, #35B8FF 0%, transparent 50%)", animation: "meshMove 6s ease-in-out infinite" }} />
-        {/* Profile card overlapping banner bottom */}
-        <div className="absolute bottom-0 left-0 right-0 translate-y-1/2 px-4">
-          <div className="mx-auto max-w-md">
-            <div className="flex items-end gap-4">
-              {view.avatarAssetId ? (
-                <img src={`/api/link-asset/${view.avatarAssetId}`} className="h-20 w-20 flex-shrink-0 rounded-full object-cover shadow-lg" style={{ border: "2px solid #FF6B35" }} alt="avatar" />
-              ) : (
-                <div className="grid h-20 w-20 flex-shrink-0 place-items-center rounded-full text-3xl font-bold text-white shadow-lg" style={{ border: "2px solid #FF6B35", background: "linear-gradient(135deg, #FF6B35, #FF3588)", fontFamily: "'Syne', sans-serif" }}>
-                  {(view.title[0] ?? "C").toUpperCase()}
-                </div>
-              )}
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* Profile info */}
-      <div className="mx-auto max-w-md px-4 pt-14 pb-4">
-        <div className="flex items-start justify-between">
-          <div>
-            <h1 className="text-xl font-extrabold leading-tight" style={{ fontFamily: "'Syne', sans-serif" }}>{view.title}</h1>
-            <p className="text-sm" style={{ color: "rgba(255,255,255,0.4)" }}>@{view.title.toLowerCase().replace(/\s+/g, "_")}</p>
-            {view.description && <p className="mt-2 text-sm leading-relaxed" style={{ color: "rgba(255,255,255,0.6)" }}>{view.description}</p>}
-            <p className="mt-2 text-xs" style={{ color: "rgba(255,255,255,0.3)" }}>{previewIds.length + 62} conteúdos · {view.subscriberCount ?? 847} seguidores</p>
-          </div>
-          <div className="flex-shrink-0">
-            {subscribed ? (
-              <span className="rounded-full px-4 py-2 text-sm font-semibold" style={{ border: "1px solid #22c55e", color: "#22c55e" }}>✓ Seguindo</span>
-            ) : showSubscribeForm ? (
-              <div className="fixed inset-0 z-50 flex items-end justify-center" style={{ background: "rgba(0,0,0,0.7)" }} onClick={() => setShowSubscribeForm(false)}>
-                <div className="w-full max-w-sm space-y-3 rounded-t-2xl p-6" style={{ background: "#1a1a1a", border: "1px solid rgba(255,255,255,0.08)" }} onClick={e => e.stopPropagation()}>
-                  <h3 className="text-lg font-bold">Seguir {view.title}</h3>
-                  <input value={subName} onChange={e => setSubName(e.target.value)} placeholder="Seu nome (opcional)" className="w-full rounded-xl px-4 py-3 text-sm text-white placeholder:text-white/30 focus:outline-none" style={{ background: "rgba(255,255,255,0.05)", border: "1px solid rgba(255,255,255,0.1)" }} />
-                  <input value={subEmail} onChange={e => setSubEmail(e.target.value)} placeholder="Seu email *" type="email" className="w-full rounded-xl px-4 py-3 text-sm text-white placeholder:text-white/30 focus:outline-none" style={{ background: "rgba(255,255,255,0.05)", border: "1px solid rgba(255,255,255,0.1)" }} />
-                  <button
-                    disabled={!subEmail.includes('@') || subscribing}
-                    onClick={async () => {
-                      setSubscribing(true);
-                      try {
-                        await subscribeLinkFn({ data: { linkId: view.linkId, email: subEmail, name: subName || undefined } });
-                        setSubscribed(true);
-                        setShowSubscribeForm(false);
-                      } catch { /* ignore */ } finally { setSubscribing(false); }
-                    }}
-                    className="w-full rounded-xl py-3 text-sm font-bold text-white disabled:opacity-50"
-                    style={{ background: "#FF6B35" }}
-                  >
-                    {subscribing ? 'Inscrevendo...' : 'Seguir'}
-                  </button>
-                </div>
-              </div>
-            ) : (
-              <button onClick={() => setShowSubscribeForm(true)} className="rounded-full px-4 py-2 text-sm font-semibold text-white transition-all hover:bg-white/10" style={{ border: "1px solid rgba(255,255,255,0.2)" }}>
-                + Seguir
-              </button>
-            )}
-          </div>
-        </div>
-      </div>
-
-      <div className="mx-auto max-w-md space-y-6 px-4 pb-10">
-        {/* Free preview grid */}
-        {freePreviewIds.length > 0 && (
-          <div className="space-y-2">
-            <p className="flex items-center gap-1.5 text-xs font-medium" style={{ color: "rgba(255,255,255,0.4)" }}>
-              <Eye className="h-3.5 w-3.5" /> PRÉVIA GRATUITA
-            </p>
-            <div className="grid grid-cols-2 gap-2">
-              {freePreviewIds.map((id) => (
-                <div key={id} className="aspect-square overflow-hidden rounded-xl">
-                  <img src={`/api/link-asset/${id}`} alt="preview" className="h-full w-full object-cover" />
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
-
-        {/* Locked content grid */}
-        <div className="space-y-2">
-          <div className="flex items-center justify-between">
-            <p className="flex items-center gap-1.5 text-xs font-medium" style={{ color: "rgba(255,255,255,0.4)" }}>
-              <Lock className="h-3.5 w-3.5" /> CONTEÚDO EXCLUSIVO
-            </p>
-            <span className="text-lg">🔒</span>
-          </div>
-          <div className="grid grid-cols-3 gap-2">
-            {Array.from({ length: Math.min(LOCKED_PLACEHOLDERS, lockedCount > 0 ? LOCKED_PLACEHOLDERS : previewIds.length > 0 ? 3 : 0) }).map((_, i) => (
-              <div key={i} className="relative aspect-square overflow-hidden rounded-xl" style={{ background: "#1a1a1a" }}>
-                {previewIds[i + 2] ? (
-                  <img src={`/api/link-asset/${previewIds[i + 2]}`} alt="locked" className="h-full w-full object-cover blur-xl brightness-40" />
-                ) : (
-                  <div className="h-full w-full" style={{ background: `linear-gradient(135deg, #1a1a1a, #2a1a2a)` }} />
-                )}
-                <div className="absolute inset-0 flex flex-col items-center justify-center gap-1" style={{ background: "rgba(0,0,0,0.5)" }}>
-                  <Lock className="h-5 w-5" style={{ color: "rgba(255,255,255,0.5)" }} />
-                  <span className="text-center text-[9px] leading-tight px-1" style={{ color: "rgba(255,255,255,0.4)" }}>
-                    {selectedPack?.label ?? "Desbloqueie"}
-                  </span>
-                </div>
-              </div>
-            ))}
-          </div>
-          {lockedCount > LOCKED_PLACEHOLDERS && (
-            <p className="text-center text-xs" style={{ color: "rgba(255,255,255,0.3)" }}>+ {lockedCount - LOCKED_PLACEHOLDERS} itens bloqueados</p>
-          )}
-        </div>
-
-        {/* Pack selector */}
-        {packs.length > 0 && (
-          <div className="space-y-3">
-            <p className="text-xs font-semibold uppercase tracking-widest" style={{ color: "rgba(255,255,255,0.4)" }}>Escolha seu pacote</p>
-            <div className="space-y-2">
-              {packs.map((pack, i) => (
-                <button
-                  key={i}
-                  onClick={() => setSelectedPackIndex(i)}
-                  className="relative w-full rounded-2xl p-4 text-left transition-all"
-                  style={{
-                    background: selectedPackIndex === i ? "rgba(255,107,53,0.08)" : "#1a1a1a",
-                    border: selectedPackIndex === i ? "1px solid #FF6B35" : "1px solid rgba(255,255,255,0.06)",
-                    boxShadow: selectedPackIndex === i ? "0 0 20px rgba(255,107,53,0.15)" : "none",
-                  }}
-                >
-                  {pack.featured && (
-                    <span className="absolute -top-2.5 right-4 rounded-full px-2.5 py-0.5 text-[10px] font-bold text-black" style={{ background: "#FF6B35" }}>
-                      ⭐ MAIS POPULAR
-                    </span>
-                  )}
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <p className="font-bold text-white">{pack.label}</p>
-                      {pack.description && <p className="mt-0.5 text-xs" style={{ color: "rgba(255,255,255,0.4)" }}>{pack.description}</p>}
-                    </div>
-                    <div className="text-right">
-                      <p className="text-2xl font-bold" style={{ color: selectedPackIndex === i ? "#FF6B35" : "white", fontFamily: "'Syne', sans-serif" }}>{brl(pack.priceCents / 100)}</p>
-                    </div>
-                  </div>
-                </button>
-              ))}
-            </div>
-          </div>
-        )}
-
-        {paid ? (
-          <div className="grid place-items-center gap-3 rounded-2xl py-10 text-center" style={{ background: "#1a1a1a", border: "1px solid rgba(255,255,255,0.06)" }}>
-            <CheckCircle2 className="h-14 w-14" style={{ color: "#FF6B35" }} />
-            <p className="text-lg font-bold" style={{ fontFamily: "'Syne', sans-serif" }}>Acesso desbloqueado!</p>
-            <p className="text-sm" style={{ color: "rgba(255,255,255,0.4)" }}>Verifique seu email para as instruções de acesso.</p>
-          </div>
-        ) : result ? (
-          <div className="space-y-4 rounded-2xl p-5" style={{ background: "#1a1a1a", border: "1px solid rgba(255,255,255,0.06)" }}>
-            <p className="text-center text-sm" style={{ color: "rgba(255,255,255,0.5)" }}>Escaneie o QR ou copie o código PIX</p>
-            {qrImage && (
-              <div className="grid place-items-center">
-                <img src={qrImage} alt="QR Code PIX" width={200} height={200} className="rounded-2xl bg-white p-2" />
-              </div>
-            )}
-            <div className="rounded-xl p-3" style={{ background: "rgba(0,0,0,0.4)", border: "1px solid rgba(255,255,255,0.08)" }}>
-              <p className="break-all font-mono text-xs" style={{ color: "rgba(255,255,255,0.6)" }}>{result.qrCode}</p>
-            </div>
-            <button
-              onClick={() => { navigator.clipboard?.writeText(result.qrCode); setCopied(true); setTimeout(() => setCopied(false), 1500); }}
-              className="flex w-full items-center justify-center gap-2 rounded-xl py-3 text-sm font-semibold text-white transition-all"
-              style={{ background: copied ? "#22c55e" : "#FF6B35", boxShadow: "0 4px 20px rgba(255,107,53,0.3)" }}
-            >
-              {copied ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
-              {copied ? "Copiado!" : "Copiar código PIX"}
-            </button>
-            <p className="flex items-center justify-center gap-2 text-xs" style={{ color: "rgba(255,255,255,0.3)" }}>
-              <Loader2 className="h-3 w-3 animate-spin" /> Aguardando pagamento ({brl(result.valor)})
-            </p>
-          </div>
-        ) : (
-          <div className="space-y-4 rounded-2xl p-5" style={{ background: "#1a1a1a", border: "1px solid rgba(255,255,255,0.06)" }}>
-            {view.fields.name !== "off" && (
-              <label className="block text-sm font-medium" style={{ color: "rgba(255,255,255,0.7)" }} htmlFor="creator-name">
-                Nome {view.fields.name === "required" ? "*" : <span style={{ color: "rgba(255,255,255,0.3)", fontWeight: 400 }}>(opcional)</span>}
-                <input
-                  id="creator-name"
-                  value={payerName}
-                  onChange={(e) => setPayerName(e.target.value)}
-                  placeholder="Seu nome completo"
-                  className="mt-1.5 w-full rounded-xl px-4 py-3 text-sm text-white placeholder:text-white/20 focus:outline-none"
-                  style={{ background: "rgba(255,255,255,0.05)", border: "1px solid rgba(255,255,255,0.1)" }}
-                />
-              </label>
-            )}
-            <label className="block text-sm font-medium" style={{ color: "rgba(255,255,255,0.7)" }} htmlFor="creator-email">
-              Email para acesso
-              <input
-                id="creator-email"
-                value={payerEmail}
-                onChange={(e) => setPayerEmail(e.target.value)}
-                type="email"
-                placeholder="seu@email.com"
-                className="mt-1.5 w-full rounded-xl px-4 py-3 text-sm text-white placeholder:text-white/20 focus:outline-none"
-                style={{ background: "rgba(255,255,255,0.05)", border: "1px solid rgba(255,255,255,0.1)" }}
-              />
-            </label>
-
-            {/* PIX / Card toggle */}
-            <div className="flex gap-2">
-              <button
-                onClick={() => setCreatorPayMethod("pix")}
-                className="flex flex-1 items-center justify-center gap-2 rounded-xl py-2.5 text-sm font-semibold transition-all"
-                style={creatorPayMethod === "pix"
-                  ? { background: "rgba(255,107,53,0.12)", border: "1px solid #FF6B35", color: "#FF6B35" }
-                  : { background: "transparent", border: "1px solid rgba(255,255,255,0.1)", color: "rgba(255,255,255,0.4)" }}
-              >
-                <QrCode className="h-4 w-4" /> PIX
-              </button>
-              <button
-                onClick={() => setCreatorPayMethod("card")}
-                className="flex flex-1 items-center justify-center gap-2 rounded-xl py-2.5 text-sm font-semibold transition-all"
-                style={creatorPayMethod === "card"
-                  ? { background: "rgba(255,107,53,0.12)", border: "1px solid #FF6B35", color: "#FF6B35" }
-                  : { background: "transparent", border: "1px solid rgba(255,255,255,0.1)", color: "rgba(255,255,255,0.4)" }}
-              >
-                <CreditCard className="h-4 w-4" /> Cartão
-              </button>
-            </div>
-
-            {creatorPayMethod === "card" && (
-              <div className="space-y-2">
-                <input
-                  value={cardNumber}
-                  onChange={(e) => setCardNumber(e.target.value.replace(/\D/g, "").slice(0, 16))}
-                  inputMode="numeric"
-                  placeholder="Número do cartão"
-                  className="w-full rounded-xl px-4 py-3 text-sm text-white placeholder:text-white/20 focus:outline-none"
-                  style={{ background: "rgba(255,255,255,0.05)", border: "1px solid rgba(255,255,255,0.1)" }}
-                />
-                <div className="flex gap-2">
-                  <input
-                    value={cardExpiry}
-                    onChange={(e) => setCardExpiry(e.target.value)}
-                    placeholder="MM/AA"
-                    className="flex-1 rounded-xl px-4 py-3 text-sm text-white placeholder:text-white/20 focus:outline-none"
-                    style={{ background: "rgba(255,255,255,0.05)", border: "1px solid rgba(255,255,255,0.1)" }}
-                  />
-                  <input
-                    value={cardCvv}
-                    onChange={(e) => setCardCvv(e.target.value.replace(/\D/g, "").slice(0, 4))}
-                    inputMode="numeric"
-                    placeholder="CVV"
-                    className="w-24 rounded-xl px-4 py-3 text-sm text-white placeholder:text-white/20 focus:outline-none"
-                    style={{ background: "rgba(255,255,255,0.05)", border: "1px solid rgba(255,255,255,0.1)" }}
-                  />
-                </div>
-              </div>
-            )}
-
-            {criar.isError && (
-              <p className="text-sm" style={{ color: "#f87171" }}>
-                {(criar.error as { message?: string })?.message ?? "Não foi possível gerar o pagamento."}
-              </p>
-            )}
-
-            <button
-              onClick={() => criar.mutate()}
-              disabled={criar.isPending || !payerEmail || !nameOk}
-              className="flex w-full items-center justify-center gap-2 rounded-xl py-4 text-sm font-bold text-white transition-all disabled:opacity-60"
-              style={{ background: "#FF6B35", boxShadow: "0 8px 30px rgba(255,107,53,0.4)" }}
-            >
-              {criar.isPending ? (
-                <Loader2 className="h-4 w-4 animate-spin" />
-              ) : (
-                <>
-                  <Lock className="h-4 w-4" />
-                  {selectedPack ? `Desbloquear ${selectedPack.label} · ${packPrice}` : "Desbloquear agora"}
-                </>
-              )}
-            </button>
-            <p className="text-center text-xs" style={{ color: "rgba(255,255,255,0.2)" }}>
-              Acesso imediato · Pagamento discreto e seguro
-            </p>
-          </div>
-        )}
-      </div>
-    </div>
-  );
-}
-
-function FormalCheckout({ view }: { view: CheckoutView }) {
-  const { slug } = Route.useParams();
-  const primary = view.primaryColor;
-
-  const [activeMethod, setActiveMethod] = useState<"pix" | "card">("pix");
-  const [payerName, setPayerName] = useState("");
-  const [payerEmail, setPayerEmail] = useState("");
-  const [payerCpf, setPayerCpf] = useState("");
-  const [coupon, setCoupon] = useState("");
-  const [result, setResult] = useState<{ cobrancaId: string; qrCode: string; valor: number } | null>(null);
-  const [qrImage, setQrImage] = useState("");
-  const [paid, setPaid] = useState(false);
-  const [copied, setCopied] = useState(false);
-
-  useEffect(() => {
-    if (!result?.qrCode) { setQrImage(""); return; }
-    let active = true;
-    QRCode.toDataURL(result.qrCode, { margin: 1, width: 220 })
-      .then((url) => { if (active) setQrImage(url); })
-      .catch(() => { if (active) setQrImage(""); });
-    return () => { active = false; };
-  }, [result?.qrCode]);
-
-  const pollStatus = (cobrancaId: string) => {
-    const iv = setInterval(async () => {
-      const s = await getCheckoutStatusFn({ data: { cobrancaId } });
-      if (s.status === "paid") { setPaid(true); clearInterval(iv); }
-      if (s.status === "expired" || s.status === "not_found") clearInterval(iv);
-    }, 3000);
-    setTimeout(() => clearInterval(iv), 30 * 60 * 1000);
-  };
-
-  const criar = useMutation({
-    mutationFn: () => criarCheckoutCobrancaFn({ data: {
-      slug,
-      payerName: payerName || undefined,
-      payerEmail: payerEmail || undefined,
-      payerCpf: payerCpf || undefined,
-      couponCode: coupon || undefined,
-    } }),
-    onSuccess: (r) => { setResult({ cobrancaId: r.cobrancaId, qrCode: r.qrCode, valor: r.valorExibicao }); pollStatus(r.cobrancaId); },
-  });
-
-  const displayValue = view.priceMode === "fixed" && view.amountCents
-    ? brl(view.amountCents / 100)
-    : view.amountCents ? brl(view.amountCents / 100) : "—";
-
-  const nameOk = view.fields.name !== "required" || !!payerName.trim();
-
-  const GOLD = "#C9A96E";
-  const NAVY = "#0B1426";
-  const CARD_BG = "#162040";
-
-  return (
-    <div className="min-h-dvh text-white" style={{ background: NAVY, backgroundImage: "repeating-linear-gradient(0deg, transparent, transparent 39px, rgba(201,169,110,0.03) 39px, rgba(201,169,110,0.03) 40px)", fontFamily: "'Figtree', sans-serif" }}>
-      {/* Top bar */}
-      <div className="px-6 py-4" style={{ borderBottom: `1px solid rgba(201,169,110,0.15)`, background: "rgba(22,32,64,0.8)", backdropFilter: "blur(12px)" }}>
-        <div className="mx-auto flex max-w-5xl items-center justify-between">
-          <div className="flex items-center gap-3">
-            <span className="text-xl font-semibold tracking-widest" style={{ color: GOLD, fontFamily: "'Cormorant Garamond', serif", letterSpacing: "0.15em" }}>◈ LaranjaPay</span>
-          </div>
-          <span className="flex items-center gap-1.5 text-xs font-medium tracking-wider uppercase" style={{ color: "rgba(201,169,110,0.6)" }}>
-            <ShieldCheck className="h-3.5 w-3.5" /> Checkout Seguro
-          </span>
-        </div>
-      </div>
-
-      {/* 2-column body */}
-      <div className="mx-auto max-w-5xl px-4 py-10">
-        <div className="grid grid-cols-1 gap-8 lg:grid-cols-[1fr_320px]">
-          {/* Left column — order summary */}
-          <div className="space-y-6">
-            <div className="rounded-2xl p-6 space-y-6" style={{ background: CARD_BG, border: `1px solid rgba(201,169,110,0.12)` }}>
-              <h2 className="text-xs font-semibold uppercase tracking-[0.2em]" style={{ color: "rgba(201,169,110,0.5)" }}>Resumo do Pedido</h2>
-              <div style={{ borderBottom: `1px solid rgba(201,169,110,0.1)`, paddingBottom: "1.5rem" }}>
-                <div className="flex gap-4">
-                  <div className="h-16 w-16 flex-shrink-0 rounded-xl" style={{ background: `linear-gradient(135deg, rgba(201,169,110,0.15), rgba(201,169,110,0.05))`, border: `1px solid rgba(201,169,110,0.2)` }} />
-                  <div>
-                    <p className="text-base font-semibold text-white" style={{ fontFamily: "'Cormorant Garamond', serif", fontSize: "1.1rem" }}>{view.title}</p>
-                    {view.description && <p className="mt-1 text-sm" style={{ color: "rgba(255,255,255,0.4)" }}>{view.description.length > 80 ? `${view.description.slice(0, 80)}…` : view.description}</p>}
-                  </div>
-                </div>
-              </div>
-              <div className="space-y-3">
-                <div className="flex justify-between text-sm" style={{ color: "rgba(255,255,255,0.4)" }}>
-                  <span>Subtotal</span>
-                  <span>{displayValue}</span>
-                </div>
-                {view.feeMode === "pass" && (
-                  <div className="flex justify-between text-sm" style={{ color: "rgba(255,255,255,0.4)" }}>
-                    <span>Taxa de processamento</span>
-                    <span>inclusa no Pix</span>
-                  </div>
-                )}
-                <div className="flex justify-between pt-3 text-base font-semibold" style={{ borderTop: `1px solid ${GOLD}30`, color: GOLD }}>
-                  <span>TOTAL</span>
-                  <span style={{ fontFamily: "'Cormorant Garamond', serif", fontSize: "1.2rem" }}>{displayValue}</span>
-                </div>
-              </div>
-              {/* Trust list */}
-              <div className="space-y-2 pt-2" style={{ borderTop: `1px solid rgba(201,169,110,0.08)` }}>
-                {["SSL/TLS 256-bit", "Proteção ao comprador", "Suporte prioritário"].map((t) => (
-                  <p key={t} className="flex items-center gap-2 text-xs" style={{ color: "rgba(255,255,255,0.35)" }}>
-                    <span style={{ color: GOLD }}>✓</span> {t}
-                  </p>
-                ))}
-              </div>
-            </div>
-          </div>
-
-          {/* Right column — payment form */}
-          <div className="space-y-5">
-            {paid ? (
-              <div className="grid place-items-center gap-4 rounded-2xl py-14 text-center" style={{ background: CARD_BG, border: `1px solid rgba(201,169,110,0.12)` }}>
-                <CheckCircle2 className="h-14 w-14" style={{ color: GOLD }} />
-                <p className="text-xl font-semibold" style={{ fontFamily: "'Cormorant Garamond', serif" }}>Pagamento confirmado!</p>
-                <p className="text-sm" style={{ color: "rgba(255,255,255,0.4)" }}>Obrigado. Você já pode fechar esta página.</p>
-              </div>
-            ) : result ? (
-              <div className="space-y-4 rounded-2xl p-6" style={{ background: CARD_BG, border: `1px solid rgba(201,169,110,0.12)` }}>
-                <p className="font-semibold" style={{ fontFamily: "'Cormorant Garamond', serif" }}>PIX — Aguardando pagamento</p>
-                <p className="text-sm" style={{ color: "rgba(255,255,255,0.4)" }}>Escaneie o QR ou copie o código PIX</p>
-                {qrImage && (
-                  <div className="grid place-items-center">
-                    <img src={qrImage} alt="QR Code PIX" width={220} height={220} className="rounded-xl bg-white p-2" />
-                  </div>
-                )}
-                <div className="rounded-xl p-4" style={{ background: "rgba(0,0,0,0.3)", border: `1px solid rgba(201,169,110,0.1)` }}>
-                  <p className="break-all font-mono text-xs" style={{ color: "rgba(255,255,255,0.5)" }}>{result.qrCode}</p>
-                </div>
-                <button onClick={() => { navigator.clipboard?.writeText(result.qrCode); setCopied(true); setTimeout(() => setCopied(false), 1500); }} className="flex w-full items-center justify-center gap-2 rounded-xl py-3 text-sm font-semibold transition-all" style={{ background: GOLD, color: NAVY, letterSpacing: "0.05em" }}>
-                  {copied ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />} {copied ? "Copiado!" : "Copiar código PIX"}
-                </button>
-                <p className="flex items-center justify-center gap-2 text-xs" style={{ color: "rgba(255,255,255,0.3)" }}>
-                  <Loader2 className="h-3 w-3 animate-spin" /> Aguardando ({brl(result.valor)})
-                </p>
-              </div>
-            ) : (
-              <div className="rounded-2xl p-6 space-y-5" style={{ background: CARD_BG, border: `1px solid rgba(201,169,110,0.12)` }}>
-                <h3 className="text-xs font-semibold uppercase tracking-[0.2em]" style={{ color: "rgba(201,169,110,0.5)" }}>Pagamento</h3>
-
-                {/* PIX / Card tabs */}
-                <div className="flex gap-2">
-                  <button onClick={() => setActiveMethod("pix")} className="flex flex-1 items-center justify-center gap-2 rounded-xl py-2.5 text-sm font-medium transition-all" style={activeMethod === "pix" ? { background: `${GOLD}15`, border: `1px solid ${GOLD}60`, color: GOLD } : { background: "transparent", border: `1px solid rgba(255,255,255,0.08)`, color: "rgba(255,255,255,0.35)" }}>
-                    <QrCode className="h-4 w-4" /> PIX
-                  </button>
-                  <button onClick={() => setActiveMethod("card")} className="flex flex-1 items-center justify-center gap-2 rounded-xl py-2.5 text-sm font-medium transition-all" style={activeMethod === "card" ? { background: `${GOLD}15`, border: `1px solid ${GOLD}60`, color: GOLD } : { background: "transparent", border: `1px solid rgba(255,255,255,0.08)`, color: "rgba(255,255,255,0.35)" }}>
-                    <CreditCard className="h-4 w-4" /> Cartão
-                  </button>
-                </div>
-
-                {activeMethod === "pix" ? (
-                  <div className="space-y-4">
-                    <div className="grid grid-cols-2 gap-3">
-                      {view.fields.name !== "off" && (
-                        <label className="col-span-2 block text-xs font-medium tracking-wide" style={{ color: "rgba(201,169,110,0.6)" }} htmlFor="formal-name">
-                          Nome Completo {view.fields.name === "required" ? "*" : <span style={{ color: "rgba(255,255,255,0.25)", fontWeight: 400 }}>(opcional)</span>}
-                          <input id="formal-name" value={payerName} onChange={(e) => setPayerName(e.target.value)} placeholder="João Silva" className="mt-1.5 w-full rounded-xl px-4 py-3 text-sm text-white placeholder:text-white/20 focus:outline-none" style={{ background: "rgba(255,255,255,0.04)", border: `1px solid rgba(255,255,255,0.08)` }} />
-                        </label>
-                      )}
-                      <label className="col-span-2 block text-xs font-medium tracking-wide" style={{ color: "rgba(201,169,110,0.6)" }} htmlFor="formal-email">
-                        Email
-                        <input id="formal-email" value={payerEmail} onChange={(e) => setPayerEmail(e.target.value)} type="email" placeholder="joao@email.com" className="mt-1.5 w-full rounded-xl px-4 py-3 text-sm text-white placeholder:text-white/20 focus:outline-none" style={{ background: "rgba(255,255,255,0.04)", border: `1px solid rgba(255,255,255,0.08)` }} />
-                      </label>
-                      {view.fields.cpf !== "off" && (
-                        <label className="col-span-2 block text-xs font-medium tracking-wide" style={{ color: "rgba(201,169,110,0.6)" }} htmlFor="formal-cpf">
-                          CPF
-                          <input id="formal-cpf" value={payerCpf} onChange={(e) => setPayerCpf(e.target.value)} placeholder="000.000.000-00" className="mt-1.5 w-full rounded-xl px-4 py-3 text-sm text-white placeholder:text-white/20 focus:outline-none" style={{ background: "rgba(255,255,255,0.04)", border: `1px solid rgba(255,255,255,0.08)` }} />
-                        </label>
-                      )}
-                    </div>
-                    <input value={coupon} onChange={(e) => setCoupon(e.target.value.toUpperCase())} placeholder="Código de desconto (opcional)" className="w-full rounded-xl px-4 py-3 text-sm text-white placeholder:text-white/20 focus:outline-none" style={{ background: "rgba(255,255,255,0.04)", border: `1px solid rgba(255,255,255,0.08)` }} />
-                    {criar.isError && <p className="text-sm" style={{ color: "#f87171" }}>{(criar.error as { message?: string })?.message ?? "Não foi possível gerar o pagamento."}</p>}
-                    <button onClick={() => criar.mutate()} disabled={criar.isPending || !nameOk} className="flex w-full items-center justify-center gap-2 rounded-xl py-4 text-sm font-semibold tracking-widest uppercase transition-all disabled:opacity-60" style={{ background: GOLD, color: NAVY, letterSpacing: "0.1em" }}>
-                      {criar.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : "Confirmar Pagamento"}
-                    </button>
-                    <p className="flex items-center justify-center gap-1.5 text-xs" style={{ color: "rgba(255,255,255,0.2)" }}>
-                      <ShieldCheck className="h-3.5 w-3.5" /> Ambiente seguro e criptografado
-                    </p>
-                  </div>
-                ) : (
-                  <div className="space-y-4">
-                    <div className="relative">
-                      <label className="block text-xs font-medium tracking-wide" style={{ color: "rgba(201,169,110,0.6)" }} htmlFor="formal-card-number">Número do Cartão</label>
-                      <input id="formal-card-number" inputMode="numeric" placeholder="0000 0000 0000 0000" className="mt-1.5 w-full rounded-xl px-4 py-3 text-sm text-white placeholder:text-white/20 focus:outline-none" style={{ background: "rgba(255,255,255,0.04)", border: `1px solid rgba(255,255,255,0.08)` }} />
-                      <span className="absolute right-3 top-8 text-[10px] font-bold" style={{ color: "rgba(201,169,110,0.4)" }}>VISA · MC</span>
-                    </div>
-                    <div className="grid grid-cols-2 gap-3">
-                      <div>
-                        <label className="block text-xs font-medium tracking-wide" style={{ color: "rgba(201,169,110,0.6)" }} htmlFor="formal-card-expiry">Validade</label>
-                        <input id="formal-card-expiry" placeholder="MM/AA" className="mt-1.5 w-full rounded-xl px-4 py-3 text-sm text-white placeholder:text-white/20 focus:outline-none" style={{ background: "rgba(255,255,255,0.04)", border: `1px solid rgba(255,255,255,0.08)` }} />
-                      </div>
-                      <div>
-                        <label className="block text-xs font-medium tracking-wide" style={{ color: "rgba(201,169,110,0.6)" }} htmlFor="formal-card-cvv">CVV</label>
-                        <input id="formal-card-cvv" inputMode="numeric" placeholder="123" className="mt-1.5 w-full rounded-xl px-4 py-3 text-sm text-white placeholder:text-white/20 focus:outline-none" style={{ background: "rgba(255,255,255,0.04)", border: `1px solid rgba(255,255,255,0.08)` }} />
-                      </div>
-                    </div>
-                    <div>
-                      <label className="block text-xs font-medium tracking-wide" style={{ color: "rgba(201,169,110,0.6)" }} htmlFor="formal-card-holder">Nome no Cartão</label>
-                      <input id="formal-card-holder" placeholder="JOAO SILVA" className="mt-1.5 w-full rounded-xl px-4 py-3 text-sm text-white placeholder:text-white/20 focus:outline-none" style={{ background: "rgba(255,255,255,0.04)", border: `1px solid rgba(255,255,255,0.08)` }} />
-                    </div>
-                    <div>
-                      <label className="block text-xs font-medium tracking-wide" style={{ color: "rgba(201,169,110,0.6)" }} htmlFor="formal-installments">Parcelamento</label>
-                      <select id="formal-installments" className="mt-1.5 w-full rounded-xl px-4 py-3 text-sm text-white focus:outline-none" style={{ background: "rgba(255,255,255,0.04)", border: `1px solid rgba(255,255,255,0.08)` }}>
-                        <option>1x sem juros</option>
-                        <option>2x sem juros</option>
-                        <option>3x sem juros</option>
-                      </select>
-                    </div>
-                    <button disabled className="flex w-full cursor-not-allowed items-center justify-center gap-2 rounded-xl py-4 text-sm font-semibold uppercase tracking-widest opacity-50" style={{ background: GOLD, color: NAVY }}>
-                      Cartão em breve
-                    </button>
-                  </div>
-                )}
-              </div>
-            )}
-          </div>
-        </div>
-      </div>
-    </div>
-  );
-}
-
-function CompletoCheckout({ view }: { view: CheckoutView }) {
-  const { slug } = Route.useParams();
-  const primary = view.primaryColor;
-
-  const [activeTab, setActiveTab] = useState<"pix" | "card" | "boleto" | "wallet">("pix");
-  const [payerName, setPayerName] = useState("");
-  const [payerEmail, setPayerEmail] = useState("");
-  const [payerCpf, setPayerCpf] = useState("");
-  const [coupon, setCoupon] = useState("");
-  const [result, setResult] = useState<{ cobrancaId: string; qrCode: string; valor: number } | null>(null);
-  const [qrImage, setQrImage] = useState("");
-  const [paid, setPaid] = useState(false);
-  const [copied, setCopied] = useState(false);
-  const [showSummary, setShowSummary] = useState(false);
-
-  useEffect(() => {
-    if (!result?.qrCode) { setQrImage(""); return; }
-    let active = true;
-    QRCode.toDataURL(result.qrCode, { margin: 1, width: 220 })
-      .then((url) => { if (active) setQrImage(url); })
-      .catch(() => { if (active) setQrImage(""); });
-    return () => { active = false; };
-  }, [result?.qrCode]);
-
-  const pollStatus = (cobrancaId: string) => {
-    const iv = setInterval(async () => {
-      const s = await getCheckoutStatusFn({ data: { cobrancaId } });
-      if (s.status === "paid") { setPaid(true); clearInterval(iv); }
-      if (s.status === "expired" || s.status === "not_found") clearInterval(iv);
-    }, 3000);
-    setTimeout(() => clearInterval(iv), 30 * 60 * 1000);
-  };
-
-  const criar = useMutation({
-    mutationFn: () => criarCheckoutCobrancaFn({ data: {
-      slug,
-      payerName: payerName || undefined,
-      payerEmail: payerEmail || undefined,
-      payerCpf: payerCpf || undefined,
-      couponCode: coupon || undefined,
-    } }),
-    onSuccess: (r) => { setResult({ cobrancaId: r.cobrancaId, qrCode: r.qrCode, valor: r.valorExibicao }); pollStatus(r.cobrancaId); },
-  });
-
-  const displayValue = view.priceMode === "fixed" && view.amountCents
-    ? brl(view.amountCents / 100)
-    : view.amountCents ? brl(view.amountCents / 100) : "—";
-
-  const nameOk = view.fields.name !== "required" || !!payerName.trim();
-
-  const cobrancaIdShort = result?.cobrancaId.slice(-6).toUpperCase() ?? "";
-
-  const steps = ["Carrinho", "Dados", "Pagamento", "Confirmação"] as const;
-  const activeStepIdx = 2;
-
-  const payTabs = [
-    { id: "pix" as const, label: "⚡ PIX" },
-    { id: "card" as const, label: "💳 Cartão" },
-    { id: "boleto" as const, label: "📄 Boleto" },
-    { id: "wallet" as const, label: "💰 Wallet" },
-  ];
-
-  const INDIGO = "#6366F1";
-
-  return (
-    <div className="flex min-h-dvh flex-col" style={{ background: "#FFFFFF", fontFamily: "'Plus Jakarta Sans', sans-serif", color: "#09090b" }}>
-      {/* Header */}
-      <div className="px-6 py-4" style={{ borderBottom: "1px solid #F4F4F5" }}>
-        <div className="mx-auto flex max-w-2xl items-center justify-between">
-          <div className="flex items-center gap-2.5">
-            <div className="h-8 w-8 rounded-lg" style={{ background: INDIGO }} />
-            <span className="font-semibold text-sm text-zinc-800">{view.title}</span>
-          </div>
-          <div className="flex items-center gap-1.5 text-xs font-medium" style={{ color: "#71717a" }}>
-            <Lock className="h-3.5 w-3.5" style={{ color: INDIGO }} /> Checkout seguro
-            {cobrancaIdShort && <span className="ml-3 text-zinc-400">#{cobrancaIdShort}</span>}
-          </div>
-        </div>
-      </div>
-
-      {/* Step progress */}
-      <div className="px-6 py-4" style={{ borderBottom: "1px solid #F4F4F5" }}>
-        <div className="mx-auto max-w-2xl">
-          <div className="flex items-center gap-0">
-            {steps.map((step, i) => (
-              <div key={step} className="flex items-center">
-                <div className="flex flex-col items-center gap-1">
-                  <div className="flex h-8 w-8 items-center justify-center rounded-full text-xs font-bold transition-all" style={i < activeStepIdx ? { background: "#22c55e", color: "white" } : i === activeStepIdx ? { background: INDIGO, color: "white" } : { background: "#F4F4F5", color: "#a1a1aa" }}>
-                    {i < activeStepIdx ? "✓" : i + 1}
-                  </div>
-                  <span className="text-[10px] font-medium whitespace-nowrap" style={{ color: i === activeStepIdx ? INDIGO : i < activeStepIdx ? "#22c55e" : "#a1a1aa" }}>{step}</span>
-                </div>
-                {i < steps.length - 1 && <div className="mx-1 mb-4 h-px w-6 sm:w-12" style={{ background: i < activeStepIdx ? "#22c55e" : "#E4E4E7" }} />}
-              </div>
-            ))}
-          </div>
-        </div>
-      </div>
-
-      {/* Collapsible order summary */}
-      <button onClick={() => setShowSummary((v) => !v)} className="w-full px-6 py-3.5 text-left transition-colors hover:bg-zinc-50" style={{ borderBottom: "1px solid #F4F4F5", background: showSummary ? "#FAFAFA" : "white" }}>
-        <div className="mx-auto flex max-w-2xl items-center justify-between">
-          <span className="flex items-center gap-2 text-sm font-medium text-zinc-700">
-            {showSummary ? "Ocultar" : "Ver"} resumo do pedido
-            <ChevronDown className={`h-4 w-4 transition-transform text-zinc-400 ${showSummary ? "rotate-180" : ""}`} />
-          </span>
-          <span className="text-sm font-bold" style={{ color: INDIGO }}>{displayValue}</span>
-        </div>
-        {showSummary && (
-          <div className="mx-auto mt-4 max-w-2xl flex items-center gap-3">
-            <div className="h-12 w-12 flex-shrink-0 rounded-xl" style={{ background: `${INDIGO}12` }} />
-            <div className="min-w-0">
-              <p className="truncate text-sm font-semibold text-zinc-800">{view.title}</p>
-              {view.description && <p className="text-xs text-zinc-500">{view.description.length > 70 ? `${view.description.slice(0, 70)}…` : view.description}</p>}
-            </div>
-            <div className="ml-auto text-sm font-bold text-zinc-900 flex-shrink-0">{displayValue}</div>
-          </div>
-        )}
-      </button>
-
-      <div className="mx-auto w-full max-w-2xl flex-1 px-4 py-8 space-y-5">
-        {paid ? (
-          <div className="grid place-items-center gap-4 rounded-2xl border border-zinc-100 bg-white py-14 text-center shadow-sm">
-            <div className="grid h-16 w-16 place-items-center rounded-full" style={{ background: "#f0fdf4" }}>
-              <CheckCircle2 className="h-10 w-10" style={{ color: "#22c55e" }} />
-            </div>
-            <p className="text-xl font-bold text-zinc-900">Pagamento confirmado!</p>
-            <p className="text-sm text-zinc-500">Obrigado. Você já pode fechar esta página.</p>
-          </div>
-        ) : result ? (
-          <div className="space-y-4 rounded-2xl border border-zinc-100 bg-white p-6 shadow-sm">
-            <p className="font-semibold text-zinc-800">PIX — Aguardando pagamento</p>
-            <p className="text-sm text-zinc-500">Escaneie o QR ou copie o código PIX</p>
-            {qrImage && (
-              <div className="grid place-items-center">
-                <img src={qrImage} alt="QR Code PIX" width={220} height={220} className="rounded-2xl border border-zinc-100 bg-white p-2" />
-              </div>
-            )}
-            <div className="rounded-xl p-4" style={{ background: "#F4F4F5" }}>
-              <p className="break-all font-mono text-xs text-zinc-600">{result.qrCode}</p>
-            </div>
-            <button onClick={() => { navigator.clipboard?.writeText(result.qrCode); setCopied(true); setTimeout(() => setCopied(false), 1500); }} className="flex w-full items-center justify-center gap-2 rounded-xl py-3.5 text-sm font-semibold text-white transition-all" style={{ background: copied ? "#22c55e" : INDIGO }}>
-              {copied ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />} {copied ? "Copiado!" : "Copiar código PIX"}
-            </button>
-            <p className="flex items-center justify-center gap-2 text-xs text-zinc-400">
-              <Loader2 className="h-3 w-3 animate-spin" /> Aguardando pagamento ({brl(result.valor)})
-            </p>
-          </div>
-        ) : (
-          <div className="rounded-2xl border border-zinc-100 bg-white overflow-hidden shadow-sm">
-            {/* Payment method pill tabs */}
-            <div className="flex gap-1.5 p-4" style={{ borderBottom: "1px solid #F4F4F5" }}>
-              {payTabs.map(({ id, label }) => (
-                <button
-                  key={id}
-                  onClick={() => setActiveTab(id)}
-                  className="rounded-full px-4 py-1.5 text-xs font-semibold transition-all"
-                  style={activeTab === id
-                    ? { background: INDIGO, color: "white" }
-                    : { background: "#F4F4F5", color: "#71717a" }}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
-
-            <div className="p-6 space-y-4">
-              {activeTab === "pix" && (
-                <>
-                  <div className="space-y-3">
-                    {view.fields.name !== "off" && (
-                      <label className="block text-xs font-semibold text-zinc-500 uppercase tracking-wider" htmlFor="completo-name">
-                        Nome {view.fields.name === "required" ? "*" : <span className="font-normal text-zinc-400 normal-case tracking-normal">(opcional)</span>}
-                        <input id="completo-name" value={payerName} onChange={(e) => setPayerName(e.target.value)} placeholder="João Silva" className="mt-1.5 block w-full rounded-xl border border-zinc-200 bg-white px-4 py-3 text-sm text-zinc-900 placeholder:text-zinc-300 focus:outline-none focus:ring-2 focus:border-indigo-500" style={{ ["--tw-ring-color" as string]: `${INDIGO}33` }} />
-                      </label>
-                    )}
-                    <label className="block text-xs font-semibold text-zinc-500 uppercase tracking-wider" htmlFor="completo-email">
-                      Email
-                      <input id="completo-email" value={payerEmail} onChange={(e) => setPayerEmail(e.target.value)} type="email" placeholder="joao@email.com" className="mt-1.5 block w-full rounded-xl border border-zinc-200 bg-white px-4 py-3 text-sm text-zinc-900 placeholder:text-zinc-300 focus:outline-none focus:ring-2 focus:border-indigo-500" style={{ ["--tw-ring-color" as string]: `${INDIGO}33` }} />
-                    </label>
-                    {view.fields.cpf !== "off" && (
-                      <label className="block text-xs font-semibold text-zinc-500 uppercase tracking-wider" htmlFor="completo-cpf">
-                        CPF {view.fields.cpf === "required" ? "*" : <span className="font-normal text-zinc-400 normal-case tracking-normal">(opcional)</span>}
-                        <input id="completo-cpf" value={payerCpf} onChange={(e) => setPayerCpf(e.target.value)} placeholder="000.000.000-00" className="mt-1.5 block w-full rounded-xl border border-zinc-200 bg-white px-4 py-3 text-sm text-zinc-900 placeholder:text-zinc-300 focus:outline-none focus:ring-2 focus:border-indigo-500" style={{ ["--tw-ring-color" as string]: `${INDIGO}33` }} />
-                      </label>
-                    )}
-                    <input value={coupon} onChange={(e) => setCoupon(e.target.value.toUpperCase())} placeholder="Cupom de desconto (opcional)" className="w-full rounded-xl border border-zinc-200 bg-white px-4 py-3 text-sm text-zinc-900 placeholder:text-zinc-300 focus:outline-none" />
-                  </div>
-
-                  {/* Price summary */}
-                  <div className="rounded-xl p-4 space-y-2" style={{ background: "#FAFAFA" }}>
-                    <div className="flex justify-between text-sm text-zinc-500">
-                      <span>Subtotal</span>
-                      <span>{displayValue}</span>
-                    </div>
-                    <div className="flex justify-between pt-2 text-sm font-bold text-zinc-900" style={{ borderTop: "1px solid #E4E4E7" }}>
-                      <span>Total</span>
-                      <span>{displayValue}</span>
-                    </div>
-                  </div>
-
-                  {criar.isError && <p className="text-sm text-red-500">{(criar.error as { message?: string })?.message ?? "Não foi possível gerar o pagamento."}</p>}
-
-                  <button onClick={() => criar.mutate()} disabled={criar.isPending || !nameOk} className="flex w-full items-center justify-center gap-2 rounded-xl py-4 text-sm font-semibold text-white tracking-wide transition-all disabled:opacity-60" style={{ background: criar.isPending ? INDIGO : INDIGO, boxShadow: `0 4px 14px ${INDIGO}40` }}>
-                    {criar.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : "Continuar →"}
-                  </button>
-                </>
-              )}
-
-              {activeTab === "card" && (
-                <div className="space-y-3">
-                  <input inputMode="numeric" placeholder="Número do cartão" className="w-full rounded-xl border border-zinc-200 bg-white px-4 py-3 text-sm text-zinc-900 placeholder:text-zinc-300 focus:outline-none" />
-                  <div className="grid grid-cols-2 gap-3">
-                    <input placeholder="MM/AA" className="rounded-xl border border-zinc-200 bg-white px-4 py-3 text-sm text-zinc-900 placeholder:text-zinc-300 focus:outline-none" />
-                    <input inputMode="numeric" placeholder="CVV" className="rounded-xl border border-zinc-200 bg-white px-4 py-3 text-sm text-zinc-900 placeholder:text-zinc-300 focus:outline-none" />
-                  </div>
-                  <input placeholder="Nome no cartão" className="w-full rounded-xl border border-zinc-200 bg-white px-4 py-3 text-sm text-zinc-900 placeholder:text-zinc-300 focus:outline-none" />
-                  <button disabled className="w-full cursor-not-allowed rounded-xl py-3.5 text-sm font-semibold text-white opacity-50" style={{ background: INDIGO }}>
-                    Cartão em breve
-                  </button>
-                </div>
-              )}
-
-              {activeTab === "boleto" && (
-                <div className="grid place-items-center gap-3 py-10 text-center">
-                  <div className="grid h-14 w-14 place-items-center rounded-2xl text-2xl" style={{ background: "#F4F4F5" }}>📄</div>
-                  <p className="font-semibold text-zinc-700">Boleto disponível em breve</p>
-                  <p className="text-xs text-zinc-400">Estamos trabalhando para adicionar esta opção.</p>
-                </div>
-              )}
-
-              {activeTab === "wallet" && (
-                <div className="grid place-items-center gap-3 py-10 text-center">
-                  <div className="grid h-14 w-14 place-items-center rounded-2xl text-2xl" style={{ background: "#F4F4F5" }}>💰</div>
-                  <p className="font-semibold text-zinc-700">Wallet disponível em breve</p>
-                  <p className="text-xs text-zinc-400">Estamos trabalhando para adicionar esta opção.</p>
-                </div>
-              )}
-            </div>
-          </div>
-        )}
-      </div>
-
-      {/* Footer */}
-      <div className="py-4 text-center text-xs text-zinc-400" style={{ borderTop: "1px solid #F4F4F5" }}>
-        🔒 SSL · PCI DSS Nível 1 · Dados criptografados
-      </div>
     </div>
   );
 }
