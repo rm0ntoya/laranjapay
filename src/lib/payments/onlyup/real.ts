@@ -8,13 +8,15 @@ import type { OnlyUpAuth } from './auth';
 export interface RealOnlyUpConfig {
   pixBaseUrl: string;
   accountsBaseUrl: string;
-  pixKey: string;     // chave PIX do merchant (usada no /cob e /webhook/{chave})
+  pixKey: string;
   auth: OnlyUpAuth;
-  /** Injetado em testes. Produção usa node:https. */
+  pfxB64?: string;
+  pfxPass?: string;
   fetchImpl?: typeof fetch;
 }
 
-function makeFetch(): typeof fetch {
+function makeFetch(pfxB64?: string, pfxPass?: string): typeof fetch {
+  const pfxBuf = pfxB64 ? Buffer.from(pfxB64, 'base64') : undefined;
   return (url: RequestInfo | URL, init?: RequestInit) =>
     new Promise((resolve, reject) => {
       const body = (init?.body as string) ?? '';
@@ -30,6 +32,8 @@ function makeFetch(): typeof fetch {
           path: u.pathname + u.search,
           method: init?.method ?? 'GET',
           headers,
+          ...(pfxBuf ? { pfx: pfxBuf, passphrase: pfxPass } : {}),
+          rejectUnauthorized: false,
         },
         (res) => {
           let data = '';
@@ -75,7 +79,7 @@ function decimalToCents(value: unknown): number {
 }
 
 export function createRealOnlyUp(cfg: RealOnlyUpConfig): PixProvider {
-  const doFetch = cfg.fetchImpl ?? makeFetch();
+  const doFetch = cfg.fetchImpl ?? makeFetch(cfg.pfxB64, cfg.pfxPass);
 
   async function authHeaders(): Promise<Record<string, string>> {
     const token = await cfg.auth.getToken();

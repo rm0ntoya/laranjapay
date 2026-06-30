@@ -19,43 +19,43 @@ function buildGgpix(): PixProvider & TreasuryProvider {
 function buildOnlyUp(): PixProvider {
   const clientId = process.env.ONLYUP_CLIENT_ID;
   const clientSecret = process.env.ONLYUP_CLIENT_SECRET;
-  if (!clientId || !clientSecret) return createMockOnlyUp();
+  const pfxB64 = process.env.ONLYUP_CASHIN_PFX_B64;
+  const pfxPass = process.env.ONLYUP_CASHIN_PFX_PASS;
+
+  if (!clientId || !clientSecret || !pfxB64) return createMockOnlyUp();
 
   const auth = createOnlyUpAuth({
     clientId,
     clientSecret,
-    tokenUrl: 'https://api.pix.onlyup.com/oauth/token',
-    mtlsCert: process.env.ONLYUP_MTLS_CERT ?? '',
-    mtlsKey: process.env.ONLYUP_MTLS_KEY ?? '',
+    tokenUrl: 'https://api.pix.onlyup.com.br/oauth/token',
+    pfxB64,
+    pfxPass: pfxPass ?? '',
   });
 
-  const pixKey = process.env.ONLYUP_PIX_KEY ?? '';
+  const pixKey = process.env.ONLYUP_CASHIN_PIX_KEY ?? '';
   if (!pixKey) {
-    console.warn('[onlyup] ONLYUP_PIX_KEY não definido — cashIn vai falhar na API');
+    console.warn('[onlyup] ONLYUP_CASHIN_PIX_KEY não definido — cashIn vai falhar');
   }
 
   return createRealOnlyUp({
-    pixBaseUrl: process.env.ONLYUP_PIX_BASE_URL ?? 'https://api.pix.onlyup.com.br',
-    accountsBaseUrl: process.env.ONLYUP_ACCOUNTS_BASE_URL ?? 'https://accounts.onlyup.com.br/api/v2',
+    pixBaseUrl: 'https://api.pix.onlyup.com.br',
+    accountsBaseUrl: 'https://accounts.onlyup.com.br/api/v2',
     pixKey,
     auth,
+    pfxB64,
+    pfxPass: pfxPass ?? '',
   });
 }
 
-/**
- * GGPix como provedor PIX primário (temporário — OnlyUp assume quando MTLS estiver configurado).
- * OnlyUp fica instanciado e pronto; troca é feita via getPixProvider('onlyup').
- */
 export const ggpix: PixProvider & TreasuryProvider = buildGgpix();
 export const onlyup: PixProvider = buildOnlyUp();
 
-/** Provedor PIX ativo para todos os call sites. */
-export const pix: PixProvider = ggpix;
+/** Provedor PIX ativo — OnlyUp (cash-in). */
+export const pix: PixProvider = onlyup;
 
-/** TreasuryProvider (crypto BRL→USDT) — permanece no GGPix. */
+/** Treasury (cashOut/saque) permanece no GGPix enquanto OnlyUp accounts não disponível. */
 export const treasury: TreasuryProvider = ggpix;
 
-/** Hook para multi-carteira futura. Retorna o provedor pelo nome. */
 export function getPixProvider(name: 'onlyup' | 'ggpix'): PixProvider {
-  return name === 'ggpix' ? ggpix : pix;
+  return name === 'ggpix' ? ggpix : onlyup;
 }

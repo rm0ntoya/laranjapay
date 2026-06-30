@@ -4,30 +4,25 @@ export interface OnlyUpAuthConfig {
   clientId: string;
   clientSecret: string;
   tokenUrl: string;
-  mtlsCert: string;
-  mtlsKey: string;
-  /** Injetado em testes; em produção usa node:https com MTLS. */
+  pfxB64: string;
+  pfxPass: string;
   fetchImpl?: typeof fetch;
 }
 
 interface TokenCache {
   token: string;
-  expiresAt: number; // ms epoch
+  expiresAt: number;
 }
 
 export interface OnlyUpAuth {
   getToken(): Promise<string>;
 }
 
-/**
- * Cria cliente de autenticação OAuth2 para OnlyUp.
- * Token é cacheado em memória e renovado 30s antes do vencimento.
- * MTLS: cert + key PEM passados no agente TLS (obrigatório pela OnlyUp).
- */
 export function createOnlyUpAuth(cfg: OnlyUpAuthConfig): OnlyUpAuth {
   let cache: TokenCache | null = null;
 
   function makeProxyFetch(): typeof fetch {
+    const pfxBuf = cfg.pfxB64 ? Buffer.from(cfg.pfxB64, 'base64') : undefined;
     return (url: RequestInfo | URL, init?: RequestInit) =>
       new Promise((resolve, reject) => {
         const body = (init?.body as string) ?? '';
@@ -42,8 +37,8 @@ export function createOnlyUpAuth(cfg: OnlyUpAuthConfig): OnlyUpAuth {
               ...(init?.headers as Record<string, string> ?? {}),
               'content-length': Buffer.byteLength(body).toString(),
             },
-            ...(cfg.mtlsCert ? { cert: cfg.mtlsCert } : {}),
-            ...(cfg.mtlsKey ? { key: cfg.mtlsKey } : {}),
+            ...(pfxBuf ? { pfx: pfxBuf, passphrase: cfg.pfxPass } : {}),
+            rejectUnauthorized: false,
           },
           (res) => {
             let data = '';
@@ -72,20 +67,21 @@ export function createOnlyUpAuth(cfg: OnlyUpAuthConfig): OnlyUpAuth {
     async getToken(): Promise<string> {
       if (cache && Date.now() < cache.expiresAt - 30_000) return cache.token;
 
-      const body = new URLSearchParams({
+      const body = JSON.stringify({
         grant_type: 'client_credentials',
         client_id: cfg.clientId,
         client_secret: cfg.clientSecret,
-      }).toString();
+      });
 
       const res = await doFetch(cfg.tokenUrl, {
         method: 'POST',
-        headers: { 'content-type': 'application/x-www-form-urlencoded' },
+        headers: { 'content-type': 'application/json' },
         body,
       });
 
       if (!res.ok) {
-        throw new Error(`onlyup: token falhou (${res.status})`);
+        const text = await res.text().catch(() => '');
+        throw new Error(`onlyup: token falhou (${res.status}): ${text.slice(0, 200)}`);
       }
 
       const json = (await res.json()) as { access_token: string; expires_in: number };

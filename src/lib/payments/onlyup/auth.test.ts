@@ -18,7 +18,7 @@ describe('getOnlyUpToken', () => {
     const auth = createOnlyUpAuth({
       clientId: 'id1', clientSecret: 'sec1',
       tokenUrl: 'https://api.pix.onlyup.com/oauth/token',
-      mtlsCert: '', mtlsKey: '',
+      pfxB64: '', pfxPass: '',
       fetchImpl: mockFetch as unknown as typeof fetch,
     });
     const token = await auth.getToken();
@@ -37,7 +37,7 @@ describe('getOnlyUpToken', () => {
     const auth = createOnlyUpAuth({
       clientId: 'id1', clientSecret: 'sec1',
       tokenUrl: 'https://api.pix.onlyup.com/oauth/token',
-      mtlsCert: '', mtlsKey: '',
+      pfxB64: '', pfxPass: '',
       fetchImpl: mockFetch as unknown as typeof fetch,
     });
     await auth.getToken();
@@ -55,7 +55,7 @@ describe('getOnlyUpToken', () => {
     const auth = createOnlyUpAuth({
       clientId: 'bad', clientSecret: 'bad',
       tokenUrl: 'https://api.pix.onlyup.com/oauth/token',
-      mtlsCert: '', mtlsKey: '',
+      pfxB64: '', pfxPass: '',
       fetchImpl: mockFetch as unknown as typeof fetch,
     });
     await expect(auth.getToken()).rejects.toThrow('onlyup: token falhou (401)');
@@ -74,7 +74,7 @@ describe('getOnlyUpToken', () => {
     const auth = createOnlyUpAuth({
       clientId: 'id1', clientSecret: 'sec1',
       tokenUrl: 'https://api.pix.onlyup.com/oauth/token',
-      mtlsCert: '', mtlsKey: '',
+      pfxB64: '', pfxPass: '',
       fetchImpl: mockFetch as unknown as typeof fetch,
     });
 
