@@ -62,6 +62,7 @@ const NAV: {
   { to: "/app/meus-fluxos", label: "Meus Fluxos", icon: Workflow },
   { to: "/app/extrato", label: "Extrato", icon: Receipt },
   { to: "/app/relatorios", label: "Relatórios", icon: BarChart3 },
+  { to: "/app/inscritos", label: "Inscritos", icon: Users },
   { to: "/app/contatos", label: "Contatos", icon: Users },
   { to: "/app/conquistas", label: "Conquistas", icon: Trophy },
   { to: "/app/afiliados", label: "Afiliados", icon: Gift },
@@ -81,6 +82,7 @@ const PAGE_TITLES: Record<string, string> = {
   "/app/meus-fluxos": "Meus Fluxos",
   "/app/extrato": "Extrato",
   "/app/relatorios": "Relatórios",
+  "/app/inscritos": "Inscritos",
   "/app/contatos": "Contatos",
   "/app/conquistas": "Conquistas",
   "/app/api": "API",
@@ -189,7 +191,7 @@ function Shell({ children }: { children: ReactNode }) {
     },
     {
       heading: "Vendas",
-      items: NAV.filter((n) => ["/app/links", "/app/produtos", "/app/meus-fluxos", "/app/extrato", "/app/relatorios"].includes(n.to)),
+      items: NAV.filter((n) => ["/app/links", "/app/produtos", "/app/meus-fluxos", "/app/extrato", "/app/relatorios", "/app/inscritos"].includes(n.to)),
     },
     {
       heading: "Comunidade",
@@ -398,7 +400,7 @@ function Shell({ children }: { children: ReactNode }) {
               </button>
             </div>
             <div className="grid gap-1">
-              {NAV.filter((n) => ["/app/saque-automatico", "/app/links", "/app/produtos", "/app/meus-fluxos", "/app/relatorios", "/app/contatos", "/app/conquistas", "/app/afiliados", "/app/api", "/app/config/seguranca", "/app/ajuda"].includes(n.to)).map(
+              {NAV.filter((n) => ["/app/saque-automatico", "/app/links", "/app/produtos", "/app/meus-fluxos", "/app/relatorios", "/app/inscritos", "/app/contatos", "/app/conquistas", "/app/afiliados", "/app/api", "/app/config/seguranca", "/app/ajuda"].includes(n.to)).map(
                 ({ to, label, icon: Icon }) => (
                   <Link
                     key={to}

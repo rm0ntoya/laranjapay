@@ -1,13 +1,14 @@
 import { createFileRoute, useRouter } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Lock, KeyRound, LogOut, Eye, EyeOff, ShieldCheck, ShieldAlert, Smartphone, Copy, Loader2, AlertTriangle } from "lucide-react";
 import QRCode from "qrcode";
 import { z } from "zod";
-import { definirPinFn, statusSegurancaFn } from "@/lib/api/seguranca.functions";
+import { definirPinFn, statusSegurancaFn, atualizarPerfilFn } from "@/lib/api/seguranca.functions";
 import { changePasswordFn } from "@/lib/api/verification.functions";
 import { start2faFn, enable2faFn, disable2faFn, status2faFn } from "@/lib/api/two-factor.functions";
 import { contestarKycFn } from "@/lib/api/kyc.functions";
+import { uploadAssetFn } from "@/lib/api/link-asset.functions";
 import { useMutation } from "@tanstack/react-query";
 
 function AlterarSenhaCard() {
@@ -398,6 +399,29 @@ function Seguranca() {
   const [showContest, setShowContest] = useState(contestar === "1");
   const [contestMsg, setContestMsg] = useState("");
   const [contestSent, setContestSent] = useState(false);
+  const [uploadingAvatar, setUploadingAvatar] = useState(false);
+  const avatarRef = useRef<HTMLInputElement>(null);
+
+  const handleAvatarUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setUploadingAvatar(true);
+    try {
+      const reader = new FileReader();
+      reader.onload = async (ev) => {
+        const dataBase64 = (ev.target?.result as string).split(',')[1];
+        const { id } = await uploadAssetFn({ data: { mime: file.type as 'image/png', dataBase64 } });
+        await atualizarPerfilFn({ data: { avatarAssetId: id } });
+        toast.success("Foto de perfil atualizada!");
+        router.invalidate();
+      };
+      reader.readAsDataURL(file);
+    } catch {
+      toast.error("Não foi possível enviar a foto.");
+    } finally {
+      setUploadingAvatar(false);
+    }
+  };
   const contestMut = useMutation({
     mutationFn: () => contestarKycFn({ data: { mensagem: contestMsg } }),
     onSuccess: () => { setContestSent(true); toast.success("Contestação enviada!"); },
@@ -442,6 +466,37 @@ function Seguranca() {
 
   return (
     <div className="mx-auto max-w-md space-y-5">
+      {/* Avatar / Perfil */}
+      <section className="rounded-2xl border border-border bg-card p-6">
+        <h2 className="mb-4 text-base font-semibold text-foreground">Foto de perfil</h2>
+        <div className="flex items-center gap-4">
+          {status.avatarAssetId ? (
+            <img src={`/api/link-asset/${status.avatarAssetId}`} className="h-16 w-16 rounded-full object-cover" alt="avatar" />
+          ) : (
+            <div className="h-16 w-16 rounded-full bg-gradient-to-br from-purple-500 to-pink-500 flex items-center justify-center text-2xl font-bold text-white">
+              {status.fullName?.[0]?.toUpperCase() ?? 'U'}
+            </div>
+          )}
+          <div>
+            <p className="font-medium text-sm text-foreground">{status.fullName ?? 'Sem nome'}</p>
+            <button
+              onClick={() => avatarRef.current?.click()}
+              disabled={uploadingAvatar}
+              className="text-xs text-primary mt-1 hover:underline disabled:opacity-50"
+            >
+              {uploadingAvatar ? 'Enviando...' : 'Alterar foto'}
+            </button>
+            <input
+              ref={avatarRef}
+              type="file"
+              accept="image/png,image/jpeg,image/webp"
+              className="hidden"
+              onChange={handleAvatarUpload}
+            />
+          </div>
+        </div>
+      </section>
+
       <AlterarSenhaCard />
 
       {/* KYC reprovado: contestação */}

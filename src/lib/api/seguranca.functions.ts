@@ -37,7 +37,7 @@ export const statusSegurancaFn = createServerFn({ method: 'GET' })
     }
 
     const { users } = await import('@/db/schema');
-    const [userRow] = await db.select({ kycStatus: users.kycStatus }).from(users).where(eq(users.id, userId));
+    const [userRow] = await db.select({ kycStatus: users.kycStatus, avatarAssetId: users.avatarAssetId, fullName: users.fullName }).from(users).where(eq(users.id, userId));
     const kycStatus = userRow?.kycStatus ?? null;
 
     const [row] = await db.select({ userId: securityKeys.userId })
@@ -45,5 +45,21 @@ export const statusSegurancaFn = createServerFn({ method: 'GET' })
       .where(eq(securityKeys.userId, userId));
     const pinOk = !!row;
 
-    return { docOk, pinOk, twoFaOk: false as const, kycStatus };
+    return { docOk, pinOk, twoFaOk: false as const, kycStatus, avatarAssetId: userRow?.avatarAssetId ?? null, fullName: userRow?.fullName ?? null };
+  });
+
+export const atualizarPerfilFn = createServerFn({ method: 'POST' })
+  .middleware([authMiddleware])
+  .inputValidator(z.object({
+    avatarAssetId: z.string().uuid().optional(),
+  }))
+  .handler(async ({ context, data }) => {
+    const { getDb } = await import('@/lib/server/db.server');
+    const { eq } = await import('drizzle-orm');
+    const { users } = await import('@/db/schema');
+    const db = getDb();
+    await db.update(users)
+      .set({ ...(data.avatarAssetId ? { avatarAssetId: data.avatarAssetId } : {}) })
+      .where(eq(users.id, context.userId));
+    return { ok: true };
   });

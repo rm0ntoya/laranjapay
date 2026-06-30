@@ -4,6 +4,7 @@ import { useQuery, useMutation } from "@tanstack/react-query";
 import QRCode from "qrcode";
 import { Loader2, Copy, Check, CheckCircle2, ShieldCheck, QrCode, Store, Lock, Eye, CreditCard, ChevronDown } from "lucide-react";
 import { getCheckoutFn, criarCheckoutCobrancaFn, getCheckoutStatusFn } from "@/lib/api/payment-link.functions";
+import { subscribeLinkFn } from "@/lib/api/link-subscriber.functions";
 import { isValidCPF } from "@/domain/cpf";
 import type { CheckoutView } from "@/services/payment-link";
 
@@ -276,6 +277,7 @@ function CreatorCheckout({
   const packs = view.creatorPacks ?? [];
   const selectedPack = packs[selectedPackIndex] ?? packs[0];
 
+  const [payerName, setPayerName] = useState("");
   const [payerEmail, setPayerEmail] = useState("");
   const [cardNumber, setCardNumber] = useState("");
   const [cardExpiry, setCardExpiry] = useState("");
@@ -284,6 +286,11 @@ function CreatorCheckout({
   const [qrImage, setQrImage] = useState("");
   const [paid, setPaid] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [showSubscribeForm, setShowSubscribeForm] = useState(false);
+  const [subEmail, setSubEmail] = useState("");
+  const [subName, setSubName] = useState("");
+  const [subscribed, setSubscribed] = useState(false);
+  const [subscribing, setSubscribing] = useState(false);
 
   useEffect(() => {
     if (!result?.qrCode) { setQrImage(""); return; }
@@ -303,11 +310,14 @@ function CreatorCheckout({
     setTimeout(() => clearInterval(iv), 30 * 60 * 1000);
   };
 
+  const nameOk = view.fields.name !== "required" || !!payerName.trim();
+
   const criar = useMutation({
     mutationFn: () =>
       criarCheckoutCobrancaFn({
         data: {
           slug,
+          payerName: payerName || undefined,
           payerEmail: payerEmail || undefined,
           amountCents: selectedPack?.priceCents,
         },
@@ -332,9 +342,13 @@ function CreatorCheckout({
       <div className="bg-[#1a1a1a] px-4 py-8">
         <div className="mx-auto max-w-md">
           <div className="flex flex-col items-center gap-3 text-center">
-            <div className="grid h-20 w-20 place-items-center rounded-full bg-gradient-to-br from-purple-500 to-pink-500 text-3xl font-bold text-white shadow-lg">
-              {(view.title[0] ?? "C").toUpperCase()}
-            </div>
+            {view.avatarAssetId ? (
+              <img src={`/api/link-asset/${view.avatarAssetId}`} className="h-20 w-20 rounded-full border-2 border-white/20 object-cover shadow-lg" alt="avatar" />
+            ) : (
+              <div className="grid h-20 w-20 place-items-center rounded-full border-2 border-white/20 bg-gradient-to-br from-purple-500 to-pink-500 text-3xl font-bold text-white shadow-lg flex-shrink-0">
+                {(view.title[0] ?? "C").toUpperCase()}
+              </div>
+            )}
             <div>
               <p className="text-lg font-bold">@{view.title.toLowerCase().replace(/\s+/g, "_")}</p>
               {view.description && (
@@ -347,13 +361,39 @@ function CreatorCheckout({
                 <p className="text-gray-500">posts</p>
               </div>
               <div>
-                <p className="font-bold text-white">2.4K</p>
+                <p className="font-bold text-white">{view.subscriberCount ?? 0}</p>
                 <p className="text-gray-500">seguidores</p>
               </div>
             </div>
-            <button className="rounded-full border border-white/30 px-6 py-1.5 text-sm font-semibold text-white hover:bg-white/10">
-              Seguir
-            </button>
+            {subscribed ? (
+              <span className="border border-green-400 text-green-400 rounded-full px-4 py-2 text-sm font-semibold">✓ Seguindo</span>
+            ) : showSubscribeForm ? (
+              <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/60" onClick={() => setShowSubscribeForm(false)}>
+                <div className="bg-white rounded-t-2xl p-6 w-full max-w-sm space-y-3" onClick={e => e.stopPropagation()}>
+                  <h3 className="text-lg font-bold text-foreground">Seguir {view.title}</h3>
+                  <input value={subName} onChange={e => setSubName(e.target.value)} placeholder="Seu nome (opcional)" className="w-full rounded-xl border border-border px-4 py-3 text-sm" />
+                  <input value={subEmail} onChange={e => setSubEmail(e.target.value)} placeholder="Seu email *" type="email" className="w-full rounded-xl border border-border px-4 py-3 text-sm" />
+                  <button
+                    disabled={!subEmail.includes('@') || subscribing}
+                    onClick={async () => {
+                      setSubscribing(true);
+                      try {
+                        await subscribeLinkFn({ data: { linkId: view.linkId, email: subEmail, name: subName || undefined } });
+                        setSubscribed(true);
+                        setShowSubscribeForm(false);
+                      } catch { /* ignore */ } finally { setSubscribing(false); }
+                    }}
+                    className="w-full rounded-xl bg-gray-900 text-white py-3 font-bold text-sm disabled:opacity-50"
+                  >
+                    {subscribing ? 'Inscrevendo...' : 'Seguir'}
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <button onClick={() => setShowSubscribeForm(true)} className="border border-white/30 rounded-full px-4 py-2 text-sm font-semibold text-white hover:bg-white/10">
+                + Seguir
+              </button>
+            )}
           </div>
         </div>
       </div>
@@ -476,6 +516,18 @@ function CreatorCheckout({
 
             {/* Payment section */}
             <div className="space-y-4 rounded-2xl bg-[#1a1a1a] p-5">
+              {view.fields.name !== "off" && (
+                <label className="block text-sm font-medium text-gray-200" htmlFor="creator-name">
+                  Nome {view.fields.name === "required" ? "*" : <span className="text-gray-500 font-normal">(opcional)</span>}
+                  <input
+                    id="creator-name"
+                    value={payerName}
+                    onChange={(e) => setPayerName(e.target.value)}
+                    placeholder="Seu nome completo"
+                    className="mt-1 w-full rounded-xl border border-white/10 bg-black/30 px-4 py-3 text-sm text-white placeholder:text-gray-500 focus:border-purple-500 focus:outline-none"
+                  />
+                </label>
+              )}
               <label className="block text-sm font-medium text-gray-200" htmlFor="creator-email">
                 Email para entrega
                 <input
@@ -547,7 +599,7 @@ function CreatorCheckout({
 
               <button
                 onClick={() => criar.mutate()}
-                disabled={criar.isPending || !payerEmail}
+                disabled={criar.isPending || !payerEmail || !nameOk}
                 className="flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-purple-600 to-pink-600 py-4 text-sm font-bold text-white shadow-lg shadow-purple-900/40 disabled:opacity-60 hover:from-purple-700 hover:to-pink-700"
               >
                 {criar.isPending ? (
@@ -620,6 +672,8 @@ function FormalCheckout({ view }: { view: CheckoutView }) {
   const displayValue = view.priceMode === "fixed" && view.amountCents
     ? brl(view.amountCents / 100)
     : view.amountCents ? brl(view.amountCents / 100) : "—";
+
+  const nameOk = view.fields.name !== "required" || !!payerName.trim();
 
   return (
     <div className="min-h-dvh bg-gray-50">
@@ -705,10 +759,12 @@ function FormalCheckout({ view }: { view: CheckoutView }) {
                   <div className="space-y-4">
                     <p className="text-sm font-semibold text-gray-700">Dados Pessoais</p>
                     <div className="grid grid-cols-2 gap-3">
-                      <label className="block text-xs font-medium text-gray-600" htmlFor="formal-name">
-                        Nome Completo *
-                        <input id="formal-name" value={payerName} onChange={(e) => setPayerName(e.target.value)} placeholder="João Silva" className="mt-1 w-full rounded-xl border border-gray-200 bg-gray-50 px-4 py-3 text-sm text-gray-900 focus:border-gray-400 focus:outline-none" />
-                      </label>
+                      {view.fields.name !== "off" && (
+                        <label className="block text-xs font-medium text-gray-600" htmlFor="formal-name">
+                          Nome Completo {view.fields.name === "required" ? "*" : <span className="font-normal text-gray-400">(opcional)</span>}
+                          <input id="formal-name" value={payerName} onChange={(e) => setPayerName(e.target.value)} placeholder="João Silva" className="mt-1 w-full rounded-xl border border-gray-200 bg-gray-50 px-4 py-3 text-sm text-gray-900 focus:border-gray-400 focus:outline-none" />
+                        </label>
+                      )}
                       <label className="block text-xs font-medium text-gray-600" htmlFor="formal-cpf">
                         CPF
                         <input id="formal-cpf" value={payerCpf} onChange={(e) => setPayerCpf(e.target.value)} placeholder="000.000.000-00" className="mt-1 w-full rounded-xl border border-gray-200 bg-gray-50 px-4 py-3 text-sm text-gray-900 focus:border-gray-400 focus:outline-none" />
@@ -719,7 +775,7 @@ function FormalCheckout({ view }: { view: CheckoutView }) {
                       <input id="formal-email" value={payerEmail} onChange={(e) => setPayerEmail(e.target.value)} type="email" placeholder="joao@email.com" className="mt-1 w-full rounded-xl border border-gray-200 bg-gray-50 px-4 py-3 text-sm text-gray-900 focus:border-gray-400 focus:outline-none" />
                     </label>
                     {criar.isError && <p className="text-sm text-red-500">{(criar.error as { message?: string })?.message ?? "Não foi possível gerar o pagamento."}</p>}
-                    <button onClick={() => criar.mutate()} disabled={criar.isPending} className="flex w-full items-center justify-center gap-2 rounded-xl py-4 text-sm font-bold text-white shadow-md disabled:opacity-60" style={{ background: "#1a1a1a" }}>
+                    <button onClick={() => criar.mutate()} disabled={criar.isPending || !nameOk} className="flex w-full items-center justify-center gap-2 rounded-xl py-4 text-sm font-bold text-white shadow-md disabled:opacity-60" style={{ background: "#1a1a1a" }}>
                       {criar.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : "Finalizar Pagamento →"}
                     </button>
                     <p className="flex items-center justify-center gap-1.5 text-xs text-gray-400">
@@ -866,6 +922,8 @@ function CompletoCheckout({ view }: { view: CheckoutView }) {
     ? brl(view.amountCents / 100)
     : view.amountCents ? brl(view.amountCents / 100) : "—";
 
+  const nameOk = view.fields.name !== "required" || !!payerName.trim();
+
   const cobrancaIdShort = result?.cobrancaId.slice(-6).toUpperCase() ?? "";
 
   const steps = ["Carrinho", "Dados", "Pagamento", "Confirmação"] as const;
@@ -976,10 +1034,12 @@ function CompletoCheckout({ view }: { view: CheckoutView }) {
               {activeTab === "pix" && (
                 <>
                   <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                    <label className="col-span-full block text-xs font-medium text-gray-600" htmlFor="completo-name">
-                      Nome Completo
-                      <input id="completo-name" value={payerName} onChange={(e) => setPayerName(e.target.value)} placeholder="João Silva" className="mt-1 w-full rounded-xl border border-gray-200 bg-gray-50 px-4 py-3 text-sm text-gray-900 focus:outline-none" />
-                    </label>
+                    {view.fields.name !== "off" && (
+                      <label className="col-span-full block text-xs font-medium text-gray-600" htmlFor="completo-name">
+                        Nome Completo {view.fields.name === "required" ? "*" : <span className="font-normal text-gray-400">(opcional)</span>}
+                        <input id="completo-name" value={payerName} onChange={(e) => setPayerName(e.target.value)} placeholder="João Silva" className="mt-1 w-full rounded-xl border border-gray-200 bg-gray-50 px-4 py-3 text-sm text-gray-900 focus:outline-none" />
+                      </label>
+                    )}
                     <label className="block text-xs font-medium text-gray-600" htmlFor="completo-email">
                       Email
                       <input id="completo-email" value={payerEmail} onChange={(e) => setPayerEmail(e.target.value)} type="email" placeholder="joao@email.com" className="mt-1 w-full rounded-xl border border-gray-200 bg-gray-50 px-4 py-3 text-sm text-gray-900 focus:outline-none" />
@@ -1010,7 +1070,7 @@ function CompletoCheckout({ view }: { view: CheckoutView }) {
                     <button className="flex-1 rounded-xl border border-gray-200 py-3 text-sm font-semibold text-gray-600 hover:bg-gray-50">
                       ← Voltar
                     </button>
-                    <button onClick={() => criar.mutate()} disabled={criar.isPending} className="flex flex-1 items-center justify-center gap-2 rounded-xl py-3 text-sm font-bold text-white disabled:opacity-60" style={{ background: "#1a1a1a" }}>
+                    <button onClick={() => criar.mutate()} disabled={criar.isPending || !nameOk} className="flex flex-1 items-center justify-center gap-2 rounded-xl py-3 text-sm font-bold text-white disabled:opacity-60" style={{ background: "#1a1a1a" }}>
                       {criar.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : "Confirmar Pagamento →"}
                     </button>
                   </div>

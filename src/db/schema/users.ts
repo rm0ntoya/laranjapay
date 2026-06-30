@@ -33,6 +33,10 @@ export const users = pgTable('users', {
   // Sem `.references()` aqui de propósito: affiliates.ts importa users.ts, então adicionar
   // `.references(() => affiliates.id)` criaria um import circular em TS.
   referredByAffiliateId: uuid('referred_by_affiliate_id'),
+  // FK real para link_assets.id é aplicada via SQL na migration 0039 (ver migrations/0039_user_avatar.sql).
+  // Sem `.references()` aqui de propósito: link-assets.ts importa users.ts, então adicionar
+  // `.references(() => linkAssets.id)` criaria um import circular em TS.
+  avatarAssetId: uuid('avatar_asset_id'),
 });
 
 export type User = typeof users.$inferSelect;

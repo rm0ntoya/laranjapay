@@ -1,4 +1,4 @@
-import { eq, and, desc, sql } from "drizzle-orm";
+import { eq, and, desc, sql, count } from "drizzle-orm";
 import type { DB } from "@/db/client";
 import type { PixProvider } from "@/lib/payments/types";
 import {
@@ -8,6 +8,7 @@ import {
   cobrancas,
   linkPayments,
   users,
+  linkSubscribers,
   type PaymentLink,
   type CreatorPack,
 } from "@/db/schema";
@@ -227,6 +228,7 @@ export async function ativarLink(db: DB, args: { userId: string; id: string }): 
 }
 
 export interface CheckoutView {
+  linkId: string;
   slug: string;
   title: string;
   description: string | null;
@@ -246,6 +248,8 @@ export interface CheckoutView {
   creatorPacks: CreatorPack[] | null;
   previewAssetIds: string[];
   hasDelivery: boolean;
+  avatarAssetId: string | null;
+  subscriberCount: number;
 }
 
 /** Dados públicos do checkout. NÃO expõe userId nem custo interno. */
@@ -257,8 +261,22 @@ export async function getCheckoutView(db: DB, slug: string): Promise<CheckoutVie
     return null;
   }
   const { link: l, offer } = resolved;
+
+  // Fetch avatar from users table
+  const [userRow] = await db
+    .select({ avatarAssetId: users.avatarAssetId })
+    .from(users)
+    .where(eq(users.id, l.userId));
+
+  // Count subscribers for this link
+  const [countRow] = await db
+    .select({ cnt: count(linkSubscribers.id) })
+    .from(linkSubscribers)
+    .where(eq(linkSubscribers.linkId, l.id));
+
   const amountCents = l.priceMode === "offer" ? (offer?.priceCents ?? null) : l.amountCents;
   return {
+    linkId: l.id,
     slug: l.slug,
     title: l.title,
     description: l.description,
@@ -283,6 +301,8 @@ export async function getCheckoutView(db: DB, slug: string): Promise<CheckoutVie
     creatorPacks: l.creatorPacksJson ? JSON.parse(l.creatorPacksJson) as CreatorPack[] : null,
     previewAssetIds: l.previewAssetIdsJson ? JSON.parse(l.previewAssetIdsJson) as string[] : [],
     hasDelivery: l.hasDelivery ?? false,
+    avatarAssetId: userRow?.avatarAssetId ?? null,
+    subscriberCount: Number(countRow?.cnt ?? 0),
   };
 }
 
