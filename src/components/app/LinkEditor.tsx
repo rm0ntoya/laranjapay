@@ -31,7 +31,7 @@ export interface LinkEditorInitial {
   cpfFieldMode?: "off" | "optional" | "required";
   expiresAt?: string; // yyyy-mm-dd
   maxUses?: string;
-  checkoutTemplate?: "simples" | "creator";
+  checkoutTemplate?: "simples" | "creator" | "formal" | "completo";
   creatorPacksJson?: string | null;
   previewAssetIdsJson?: string | null;
 }
@@ -68,7 +68,7 @@ export function LinkEditor({
   const [maxUses, setMaxUses] = useState(initial.maxUses ?? "");
   const [uploading, setUploading] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
-  const [checkoutTemplate, setCheckoutTemplate] = useState<"simples" | "creator">(
+  const [checkoutTemplate, setCheckoutTemplate] = useState<"simples" | "creator" | "formal" | "completo">(
     initial.checkoutTemplate ?? "simples",
   );
   const [creatorPacks, setCreatorPacks] = useState<CreatorPack[]>(
@@ -453,18 +453,27 @@ export function LinkEditor({
         {tab === "modelo" && (
           <div className="space-y-5 rounded-2xl border border-border bg-card p-5">
             <p className="text-sm font-medium text-foreground">Modelo de checkout</p>
-            <div className="flex gap-3">
-              {(["simples", "creator"] as const).map((t) => (
+            <div className="grid grid-cols-2 gap-3">
+              {([
+                { id: "simples", title: "Simples / Express", subtitle: "mínimo de fricção, ideal para produtos digitais", emoji: "⚡" },
+                { id: "formal", title: "Formal / Corporativo", subtitle: "2 colunas, todos os campos, aspecto profissional", emoji: "🏢" },
+                { id: "completo", title: "Completo / Multi-Etapas", subtitle: "PIX + cartão + boleto + wallets", emoji: "🔷" },
+                { id: "creator", title: "Creator / Premium", subtitle: "prévias, packs, conteúdo exclusivo", emoji: "🎨" },
+              ] as const).map((t) => (
                 <button
-                  key={t}
-                  onClick={() => setCheckoutTemplate(t)}
-                  className={
-                    checkoutTemplate === t
-                      ? "flex-1 rounded-xl border-2 border-primary bg-primary/10 px-4 py-3 text-sm font-semibold text-primary"
-                      : "flex-1 rounded-xl border border-border px-4 py-3 text-sm text-muted-foreground hover:bg-muted"
-                  }
+                  key={t.id}
+                  onClick={() => setCheckoutTemplate(t.id)}
+                  className={`flex flex-col items-start gap-1.5 rounded-xl border-2 p-4 text-left transition-all ${
+                    checkoutTemplate === t.id
+                      ? "border-primary bg-primary/10"
+                      : "border-border hover:bg-muted"
+                  }`}
                 >
-                  {t === "simples" ? "Simples" : "Creator / Premium"}
+                  <span className="text-2xl">{t.emoji}</span>
+                  <p className={`text-sm font-semibold ${checkoutTemplate === t.id ? "text-primary" : "text-foreground"}`}>
+                    {t.title}
+                  </p>
+                  <p className="text-xs text-muted-foreground">{t.subtitle}</p>
                 </button>
               ))}
             </div>

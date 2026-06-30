@@ -10,7 +10,7 @@ export const linkStatus = pgEnum('link_status', ['active', 'paused']);
 export const discountType = pgEnum('discount_type', ['percent', 'fixed']);
 export const linkPaymentStatus = pgEnum('link_payment_status', ['pending', 'paid', 'expired']);
 export const fieldMode = pgEnum('field_mode', ['off', 'optional', 'required']);
-export const checkoutTemplate = pgEnum('checkout_template', ['simples', 'creator']);
+export const checkoutTemplate = pgEnum('checkout_template', ['simples', 'creator', 'formal', 'completo']);
 
 export const paymentLinks = pgTable('payment_links', {
   id: uuid('id').defaultRandom().primaryKey(),

@@ -19,7 +19,7 @@ const baseLinkInput = {
   cpfFieldMode: z.enum(['off', 'optional', 'required']).optional(),
   expiresAt: z.string().datetime().nullable().optional(),
   maxUses: z.number().int().nonnegative().nullable().optional(),
-  checkoutTemplate: z.enum(['simples', 'creator']).optional(),
+  checkoutTemplate: z.enum(['simples', 'creator', 'formal', 'completo']).optional(),
   creatorPacksJson: z.string().nullable().optional(),
   previewAssetIdsJson: z.string().nullable().optional(),
 };

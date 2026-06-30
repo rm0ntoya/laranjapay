@@ -253,6 +253,13 @@
 			"when": 1782900500000,
 			"tag": "0035_checkout_templates",
 			"breakpoints": true
+		},
+		{
+			"idx": 36,
+			"version": "7",
+			"when": 1782900600000,
+			"tag": "0036_checkout_templates_formal_completo",
+			"breakpoints": true
 		}
 	]
 }

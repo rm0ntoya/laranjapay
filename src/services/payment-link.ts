@@ -45,7 +45,7 @@ export interface CriarLinkArgs {
   cpfFieldMode?: FieldMode;
   expiresAt?: Date | null;
   maxUses?: number | null;
-  checkoutTemplate?: "simples" | "creator";
+  checkoutTemplate?: "simples" | "creator" | "formal" | "completo";
   creatorPacksJson?: string | null;
   previewAssetIdsJson?: string | null;
 }
@@ -230,7 +230,7 @@ export interface CheckoutView {
   expired: boolean;
   paused: boolean;
   exhausted: boolean;
-  checkoutTemplate: "simples" | "creator";
+  checkoutTemplate: "simples" | "creator" | "formal" | "completo";
   creatorPacks: CreatorPack[] | null;
   previewAssetIds: string[];
 }
