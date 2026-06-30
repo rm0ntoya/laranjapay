@@ -489,7 +489,7 @@ function FormalCheckout({ view }: { view: CheckoutView }) {
 
 function SimplesCheckout({ view }: { view: CheckoutView }) {
   const { slug } = Route.useParams();
-  const [mode, setMode] = useState<"card" | "pix">("card");
+  const [mode, setMode] = useState<"card" | "pix">("pix");
   const [payerName, setPayerName] = useState("");
   const [payerEmail, setPayerEmail] = useState("");
   const [payerCpf, setPayerCpf] = useState("");
@@ -624,21 +624,27 @@ function SimplesCheckout({ view }: { view: CheckoutView }) {
                   <input value={payerName} onChange={e => setPayerName(e.target.value)} placeholder="Seu nome completo" style={inp} />
                 </div>
               )}
-              <div style={{ marginBottom: 12 }}>
-                <label style={{ display: "block", fontSize: 12, fontWeight: 500, color: "rgba(255,255,255,.4)", marginBottom: 6 }}>E-mail</label>
-                <input value={payerEmail} onChange={e => setPayerEmail(e.target.value)} type="email" placeholder="seu@email.com" style={inp} />
-              </div>
+              {view.fields.email !== "off" && (
+                <div style={{ marginBottom: 12 }}>
+                  <label style={{ display: "block", fontSize: 12, fontWeight: 500, color: "rgba(255,255,255,.4)", marginBottom: 6 }}>
+                    E-mail {view.fields.email !== "required" && <span style={{ fontWeight: 400, color: "rgba(255,255,255,.25)" }}>(opcional)</span>}
+                  </label>
+                  <input value={payerEmail} onChange={e => setPayerEmail(e.target.value)} type="email" placeholder="seu@email.com" style={inp} />
+                </div>
+              )}
               {view.fields.cpf !== "off" && (
                 <div style={{ marginBottom: 12 }}>
-                  <label style={{ display: "block", fontSize: 12, fontWeight: 500, color: "rgba(255,255,255,.4)", marginBottom: 6 }}>CPF</label>
+                  <label style={{ display: "block", fontSize: 12, fontWeight: 500, color: "rgba(255,255,255,.4)", marginBottom: 6 }}>
+                    CPF {view.fields.cpf !== "required" && <span style={{ fontWeight: 400, color: "rgba(255,255,255,.25)" }}>(opcional)</span>}
+                  </label>
                   <input value={payerCpf} onChange={e => setPayerCpf(e.target.value)} placeholder="000.000.000-00" style={inp} />
                 </div>
               )}
               {criar.isError && <p style={{ fontSize: 13, color: "#f87171", marginBottom: 8 }}>{(criar.error as { message?: string })?.message ?? "Não foi possível gerar o pagamento."}</p>}
-              <button onClick={() => criar.mutate()} disabled={criar.isPending || !nameOk} style={{ background: ACCENT, color: "#fff", borderRadius: 10, padding: "15px 0", textAlign: "center", fontSize: 16, fontWeight: 800, cursor: "pointer", width: "100%", border: "none", marginBottom: 12, opacity: (criar.isPending || !nameOk) ? 0.6 : 1, fontFamily: FONT }}>
-                {criar.isPending ? "Aguarde…" : `Comprar com PIX · ${displayValue}`}
+              <button onClick={() => criar.mutate()} disabled={criar.isPending || !nameOk || (view.fields.email === "required" && !payerEmail)} style={{ background: ACCENT, color: "#fff", borderRadius: 10, padding: "15px 0", textAlign: "center", fontSize: 16, fontWeight: 800, cursor: "pointer", width: "100%", border: "none", marginBottom: 12, opacity: (criar.isPending || !nameOk || (view.fields.email === "required" && !payerEmail)) ? 0.6 : 1, fontFamily: FONT }}>
+                {criar.isPending ? "Aguarde…" : `Pagar com PIX · ${displayValue}`}
               </button>
-              <div style={{ textAlign: "center", fontSize: 12, color: "rgba(255,255,255,.28)", cursor: "pointer" }} onClick={() => setMode("card")}>← Voltar para cartão</div>
+              <div style={{ textAlign: "center", fontSize: 12, color: "rgba(255,255,255,.28)", cursor: "pointer" }} onClick={() => setMode("card")}>💳 Cartão em breve</div>
             </>
           )}
 
