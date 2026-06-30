@@ -24,6 +24,7 @@ export const paymentLinks = pgTable('payment_links', {
   minAmountCents: bigint('min_amount_cents', { mode: 'number' }),
   maxAmountCents: bigint('max_amount_cents', { mode: 'number' }),
   feeMode: feeMode('fee_mode').notNull().default('absorb'),
+  wallet: text('wallet').notNull().default('onlyup'),
   bannerAssetId: uuid('banner_asset_id').references(() => linkAssets.id),
   primaryColor: text('primary_color').notNull().default('#10b981'),
   accentColor: text('accent_color').notNull().default('#0ea5e9'),

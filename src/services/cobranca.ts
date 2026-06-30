@@ -29,6 +29,8 @@ export interface CriarCobrancaInput {
   /** Pagador informado (nem sempre é o dono da conta). Se ausente, usa os dados do usuário. */
   payerName?: string;
   payerDocument?: string;
+  /** Carteira de recebimento: 'onlyup' (padrão) ou 'ggpix'. */
+  wallet?: 'onlyup' | 'ggpix';
 }
 
 async function getPayerInfo(db: DB, userId: string): Promise<{ name: string; document: string }> {
@@ -71,8 +73,9 @@ export async function criarCobranca(
       "AMOUNT_BELOW_MIN",
     );
   }
+  const wallet = input.wallet ?? 'onlyup';
   const { resolveFeeConfig } = await import("@/services/fee");
-  const feeCfg = await resolveFeeConfig(db, input.userId);
+  const feeCfg = await resolveFeeConfig(db, input.userId, wallet);
   const { feeCents, netCreditCents } = cashInFace(input.valorCents, feeCfg.cashIn);
   const custoGatewayCents = fee(input.valorCents, feeCfg.supplierCashIn);
   const payer = await resolvePayer(db, input);
@@ -87,6 +90,7 @@ export async function criarCobranca(
       custoGatewayCents,
       descricao: input.descricao,
       status: "pending",
+      provider: wallet,
       expiresAt: new Date(Date.now() + COBRANCA_TTL_MS),
     })
     .returning();

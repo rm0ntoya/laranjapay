@@ -95,26 +95,60 @@ export async function clearUserFees(db: AnyDb, userId: string): Promise<void> {
   await db.delete(userFees).where(eq(userFees.userId, userId));
 }
 
-export async function resolveFeeConfig(db: AnyDb, userId: string): Promise<FeeConfig> {
-  const global = await getGlobalFeeConfig(db);
+export async function getWalletFeeConfig(db: AnyDb, wallet: 'onlyup' | 'ggpix'): Promise<FeeConfig | null> {
+  const [r] = await db.select().from(feeConfig).where(eq(feeConfig.id, wallet));
+  if (!r) return null;
+  return {
+    cashIn: { percentBps: r.cashInPercentBps, fixedCents: r.cashInFixedCents },
+    cashOut: { percentBps: r.cashOutPercentBps, fixedCents: r.cashOutFixedCents },
+    supplierCashIn: { percentBps: r.supplierCashInPercentBps, fixedCents: r.supplierCashInFixedCents },
+    supplierCashOut: { percentBps: r.supplierCashOutPercentBps, fixedCents: r.supplierCashOutFixedCents },
+  };
+}
+
+export async function setWalletFeeConfig(db: AnyDb, wallet: 'onlyup' | 'ggpix', config: FeeConfig): Promise<void> {
+  assertMargemPositiva(config);
+  validarSchedule(config.cashIn.percentBps, config.cashIn.fixedCents);
+  validarSchedule(config.cashOut.percentBps, config.cashOut.fixedCents);
+  validarSchedule(config.supplierCashIn.percentBps, config.supplierCashIn.fixedCents);
+  validarSchedule(config.supplierCashOut.percentBps, config.supplierCashOut.fixedCents);
+  const values = {
+    id: wallet as string,
+    cashInPercentBps: config.cashIn.percentBps,
+    cashInFixedCents: config.cashIn.fixedCents,
+    cashOutPercentBps: config.cashOut.percentBps,
+    cashOutFixedCents: config.cashOut.fixedCents,
+    supplierCashInPercentBps: config.supplierCashIn.percentBps,
+    supplierCashInFixedCents: config.supplierCashIn.fixedCents,
+    supplierCashOutPercentBps: config.supplierCashOut.percentBps,
+    supplierCashOutFixedCents: config.supplierCashOut.fixedCents,
+    updatedAt: new Date(),
+  };
+  await db.insert(feeConfig).values(values).onConflictDoUpdate({ target: feeConfig.id, set: values });
+}
+
+export async function resolveFeeConfig(db: AnyDb, userId: string, wallet: 'onlyup' | 'ggpix' = 'onlyup'): Promise<FeeConfig> {
+  const globalBase = wallet !== 'onlyup'
+    ? ((await getWalletFeeConfig(db, wallet)) ?? await getGlobalFeeConfig(db))
+    : await getGlobalFeeConfig(db);
   const ov = await getUserFees(db, userId);
-  if (!ov) return global;
+  if (!ov) return globalBase;
   return {
     cashIn: {
-      percentBps: ov.cashInPercentBps ?? global.cashIn.percentBps,
-      fixedCents: ov.cashInFixedCents ?? global.cashIn.fixedCents,
+      percentBps: ov.cashInPercentBps ?? globalBase.cashIn.percentBps,
+      fixedCents: ov.cashInFixedCents ?? globalBase.cashIn.fixedCents,
     },
     cashOut: {
-      percentBps: ov.cashOutPercentBps ?? global.cashOut.percentBps,
-      fixedCents: ov.cashOutFixedCents ?? global.cashOut.fixedCents,
+      percentBps: ov.cashOutPercentBps ?? globalBase.cashOut.percentBps,
+      fixedCents: ov.cashOutFixedCents ?? globalBase.cashOut.fixedCents,
     },
     supplierCashIn: {
-      percentBps: ov.supplierCashInPercentBps ?? global.supplierCashIn.percentBps,
-      fixedCents: ov.supplierCashInFixedCents ?? global.supplierCashIn.fixedCents,
+      percentBps: ov.supplierCashInPercentBps ?? globalBase.supplierCashIn.percentBps,
+      fixedCents: ov.supplierCashInFixedCents ?? globalBase.supplierCashIn.fixedCents,
     },
     supplierCashOut: {
-      percentBps: ov.supplierCashOutPercentBps ?? global.supplierCashOut.percentBps,
-      fixedCents: ov.supplierCashOutFixedCents ?? global.supplierCashOut.fixedCents,
+      percentBps: ov.supplierCashOutPercentBps ?? globalBase.supplierCashOut.percentBps,
+      fixedCents: ov.supplierCashOutFixedCents ?? globalBase.supplierCashOut.fixedCents,
     },
   };
 }

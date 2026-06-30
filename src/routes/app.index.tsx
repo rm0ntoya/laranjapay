@@ -20,7 +20,6 @@ import {
 import {
   formatBRL,
   formatDateLong,
-  saldosMoeda,
 } from "@/lib/mock-data";
 
 type PassoIcon = "doc" | "pin" | "2fa";
@@ -40,12 +39,13 @@ function buildOnboardingSteps(kycStatus: string, hasPin: boolean): PassoOnboardi
     { id: "2fa", titulo: "Ativar autenticação 2FA", descricao: "Camada extra de segurança no login.", icon: "2fa", concluido: false },
   ];
 }
-import { EmBreveOverlay } from "@/components/common/EmBreveOverlay";
 import { TransactionRow } from "@/components/app/TransactionRow";
 import { useTransfer } from "@/components/app/TransferModals";
 import { PrimeirosPassos } from "@/components/app/PrimeirosPassos";
 import { getDashboardFn } from "@/lib/api/dashboard.functions";
+import { getWalletBalancesFn } from "@/lib/api/cobranca.functions";
 import { StatCard } from "@/components/ui/stat-card";
+import { useQuery } from "@tanstack/react-query";
 
 export const Route = createFileRoute("/app/")({
   head: () => ({ meta: [{ title: "Início — LaranjaPay" }] }),
@@ -154,34 +154,8 @@ function Dashboard() {
         {/* Daily flow */}
         <DailyFlow reportData={reportData} />
 
-        {/* Currency balances */}
-        <EmBreveOverlay className="rounded-2xl border border-border bg-card p-4">
-          <div className="mb-3 flex items-center justify-between px-1">
-            <h2 className="text-base font-semibold text-foreground">Saldos por moeda</h2>
-            <span className="text-xs text-muted-foreground">Maior saldo</span>
-          </div>
-          <ul className="space-y-3">
-            {saldosMoeda.map((m) => (
-              <li key={m.sigla} className="flex items-center gap-3">
-                <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-full text-xs font-bold ${m.cor}`}>
-                  {m.sigla.slice(0, 3)}
-                </span>
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-center justify-between gap-2">
-                    <p className="truncate text-sm font-semibold text-foreground">{m.nome}</p>
-                    <p className="shrink-0 text-sm font-semibold tabular-nums text-foreground">{m.valor}</p>
-                  </div>
-                  <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-muted">
-                    <div className="h-full rounded-full bg-gradient-brand" style={{ width: `${m.pct}%` }} />
-                  </div>
-                </div>
-                <span className="w-9 shrink-0 text-right text-xs font-medium tabular-nums text-muted-foreground">
-                  {m.pct}%
-                </span>
-              </li>
-            ))}
-          </ul>
-        </EmBreveOverlay>
+        {/* Wallet balances */}
+        <WalletBalancesCard />
       </div>
 
       {/* Recent activity */}
@@ -198,6 +172,61 @@ function Dashboard() {
           ))}
         </div>
       </div>
+    </div>
+  );
+}
+
+function WalletBalancesCard() {
+  const { data, isLoading } = useQuery({
+    queryKey: ['wallet-balances'],
+    queryFn: () => getWalletBalancesFn(),
+    staleTime: 60_000,
+    retry: false,
+  });
+
+  const wallets = [
+    { key: 'onlyup' as const, label: 'PIX Principal', color: 'bg-lp-orange/15 text-lp-orange' },
+    { key: 'ggpix' as const, label: 'PIX Plus', color: 'bg-sky-500/15 text-sky-500' },
+  ];
+
+  const total = data?.totalCents ?? 0;
+
+  return (
+    <div className="rounded-2xl border border-border bg-card p-4">
+      <div className="mb-3 flex items-center justify-between px-1">
+        <h2 className="text-base font-semibold text-foreground">Saldo por carteira</h2>
+        <span className="text-xs text-muted-foreground">
+          {isLoading ? '...' : data ? formatBRL(data.totalReais) : '—'}
+        </span>
+      </div>
+      <ul className="space-y-3">
+        {wallets.map((w) => {
+          const cents = data?.[w.key]?.cents;
+          const reais = data?.[w.key]?.reais;
+          const pct = total > 0 && cents != null ? Math.round((cents / total) * 100) : 0;
+          return (
+            <li key={w.key} className="flex items-center gap-3">
+              <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-full text-xs font-bold ${w.color}`}>
+                {w.label.slice(0, 3)}
+              </span>
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="truncate text-sm font-semibold text-foreground">{w.label}</p>
+                  <p className="shrink-0 text-sm font-semibold tabular-nums text-foreground">
+                    {isLoading ? '...' : reais != null ? formatBRL(reais) : '—'}
+                  </p>
+                </div>
+                <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-muted">
+                  <div className="h-full rounded-full bg-gradient-brand transition-all" style={{ width: `${pct}%` }} />
+                </div>
+              </div>
+              <span className="w-9 shrink-0 text-right text-xs font-medium tabular-nums text-muted-foreground">
+                {isLoading ? '' : `${pct}%`}
+              </span>
+            </li>
+          );
+        })}
+      </ul>
     </div>
   );
 }

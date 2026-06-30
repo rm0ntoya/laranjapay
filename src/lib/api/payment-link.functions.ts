@@ -11,6 +11,7 @@ const baseLinkInput = {
   minAmountCents: z.number().int().positive().nullable().optional(),
   maxAmountCents: z.number().int().positive().nullable().optional(),
   feeMode: z.enum(['absorb', 'pass']).optional(),
+  wallet: z.enum(['onlyup', 'ggpix']).optional().default('onlyup'),
   bannerAssetId: z.string().uuid().nullable().optional(),
   primaryColor: z.string().optional(),
   accentColor: z.string().optional(),

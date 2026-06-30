@@ -13,8 +13,14 @@ async function audit(context: { adminUserId: string; ip: string; userAgent: stri
 
 export const getTaxasFn = createServerFn({ method: 'GET' }).middleware([adminMiddleware]).handler(async () => {
   const { getDb } = await import('@/lib/server/db.server');
-  const { getGlobalFeeConfig } = await import('@/services/fee');
-  return { global: await getGlobalFeeConfig(getDb()) };
+  const { getGlobalFeeConfig, getWalletFeeConfig } = await import('@/services/fee');
+  const db = getDb();
+  const [global, onlyup, ggpix] = await Promise.all([
+    getGlobalFeeConfig(db),
+    getWalletFeeConfig(db, 'onlyup'),
+    getWalletFeeConfig(db, 'ggpix'),
+  ]);
+  return { global, wallets: { onlyup, ggpix } };
 });
 
 export const setTaxaGlobalFn = createServerFn({ method: 'POST' }).middleware([adminMiddleware]).inputValidator(config)
@@ -60,5 +66,25 @@ export const clearUserFeesFn = createServerFn({ method: 'POST' }).middleware([ad
     const { clearUserFees } = await import('@/services/fee');
     await clearUserFees(getDb(), data.userId);
     await audit(context, 'admin.fees.user.clear', data.userId);
+    return { ok: true as const };
+  });
+
+export const getWalletFeeConfigFn = createServerFn({ method: 'GET' }).middleware([adminMiddleware])
+  .inputValidator(z.object({ wallet: z.enum(['onlyup', 'ggpix']) }))
+  .handler(async ({ data }) => {
+    const { getDb } = await import('@/lib/server/db.server');
+    const { getWalletFeeConfig, getGlobalFeeConfig } = await import('@/services/fee');
+    const db = getDb();
+    return (await getWalletFeeConfig(db, data.wallet)) ?? await getGlobalFeeConfig(db);
+  });
+
+export const setWalletFeeConfigFn = createServerFn({ method: 'POST' }).middleware([adminMiddleware])
+  .inputValidator(z.object({ wallet: z.enum(['onlyup', 'ggpix']) }).and(config))
+  .handler(async ({ context, data }) => {
+    const { wallet, ...cfg } = data;
+    const { getDb } = await import('@/lib/server/db.server');
+    const { setWalletFeeConfig } = await import('@/services/fee');
+    await setWalletFeeConfig(getDb(), wallet, cfg);
+    await audit(context, 'admin.fees.wallet', wallet);
     return { ok: true as const };
   });

@@ -1,16 +1,76 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
-import { Copy, CheckCircle2, Loader2, QrCode } from "lucide-react";
+import { Copy, CheckCircle2, Loader2, QrCode, Zap, Gem } from "lucide-react";
 import QRCode from "qrcode";
 import { formatBRL } from "@/lib/mock-data";
 import { cn } from "@/lib/utils";
-import { criarCobrancaFn } from "@/lib/api/cobranca.functions";
+import { criarCobrancaFn, calcularTaxaFn } from "@/lib/api/cobranca.functions";
 
 export const Route = createFileRoute("/app/receber")({
   head: () => ({ meta: [{ title: "Receber via PIX — LaranjaPay" }] }),
   component: Receber,
 });
+
+type Wallet = 'onlyup' | 'ggpix';
+
+/** Nomes de exibição — nunca expomos o provedor real ao usuário. */
+const WALLET_LABEL: Record<Wallet, string> = {
+  onlyup: 'PIX Principal',
+  ggpix: 'PIX Plus',
+};
+
+const WALLET_MIN_REAIS: Record<Wallet, number> = {
+  onlyup: 1.00,
+  ggpix: 5.00,
+};
+
+function WalletCard({
+  wallet,
+  selected,
+  onClick,
+}: {
+  wallet: Wallet;
+  selected: boolean;
+  onClick: () => void;
+}) {
+  const isOnlyup = wallet === 'onlyup';
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={cn(
+        "flex flex-1 items-center gap-3 rounded-2xl border-2 p-4 text-left transition-all",
+        selected
+          ? isOnlyup
+            ? "border-lp-orange bg-lp-orange/5"
+            : "border-sky-500 bg-sky-500/5"
+          : "border-border bg-card hover:border-muted-foreground/40",
+      )}
+    >
+      <span
+        className={cn(
+          "grid h-10 w-10 shrink-0 place-items-center rounded-xl text-xl",
+          isOnlyup ? "bg-lp-orange/15 text-lp-orange" : "bg-sky-500/15 text-sky-500",
+        )}
+      >
+        {isOnlyup ? <Zap className="h-5 w-5" /> : <Gem className="h-5 w-5" />}
+      </span>
+      <div>
+        <p className="text-sm font-semibold text-foreground">{WALLET_LABEL[wallet]}</p>
+        <p className="text-xs text-muted-foreground">
+          mín. {formatBRL(WALLET_MIN_REAIS[wallet])}
+        </p>
+      </div>
+    </button>
+  );
+}
+
+interface FeePreview {
+  payerPaysReais: number;
+  feeReais: number;
+  netCreditReais: number;
+}
 
 function PseudoQR({ seed }: { seed: string }) {
   const size = 21;
@@ -50,6 +110,8 @@ function PseudoQR({ seed }: { seed: string }) {
 
 function Receber() {
   const [step, setStep] = useState<"form" | "charge">("form");
+  const [wallet, setWallet] = useState<Wallet>('onlyup');
+  const [feeMode, setFeeMode] = useState<'absorb' | 'pass'>('absorb');
   const [valor, setValor] = useState("");
   const [descricao, setDescricao] = useState("");
   const [payerNome, setPayerNome] = useState("");
@@ -59,6 +121,9 @@ function Receber() {
   const [paid, setPaid] = useState(false);
   const [qrCode, setQrCode] = useState("");
   const [qrImage, setQrImage] = useState("");
+  const [feePreview, setFeePreview] = useState<FeePreview | null>(null);
+  const [feeLoading, setFeeLoading] = useState(false);
+  const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const numericValor = Number(valor.replace(/\D/g, "")) / 100;
 
@@ -73,9 +138,35 @@ function Receber() {
     );
   };
 
+  // Fee preview with debounce
+  useEffect(() => {
+    if (debounceRef.current) clearTimeout(debounceRef.current);
+    if (!numericValor || numericValor < WALLET_MIN_REAIS[wallet]) {
+      setFeePreview(null);
+      return;
+    }
+    setFeeLoading(true);
+    debounceRef.current = setTimeout(async () => {
+      try {
+        const result = await calcularTaxaFn({
+          data: { valorReais: numericValor, wallet, feeMode },
+        });
+        setFeePreview(result);
+      } catch {
+        setFeePreview(null);
+      } finally {
+        setFeeLoading(false);
+      }
+    }, 500);
+    return () => {
+      if (debounceRef.current) clearTimeout(debounceRef.current);
+    };
+  }, [numericValor, wallet, feeMode]);
+
   const gerar = async () => {
-    if (numericValor < 5) {
-      setError("Valor mínimo é R$ 5,00.");
+    const minReais = WALLET_MIN_REAIS[wallet];
+    if (numericValor < minReais) {
+      setError(`Valor mínimo é ${formatBRL(minReais)}.`);
       return;
     }
     if (!payerNome.trim()) {
@@ -96,12 +187,13 @@ function Receber() {
           descricao: descricao || undefined,
           payerName: payerNome.trim(),
           payerDocument: docDigits,
+          wallet,
         },
       });
       setQrCode(cobranca.qrCode ?? "");
       setStep("charge");
-    } catch {
-      setError("Não foi possível gerar a cobrança. Tente novamente.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Não foi possível gerar a cobrança. Tente novamente.");
     } finally {
       setLoading(false);
     }
@@ -212,6 +304,13 @@ function Receber() {
           <h2 className="text-lg font-semibold text-foreground">Receber via PIX</h2>
         </div>
 
+        {/* Wallet selector */}
+        <p className="mb-2 text-sm font-medium text-foreground">Carteira de recebimento</p>
+        <div className="mb-5 flex gap-3">
+          <WalletCard wallet="onlyup" selected={wallet === 'onlyup'} onClick={() => setWallet('onlyup')} />
+          <WalletCard wallet="ggpix" selected={wallet === 'ggpix'} onClick={() => setWallet('ggpix')} />
+        </div>
+
         <label className="mb-1.5 block text-sm font-medium text-foreground">Valor</label>
         <div className="relative">
           <span className="absolute left-4 top-1/2 -translate-y-1/2 text-lg font-semibold text-muted-foreground">
@@ -225,11 +324,77 @@ function Receber() {
             className="h-14 w-full rounded-xl border border-border bg-background pl-12 pr-4 text-2xl font-bold tabular-nums text-foreground outline-none focus:border-lp-orange-light focus:ring-2 focus:ring-lp-orange-light/40"
           />
         </div>
-        {!error && <p className="mt-1.5 text-xs text-muted-foreground">Valor mínimo: R$ 5,00</p>}
+        {!error && (
+          <p className="mt-1.5 text-xs text-muted-foreground">
+            Valor mínimo: {formatBRL(WALLET_MIN_REAIS[wallet])}
+          </p>
+        )}
         {error && (
           <p role="alert" className="mt-1.5 text-sm text-destructive">
             {error}
           </p>
+        )}
+
+        {/* Fee mode toggle */}
+        <div className="mt-4 flex items-center justify-between rounded-xl border border-border bg-muted/30 px-4 py-3">
+          <div>
+            <p className="text-sm font-medium text-foreground">Repassar taxas ao pagador</p>
+            <p className="text-xs text-muted-foreground">
+              {feeMode === 'pass'
+                ? 'Você recebe o valor digitado; pagador paga as taxas.'
+                : 'Pagador paga o valor digitado; taxas descontadas do que você recebe.'}
+            </p>
+          </div>
+          <button
+            type="button"
+            role="switch"
+            aria-checked={feeMode === 'pass'}
+            onClick={() => setFeeMode(feeMode === 'pass' ? 'absorb' : 'pass')}
+            className={cn(
+              "relative ml-4 h-6 w-11 shrink-0 rounded-full transition-colors",
+              feeMode === 'pass' ? 'bg-lp-orange' : 'bg-muted',
+            )}
+          >
+            <span
+              className={cn(
+                "absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-all",
+                feeMode === 'pass' ? 'left-[calc(100%-1.375rem)]' : 'left-0.5',
+              )}
+            />
+          </button>
+        </div>
+
+        {/* Fee preview */}
+        {(feePreview || feeLoading) && numericValor >= WALLET_MIN_REAIS[wallet] && (
+          <div className="mt-3 rounded-xl border border-border bg-muted/20 px-4 py-3 text-sm">
+            {feeLoading ? (
+              <div className="flex items-center gap-2 text-muted-foreground">
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                <span>Calculando taxas...</span>
+              </div>
+            ) : feePreview ? (
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between">
+                  <span className="text-muted-foreground">Pagador paga</span>
+                  <span className="font-semibold tabular-nums text-foreground">
+                    {formatBRL(feePreview.payerPaysReais)}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between">
+                  <span className="text-muted-foreground">Taxa da plataforma</span>
+                  <span className="tabular-nums text-muted-foreground">
+                    − {formatBRL(feePreview.feeReais)}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between border-t border-border pt-1.5">
+                  <span className="font-medium text-foreground">Você recebe</span>
+                  <span className="font-bold tabular-nums text-success">
+                    {formatBRL(feePreview.netCreditReais)}
+                  </span>
+                </div>
+              </div>
+            ) : null}
+          </div>
         )}
 
         <label className="mb-1.5 mt-4 block text-sm font-medium text-foreground">
