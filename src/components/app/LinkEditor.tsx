@@ -2,11 +2,12 @@ import { useState, useRef } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { Upload, Loader2 } from "lucide-react";
+import { Upload, Loader2, X, Plus } from "lucide-react";
 import { criarLinkFn, atualizarLinkFn } from "@/lib/api/payment-link.functions";
 import { listarOfertasAtivasFn } from "@/lib/api/product.functions";
 import { listarCuponsFn, criarCupomFn, excluirCupomFn } from "@/lib/api/coupon.functions";
 import { uploadAssetFn } from "@/lib/api/link-asset.functions";
+import type { CreatorPack } from "@/db/schema";
 
 type PriceMode = "fixed" | "open" | "offer";
 type FeeMode = "absorb" | "pass";
@@ -30,6 +31,9 @@ export interface LinkEditorInitial {
   cpfFieldMode?: "off" | "optional" | "required";
   expiresAt?: string; // yyyy-mm-dd
   maxUses?: string;
+  checkoutTemplate?: "simples" | "creator";
+  creatorPacksJson?: string | null;
+  previewAssetIdsJson?: string | null;
 }
 
 const reaisToCents = (s: string) => Math.round(parseFloat(s.replace(",", ".")) * 100);
@@ -43,7 +47,7 @@ export function LinkEditor({
 }) {
   const navigate = useNavigate();
   const qc = useQueryClient();
-  const [tab, setTab] = useState<"preco" | "aparencia" | "regras" | "cupons">("preco");
+  const [tab, setTab] = useState<"preco" | "aparencia" | "regras" | "cupons" | "modelo">("preco");
   const [title, setTitle] = useState(initial.title ?? "");
   const [description, setDescription] = useState(initial.description ?? "");
   const [priceMode, setPriceMode] = useState<PriceMode>(initial.priceMode ?? "fixed");
@@ -64,20 +68,49 @@ export function LinkEditor({
   const [maxUses, setMaxUses] = useState(initial.maxUses ?? "");
   const [uploading, setUploading] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
+  const [checkoutTemplate, setCheckoutTemplate] = useState<"simples" | "creator">(
+    initial.checkoutTemplate ?? "simples",
+  );
+  const [creatorPacks, setCreatorPacks] = useState<CreatorPack[]>(
+    initial.creatorPacksJson
+      ? JSON.parse(initial.creatorPacksJson)
+      : [
+          { label: "Básico", priceCents: 2900, description: "10 fotos", featured: false },
+          { label: "Premium", priceCents: 5900, description: "30 fotos + 5 vídeos", featured: true },
+          { label: "VIP", priceCents: 9900, description: "Tudo + chat", featured: false },
+        ],
+  );
+  const [previewAssetIds, setPreviewAssetIds] = useState<string[]>(
+    initial.previewAssetIdsJson ? JSON.parse(initial.previewAssetIdsJson) : [],
+  );
+  const [uploadingPreview, setUploadingPreview] = useState(false);
+  const previewFileRef = useRef<HTMLInputElement>(null);
 
   const { data: ofertas = [] } = useQuery({
     queryKey: ["ofertas-ativas"],
     queryFn: () => listarOfertasAtivasFn(),
   });
 
+  const effectivePriceMode: PriceMode = checkoutTemplate === "creator" ? "open" : priceMode;
+
   const buildPayload = () => ({
     title,
     description: description || undefined,
-    priceMode,
-    offerId: priceMode === "offer" ? offerId || null : null,
-    amountCents: priceMode === "fixed" && amount ? reaisToCents(amount) : null,
-    minAmountCents: priceMode === "open" && min ? reaisToCents(min) : null,
-    maxAmountCents: priceMode === "open" && max ? reaisToCents(max) : null,
+    priceMode: effectivePriceMode,
+    offerId: effectivePriceMode === "offer" ? offerId || null : null,
+    amountCents: effectivePriceMode === "fixed" && amount ? reaisToCents(amount) : null,
+    minAmountCents:
+      effectivePriceMode === "open" && checkoutTemplate !== "creator" && min
+        ? reaisToCents(min)
+        : checkoutTemplate === "creator"
+          ? Math.min(...creatorPacks.map((p) => p.priceCents))
+          : null,
+    maxAmountCents:
+      effectivePriceMode === "open" && checkoutTemplate !== "creator" && max
+        ? reaisToCents(max)
+        : checkoutTemplate === "creator"
+          ? Math.max(...creatorPacks.map((p) => p.priceCents))
+          : null,
     feeMode,
     bannerAssetId,
     primaryColor,
@@ -87,6 +120,9 @@ export function LinkEditor({
     cpfFieldMode,
     expiresAt: expiresAt ? new Date(expiresAt + "T23:59:59").toISOString() : null,
     maxUses: maxUses ? parseInt(maxUses, 10) : null,
+    checkoutTemplate,
+    creatorPacksJson: checkoutTemplate === "creator" ? JSON.stringify(creatorPacks) : null,
+    previewAssetIdsJson: checkoutTemplate === "creator" ? JSON.stringify(previewAssetIds) : null,
   });
 
   const salvar = useMutation({
@@ -131,6 +167,33 @@ export function LinkEditor({
     }
   };
 
+  const handlePreviewFile = async (file: File) => {
+    if (!["image/png", "image/jpeg", "image/webp"].includes(file.type)) {
+      toast.error("Use PNG, JPEG ou WebP");
+      return;
+    }
+    if (file.size > 2_097_152) {
+      toast.error("Imagem acima de 2 MB");
+      return;
+    }
+    setUploadingPreview(true);
+    try {
+      const dataBase64 = await new Promise<string>((res, rej) => {
+        const fr = new FileReader();
+        fr.onload = () => res((fr.result as string).split(",")[1]);
+        fr.onerror = rej;
+        fr.readAsDataURL(file);
+      });
+      const r = await uploadAssetFn({ data: { mime: file.type as "image/png", dataBase64 } });
+      setPreviewAssetIds((prev) => [...prev, r.id]);
+      toast.success("Imagem adicionada");
+    } catch (e) {
+      toast.error((e as { message?: string })?.message ?? "Falha no upload");
+    } finally {
+      setUploadingPreview(false);
+    }
+  };
+
   const tabBtn = (id: typeof tab, label: string) => (
     <button
       onClick={() => setTab(id)}
@@ -166,6 +229,7 @@ export function LinkEditor({
           {tabBtn("aparencia", "Aparência")}
           {tabBtn("regras", "Regras")}
           {tabBtn("cupons", "Cupons")}
+          {tabBtn("modelo", "Modelo")}
         </div>
 
         {tab === "preco" && (
@@ -383,6 +447,141 @@ export function LinkEditor({
                 </select>
               </label>
             </div>
+          </div>
+        )}
+
+        {tab === "modelo" && (
+          <div className="space-y-5 rounded-2xl border border-border bg-card p-5">
+            <p className="text-sm font-medium text-foreground">Modelo de checkout</p>
+            <div className="flex gap-3">
+              {(["simples", "creator"] as const).map((t) => (
+                <button
+                  key={t}
+                  onClick={() => setCheckoutTemplate(t)}
+                  className={
+                    checkoutTemplate === t
+                      ? "flex-1 rounded-xl border-2 border-primary bg-primary/10 px-4 py-3 text-sm font-semibold text-primary"
+                      : "flex-1 rounded-xl border border-border px-4 py-3 text-sm text-muted-foreground hover:bg-muted"
+                  }
+                >
+                  {t === "simples" ? "Simples" : "Creator / Premium"}
+                </button>
+              ))}
+            </div>
+
+            {checkoutTemplate === "creator" && (
+              <div className="space-y-5">
+                <p className="text-xs text-muted-foreground">
+                  Modo Creator: priceMode será definido como "aberto" automaticamente. Os packs
+                  definem os valores mínimo e máximo.
+                </p>
+
+                {/* Preview media uploads */}
+                <div className="space-y-2">
+                  <p className="text-sm font-medium">Imagens de prévia gratuita</p>
+                  <input
+                    ref={previewFileRef}
+                    type="file"
+                    accept="image/png,image/jpeg,image/webp"
+                    multiple
+                    hidden
+                    onChange={(e) => {
+                      if (e.target.files) {
+                        Array.from(e.target.files).forEach((f) => handlePreviewFile(f));
+                        e.target.value = "";
+                      }
+                    }}
+                  />
+                  <div className="flex flex-wrap gap-2">
+                    {previewAssetIds.map((id) => (
+                      <div key={id} className="relative h-20 w-20 overflow-hidden rounded-lg border border-border">
+                        <img
+                          src={`/api/link-asset/${id}`}
+                          alt="preview"
+                          className="h-full w-full object-cover"
+                        />
+                        <button
+                          onClick={() => setPreviewAssetIds((prev) => prev.filter((x) => x !== id))}
+                          className="absolute right-1 top-1 grid h-5 w-5 place-items-center rounded-full bg-black/60 text-white hover:bg-black/80"
+                        >
+                          <X className="h-3 w-3" />
+                        </button>
+                      </div>
+                    ))}
+                    <button
+                      onClick={() => previewFileRef.current?.click()}
+                      disabled={uploadingPreview}
+                      className="grid h-20 w-20 place-items-center rounded-lg border border-dashed border-border text-muted-foreground hover:bg-muted"
+                    >
+                      {uploadingPreview ? (
+                        <Loader2 className="h-5 w-5 animate-spin" />
+                      ) : (
+                        <Plus className="h-5 w-5" />
+                      )}
+                    </button>
+                  </div>
+                </div>
+
+                {/* Pack editor */}
+                <div className="space-y-3">
+                  <p className="text-sm font-medium">Packs de conteúdo</p>
+                  {creatorPacks.map((pack, i) => (
+                    <div key={i} className="space-y-2 rounded-xl border border-border p-4">
+                      <div className="flex items-center gap-2">
+                        <input
+                          value={pack.label}
+                          onChange={(e) => {
+                            const next = [...creatorPacks];
+                            next[i] = { ...next[i], label: e.target.value };
+                            setCreatorPacks(next);
+                          }}
+                          placeholder="Nome do pack"
+                          className="flex-1 rounded-lg border border-border bg-background px-3 py-1.5 text-sm"
+                        />
+                        <input
+                          value={(pack.priceCents / 100).toFixed(2).replace(".", ",")}
+                          onChange={(e) => {
+                            const next = [...creatorPacks];
+                            next[i] = {
+                              ...next[i],
+                              priceCents: Math.round(
+                                parseFloat(e.target.value.replace(",", ".")) * 100,
+                              ),
+                            };
+                            setCreatorPacks(next);
+                          }}
+                          inputMode="decimal"
+                          placeholder="R$ 0,00"
+                          className="w-28 rounded-lg border border-border bg-background px-3 py-1.5 text-sm"
+                        />
+                      </div>
+                      <input
+                        value={pack.description}
+                        onChange={(e) => {
+                          const next = [...creatorPacks];
+                          next[i] = { ...next[i], description: e.target.value };
+                          setCreatorPacks(next);
+                        }}
+                        placeholder="Descrição (ex.: 30 fotos + 5 vídeos)"
+                        className="w-full rounded-lg border border-border bg-background px-3 py-1.5 text-sm"
+                      />
+                      <label className="flex items-center gap-2 text-sm">
+                        <input
+                          type="checkbox"
+                          checked={!!pack.featured}
+                          onChange={(e) => {
+                            const next = [...creatorPacks];
+                            next[i] = { ...next[i], featured: e.target.checked };
+                            setCreatorPacks(next);
+                          }}
+                        />
+                        <span className="text-muted-foreground">Destacar como popular</span>
+                      </label>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
         )}
 

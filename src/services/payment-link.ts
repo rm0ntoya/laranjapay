@@ -9,6 +9,7 @@ import {
   linkPayments,
   users,
   type PaymentLink,
+  type CreatorPack,
 } from "@/db/schema";
 import {
   generateSlug,
@@ -44,6 +45,9 @@ export interface CriarLinkArgs {
   cpfFieldMode?: FieldMode;
   expiresAt?: Date | null;
   maxUses?: number | null;
+  checkoutTemplate?: "simples" | "creator";
+  creatorPacksJson?: string | null;
+  previewAssetIdsJson?: string | null;
 }
 
 function validatePricing(args: CriarLinkArgs): void {
@@ -111,6 +115,9 @@ export async function criarLink(db: DB, args: CriarLinkArgs): Promise<PaymentLin
           cpfFieldMode: args.cpfFieldMode ?? "off",
           expiresAt: args.expiresAt ?? null,
           maxUses: args.maxUses ?? null,
+          checkoutTemplate: args.checkoutTemplate ?? "simples",
+          creatorPacksJson: args.creatorPacksJson ?? null,
+          previewAssetIdsJson: args.previewAssetIdsJson ?? null,
         })
         .returning();
       return row;
@@ -179,6 +186,9 @@ export async function atualizarLink(db: DB, args: AtualizarLinkArgs): Promise<Pa
       cpfFieldMode: args.cpfFieldMode ?? existing.cpfFieldMode,
       expiresAt: args.expiresAt === undefined ? existing.expiresAt : args.expiresAt,
       maxUses: args.maxUses === undefined ? existing.maxUses : args.maxUses,
+      checkoutTemplate: args.checkoutTemplate ?? existing.checkoutTemplate,
+      creatorPacksJson: args.creatorPacksJson === undefined ? existing.creatorPacksJson : args.creatorPacksJson,
+      previewAssetIdsJson: args.previewAssetIdsJson === undefined ? existing.previewAssetIdsJson : args.previewAssetIdsJson,
       updatedAt: new Date(),
     })
     .where(eq(paymentLinks.id, args.id))
@@ -220,6 +230,9 @@ export interface CheckoutView {
   expired: boolean;
   paused: boolean;
   exhausted: boolean;
+  checkoutTemplate: "simples" | "creator";
+  creatorPacks: CreatorPack[] | null;
+  previewAssetIds: string[];
 }
 
 /** Dados públicos do checkout. NÃO expõe userId nem custo interno. */
@@ -253,6 +266,9 @@ export async function getCheckoutView(db: DB, slug: string): Promise<CheckoutVie
     expired: !!l.expiresAt && l.expiresAt.getTime() <= Date.now(),
     paused: l.status === "paused",
     exhausted: l.maxUses != null && l.usedCount >= l.maxUses,
+    checkoutTemplate: l.checkoutTemplate ?? "simples",
+    creatorPacks: l.creatorPacksJson ? JSON.parse(l.creatorPacksJson) as CreatorPack[] : null,
+    previewAssetIds: l.previewAssetIdsJson ? JSON.parse(l.previewAssetIdsJson) as string[] : [],
   };
 }
 

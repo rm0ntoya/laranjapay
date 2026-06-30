@@ -10,6 +10,7 @@ export const linkStatus = pgEnum('link_status', ['active', 'paused']);
 export const discountType = pgEnum('discount_type', ['percent', 'fixed']);
 export const linkPaymentStatus = pgEnum('link_payment_status', ['pending', 'paid', 'expired']);
 export const fieldMode = pgEnum('field_mode', ['off', 'optional', 'required']);
+export const checkoutTemplate = pgEnum('checkout_template', ['simples', 'creator']);
 
 export const paymentLinks = pgTable('payment_links', {
   id: uuid('id').defaultRandom().primaryKey(),
@@ -33,6 +34,9 @@ export const paymentLinks = pgTable('payment_links', {
   maxUses: integer('max_uses'),
   usedCount: integer('used_count').notNull().default(0),
   status: linkStatus('status').notNull().default('active'),
+  checkoutTemplate: checkoutTemplate('checkout_template').notNull().default('simples'),
+  creatorPacksJson: text('creator_packs_json'),
+  previewAssetIdsJson: text('preview_asset_ids_json'),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 }, (t) => ({
@@ -75,3 +79,10 @@ export const linkPayments = pgTable('link_payments', {
 export type PaymentLink = typeof paymentLinks.$inferSelect;
 export type Coupon = typeof coupons.$inferSelect;
 export type LinkPayment = typeof linkPayments.$inferSelect;
+
+export interface CreatorPack {
+  label: string;
+  priceCents: number;
+  description: string;
+  featured?: boolean;
+}
