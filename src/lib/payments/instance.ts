@@ -42,14 +42,15 @@ function buildOnlyUp(): PixProvider {
   });
 }
 
-/** Provedor PIX primário (OnlyUp). Todos os call sites usam este. */
-export const pix: PixProvider = buildOnlyUp();
-
 /**
- * GGPix mantido como secundário. Também expõe TreasuryProvider (crypto).
- * Futuramente: usuário pode escolher carteira → getPixProvider('ggpix').
+ * GGPix como provedor PIX primário (temporário — OnlyUp assume quando MTLS estiver configurado).
+ * OnlyUp fica instanciado e pronto; troca é feita via getPixProvider('onlyup').
  */
 export const ggpix: PixProvider & TreasuryProvider = buildGgpix();
+export const onlyup: PixProvider = buildOnlyUp();
+
+/** Provedor PIX ativo para todos os call sites. */
+export const pix: PixProvider = ggpix;
 
 /** TreasuryProvider (crypto BRL→USDT) — permanece no GGPix. */
 export const treasury: TreasuryProvider = ggpix;
