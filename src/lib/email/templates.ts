@@ -113,6 +113,83 @@ export function verificationEmail(code: string): EmailContent {
   };
 }
 
+export function deliveryEmail(args: {
+  productName: string;
+  buyerName: string | null;
+  deliveryContent: string;
+  customSubject?: string | null;
+  customBody?: string | null;
+}): EmailContent {
+  const subject = args.customSubject ?? `Seu acesso chegou! 🎉`;
+  if (args.customBody) {
+    const html = args.customBody
+      .replace(/\{\{nome\}\}/g, args.buyerName ?? 'Cliente')
+      .replace(/\{\{produto\}\}/g, args.productName)
+      .replace(/\{\{entrega\}\}/g, args.deliveryContent);
+    return { subject, html, text: html.replace(/<[^>]+>/g, '') };
+  }
+  const name = args.buyerName ?? 'Cliente';
+  const html = `
+    <div style="font-family:sans-serif;max-width:600px;margin:0 auto;padding:24px">
+      <h1 style="color:#1a1a1a;font-size:24px;margin-bottom:8px">🎉 Pagamento confirmado!</h1>
+      <p style="color:#555;font-size:16px">Olá ${name}, seu pagamento por <strong>${args.productName}</strong> foi recebido.</p>
+      <div style="background:#f8f8f8;border-radius:8px;padding:20px;margin:20px 0;border-left:4px solid #10b981">
+        <p style="font-weight:700;color:#1a1a1a;margin:0 0 8px">O que você recebeu:</p>
+        <p style="color:#333;white-space:pre-wrap;margin:0">${args.deliveryContent}</p>
+      </div>
+      <p style="color:#999;font-size:12px;margin-top:24px">LaranjaPay · Pagamentos seguros</p>
+    </div>
+  `;
+  const text = `Pagamento confirmado! Olá ${name}, seu pagamento por ${args.productName} foi confirmado.\n\nO que você recebeu:\n${args.deliveryContent}`;
+  return { subject, html, text };
+}
+
+export function kycApprovedEmail(name: string): EmailContent {
+  const subject = '✅ Sua verificação foi aprovada — LaranjaPay';
+  const html = `
+    <div style="font-family:sans-serif;max-width:600px;margin:0 auto;padding:32px 24px">
+      <div style="background:#10b981;width:56px;height:56px;border-radius:50%;display:flex;align-items:center;justify-content:center;margin-bottom:24px">
+        <span style="color:#fff;font-size:28px">✓</span>
+      </div>
+      <h1 style="color:#1a1a1a;font-size:22px;margin:0 0 12px">Verificação aprovada!</h1>
+      <p style="color:#555;font-size:16px;line-height:1.6">Olá ${name}, sua identidade foi verificada com sucesso.</p>
+      <p style="color:#555;font-size:16px;line-height:1.6">Agora você tem acesso completo à plataforma e pode enviar e receber PIX normalmente.</p>
+      <a href="${process.env.APP_URL ?? 'https://www.laranja.site'}/app"
+         style="display:inline-block;background:#10b981;color:#fff;text-decoration:none;padding:14px 28px;border-radius:8px;font-weight:700;font-size:16px;margin-top:16px">
+        Acessar minha conta →
+      </a>
+      <p style="color:#999;font-size:12px;margin-top:32px">LaranjaPay · Pagamentos seguros</p>
+    </div>
+  `;
+  const text = `Verificação aprovada! Olá ${name}, sua identidade foi verificada com sucesso. Acesse: ${process.env.APP_URL ?? 'https://www.laranja.site'}/app`;
+  return { subject, html, text };
+}
+
+export function kycRejectedEmail(name: string, contestUrl: string): EmailContent {
+  const subject = '⚠️ Verificação não aprovada — LaranjaPay';
+  const html = `
+    <div style="font-family:sans-serif;max-width:600px;margin:0 auto;padding:32px 24px">
+      <div style="background:#f59e0b;width:56px;height:56px;border-radius:50%;display:flex;align-items:center;justify-content:center;margin-bottom:24px">
+        <span style="color:#fff;font-size:28px">!</span>
+      </div>
+      <h1 style="color:#1a1a1a;font-size:22px;margin:0 0 12px">Verificação não aprovada</h1>
+      <p style="color:#555;font-size:16px;line-height:1.6">Olá ${name}, infelizmente sua verificação de identidade não foi aprovada.</p>
+      <p style="color:#555;font-size:16px;line-height:1.6">Você pode tentar novamente acessando suas configurações de conta.</p>
+      <div style="background:#fef3c7;border:1px solid #f59e0b;border-radius:8px;padding:16px;margin:20px 0">
+        <p style="color:#92400e;font-size:14px;margin:0;font-weight:600">Acredita que houve um erro?</p>
+        <p style="color:#92400e;font-size:14px;margin:8px 0 0">Se você acredita que a reprovação foi um equívoco, pode solicitar uma revisão manual por nosso time.</p>
+      </div>
+      <a href="${contestUrl}"
+         style="display:inline-block;background:#1a1a1a;color:#fff;text-decoration:none;padding:14px 28px;border-radius:8px;font-weight:700;font-size:16px;margin-top:8px">
+        Contestar reprovação
+      </a>
+      <p style="color:#999;font-size:12px;margin-top:32px">LaranjaPay · Pagamentos seguros</p>
+    </div>
+  `;
+  const text = `Verificação não aprovada. Olá ${name}. Para contestar, acesse: ${contestUrl}`;
+  return { subject, html, text };
+}
+
 export function passwordResetEmail(code: string): EmailContent {
   return {
     subject: 'Redefinição de senha — LaranjaPay',

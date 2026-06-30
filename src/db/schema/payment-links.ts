@@ -37,6 +37,10 @@ export const paymentLinks = pgTable('payment_links', {
   checkoutTemplate: checkoutTemplate('checkout_template').notNull().default('simples'),
   creatorPacksJson: text('creator_packs_json'),
   previewAssetIdsJson: text('preview_asset_ids_json'),
+  hasDelivery: boolean('has_delivery').notNull().default(false),
+  deliveryContent: text('delivery_content'),
+  deliveryEmailSubject: text('delivery_email_subject'),
+  deliveryEmailBody: text('delivery_email_body'),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 }, (t) => ({

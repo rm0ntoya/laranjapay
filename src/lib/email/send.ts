@@ -15,3 +15,24 @@ export async function sendPasswordResetEmail(to: string, code: string): Promise<
   const { passwordResetEmail } = await import('./templates');
   await deliver(to, passwordResetEmail(code));
 }
+
+export async function sendKycApprovedEmail(to: string, name: string): Promise<void> {
+  const { kycApprovedEmail } = await import('./templates');
+  await deliver(to, kycApprovedEmail(name));
+}
+
+export async function sendKycRejectedEmail(to: string, name: string, contestUrl: string): Promise<void> {
+  const { kycRejectedEmail } = await import('./templates');
+  await deliver(to, kycRejectedEmail(name, contestUrl));
+}
+
+export async function sendDeliveryEmail(to: string, args: {
+  productName: string;
+  buyerName: string | null;
+  deliveryContent: string;
+  customSubject?: string | null;
+  customBody?: string | null;
+}): Promise<void> {
+  const { deliveryEmail } = await import('./templates');
+  await deliver(to, deliveryEmail(args));
+}

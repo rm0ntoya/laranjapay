@@ -57,6 +57,13 @@ export async function handleGgpixWebhook(rawBody: string): Promise<Response> {
         } catch (e) {
           console.error('[ggpix-webhook] fulfillPaidSale falhou', e);
         }
+        // entrega de link de pagamento com digital delivery. Nunca quebra o ack.
+        try {
+          const { sendDeliveryIfEnabled } = await import('@/services/payment-link');
+          await sendDeliveryIfEnabled(db, ev.externalId);
+        } catch (e) {
+          console.error('[ggpix-webhook] sendDeliveryIfEnabled falhou', e);
+        }
       } else if (ev.status === 'paid' || ev.status === 'failed' || ev.status === 'canceled') {
         // PIX_OUT terminal — pending não altera estado.
         await processTransferEvent(db, {

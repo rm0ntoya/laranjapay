@@ -120,6 +120,11 @@ function CheckoutPage() {
                 <CheckCircle2 className="h-14 w-14" style={{ color: primary }} />
                 <p className="text-lg font-bold text-foreground">Pagamento confirmado!</p>
                 <p className="text-sm text-muted-foreground">Obrigado. Você já pode fechar esta página.</p>
+                {view.hasDelivery && (
+                  <p className="text-sm text-muted-foreground mt-2">
+                    ✉️ Seu acesso foi enviado por email. Verifique sua caixa de entrada.
+                  </p>
+                )}
               </div>
             ) : result ? (
               <div className="space-y-4">

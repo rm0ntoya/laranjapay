@@ -22,6 +22,10 @@ const baseLinkInput = {
   checkoutTemplate: z.enum(['simples', 'creator', 'formal', 'completo']).optional(),
   creatorPacksJson: z.string().nullable().optional(),
   previewAssetIdsJson: z.string().nullable().optional(),
+  hasDelivery: z.boolean().optional(),
+  deliveryContent: z.string().max(2000).nullable().optional(),
+  deliveryEmailSubject: z.string().max(200).nullable().optional(),
+  deliveryEmailBody: z.string().max(5000).nullable().optional(),
 };
 
 export const listarLinksFn = createServerFn({ method: 'GET' })

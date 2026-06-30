@@ -48,6 +48,10 @@ export interface CriarLinkArgs {
   checkoutTemplate?: "simples" | "creator" | "formal" | "completo";
   creatorPacksJson?: string | null;
   previewAssetIdsJson?: string | null;
+  hasDelivery?: boolean;
+  deliveryContent?: string | null;
+  deliveryEmailSubject?: string | null;
+  deliveryEmailBody?: string | null;
 }
 
 function validatePricing(args: CriarLinkArgs): void {
@@ -118,6 +122,10 @@ export async function criarLink(db: DB, args: CriarLinkArgs): Promise<PaymentLin
           checkoutTemplate: args.checkoutTemplate ?? "simples",
           creatorPacksJson: args.creatorPacksJson ?? null,
           previewAssetIdsJson: args.previewAssetIdsJson ?? null,
+          hasDelivery: args.hasDelivery ?? false,
+          deliveryContent: args.deliveryContent ?? null,
+          deliveryEmailSubject: args.deliveryEmailSubject ?? null,
+          deliveryEmailBody: args.deliveryEmailBody ?? null,
         })
         .returning();
       return row;
@@ -189,6 +197,10 @@ export async function atualizarLink(db: DB, args: AtualizarLinkArgs): Promise<Pa
       checkoutTemplate: args.checkoutTemplate ?? existing.checkoutTemplate,
       creatorPacksJson: args.creatorPacksJson === undefined ? existing.creatorPacksJson : args.creatorPacksJson,
       previewAssetIdsJson: args.previewAssetIdsJson === undefined ? existing.previewAssetIdsJson : args.previewAssetIdsJson,
+      hasDelivery: args.hasDelivery !== undefined ? args.hasDelivery : existing.hasDelivery,
+      deliveryContent: args.deliveryContent === undefined ? existing.deliveryContent : args.deliveryContent,
+      deliveryEmailSubject: args.deliveryEmailSubject === undefined ? existing.deliveryEmailSubject : args.deliveryEmailSubject,
+      deliveryEmailBody: args.deliveryEmailBody === undefined ? existing.deliveryEmailBody : args.deliveryEmailBody,
       updatedAt: new Date(),
     })
     .where(eq(paymentLinks.id, args.id))
@@ -233,6 +245,7 @@ export interface CheckoutView {
   checkoutTemplate: "simples" | "creator" | "formal" | "completo";
   creatorPacks: CreatorPack[] | null;
   previewAssetIds: string[];
+  hasDelivery: boolean;
 }
 
 /** Dados públicos do checkout. NÃO expõe userId nem custo interno. */
@@ -269,6 +282,7 @@ export async function getCheckoutView(db: DB, slug: string): Promise<CheckoutVie
     checkoutTemplate: l.checkoutTemplate ?? "simples",
     creatorPacks: l.creatorPacksJson ? JSON.parse(l.creatorPacksJson) as CreatorPack[] : null,
     previewAssetIds: l.previewAssetIdsJson ? JSON.parse(l.previewAssetIdsJson) as string[] : [],
+    hasDelivery: l.hasDelivery ?? false,
   };
 }
 
@@ -417,6 +431,35 @@ export async function criarCheckoutCobranca(
     qrCode: qr.copyPaste,
     valorExibicaoCents: computed.payerPaysCents,
   };
+}
+
+export async function sendDeliveryIfEnabled(db: DB, cobrancaId: string): Promise<void> {
+  const row = await db
+    .select({
+      hasDelivery: paymentLinks.hasDelivery,
+      deliveryContent: paymentLinks.deliveryContent,
+      deliveryEmailSubject: paymentLinks.deliveryEmailSubject,
+      deliveryEmailBody: paymentLinks.deliveryEmailBody,
+      productName: paymentLinks.title,
+      payerEmail: linkPayments.payerEmail,
+      payerName: linkPayments.payerName,
+    })
+    .from(linkPayments)
+    .innerJoin(paymentLinks, eq(linkPayments.paymentLinkId, paymentLinks.id))
+    .where(eq(linkPayments.cobrancaId, cobrancaId))
+    .limit(1)
+    .then((r) => r[0] ?? null);
+
+  if (!row || !row.hasDelivery || !row.deliveryContent || !row.payerEmail) return;
+
+  const { sendDeliveryEmail } = await import('@/lib/email/send');
+  await sendDeliveryEmail(row.payerEmail, {
+    productName: row.productName,
+    buyerName: row.payerName,
+    deliveryContent: row.deliveryContent,
+    customSubject: row.deliveryEmailSubject,
+    customBody: row.deliveryEmailBody,
+  });
 }
 
 export async function getCheckoutStatus(db: DB, cobrancaId: string): Promise<{ status: string }> {

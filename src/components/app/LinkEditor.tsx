@@ -15,6 +15,7 @@ type FieldMode = "off" | "optional" | "required";
 
 export interface LinkEditorInitial {
   id?: string;
+  slug?: string;
   title?: string;
   description?: string;
   priceMode?: PriceMode;
@@ -34,6 +35,10 @@ export interface LinkEditorInitial {
   checkoutTemplate?: "simples" | "creator" | "formal" | "completo";
   creatorPacksJson?: string | null;
   previewAssetIdsJson?: string | null;
+  hasDelivery?: boolean;
+  deliveryContent?: string | null;
+  deliveryEmailSubject?: string | null;
+  deliveryEmailBody?: string | null;
 }
 
 const reaisToCents = (s: string) => Math.round(parseFloat(s.replace(",", ".")) * 100);
@@ -47,7 +52,7 @@ export function LinkEditor({
 }) {
   const navigate = useNavigate();
   const qc = useQueryClient();
-  const [tab, setTab] = useState<"preco" | "aparencia" | "regras" | "cupons" | "modelo">("preco");
+  const [tab, setTab] = useState<"preco" | "aparencia" | "regras" | "cupons" | "modelo" | "entrega" | "previa">("preco");
   const [title, setTitle] = useState(initial.title ?? "");
   const [description, setDescription] = useState(initial.description ?? "");
   const [priceMode, setPriceMode] = useState<PriceMode>(initial.priceMode ?? "fixed");
@@ -85,6 +90,11 @@ export function LinkEditor({
   );
   const [uploadingPreview, setUploadingPreview] = useState(false);
   const previewFileRef = useRef<HTMLInputElement>(null);
+  const [hasDelivery, setHasDelivery] = useState(initial.hasDelivery ?? false);
+  const [deliveryContent, setDeliveryContent] = useState(initial.deliveryContent ?? "");
+  const [deliveryEmailSubject, setDeliveryEmailSubject] = useState(initial.deliveryEmailSubject ?? "");
+  const [deliveryEmailBody, setDeliveryEmailBody] = useState(initial.deliveryEmailBody ?? "");
+  const [showDeliveryEmailCustom, setShowDeliveryEmailCustom] = useState(false);
 
   const { data: ofertas = [] } = useQuery({
     queryKey: ["ofertas-ativas"],
@@ -123,6 +133,10 @@ export function LinkEditor({
     checkoutTemplate,
     creatorPacksJson: checkoutTemplate === "creator" ? JSON.stringify(creatorPacks) : null,
     previewAssetIdsJson: checkoutTemplate === "creator" ? JSON.stringify(previewAssetIds) : null,
+    hasDelivery,
+    deliveryContent: hasDelivery ? (deliveryContent || null) : null,
+    deliveryEmailSubject: hasDelivery ? (deliveryEmailSubject || null) : null,
+    deliveryEmailBody: hasDelivery ? (deliveryEmailBody || null) : null,
   });
 
   const salvar = useMutation({
@@ -230,6 +244,8 @@ export function LinkEditor({
           {tabBtn("regras", "Regras")}
           {tabBtn("cupons", "Cupons")}
           {tabBtn("modelo", "Modelo")}
+          {tabBtn("entrega", "Entrega")}
+          {tabBtn("previa", "Prévia")}
         </div>
 
         {tab === "preco" && (
@@ -596,6 +612,115 @@ export function LinkEditor({
 
         {tab === "cupons" && <CuponsTab linkId={initial.id} />}
 
+        {tab === "entrega" && (
+          <div className="space-y-4 rounded-2xl border border-border bg-card p-5">
+            <label className="flex items-center gap-3 rounded-xl border border-border p-3 text-sm">
+              <input
+                type="checkbox"
+                checked={hasDelivery}
+                onChange={(e) => setHasDelivery(e.target.checked)}
+              />
+              <span>
+                <b>Fazer entrega após pagamento.</b> Quando ativado, enviamos um email automático ao comprador com o conteúdo definido abaixo.
+              </span>
+            </label>
+
+            {hasDelivery && (
+              <div className="space-y-4">
+                <label className="block text-sm">
+                  O que será entregue <span className="text-destructive">*</span>
+                  <textarea
+                    value={deliveryContent}
+                    onChange={(e) => setDeliveryContent(e.target.value)}
+                    rows={5}
+                    placeholder="Ex.: Acesse seu curso em https://... com login: {{email}} e senha: ABC123&#10;&#10;Grupo exclusivo: https://t.me/..."
+                    className="mt-1 w-full rounded-xl border border-border bg-background px-4 py-3 text-sm"
+                  />
+                  <span className="mt-1 block text-xs text-muted-foreground">
+                    Este texto será incluído no email enviado ao comprador após a confirmação do pagamento.
+                  </span>
+                </label>
+
+                <button
+                  type="button"
+                  onClick={() => setShowDeliveryEmailCustom((v) => !v)}
+                  className="text-sm text-muted-foreground underline underline-offset-2"
+                >
+                  {showDeliveryEmailCustom ? "▲ Ocultar" : "▼ Personalizar email (opcional)"}
+                </button>
+
+                {showDeliveryEmailCustom && (
+                  <div className="space-y-3 rounded-xl border border-border p-4">
+                    <p className="text-xs text-muted-foreground">
+                      Variáveis disponíveis: <code className="rounded bg-muted px-1">{"{{nome}}"}</code>, <code className="rounded bg-muted px-1">{"{{produto}}"}</code>, <code className="rounded bg-muted px-1">{"{{entrega}}"}</code>
+                    </p>
+                    <label className="block text-sm">
+                      Assunto do email (opcional)
+                      <input
+                        value={deliveryEmailSubject}
+                        onChange={(e) => setDeliveryEmailSubject(e.target.value)}
+                        placeholder="Seu acesso chegou! 🎉"
+                        maxLength={200}
+                        className="mt-1 w-full rounded-xl border border-border bg-background px-4 py-2.5"
+                      />
+                    </label>
+                    <label className="block text-sm">
+                      Corpo do email (HTML opcional)
+                      <textarea
+                        value={deliveryEmailBody}
+                        onChange={(e) => setDeliveryEmailBody(e.target.value)}
+                        rows={6}
+                        placeholder="<p>Olá {{nome}}, seu acesso ao {{produto}} chegou!</p>&#10;<p>{{entrega}}</p>"
+                        className="mt-1 w-full rounded-xl border border-border bg-background px-4 py-3 font-mono text-xs"
+                      />
+                      <span className="mt-1 block text-xs text-muted-foreground">
+                        Deixe em branco para usar o template padrão LaranjaPay.
+                      </span>
+                    </label>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+        )}
+
+        {tab === "previa" && (
+          <div className="space-y-4 rounded-2xl border border-border bg-card p-5">
+            {mode === "editar" && initial.slug ? (
+              <div className="space-y-3">
+                <p className="text-sm text-muted-foreground">Prévia em tempo real do seu checkout</p>
+                <div className="overflow-hidden rounded-2xl border border-border" style={{ height: 600 }}>
+                  <iframe
+                    src={`/pay/${initial.slug}`}
+                    className="w-full h-full"
+                    title="Prévia do checkout"
+                    style={{ transform: "scale(0.85)", transformOrigin: "top center", width: "118%", height: "118%", marginLeft: "-9%" }}
+                  />
+                </div>
+                <p className="text-xs text-muted-foreground text-center">
+                  💡 Salve o link para ver as mudanças refletidas na prévia
+                </p>
+              </div>
+            ) : (
+              <div className="space-y-3">
+                <p className="text-sm text-muted-foreground">Pré-visualização do layout</p>
+                <CheckoutPreviewMock
+                  template={checkoutTemplate}
+                  title={title || "Título do produto"}
+                  description={description || null}
+                  primaryColor={primaryColor}
+                  accentColor={accentColor}
+                  bannerAssetId={bannerAssetId}
+                  hasDelivery={hasDelivery}
+                />
+                <p className="text-xs text-muted-foreground text-center">
+                  Salve o link para ver a prévia ao vivo com QR code real
+                </p>
+              </div>
+            )}
+          </div>
+        )}
+
         <button
           onClick={() => salvar.mutate()}
           disabled={salvar.isPending}
@@ -736,6 +861,157 @@ function CuponsTab({ linkId }: { linkId?: string }) {
           <li className="text-sm text-muted-foreground">Nenhum cupom ainda.</li>
         )}
       </ul>
+    </div>
+  );
+}
+
+function CheckoutPreviewMock({
+  template,
+  title,
+  description,
+  primaryColor,
+  accentColor,
+  bannerAssetId,
+  hasDelivery,
+}: {
+  template: "simples" | "creator" | "formal" | "completo";
+  title: string;
+  description: string | null;
+  primaryColor: string;
+  accentColor: string;
+  bannerAssetId: string | null;
+  hasDelivery: boolean;
+}) {
+  const banner = bannerAssetId
+    ? `center/cover url(/api/link-asset/${bannerAssetId})`
+    : `linear-gradient(135deg, ${primaryColor}, ${accentColor})`;
+
+  if (template === "creator") {
+    return (
+      <div className="overflow-hidden rounded-2xl border border-border" style={{ transform: "scale(0.75)", transformOrigin: "top center", width: "133%", marginLeft: "-16.5%" }}>
+        <div className="bg-[#0f0f0f] text-white">
+          <div className="bg-[#1a1a1a] px-4 py-6">
+            <div className="flex flex-col items-center gap-3 text-center">
+              <div className="grid h-16 w-16 place-items-center rounded-full bg-gradient-to-br from-purple-500 to-pink-500 text-2xl font-bold text-white">
+                {(title[0] ?? "C").toUpperCase()}
+              </div>
+              <div>
+                <p className="text-base font-bold">@{title.toLowerCase().replace(/\s+/g, "_")}</p>
+                {description && <p className="mt-1 text-xs text-gray-400">{description}</p>}
+              </div>
+            </div>
+          </div>
+          <div className="grid grid-cols-3 gap-2 p-4">
+            {[0, 1, 2].map((i) => (
+              <div key={i} className="aspect-square rounded-lg bg-gray-800 relative overflow-hidden">
+                <div className="h-full w-full bg-gradient-to-br from-gray-700 to-gray-900" />
+              </div>
+            ))}
+          </div>
+          <div className="px-4 pb-4">
+            <div className="rounded-2xl bg-[#1a1a1a] p-4 space-y-2">
+              <div className="h-4 w-3/4 rounded bg-gray-700" />
+              <div className="flex gap-2">
+                {["Básico", "Premium", "VIP"].map((l) => (
+                  <div key={l} className="flex-1 rounded-xl border border-white/10 bg-[#1a1a1a] p-2 text-center text-xs text-gray-400">{l}</div>
+                ))}
+              </div>
+              <div className="h-8 w-full rounded-xl bg-gradient-to-r from-purple-600 to-pink-600" />
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (template === "formal") {
+    return (
+      <div className="overflow-hidden rounded-2xl border border-border" style={{ transform: "scale(0.75)", transformOrigin: "top center", width: "133%", marginLeft: "-16.5%" }}>
+        <div className="min-h-[300px] bg-gray-50">
+          <div className="border-b border-gray-200 bg-white px-4 py-2 flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <div className="h-6 w-6 rounded" style={{ background: primaryColor }} />
+              <span className="text-sm font-semibold text-gray-800">{title}</span>
+            </div>
+            <span className="rounded-full border border-green-200 bg-green-50 px-2 py-0.5 text-xs font-medium text-green-700">Seguro</span>
+          </div>
+          <div className="grid grid-cols-[1fr_180px] gap-4 p-4">
+            <div className="space-y-3 rounded-xl border border-gray-200 bg-white p-4">
+              <div className="h-3 w-2/3 rounded bg-gray-200" />
+              <div className="h-8 w-full rounded-xl border border-gray-200 bg-gray-50" />
+              <div className="h-8 w-full rounded-xl border border-gray-200 bg-gray-50" />
+              <div className="h-10 w-full rounded-xl" style={{ background: "#1a1a1a" }} />
+            </div>
+            <div className="space-y-3 rounded-xl border border-gray-200 bg-white p-4">
+              <p className="text-xs font-semibold text-gray-800">Seu Pedido</p>
+              <div className="h-3 w-full rounded bg-gray-200" />
+              <div className="h-3 w-2/3 rounded bg-gray-200" />
+              <div className="border-t border-gray-100 pt-2">
+                <div className="flex justify-between text-xs font-bold text-gray-900">
+                  <span>Total</span>
+                  <span>—</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (template === "completo") {
+    return (
+      <div className="overflow-hidden rounded-2xl border border-border" style={{ transform: "scale(0.75)", transformOrigin: "top center", width: "133%", marginLeft: "-16.5%" }}>
+        <div className="min-h-[300px] bg-gray-50">
+          <div className="border-b border-gray-200 bg-white px-4 py-2 flex items-center gap-2">
+            <div className="h-6 w-6 rounded" style={{ background: primaryColor }} />
+            <span className="text-sm font-semibold text-gray-800">{title}</span>
+          </div>
+          <div className="border-b border-gray-200 bg-white px-4 py-2">
+            <div className="flex items-center gap-1 text-xs text-gray-400">
+              {["Carrinho", "Dados", "Pagamento", "Confirmação"].map((s, i) => (
+                <span key={s} className={i === 2 ? "border-b border-gray-700 font-semibold text-gray-700" : ""}>{i > 0 && "→ "}{s}</span>
+              ))}
+            </div>
+          </div>
+          <div className="p-4 space-y-3">
+            <div className="rounded-2xl border border-gray-200 bg-white overflow-hidden">
+              <div className="flex border-b border-gray-200">
+                {["⚡ PIX", "💳 Cartão", "📄 Boleto"].map((t, i) => (
+                  <div key={t} className={`flex-1 py-2 text-center text-xs font-semibold ${i === 0 ? "border-b-2" : "text-gray-400"}`} style={i === 0 ? { borderColor: primaryColor, color: primaryColor } : {}}>{t}</div>
+                ))}
+              </div>
+              <div className="p-4 space-y-2">
+                <div className="h-7 w-full rounded-xl border border-gray-200 bg-gray-50" />
+                <div className="h-7 w-full rounded-xl border border-gray-200 bg-gray-50" />
+                <div className="h-10 w-full rounded-xl" style={{ background: "#1a1a1a" }} />
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // simples (default)
+  return (
+    <div className="overflow-hidden rounded-2xl border border-border shadow-elevated">
+      <div className="h-20" style={{ background: banner }} />
+      <div className="space-y-3 p-5">
+        <p className="text-lg font-bold text-foreground">{title}</p>
+        {description && <p className="text-sm text-muted-foreground">{description}</p>}
+        <div className="h-4 w-1/3 rounded" style={{ background: `${primaryColor}40` }} />
+        <div className="space-y-2">
+          <div className="h-10 w-full rounded-xl border border-border bg-background" />
+          <div className="h-10 w-full rounded-xl border border-border bg-background" />
+        </div>
+        {hasDelivery && (
+          <p className="text-xs text-muted-foreground">✉️ Acesso enviado por email após pagamento</p>
+        )}
+        <button className="w-full rounded-xl py-3 text-sm font-semibold text-white" style={{ background: primaryColor }}>
+          Pagar com PIX
+        </button>
+      </div>
     </div>
   );
 }

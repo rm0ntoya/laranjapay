@@ -19,6 +19,7 @@ function EditarLink() {
       mode="editar"
       initial={{
         id: link.id,
+        slug: link.slug,
         title: link.title,
         description: link.description ?? "",
         priceMode: link.priceMode,
@@ -35,6 +36,13 @@ function EditarLink() {
         cpfFieldMode: link.cpfFieldMode,
         expiresAt: link.expiresAt ? new Date(link.expiresAt).toISOString().slice(0, 10) : "",
         maxUses: link.maxUses != null ? String(link.maxUses) : "",
+        checkoutTemplate: link.checkoutTemplate ?? "simples",
+        creatorPacksJson: link.creatorPacksJson,
+        previewAssetIdsJson: link.previewAssetIdsJson,
+        hasDelivery: link.hasDelivery ?? false,
+        deliveryContent: link.deliveryContent,
+        deliveryEmailSubject: link.deliveryEmailSubject,
+        deliveryEmailBody: link.deliveryEmailBody,
       }}
     />
   );
