@@ -27,11 +27,14 @@ import {
   criarCobrancaFn,
   getCobrancaStatusFn,
   simularPagamentoFn,
+  calcularTaxaFn,
+  getWalletFeesFn,
 } from "@/lib/api/cobranca.functions";
 import { criarEnvioFn } from "@/lib/api/envio.functions";
 import { status2faFn } from "@/lib/api/two-factor.functions";
 import { SecurityKeypad } from "@/components/security/SecurityKeypad";
 import { detectPixKeyType, pixKeyTypeLabel } from "@/domain/pix";
+import { useQuery } from "@tanstack/react-query";
 import { gerarComprovantePdf } from "@/lib/comprovante-pdf";
 import logoUrl from "@/assets/laranajapay-logo.png";
 
@@ -663,14 +666,17 @@ function PseudoQR({ seed }: { seed: string }) {
 }
 
 const WALLET_META = {
-  onlyup: { label: "PIX Principal", emoji: "⚡", minReais: 1, color: "border-lp-orange bg-lp-orange/8 text-lp-orange" },
-  ggpix:  { label: "PIX Plus",      emoji: "💎", minReais: 5, color: "border-sky-500 bg-sky-500/8 text-sky-500" },
+  onlyup: { label: "PIX Principal", emoji: "⚡", minReais: 5, badge: "Padrão", color: "border-lp-orange bg-lp-orange/8 text-lp-orange", gradient: "from-orange-500/10 to-amber-500/5" },
+  ggpix:  { label: "PIX Plus",      emoji: "💎", minReais: 5, badge: "Premium", color: "border-sky-500 bg-sky-500/8 text-sky-500", gradient: "from-sky-500/10 to-cyan-500/5" },
 } as const;
 type ReceiveWallet = keyof typeof WALLET_META;
+
+type FeePreview = { payerPaysReais: number; feeReais: number; netCreditReais: number };
 
 function ReceiveModal({ open, onClose }: { open: boolean; onClose: () => void }) {
   const [step, setStep] = useState<ReceiveStep>("form");
   const [wallet, setWallet] = useState<ReceiveWallet>("onlyup");
+  const [feeMode, setFeeMode] = useState<"absorb" | "pass">("absorb");
   const [valor, setValor] = useState("");
   const [descricao, setDescricao] = useState("");
   const [payerNome, setPayerNome] = useState("");
@@ -681,9 +687,35 @@ function ReceiveModal({ open, onClose }: { open: boolean; onClose: () => void })
   const [qrCode, setQrCode] = useState("");
   const [qrImage, setQrImage] = useState("");
   const [simulando, setSimulando] = useState(false);
+  const [feePreview, setFeePreview] = useState<FeePreview | null>(null);
+  const [feeLoading, setFeeLoading] = useState(false);
+  const feeDebounce = useRef<ReturnType<typeof setTimeout> | null>(null);
   const poll = useRef<ReturnType<typeof setInterval> | null>(null);
 
+  const { data: walletFees } = useQuery({
+    queryKey: ["wallet-fees"],
+    queryFn: () => getWalletFeesFn(),
+    staleTime: 5 * 60_000,
+    retry: false,
+  });
+
   const numericValor = Number(valor.replace(/\D/g, "")) / 100;
+
+  // Fee preview debounced
+  useEffect(() => {
+    if (feeDebounce.current) clearTimeout(feeDebounce.current);
+    const minReais = WALLET_META[wallet].minReais;
+    if (!numericValor || numericValor < minReais) { setFeePreview(null); return; }
+    setFeeLoading(true);
+    feeDebounce.current = setTimeout(async () => {
+      try {
+        const r = await calcularTaxaFn({ data: { valorReais: numericValor, wallet, feeMode } });
+        setFeePreview(r);
+      } catch { setFeePreview(null); }
+      finally { setFeeLoading(false); }
+    }, 500);
+    return () => { if (feeDebounce.current) clearTimeout(feeDebounce.current); };
+  }, [numericValor, wallet, feeMode]);
 
   const stopPoll = useCallback(() => {
     if (poll.current) {
@@ -695,6 +727,7 @@ function ReceiveModal({ open, onClose }: { open: boolean; onClose: () => void })
   const reset = useCallback(() => {
     setStep("form");
     setWallet("onlyup");
+    setFeeMode("absorb");
     setValor("");
     setDescricao("");
     setPayerNome("");
@@ -704,6 +737,7 @@ function ReceiveModal({ open, onClose }: { open: boolean; onClose: () => void })
     setQrCode("");
     setQrImage("");
     setSimulando(false);
+    setFeePreview(null);
   }, []);
 
   const close = useCallback(() => {
@@ -780,6 +814,7 @@ function ReceiveModal({ open, onClose }: { open: boolean; onClose: () => void })
         data: {
           valorReais: numericValor,
           wallet,
+          feeMode,
           descricao: descricao || undefined,
           payerName: payerNome.trim(),
           payerDocument: docDigits,
@@ -813,99 +848,158 @@ function ReceiveModal({ open, onClose }: { open: boolean; onClose: () => void })
     <Modal open={open} onClose={close}>
       {step === "form" && (
         <>
-          <ModalHeader
-            icon={<ArrowDownLeft className="h-5 w-5 text-success" />}
-            title="Receber dinheiro"
-            subtitle="PIX"
-            onClose={close}
-            tint="bg-success/15"
-          />
-          <div className="space-y-4">
+          {/* Header compacto */}
+          <div className="flex items-start justify-between p-5 pb-0">
+            <div className="flex items-center gap-3">
+              <div className="grid h-10 w-10 place-items-center rounded-xl bg-success/15">
+                <ArrowDownLeft className="h-5 w-5 text-success" />
+              </div>
+              <div>
+                <h2 className="text-lg font-bold tracking-tight text-foreground">Receber via PIX</h2>
+                <p className="text-xs text-muted-foreground">Gere uma cobrança instantânea</p>
+              </div>
+            </div>
+            <button onClick={close} className="grid h-8 w-8 place-items-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground transition-colors">
+              <X className="h-4 w-4" />
+            </button>
+          </div>
+
+          <div className="space-y-5 p-5">
             {/* Wallet selector */}
-            <div>
-              <label className="mb-1.5 block text-sm font-medium text-foreground">Carteira de recebimento</label>
-              <div className="grid grid-cols-2 gap-2">
-                {(Object.keys(WALLET_META) as ReceiveWallet[]).map((w) => {
-                  const m = WALLET_META[w];
-                  const active = wallet === w;
-                  return (
-                    <button
-                      key={w}
-                      type="button"
-                      onClick={() => { setWallet(w); setError(""); }}
-                      className={cn(
-                        "flex flex-col items-start gap-0.5 rounded-xl border-2 p-3 text-left transition-all",
-                        active ? m.color : "border-border hover:bg-muted",
-                      )}
-                    >
-                      <span className="text-base font-bold">{m.emoji} {m.label}</span>
-                      <span className="text-xs text-muted-foreground">mín. {formatBRL(m.minReais)}</span>
-                    </button>
-                  );
-                })}
-              </div>
+            <div className="grid grid-cols-2 gap-3">
+              {(Object.keys(WALLET_META) as ReceiveWallet[]).map((w) => {
+                const m = WALLET_META[w];
+                const active = wallet === w;
+                const feeStr = walletFees ? walletFees[w].percentStr + walletFees[w].fixedStr : null;
+                return (
+                  <button
+                    key={w}
+                    type="button"
+                    onClick={() => { setWallet(w); setError(""); setFeePreview(null); }}
+                    className={cn(
+                      "relative flex flex-col gap-2 rounded-2xl border-2 p-4 text-left transition-all",
+                      active
+                        ? cn("border-current bg-gradient-to-br", m.color, m.gradient)
+                        : "border-border bg-card hover:border-muted-foreground/30",
+                    )}
+                  >
+                    {active && (
+                      <span className="absolute right-2 top-2 flex h-5 items-center rounded-full bg-current/15 px-1.5 text-[10px] font-bold uppercase tracking-wider">
+                        {m.badge}
+                      </span>
+                    )}
+                    <span className="text-xl">{m.emoji}</span>
+                    <div>
+                      <p className={cn("text-sm font-bold", active ? "text-current" : "text-foreground")}>{m.label}</p>
+                      <p className={cn("text-xs", active ? "text-current/70" : "text-muted-foreground")}>
+                        {feeStr ?? `mín. ${formatBRL(m.minReais)}`}
+                      </p>
+                    </div>
+                  </button>
+                );
+              })}
             </div>
-            <div>
-              <label className="mb-1.5 block text-sm font-medium text-foreground">Valor</label>
-              <div className="relative">
-                <span className="absolute left-4 top-1/2 -translate-y-1/2 text-lg font-semibold text-muted-foreground">
-                  R$
-                </span>
-                <input
-                  inputMode="numeric"
-                  value={valor}
-                  onChange={(e) => handleValor(e.target.value)}
-                  placeholder="0,00"
-                  className="h-14 w-full rounded-xl border border-border bg-background pl-12 pr-4 text-2xl font-bold tabular-nums text-foreground outline-none focus:border-lp-orange-light focus:ring-2 focus:ring-lp-orange-light/40"
-                />
+
+            {/* Valor + fee mode toggle em bloco integrado */}
+            <div className="rounded-2xl border border-border bg-muted/20 p-4 space-y-4">
+              {/* Input valor */}
+              <div>
+                <label className="mb-2 block text-xs font-semibold uppercase tracking-wider text-muted-foreground">Valor a cobrar</label>
+                <div className="flex items-baseline gap-2">
+                  <span className="text-2xl font-bold text-muted-foreground">R$</span>
+                  <input
+                    inputMode="numeric"
+                    value={valor}
+                    onChange={(e) => handleValor(e.target.value)}
+                    placeholder="0,00"
+                    className="flex-1 bg-transparent text-4xl font-black tabular-nums text-foreground outline-none placeholder:text-muted-foreground/30"
+                  />
+                </div>
+                {error && <p role="alert" className="mt-1 text-xs text-destructive">{error}</p>}
               </div>
-              {!error && (
-                <p className="mt-1.5 text-xs text-muted-foreground">Valor mínimo: {formatBRL(WALLET_META[wallet].minReais)}</p>
-              )}
-              {error && (
-                <p role="alert" className="mt-1.5 text-sm text-destructive">
-                  {error}
-                </p>
+
+              {/* Fee mode toggle */}
+              <div className="flex items-center justify-between border-t border-border/50 pt-3">
+                <div className="min-w-0">
+                  <p className="text-sm font-medium text-foreground">Repassar taxa ao pagador</p>
+                  <p className="text-xs text-muted-foreground">
+                    {feeMode === "pass" ? "Pagador paga a mais; você recebe o valor exato." : "Taxa sai do valor que você recebe."}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={feeMode === "pass"}
+                  onClick={() => setFeeMode(feeMode === "pass" ? "absorb" : "pass")}
+                  className={cn("relative ml-4 h-6 w-11 shrink-0 rounded-full transition-colors", feeMode === "pass" ? "bg-lp-orange" : "bg-muted")}
+                >
+                  <span className={cn("absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-all", feeMode === "pass" ? "left-[calc(100%-1.375rem)]" : "left-0.5")} />
+                </button>
+              </div>
+
+              {/* Fee preview */}
+              {(feePreview || feeLoading) && numericValor >= WALLET_META[wallet].minReais && (
+                <div className="rounded-xl bg-background border border-border/60 px-3 py-2.5">
+                  {feeLoading ? (
+                    <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                      <Loader2 className="h-3 w-3 animate-spin" />
+                      <span>Calculando...</span>
+                    </div>
+                  ) : feePreview ? (
+                    <div className="space-y-1 text-xs">
+                      <div className="flex justify-between text-muted-foreground">
+                        <span>Pagador paga</span>
+                        <span className="tabular-nums font-medium text-foreground">{formatBRL(feePreview.payerPaysReais)}</span>
+                      </div>
+                      <div className="flex justify-between text-muted-foreground">
+                        <span>Taxa plataforma</span>
+                        <span className="tabular-nums">− {formatBRL(feePreview.feeReais)}</span>
+                      </div>
+                      <div className="flex justify-between border-t border-border pt-1 font-semibold">
+                        <span className="text-foreground">Você recebe</span>
+                        <span className="tabular-nums text-success">{formatBRL(feePreview.netCreditReais)}</span>
+                      </div>
+                    </div>
+                  ) : null}
+                </div>
               )}
             </div>
-            <div>
-              <label className="mb-1.5 block text-sm font-medium text-foreground">
-                Nome do pagador
-              </label>
+
+            {/* Dados do pagador */}
+            <div className="space-y-3">
+              <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Dados do pagador</p>
               <input
                 value={payerNome}
                 onChange={(e) => setPayerNome(e.target.value)}
-                placeholder="Ex.: João Silva"
+                placeholder="Nome completo"
                 className={inputCls()}
               />
-            </div>
-            <div>
-              <label className="mb-1.5 block text-sm font-medium text-foreground">
-                CPF/CNPJ do pagador
-              </label>
               <input
                 inputMode="numeric"
                 value={payerDoc}
                 onChange={(e) => setPayerDoc(e.target.value)}
-                placeholder="Ex.: 000.000.000-00"
+                placeholder="CPF ou CNPJ"
                 className={inputCls()}
               />
-            </div>
-            <div>
-              <label className="mb-1.5 block text-sm font-medium text-foreground">Descrição</label>
               <input
                 value={descricao}
                 onChange={(e) => setDescricao(e.target.value)}
-                placeholder="Opcional — ex.: Pedido #123"
+                placeholder="Descrição (opcional)"
                 className={inputCls()}
               />
             </div>
+
             <button
               onClick={gerar}
               disabled={loading}
-              className="flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-gradient-brand text-sm font-semibold text-primary-foreground disabled:opacity-70"
+              className="flex h-13 w-full items-center justify-center gap-2 rounded-2xl bg-gradient-brand text-sm font-bold text-primary-foreground shadow-glow-mint transition-all hover:opacity-90 disabled:opacity-60"
+              style={{ height: "3.25rem" }}
             >
-              {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : "Gerar pagamento"}
+              {loading ? (
+                <><Loader2 className="h-4 w-4 animate-spin" /> Gerando...</>
+              ) : (
+                <><ArrowDownLeft className="h-4 w-4" /> Gerar cobrança PIX</>
+              )}
             </button>
           </div>
         </>

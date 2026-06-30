@@ -21,7 +21,7 @@ const WALLET_LABEL: Record<Wallet, string> = {
 };
 
 const WALLET_MIN_REAIS: Record<Wallet, number> = {
-  onlyup: 1.00,
+  onlyup: 5.00,
   ggpix: 5.00,
 };
 

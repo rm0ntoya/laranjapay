@@ -187,9 +187,23 @@ export function createRealOnlyUp(cfg: RealOnlyUpConfig): PixProvider {
     },
 
     async getBalance(): Promise<BalanceResult> {
-      const json = await accountsGet('/accounts/balances/');
-      const raw = json.balance ?? json.available ?? json.saldo ?? '0';
-      return { availableCents: decimalToCents(raw) };
+      // Tenta múltiplos endpoints — OnlyUp não documenta o endpoint de saldo.
+      const paths = ['/accounts/balances/', '/accounts/balance/', '/balance/', '/conta/saldo'];
+      for (const path of paths) {
+        try {
+          const json = await accountsGet(path);
+          const raw = json.balance ?? json.available ?? json.saldo ?? json.availableBalance ?? json.saldoDisponivel;
+          if (raw != null) {
+            console.log(`[onlyup] getBalance OK via ${path}: raw=${raw}`);
+            return { availableCents: decimalToCents(raw) };
+          }
+        } catch (e) {
+          console.warn(`[onlyup] getBalance path ${path} falhou:`, (e as Error).message?.slice(0, 200));
+        }
+      }
+      // Nenhum endpoint funcionou — retorna 0 com aviso
+      console.error('[onlyup] getBalance: nenhum endpoint retornou saldo');
+      return { availableCents: 0 };
     },
 
     async decode(_copyPaste: string): Promise<DecodeResult> {

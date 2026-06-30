@@ -201,9 +201,11 @@ function WalletBalancesCard() {
       </div>
       <ul className="space-y-3">
         {wallets.map((w) => {
-          const cents = data?.[w.key]?.cents;
-          const reais = data?.[w.key]?.reais;
-          const pct = total > 0 && cents != null ? Math.round((cents / total) * 100) : 0;
+          const entry = data?.[w.key];
+          const cents = entry?.cents ?? 0;
+          const reais = entry?.reais ?? 0;
+          const hasErr = entry?.error === true;
+          const pct = total > 0 ? Math.round((cents / total) * 100) : 0;
           return (
             <li key={w.key} className="flex items-center gap-3">
               <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-full text-xs font-bold ${w.color}`}>
@@ -212,8 +214,8 @@ function WalletBalancesCard() {
               <div className="min-w-0 flex-1">
                 <div className="flex items-center justify-between gap-2">
                   <p className="truncate text-sm font-semibold text-foreground">{w.label}</p>
-                  <p className="shrink-0 text-sm font-semibold tabular-nums text-foreground">
-                    {isLoading ? '...' : reais != null ? formatBRL(reais) : '—'}
+                  <p className={`shrink-0 text-sm font-semibold tabular-nums ${hasErr ? 'text-muted-foreground' : 'text-foreground'}`}>
+                    {isLoading ? '...' : hasErr ? 'Erro' : formatBRL(reais)}
                   </p>
                 </div>
                 <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-muted">

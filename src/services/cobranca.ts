@@ -12,7 +12,7 @@ import {
   apiApps,
   type Cobranca,
 } from "@/db/schema";
-import { cashInFace, fee, MIN_PIX_CENTS } from "@/domain/fee/fee-engine";
+import { cashInFace, cashInNet, fee, MIN_PIX_CENTS } from "@/domain/fee/fee-engine";
 import { creditCashIn } from "@/services/ledger";
 import { enqueueWebhook } from "@/services/webhook-delivery";
 import { NotFoundError, DomainError } from "@/lib/errors";
@@ -31,6 +31,8 @@ export interface CriarCobrancaInput {
   payerDocument?: string;
   /** Carteira de recebimento: 'onlyup' (padrão) ou 'ggpix'. */
   wallet?: 'onlyup' | 'ggpix';
+  /** absorb = taxa sai do recebível; pass = taxa somada ao QR (gross-up). */
+  feeMode?: 'absorb' | 'pass';
 }
 
 async function getPayerInfo(db: DB, userId: string): Promise<{ name: string; document: string }> {
@@ -74,17 +76,22 @@ export async function criarCobranca(
     );
   }
   const wallet = input.wallet ?? 'onlyup';
+  const feeMode = input.feeMode ?? 'absorb';
   const { resolveFeeConfig } = await import("@/services/fee");
   const feeCfg = await resolveFeeConfig(db, input.userId, wallet);
-  const { feeCents, netCreditCents } = cashInFace(input.valorCents, feeCfg.cashIn);
-  const custoGatewayCents = fee(input.valorCents, feeCfg.supplierCashIn);
+  const feeResult = feeMode === 'pass'
+    ? cashInNet(input.valorCents, feeCfg.cashIn)
+    : cashInFace(input.valorCents, feeCfg.cashIn);
+  const { feeCents, netCreditCents, payerPaysCents } = feeResult;
+  const qrAmountCents = feeMode === 'pass' ? payerPaysCents : input.valorCents;
+  const custoGatewayCents = fee(qrAmountCents, feeCfg.supplierCashIn);
   const payer = await resolvePayer(db, input);
 
   const [cob] = await db
     .insert(cobrancas)
     .values({
       userId: input.userId,
-      valorBaseCents: input.valorCents,
+      valorBaseCents: qrAmountCents,
       taxaCents: feeCents,
       liquidoCents: netCreditCents,
       custoGatewayCents,
@@ -96,7 +103,7 @@ export async function criarCobranca(
     .returning();
 
   const qr = await pix.cashIn({
-    amountCents: input.valorCents,
+    amountCents: qrAmountCents,
     externalId: cob.id,
     description: input.descricao ?? "Cobrança LaranjaPay",
     payer,

@@ -4,7 +4,7 @@ import { authMiddleware } from '@/lib/auth-middleware';
 
 /** Mínimos por carteira em centavos. */
 const WALLET_MIN_CENTS: Record<'onlyup' | 'ggpix', number> = {
-  onlyup: 100, // R$ 1,00
+  onlyup: 500, // R$ 5,00
   ggpix: 500,  // R$ 5,00
 };
 
@@ -16,6 +16,7 @@ export const criarCobrancaFn = createServerFn({ method: 'POST' })
     payerName: z.string().max(140).optional(),
     payerDocument: z.string().max(20).optional(),
     wallet: z.enum(['onlyup', 'ggpix']).optional().default('onlyup'),
+    feeMode: z.enum(['absorb', 'pass']).optional().default('absorb'),
   }))
   .handler(async ({ context, data }) => {
     const { getDb } = await import('@/lib/server/db.server');
@@ -41,6 +42,7 @@ export const criarCobrancaFn = createServerFn({ method: 'POST' })
       payerName: data.payerName,
       payerDocument: data.payerDocument,
       wallet,
+      feeMode: data.feeMode,
       postbackUrl: `${process.env.APP_URL}/api/webhook/ggpix`,
     });
 
@@ -115,7 +117,7 @@ export const calcularTaxaFn = createServerFn({ method: 'GET' })
     };
   });
 
-/** Saldos de todas as carteiras. Admin-facing mas chamado pelo dashboard do usuário. */
+/** Saldos de todas as carteiras. */
 export const getWalletBalancesFn = createServerFn({ method: 'GET' })
   .middleware([authMiddleware])
   .handler(async () => {
@@ -124,13 +126,81 @@ export const getWalletBalancesFn = createServerFn({ method: 'GET' })
       onlyup.getBalance(),
       ggpix.getBalance(),
     ]);
+    if (onlyupBal.status === 'rejected')
+      console.error('[wallet-balance] onlyup.getBalance falhou:', onlyupBal.reason);
+    if (ggpixBal.status === 'rejected')
+      console.error('[wallet-balance] ggpix.getBalance falhou:', ggpixBal.reason);
     const { centsToReais } = await import('@/adapters/money');
-    const onlyupCents = onlyupBal.status === 'fulfilled' ? onlyupBal.value.availableCents : null;
-    const ggpixCents = ggpixBal.status === 'fulfilled' ? ggpixBal.value.availableCents : null;
+    const onlyupCents = onlyupBal.status === 'fulfilled' ? onlyupBal.value.availableCents : 0;
+    const ggpixCents = ggpixBal.status === 'fulfilled' ? ggpixBal.value.availableCents : 0;
+    const onlyupErr = onlyupBal.status === 'rejected';
+    const ggpixErr = ggpixBal.status === 'rejected';
     return {
-      onlyup: { cents: onlyupCents, reais: onlyupCents != null ? centsToReais(onlyupCents) : null },
-      ggpix: { cents: ggpixCents, reais: ggpixCents != null ? centsToReais(ggpixCents) : null },
-      totalCents: (onlyupCents ?? 0) + (ggpixCents ?? 0),
-      totalReais: centsToReais((onlyupCents ?? 0) + (ggpixCents ?? 0)),
+      onlyup: { cents: onlyupCents, reais: centsToReais(onlyupCents), error: onlyupErr },
+      ggpix: { cents: ggpixCents, reais: centsToReais(ggpixCents), error: ggpixErr },
+      totalCents: onlyupCents + ggpixCents,
+      totalReais: centsToReais(onlyupCents + ggpixCents),
+    };
+  });
+
+/** Taxa configurada para cada carteira (para exibição no seletor). */
+export const getWalletFeesFn = createServerFn({ method: 'GET' })
+  .middleware([authMiddleware])
+  .handler(async ({ context }) => {
+    const { getDb } = await import('@/lib/server/db.server');
+    const { resolveFeeConfig } = await import('@/services/fee');
+    const { centsToReais } = await import('@/adapters/money');
+    const db = getDb();
+    const [onlyupCfg, ggpixCfg] = await Promise.all([
+      resolveFeeConfig(db, context.userId, 'onlyup'),
+      resolveFeeConfig(db, context.userId, 'ggpix'),
+    ]);
+    const fmt = (cfg: typeof onlyupCfg) => ({
+      percentBps: cfg.cashIn.percentBps,
+      fixedCents: cfg.cashIn.fixedCents,
+      percentStr: `${(cfg.cashIn.percentBps / 100).toFixed(cfg.cashIn.percentBps % 100 === 0 ? 0 : 2)}%`,
+      fixedStr: cfg.cashIn.fixedCents > 0 ? ` + R$ ${centsToReais(cfg.cashIn.fixedCents).toFixed(2).replace('.', ',')}` : '',
+    });
+    return { onlyup: fmt(onlyupCfg), ggpix: fmt(ggpixCfg) };
+  });
+
+/** Cálculo de taxa público (sem auth) — usa a menor taxa admin configurada. Landing page. */
+export const calcularTaxaPublicaFn = createServerFn({ method: 'GET' })
+  .inputValidator(z.object({
+    valorReais: z.number().positive(),
+    feeMode: z.enum(['absorb', 'pass']).optional().default('absorb'),
+  }))
+  .handler(async ({ data }) => {
+    const { getDb } = await import('@/lib/server/db.server');
+    const { getGlobalFeeConfig, getWalletFeeConfig } = await import('@/services/fee');
+    const { cashInFace, cashInNet } = await import('@/domain/fee/fee-engine');
+    const { reaisToCents, centsToReais } = await import('@/adapters/money');
+    const db = getDb();
+    // Pega configurações de todas as carteiras e usa a menor taxa
+    const [globalCfg, onlyupCfg, ggpixCfg] = await Promise.all([
+      getGlobalFeeConfig(db),
+      getWalletFeeConfig(db, 'onlyup'),
+      getWalletFeeConfig(db, 'ggpix'),
+    ]);
+    const configs = ([globalCfg, onlyupCfg, ggpixCfg] as (typeof globalCfg)[]).filter(Boolean);
+    // Menor taxa = menor percentBps + menor fixedCents combinado
+    const bestCashIn = configs.reduce((best, cfg) => {
+      const score = cfg.cashIn.percentBps * 10000 + cfg.cashIn.fixedCents;
+      const bestScore = best.percentBps * 10000 + best.fixedCents;
+      return score < bestScore ? cfg.cashIn : best;
+    }, configs[0].cashIn);
+    const valorCents = reaisToCents(data.valorReais);
+    const result = data.feeMode === 'pass'
+      ? cashInNet(valorCents, bestCashIn)
+      : cashInFace(valorCents, bestCashIn);
+    return {
+      payerPaysCents: result.payerPaysCents,
+      feeCents: result.feeCents,
+      netCreditCents: result.netCreditCents,
+      payerPaysReais: centsToReais(result.payerPaysCents),
+      feeReais: centsToReais(result.feeCents),
+      netCreditReais: centsToReais(result.netCreditCents),
+      feePercentBps: bestCashIn.percentBps,
+      feeFixedCents: bestCashIn.fixedCents,
     };
   });
