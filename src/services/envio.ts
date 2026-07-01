@@ -79,6 +79,11 @@ export async function criarEnvio(db: DB, pix: PixProvider, input: CriarEnvioInpu
     throw new DomainError('CPF/CNPJ do recebedor é obrigatório para esse tipo de chave', 'RECIPIENT_DOC_REQUIRED');
   }
 
+  // Quando a chave em si É o CPF/CNPJ, ela já carrega o documento — deriva se não veio explícito.
+  const isDocKeyType = input.pixKeyType === 'cpf' || input.pixKeyType === 'cnpj';
+  const recipientDocument = input.recipientDocument?.replace(/\D/g, '')
+    || (isDocKeyType ? input.pixKey.replace(/\D/g, '') : undefined) || undefined;
+
   let payment;
   try {
     payment = await pix.cashOut({
@@ -87,7 +92,7 @@ export async function criarEnvio(db: DB, pix: PixProvider, input: CriarEnvioInpu
       pixKey: input.pixKey,
       pixKeyType,
       recipientName: input.recipientName,
-      recipientDocument: input.recipientDocument?.replace(/\D/g, '') || undefined,
+      recipientDocument,
     });
   } catch (err) {
     const c = (err as { cause?: unknown })?.cause;

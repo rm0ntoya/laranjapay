@@ -242,4 +242,29 @@ describe('criarEnvio', () => {
     expect(result.status).toBe('completed');
     expect(await getSaldo(testDb, user.id)).toBe(100000 - 51050);
   });
+
+  it('deriva recipientDocument da própria chave quando o tipo é cpf/cnpj e nenhum documento foi informado', async () => {
+    const { user } = await createUser({ saldo: 100000 });
+    await setSecurityKey(testDb, user.id, '246810');
+    let capturedDocument: string | undefined;
+    const pixOnlyUp: PixProvider = {
+      ...createMockOnlyUp(),
+      providerName: 'onlyup',
+      async cashOut(input) {
+        capturedDocument = input.recipientDocument;
+        return { providerRef: 'mock-out-2', status: 'paid' };
+      },
+    };
+
+    await criarEnvio(testDb, pixOnlyUp, {
+      userId: user.id, amountCents: 50000, securityKey: '246810',
+      idempotencyKey: 'env-onlyup-2',
+      pixKey: '178.549.046-00',
+      pixKeyType: 'cpf',
+      recipientName: 'Fulano',
+      // recipientDocument ausente de propósito — chave já é o CPF.
+    });
+
+    expect(capturedDocument).toBe('17854904600');
+  });
 });
