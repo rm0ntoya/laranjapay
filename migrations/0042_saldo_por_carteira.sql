@@ -29,4 +29,8 @@ WHERE mov.conta_id = c.id;
 
 ALTER TABLE "contas" ADD CONSTRAINT "saldo_onlyup_non_negative" CHECK ("saldo_onlyup_cents" >= 0);
 ALTER TABLE "contas" ADD CONSTRAINT "saldo_ggpix_non_negative" CHECK ("saldo_ggpix_cents" >= 0);
-ALTER TABLE "contas" ADD CONSTRAINT "saldo_wallets_sum_total" CHECK ("saldo_onlyup_cents" + "saldo_ggpix_cents" = "saldo_disponivel_cents");
+
+-- saldo_wallets_sum_total (onlyup + ggpix = total) fica pra migration 0043, rodada só DEPOIS
+-- do deploy do novo código. Rodar junto com este arquivo quebraria o código ANTIGO ainda em
+-- produção (ele só atualiza saldo_disponivel_cents, não as colunas por carteira) durante a
+-- janela entre esta migration e o deploy terminar.
