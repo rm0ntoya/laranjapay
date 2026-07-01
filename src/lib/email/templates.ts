@@ -1,7 +1,5 @@
 import laranjaPayLogoUrl from '@/assets/laranajapay-logo.png';
-
-// Hospedada externamente (ibb.co) em vez de bundle local — evita depender do build/CDN interno pra imagem de campanha.
-const PREMIO_IMAGE_URL = 'https://i.ibb.co/KzhY4Yhp/Chat-GPT-Image-1-07-2026-02-13-44-Photoroom.png';
+import laranjaPayPremioUrl from '@/assets/laranajapay-premio.png';
 
 export interface EmailContent { subject: string; html: string; text: string; }
 
@@ -350,7 +348,7 @@ function announcementShell(o: AnnouncementOpts): string {
 export function kycFeeAnnouncementEmail(name: string, opts?: { logoSrc?: string; prizeImageSrc?: string }): EmailContent {
   const appUrl = process.env.APP_URL ?? 'https://www.laranja.site';
   const logoSrc = opts?.logoSrc ?? absAsset(laranjaPayLogoUrl);
-  const prizeImageSrc = opts?.prizeImageSrc ?? PREMIO_IMAGE_URL;
+  const prizeImageSrc = opts?.prizeImageSrc ?? absAsset(laranjaPayPremioUrl);
   const subject = `${name}, sua conta agora é aprovada na hora — e a taxa caiu pra R$ 0,50`;
   const html = announcementShell({
     preheader: 'Sem verificação de documentos, taxa fixa de R$ 0,50 por transação e um kit exclusivo pros 5 primeiros a bater R$ 1.000.',
