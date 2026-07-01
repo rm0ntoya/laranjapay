@@ -44,6 +44,7 @@ function CobrarEmailPage() {
   const [descricao, setDescricao] = useState("");
   const [primaryColor, setPrimaryColor] = useState(DEFAULT_PRIMARY);
   const [accentColor, setAccentColor] = useState(DEFAULT_ACCENT);
+  const [wallet, setWallet] = useState<"onlyup" | "ggpix">("onlyup");
   const [result, setResult] = useState<{ valor: number; recipientEmail: string; emailSent: boolean } | null>(null);
   const [error, setError] = useState("");
 
@@ -68,6 +69,7 @@ function CobrarEmailPage() {
           descricao: descricao || undefined,
           primaryColor,
           accentColor,
+          wallet,
         },
       }),
     onSuccess: (r) => {
@@ -136,6 +138,36 @@ function CobrarEmailPage() {
               placeholder="cliente@email.com"
               className="w-full rounded-xl border border-border bg-background px-4 py-3 text-base font-medium text-foreground outline-none focus:border-lp-orange"
             />
+          </div>
+        </div>
+
+        <div className="mt-4 space-y-1.5">
+          <label className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Carteira de recebimento</label>
+          <div className="grid grid-cols-2 gap-2">
+            <button
+              type="button"
+              onClick={() => setWallet("onlyup")}
+              className={cn(
+                "rounded-xl border px-4 py-2.5 text-sm font-medium transition-colors",
+                wallet === "onlyup"
+                  ? "border-lp-orange bg-lp-orange/10 text-lp-orange"
+                  : "border-border bg-background text-muted-foreground",
+              )}
+            >
+              PIX Principal
+            </button>
+            <button
+              type="button"
+              onClick={() => setWallet("ggpix")}
+              className={cn(
+                "rounded-xl border px-4 py-2.5 text-sm font-medium transition-colors",
+                wallet === "ggpix"
+                  ? "border-lp-orange bg-lp-orange/10 text-lp-orange"
+                  : "border-border bg-background text-muted-foreground",
+              )}
+            >
+              PIX Plus
+            </button>
           </div>
         </div>
 
