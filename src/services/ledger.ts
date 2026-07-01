@@ -4,11 +4,19 @@ import { contas, transacoes, ledgerEntries } from '@/db/schema';
 import { InsufficientFundsError, DailyLimitExceededError, DomainError } from '@/lib/errors';
 
 export type AnyDb = DB | Parameters<Parameters<DB['transaction']>[0]>[0];
+export type Wallet = 'onlyup' | 'ggpix';
 
 export async function getSaldo(db: AnyDb, userId: string): Promise<number> {
   const [c] = await db.select({ s: contas.saldoDisponivelCents })
     .from(contas).where(eq(contas.userId, userId));
   return c?.s ?? 0;
+}
+
+/** Saldo real de cada carteira — cada wallet só pode sacar o que ela mesma recebeu. */
+export async function getSaldoPorCarteira(db: AnyDb, userId: string): Promise<Record<Wallet, number>> {
+  const [c] = await db.select({ onlyup: contas.saldoOnlyupCents, ggpix: contas.saldoGgpixCents })
+    .from(contas).where(eq(contas.userId, userId));
+  return { onlyup: c?.onlyup ?? 0, ggpix: c?.ggpix ?? 0 };
 }
 
 export interface CreditCashInArgs {
@@ -17,11 +25,13 @@ export interface CreditCashInArgs {
   valorBaseCents: number;
   taxaCents: number;
   custoGatewayCents: number;
+  provider: Wallet;
   contraparte?: string;
   providerRef?: string;
 }
 
-/** Credita líquido (bruto - taxa) no saldo disponível. Idempotente via unique(idempotencyKey). */
+/** Credita líquido (bruto - taxa) no saldo disponível E no saldo da carteira específica.
+ *  Idempotente via unique(idempotencyKey). */
 export async function creditCashIn(db: AnyDb, args: CreditCashInArgs): Promise<{ created: boolean }> {
   if (args.valorBaseCents < 0 || args.taxaCents < 0 || args.custoGatewayCents < 0) {
     throw new DomainError('valores de cash-in não podem ser negativos', 'INVALID_AMOUNT');
@@ -33,6 +43,7 @@ export async function creditCashIn(db: AnyDb, args: CreditCashInArgs): Promise<{
       userId: args.userId, direcao: 'cash_in', estado: 'completed',
       valorBaseCents: args.valorBaseCents, taxaCents: args.taxaCents,
       custoGatewayCents: args.custoGatewayCents, liquidoCents: liquido,
+      provider: args.provider,
       contraparte: args.contraparte, providerRef: args.providerRef,
       idempotencyKey: args.idempotencyKey,
     }).onConflictDoNothing({ target: transacoes.idempotencyKey }).returning();
@@ -48,7 +59,13 @@ export async function creditCashIn(db: AnyDb, args: CreditCashInArgs): Promise<{
     ]);
 
     await tx.update(contas)
-      .set({ saldoDisponivelCents: sql`${contas.saldoDisponivelCents} + ${liquido}`, updatedAt: new Date() })
+      .set({
+        saldoDisponivelCents: sql`${contas.saldoDisponivelCents} + ${liquido}`,
+        ...(args.provider === 'onlyup'
+          ? { saldoOnlyupCents: sql`${contas.saldoOnlyupCents} + ${liquido}` }
+          : { saldoGgpixCents: sql`${contas.saldoGgpixCents} + ${liquido}` }),
+        updatedAt: new Date(),
+      })
       .where(eq(contas.userId, args.userId));
 
     const { gerarComissaoSeIndicado } = await import('@/services/affiliate-commission');
@@ -64,6 +81,7 @@ export interface DebitCashOutArgs {
   amountCents: number;
   taxaCents: number;
   custoGatewayCents: number;
+  provider: Wallet;
   contraparte?: string;
 }
 
@@ -71,7 +89,9 @@ export interface DebitCashOutArgs {
  *  1. INSERT da transação com onConflictDoNothing(idempotencyKey) — se já existe, retorna a
  *     transação existente SEM debitar (no-op gracioso para retry/duplo-submit).
  *  2. Checa limite diário (excluindo a própria linha recém-inserida).
- *  3. UPDATE condicional `saldo >= total` (atômico: sem overdraft, serializa concorrentes).
+ *  3. UPDATE condicional `saldo_da_carteira >= total` (atômico: sem overdraft NEM entre
+ *     carteiras — uma carteira só pode sacar o que ela mesma recebeu, mesmo que o saldo
+ *     TOTAL do usuário seja suficiente via outra carteira).
  *  4. Insere as linhas de ledger.
  *  Qualquer throw (limite/saldo) faz ROLLBACK de TODA a transação — incluindo a linha
  *  inserida no passo 1 — então nunca há débito órfão nem transação órfã.
@@ -87,6 +107,7 @@ export async function debitCashOut(
       userId: args.userId, direcao: 'cash_out', estado: 'processing',
       valorBaseCents: args.amountCents, taxaCents: args.taxaCents,
       custoGatewayCents: args.custoGatewayCents, liquidoCents: -total,
+      provider: args.provider,
       contraparte: args.contraparte, idempotencyKey: args.idempotencyKey,
     }).onConflictDoNothing({ target: transacoes.idempotencyKey }).returning();
 
@@ -110,9 +131,19 @@ export async function debitCashOut(
     const dayTotal = Number(sumRows[0]?.sum ?? 0);
     if (dayTotal + total > conta.dailyLimitCents) throw new DailyLimitExceededError();
 
+    const walletFilter = args.provider === 'onlyup'
+      ? gte(contas.saldoOnlyupCents, total)
+      : gte(contas.saldoGgpixCents, total);
+
     const updated = await tx.update(contas)
-      .set({ saldoDisponivelCents: dsql`${contas.saldoDisponivelCents} - ${total}`, updatedAt: new Date() })
-      .where(and(eq(contas.userId, args.userId), gte(contas.saldoDisponivelCents, total)))
+      .set({
+        saldoDisponivelCents: dsql`${contas.saldoDisponivelCents} - ${total}`,
+        ...(args.provider === 'onlyup'
+          ? { saldoOnlyupCents: dsql`${contas.saldoOnlyupCents} - ${total}` }
+          : { saldoGgpixCents: dsql`${contas.saldoGgpixCents} - ${total}` }),
+        updatedAt: new Date(),
+      })
+      .where(and(eq(contas.userId, args.userId), walletFilter))
       .returning({ id: contas.id });
     if (updated.length === 0) throw new InsufficientFundsError();
 
@@ -125,7 +156,8 @@ export async function debitCashOut(
   });
 }
 
-/** Estorna um cash-out em 'processing': devolve valor+taxa ao saldo e marca 'failed'.
+/** Estorna um cash-out em 'processing': devolve valor+taxa ao saldo (total e da carteira
+ *  que originou o débito — lida de transacoes.provider) e marca 'failed'.
  *  Idempotente: só age se a transação ainda estiver 'processing'. */
 export async function reverseCashOut(db: AnyDb, transacaoId: string): Promise<{ reversed: boolean }> {
   return db.transaction(async (tx) => {
@@ -143,7 +175,13 @@ export async function reverseCashOut(db: AnyDb, transacaoId: string): Promise<{ 
       contaId: conta.id, transacaoId: t.id, categoria: 'estorno', valorCents: total,
     });
     await tx.update(contas)
-      .set({ saldoDisponivelCents: dsql`${contas.saldoDisponivelCents} + ${total}`, updatedAt: new Date() })
+      .set({
+        saldoDisponivelCents: dsql`${contas.saldoDisponivelCents} + ${total}`,
+        ...(t.provider === 'ggpix'
+          ? { saldoGgpixCents: dsql`${contas.saldoGgpixCents} + ${total}` }
+          : { saldoOnlyupCents: dsql`${contas.saldoOnlyupCents} + ${total}` }),
+        updatedAt: new Date(),
+      })
       .where(eq(contas.userId, t.userId));
 
     return { reversed: true };

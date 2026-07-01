@@ -30,7 +30,7 @@ async function criarComissaoDisponivel(affiliateId: string, opts: { idempotencyK
     idempotencyKey: opts.idempotencyKey,
     valorBaseCents: opts.valorBaseCents,
     taxaCents: 500,
-    custoGatewayCents: 300,
+    custoGatewayCents: 300, provider: 'onlyup',
   });
 
   const [tx] = await testDb.select().from(transacoes).where(eq(transacoes.userId, indicado.id));

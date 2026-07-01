@@ -65,6 +65,7 @@ export async function handleApiCashout(
     amountCents: input.amountCents,
     taxaCents: feeCents,
     custoGatewayCents,
+    provider: pix.providerName,
     contraparte: input.recipientName,
   });
 

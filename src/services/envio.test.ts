@@ -21,7 +21,7 @@ describe('criarEnvio', () => {
   beforeEach(async () => { await truncateAll(); });
 
   it('debits amount + fee and completes via provider on paid', async () => {
-    const { user } = await createUser({ saldo: 100000 });
+    const { user } = await createUser({ saldo: 100000, saldoGgpix: 100000 });
     await setSecurityKey(testDb, user.id, '246810');
     const pix: PixProvider = {
       ...createMockGgpix(),
@@ -45,7 +45,7 @@ describe('criarEnvio', () => {
   });
 
   it('leaves the transaction processing and debits the balance when provider returns pending', async () => {
-    const { user } = await createUser({ saldo: 100000 });
+    const { user } = await createUser({ saldo: 100000, saldoGgpix: 100000 });
     await setSecurityKey(testDb, user.id, '246810');
     const pix: PixProvider = {
       ...createMockGgpix(),
@@ -67,7 +67,7 @@ describe('criarEnvio', () => {
   });
 
   it('reverses the debit and throws PAYMENT_REJECTED when provider fails', async () => {
-    const { user } = await createUser({ saldo: 100000 });
+    const { user } = await createUser({ saldo: 100000, saldoGgpix: 100000 });
     await setSecurityKey(testDb, user.id, '246810');
     const pix: PixProvider = {
       ...createMockGgpix(),
@@ -87,7 +87,7 @@ describe('criarEnvio', () => {
   });
 
   it('throws InsufficientFundsError without calling the provider or creating a transaction', async () => {
-    const { user } = await createUser({ saldo: 1000 });
+    const { user } = await createUser({ saldo: 1000, saldoGgpix: 1000 });
     await setSecurityKey(testDb, user.id, '246810');
     let calls = 0;
     const pix: PixProvider = {
@@ -107,7 +107,7 @@ describe('criarEnvio', () => {
   });
 
   it('throws SecurityKeyError on wrong key without debiting', async () => {
-    const { user } = await createUser({ saldo: 100000 });
+    const { user } = await createUser({ saldo: 100000, saldoGgpix: 100000 });
     await setSecurityKey(testDb, user.id, '246810');
     const pix = createMockGgpix();
 
@@ -120,7 +120,7 @@ describe('criarEnvio', () => {
   });
 
   it('propagates KEY_NOT_SET when the user never configured a security key', async () => {
-    const { user } = await createUser({ saldo: 100000 });
+    const { user } = await createUser({ saldo: 100000, saldoGgpix: 100000 });
     const pix = createMockGgpix();
 
     await expect(criarEnvio(testDb, pix, {
@@ -130,7 +130,7 @@ describe('criarEnvio', () => {
   });
 
   it('throws NotVerifiedError when KYC is not approved', async () => {
-    const { user } = await createUser({ saldo: 100000, kycStatus: 'pending' });
+    const { user } = await createUser({ saldo: 100000, saldoGgpix: 100000, kycStatus: 'pending' });
     await setSecurityKey(testDb, user.id, '246810');
     const pix = createMockGgpix();
 
@@ -141,7 +141,7 @@ describe('criarEnvio', () => {
   });
 
   it('rejects invalid amount / recipient', async () => {
-    const { user } = await createUser({ saldo: 100000 });
+    const { user } = await createUser({ saldo: 100000, saldoGgpix: 100000 });
     await setSecurityKey(testDb, user.id, '246810');
     const pix = createMockGgpix();
 
@@ -156,7 +156,7 @@ describe('criarEnvio', () => {
   });
 
   it('is idempotent: a repeated idempotencyKey does not call the provider again or double-debit', async () => {
-    const { user } = await createUser({ saldo: 100000 });
+    const { user } = await createUser({ saldo: 100000, saldoGgpix: 100000 });
     await setSecurityKey(testDb, user.id, '246810');
     let calls = 0;
     const pix: PixProvider = {
@@ -175,7 +175,7 @@ describe('criarEnvio', () => {
   });
 
   it('reverses the debit and throws PAYMENT_PROVIDER_ERROR when the provider throws', async () => {
-    const { user } = await createUser({ saldo: 100000 });
+    const { user } = await createUser({ saldo: 100000, saldoGgpix: 100000 });
     await setSecurityKey(testDb, user.id, '246810');
     const pix: PixProvider = {
       ...createMockGgpix(),
@@ -195,7 +195,7 @@ describe('criarEnvio', () => {
   });
 
   it('records actual supplier cost (custoGatewayCents) from fee config', async () => {
-    const { user } = await createUser({ saldo: 100000 });
+    const { user } = await createUser({ saldo: 100000, saldoGgpix: 100000 });
     await setSecurityKey(testDb, user.id, '246810');
     // Set distinct fees: client 450 bps, supplier 350 bps
     await setGlobalFeeConfig(testDb, {

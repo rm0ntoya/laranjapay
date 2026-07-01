@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeAll, beforeEach } from 'vitest';
 import { ensureMigrated, truncateAll, testDb } from '@/test/db';
 import { createUser } from '@/test/factories';
-import { creditCashIn, getSaldo, debitCashOut, reverseCashOut, completeCashOut } from '@/services/ledger';
+import { creditCashIn, getSaldo, getSaldoPorCarteira, debitCashOut, reverseCashOut, completeCashOut } from '@/services/ledger';
 import { transacoes, ledgerEntries, transacoes as txTable } from '@/db/schema';
 import { eq, eq as eqx } from 'drizzle-orm';
 import { InsufficientFundsError, DailyLimitExceededError } from '@/lib/errors';
@@ -14,7 +14,7 @@ describe('creditCashIn', () => {
     const { user } = await createUser({ saldo: 0 });
     await creditCashIn(testDb, {
       userId: user.id, idempotencyKey: 'qr-1',
-      valorBaseCents: 100000, taxaCents: 2050, custoGatewayCents: 1000,
+      valorBaseCents: 100000, taxaCents: 2050, custoGatewayCents: 1000, provider: 'onlyup',
       contraparte: 'João',
     });
     expect(await getSaldo(testDb, user.id)).toBe(97950);
@@ -27,7 +27,7 @@ describe('creditCashIn', () => {
 
   it('is idempotent on repeated idempotencyKey (no double credit)', async () => {
     const { user } = await createUser({ saldo: 0 });
-    const args = { userId: user.id, idempotencyKey: 'qr-dup', valorBaseCents: 100000, taxaCents: 2050, custoGatewayCents: 1000, contraparte: 'João' };
+    const args = { userId: user.id, idempotencyKey: 'qr-dup', valorBaseCents: 100000, taxaCents: 2050, custoGatewayCents: 1000, provider: 'onlyup' as const, contraparte: 'João' };
     await creditCashIn(testDb, args);
     await creditCashIn(testDb, args); // segunda vez: no-op
     expect(await getSaldo(testDb, user.id)).toBe(97950);
@@ -40,20 +40,20 @@ describe('debitCashOut', () => {
 
   it('debits amount + fee atomically', async () => {
     const { user } = await createUser({ saldo: 100000 });
-    await debitCashOut(testDb, { userId: user.id, idempotencyKey: 'send-1', amountCents: 50000, taxaCents: 1050, custoGatewayCents: 500, contraparte: 'Maria' });
+    await debitCashOut(testDb, { userId: user.id, idempotencyKey: 'send-1', amountCents: 50000, taxaCents: 1050, custoGatewayCents: 500, provider: 'onlyup', contraparte: 'Maria' });
     expect(await getSaldo(testDb, user.id)).toBe(100000 - 51050);
   });
 
   it('rejects overdraft (total > balance) and does not change balance', async () => {
     const { user } = await createUser({ saldo: 10000 });
-    await expect(debitCashOut(testDb, { userId: user.id, idempotencyKey: 'send-2', amountCents: 50000, taxaCents: 1050, custoGatewayCents: 0 }))
+    await expect(debitCashOut(testDb, { userId: user.id, idempotencyKey: 'send-2', amountCents: 50000, taxaCents: 1050, custoGatewayCents: 0, provider: 'onlyup' }))
       .rejects.toBeInstanceOf(InsufficientFundsError);
     expect(await getSaldo(testDb, user.id)).toBe(10000);
   });
 
   it('prevents two concurrent debits from both succeeding on tight balance', async () => {
     const { user } = await createUser({ saldo: 51050 });
-    const op = () => debitCashOut(testDb, { userId: user.id, idempotencyKey: `c-${Math.random()}`, amountCents: 50000, taxaCents: 1050, custoGatewayCents: 0 });
+    const op = () => debitCashOut(testDb, { userId: user.id, idempotencyKey: `c-${Math.random()}`, amountCents: 50000, taxaCents: 1050, custoGatewayCents: 0, provider: 'onlyup' });
     const results = await Promise.allSettled([op(), op()]);
     const ok = results.filter(r => r.status === 'fulfilled').length;
     expect(ok).toBe(1);
@@ -62,14 +62,14 @@ describe('debitCashOut', () => {
 
   it('enforces daily limit', async () => {
     const { user } = await createUser({ saldo: 1000000, dailyLimit: 60000 });
-    await debitCashOut(testDb, { userId: user.id, idempotencyKey: 'd-1', amountCents: 50000, taxaCents: 1050, custoGatewayCents: 0 });
-    await expect(debitCashOut(testDb, { userId: user.id, idempotencyKey: 'd-2', amountCents: 50000, taxaCents: 1050, custoGatewayCents: 0 }))
+    await debitCashOut(testDb, { userId: user.id, idempotencyKey: 'd-1', amountCents: 50000, taxaCents: 1050, custoGatewayCents: 0, provider: 'onlyup' });
+    await expect(debitCashOut(testDb, { userId: user.id, idempotencyKey: 'd-2', amountCents: 50000, taxaCents: 1050, custoGatewayCents: 0, provider: 'onlyup' }))
       .rejects.toBeInstanceOf(DailyLimitExceededError);
   });
 
   it('is idempotent on repeated idempotencyKey: no double debit, returns same tx, duplicate flag', async () => {
     const { user } = await createUser({ saldo: 100000 });
-    const args = { userId: user.id, idempotencyKey: 'send-dup', amountCents: 50000, taxaCents: 1050, custoGatewayCents: 0 };
+    const args = { userId: user.id, idempotencyKey: 'send-dup', amountCents: 50000, taxaCents: 1050, custoGatewayCents: 0, provider: 'onlyup' as const };
     const first = await debitCashOut(testDb, args);
     const second = await debitCashOut(testDb, args);
     expect(second.transacaoId).toBe(first.transacaoId);
@@ -79,7 +79,7 @@ describe('debitCashOut', () => {
 
   it('does not leave an orphan debit when daily limit fails (full rollback)', async () => {
     const { user } = await createUser({ saldo: 1000000, dailyLimit: 40000 });
-    await expect(debitCashOut(testDb, { userId: user.id, idempotencyKey: 'orphan-1', amountCents: 50000, taxaCents: 1050, custoGatewayCents: 0 }))
+    await expect(debitCashOut(testDb, { userId: user.id, idempotencyKey: 'orphan-1', amountCents: 50000, taxaCents: 1050, custoGatewayCents: 0, provider: 'onlyup' }))
       .rejects.toBeInstanceOf(DailyLimitExceededError);
     expect(await getSaldo(testDb, user.id)).toBe(1000000);
     const txs = await testDb.select().from(transacoes).where(eq(transacoes.userId, user.id));
@@ -93,7 +93,7 @@ describe('reverseCashOut / completeCashOut', () => {
 
   it('reversal restores balance and marks tx failed', async () => {
     const { user } = await createUser({ saldo: 100000 });
-    const { transacaoId } = await debitCashOut(testDb, { userId: user.id, idempotencyKey: 'rev-1', amountCents: 50000, taxaCents: 1050, custoGatewayCents: 0 });
+    const { transacaoId } = await debitCashOut(testDb, { userId: user.id, idempotencyKey: 'rev-1', amountCents: 50000, taxaCents: 1050, custoGatewayCents: 0, provider: 'onlyup' });
     await reverseCashOut(testDb, transacaoId);
     expect(await getSaldo(testDb, user.id)).toBe(100000);
     const [t] = await testDb.select().from(txTable).where(eqx(txTable.id, transacaoId));
@@ -102,7 +102,7 @@ describe('reverseCashOut / completeCashOut', () => {
 
   it('complete marks tx completed without changing balance again', async () => {
     const { user } = await createUser({ saldo: 100000 });
-    const { transacaoId } = await debitCashOut(testDb, { userId: user.id, idempotencyKey: 'cmp-1', amountCents: 50000, taxaCents: 1050, custoGatewayCents: 0 });
+    const { transacaoId } = await debitCashOut(testDb, { userId: user.id, idempotencyKey: 'cmp-1', amountCents: 50000, taxaCents: 1050, custoGatewayCents: 0, provider: 'onlyup' });
     await completeCashOut(testDb, transacaoId, 'bspay-xyz');
     expect(await getSaldo(testDb, user.id)).toBe(100000 - 51050);
     const [t] = await testDb.select().from(txTable).where(eqx(txTable.id, transacaoId));
@@ -112,9 +112,59 @@ describe('reverseCashOut / completeCashOut', () => {
 
   it('reversal is idempotent (does not double-credit on second call)', async () => {
     const { user } = await createUser({ saldo: 100000 });
-    const { transacaoId } = await debitCashOut(testDb, { userId: user.id, idempotencyKey: 'rev-2', amountCents: 50000, taxaCents: 1050, custoGatewayCents: 0 });
+    const { transacaoId } = await debitCashOut(testDb, { userId: user.id, idempotencyKey: 'rev-2', amountCents: 50000, taxaCents: 1050, custoGatewayCents: 0, provider: 'onlyup' });
     await reverseCashOut(testDb, transacaoId);
     await reverseCashOut(testDb, transacaoId);
     expect(await getSaldo(testDb, user.id)).toBe(100000);
+  });
+});
+
+describe('isolamento de saldo por carteira (bug real: saque na onlyup sem saldo nela, usando saldo geral)', () => {
+  beforeAll(async () => { await ensureMigrated(); });
+  beforeEach(async () => { await truncateAll(); });
+
+  it('rejeita saque via onlyup quando todo o saldo está na ggpix, mesmo com saldo TOTAL suficiente', async () => {
+    const { user } = await createUser({ saldo: 100000, saldoOnlyup: 0, saldoGgpix: 100000 });
+    expect(await getSaldo(testDb, user.id)).toBe(100000); // saldo total suficiente
+
+    await expect(debitCashOut(testDb, {
+      userId: user.id, idempotencyKey: 'wallet-iso-1', amountCents: 50000, taxaCents: 0,
+      custoGatewayCents: 0, provider: 'onlyup',
+    })).rejects.toBeInstanceOf(InsufficientFundsError);
+
+    // nada foi debitado
+    expect(await getSaldo(testDb, user.id)).toBe(100000);
+    expect(await getSaldoPorCarteira(testDb, user.id)).toEqual({ onlyup: 0, ggpix: 100000 });
+  });
+
+  it('permite saque via ggpix quando o saldo está na ggpix, e debita só a carteira certa', async () => {
+    const { user } = await createUser({ saldo: 100000, saldoOnlyup: 0, saldoGgpix: 100000 });
+
+    await debitCashOut(testDb, {
+      userId: user.id, idempotencyKey: 'wallet-iso-2', amountCents: 50000, taxaCents: 0,
+      custoGatewayCents: 0, provider: 'ggpix',
+    });
+
+    expect(await getSaldo(testDb, user.id)).toBe(50000);
+    expect(await getSaldoPorCarteira(testDb, user.id)).toEqual({ onlyup: 0, ggpix: 50000 });
+  });
+
+  it('creditCashIn credita só a carteira do provider — saldo por carteira reflete a origem real', async () => {
+    const { user } = await createUser({ saldo: 0 });
+    await creditCashIn(testDb, {
+      userId: user.id, idempotencyKey: 'wallet-iso-credit', valorBaseCents: 10000, taxaCents: 0,
+      custoGatewayCents: 0, provider: 'ggpix',
+    });
+    expect(await getSaldoPorCarteira(testDb, user.id)).toEqual({ onlyup: 0, ggpix: 10000 });
+  });
+
+  it('reverseCashOut devolve pra carteira certa (lida de transacoes.provider)', async () => {
+    const { user } = await createUser({ saldo: 100000, saldoOnlyup: 0, saldoGgpix: 100000 });
+    const { transacaoId } = await debitCashOut(testDb, {
+      userId: user.id, idempotencyKey: 'wallet-iso-reverse', amountCents: 50000, taxaCents: 0,
+      custoGatewayCents: 0, provider: 'ggpix',
+    });
+    await reverseCashOut(testDb, transacaoId);
+    expect(await getSaldoPorCarteira(testDb, user.id)).toEqual({ onlyup: 0, ggpix: 100000 });
   });
 });

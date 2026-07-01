@@ -85,6 +85,7 @@ export async function maybeAutoWithdraw(db: DB, pix: PixProvider, userId: string
       amountCents,
       taxaCents: feeCents,
       custoGatewayCents: 0,
+      provider: pix.providerName,
       contraparte: cfg.recipientName,
     });
     if (duplicate) return;

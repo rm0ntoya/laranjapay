@@ -40,7 +40,7 @@ describe('criarEnvioFn (regras de segurança via criarEnvio)', () => {
   beforeEach(async () => { await truncateAll(); });
 
   it('happy path: usuário aprovado, PIN correto e saldo suficiente -> debita e completa', async () => {
-    const { user } = await createUser({ saldo: 100000, kycStatus: 'approved' });
+    const { user } = await createUser({ saldo: 100000, saldoGgpix: 100000, kycStatus: 'approved' });
     await setSecurityKey(testDb, user.id, '246810');
     const bspay = createMockGgpix();
 
@@ -57,7 +57,7 @@ describe('criarEnvioFn (regras de segurança via criarEnvio)', () => {
   });
 
   it('PIN incorreto -> SecurityKeyError, sem debitar', async () => {
-    const { user } = await createUser({ saldo: 100000, kycStatus: 'approved' });
+    const { user } = await createUser({ saldo: 100000, saldoGgpix: 100000, kycStatus: 'approved' });
     await setSecurityKey(testDb, user.id, '246810');
     const bspay = createMockGgpix();
 
@@ -73,7 +73,7 @@ describe('criarEnvioFn (regras de segurança via criarEnvio)', () => {
   });
 
   it('KYC não aprovado -> erro de gating, sem debitar', async () => {
-    const { user } = await createUser({ saldo: 100000, kycStatus: 'pending' });
+    const { user } = await createUser({ saldo: 100000, saldoGgpix: 100000, kycStatus: 'pending' });
     await setSecurityKey(testDb, user.id, '246810');
     const bspay = createMockGgpix();
 
@@ -89,7 +89,7 @@ describe('criarEnvioFn (regras de segurança via criarEnvio)', () => {
   });
 
   it('idempotência: mesma idempotencyKey duas vezes não debita em dobro e retorna a mesma transação', async () => {
-    const { user } = await createUser({ saldo: 100000, kycStatus: 'approved' });
+    const { user } = await createUser({ saldo: 100000, saldoGgpix: 100000, kycStatus: 'approved' });
     await setSecurityKey(testDb, user.id, '246810');
     const bspay = createMockGgpix();
 

@@ -88,8 +88,10 @@ describe('movimentadoPorCarteira', () => {
 
   it('soma líquido de cash_in e subtrai cash_out, agrupado por provider — só estados confirmados/concluídos', async () => {
     const { user } = await createUser();
+    // liquidoCents já vem assinado (positivo no cash_in, negativo no cash_out — convenção real
+    // usada por debitCashOut/creditCashIn em services/ledger.ts).
     await inserirTx(user.id, { provider: 'onlyup', direcao: 'cash_in', estado: 'completed', liquidoCents: 1000 });
-    await inserirTx(user.id, { provider: 'onlyup', direcao: 'cash_out', estado: 'confirmed', liquidoCents: 300 });
+    await inserirTx(user.id, { provider: 'onlyup', direcao: 'cash_out', estado: 'confirmed', liquidoCents: -300 });
     await inserirTx(user.id, { provider: 'ggpix', direcao: 'cash_in', estado: 'completed', liquidoCents: 500 });
     await inserirTx(user.id, { provider: 'onlyup', direcao: 'cash_in', estado: 'pending_payment', liquidoCents: 9999 });
 

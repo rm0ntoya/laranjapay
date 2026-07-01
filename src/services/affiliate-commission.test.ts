@@ -24,7 +24,7 @@ describe('gerarComissaoSeIndicado', () => {
 
     await creditCashIn(testDb, {
       userId: indicado.id, idempotencyKey: 'cashin-1',
-      valorBaseCents: 10000, taxaCents: 500, custoGatewayCents: 300,
+      valorBaseCents: 10000, taxaCents: 500, custoGatewayCents: 300, provider: 'onlyup',
     });
 
     const [tx] = await testDb.select().from(transacoes).where(eq(transacoes.userId, indicado.id));
@@ -48,7 +48,7 @@ describe('gerarComissaoSeIndicado', () => {
 
     await creditCashIn(testDb, {
       userId: user.id, idempotencyKey: 'cashin-2',
-      valorBaseCents: 10000, taxaCents: 500, custoGatewayCents: 300,
+      valorBaseCents: 10000, taxaCents: 500, custoGatewayCents: 300, provider: 'onlyup',
     });
 
     const rows = await testDb.select().from(affiliateCommissions);
@@ -63,7 +63,7 @@ describe('gerarComissaoSeIndicado', () => {
 
     await creditCashIn(testDb, {
       userId: indicado.id, idempotencyKey: 'cashin-3',
-      valorBaseCents: 10000, taxaCents: 300, custoGatewayCents: 300, // margem 0
+      valorBaseCents: 10000, taxaCents: 300, custoGatewayCents: 300, provider: 'onlyup', // margem 0
     });
 
     const rows = await testDb.select().from(affiliateCommissions);
@@ -78,7 +78,7 @@ describe('gerarComissaoSeIndicado', () => {
 
     await creditCashIn(testDb, {
       userId: indicado.id, idempotencyKey: 'cashin-4',
-      valorBaseCents: 10000, taxaCents: 500, custoGatewayCents: 300,
+      valorBaseCents: 10000, taxaCents: 500, custoGatewayCents: 300, provider: 'onlyup',
     });
 
     const [tx] = await testDb.select().from(transacoes).where(eq(transacoes.userId, indicado.id));
@@ -102,7 +102,7 @@ describe('gerarComissaoSeIndicado', () => {
 
     await creditCashIn(testDb, {
       userId: indicado.id, idempotencyKey: 'cashin-5',
-      valorBaseCents: 10000, taxaCents: 500, custoGatewayCents: 300,
+      valorBaseCents: 10000, taxaCents: 500, custoGatewayCents: 300, provider: 'onlyup',
     });
 
     const rows = await testDb.select().from(affiliateCommissions).where(eq(affiliateCommissions.referredUserId, indicado.id));
@@ -118,7 +118,7 @@ describe('gerarComissaoSeIndicado', () => {
 
     const { transacaoId } = await debitCashOut(testDb, {
       userId: indicado.id, idempotencyKey: 'cashout-1',
-      amountCents: 10000, taxaCents: 500, custoGatewayCents: 300,
+      amountCents: 10000, taxaCents: 500, custoGatewayCents: 300, provider: 'onlyup',
     });
 
     // ainda 'processing': nenhuma comissão deve existir

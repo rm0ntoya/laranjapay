@@ -10,6 +10,7 @@ import { formatBRL } from '@/domain/money';
 export interface PaymentEvent {
   providerEventId: string; idempotencyKey: string; userId: string;
   valorBaseCents: number; taxaCents: number; custoGatewayCents: number; contraparte?: string; providerRef?: string;
+  provider?: 'onlyup' | 'ggpix';
 }
 
 /** Cash-in confirmado pelo PSP. Idempotente em dois níveis: dedupe do evento + unique da transação. */
@@ -24,7 +25,8 @@ export async function processPaymentEvent(db: DB, ev: PaymentEvent): Promise<{ p
     await creditCashIn(tx, {
       userId: ev.userId, idempotencyKey: ev.idempotencyKey,
       valorBaseCents: ev.valorBaseCents, taxaCents: ev.taxaCents,
-      custoGatewayCents: ev.custoGatewayCents, contraparte: ev.contraparte, providerRef: ev.providerRef,
+      custoGatewayCents: ev.custoGatewayCents, provider: ev.provider ?? 'onlyup',
+      contraparte: ev.contraparte, providerRef: ev.providerRef,
     });
 
     await criarNotificacao(tx, ev.userId, {

@@ -11,7 +11,7 @@ describe('getOwnedTransacao (anti-IDOR)', () => {
 
   it('returns the transaction when owned by the user', async () => {
     const { user } = await createUser({ saldo: 100000 });
-    const { transacaoId } = await debitCashOut(testDb, { userId: user.id, idempotencyKey: 'o-1', amountCents: 1000, taxaCents: 70, custoGatewayCents: 0 });
+    const { transacaoId } = await debitCashOut(testDb, { userId: user.id, idempotencyKey: 'o-1', amountCents: 1000, taxaCents: 70, custoGatewayCents: 0, provider: 'onlyup' });
     const t = await getOwnedTransacao(testDb, user.id, transacaoId);
     expect(t.id).toBe(transacaoId);
   });
@@ -19,7 +19,7 @@ describe('getOwnedTransacao (anti-IDOR)', () => {
   it('throws ForbiddenError when the transaction belongs to another user', async () => {
     const a = await createUser({ saldo: 100000 });
     const b = await createUser({ saldo: 0 });
-    const { transacaoId } = await debitCashOut(testDb, { userId: a.user.id, idempotencyKey: 'o-2', amountCents: 1000, taxaCents: 70, custoGatewayCents: 0 });
+    const { transacaoId } = await debitCashOut(testDb, { userId: a.user.id, idempotencyKey: 'o-2', amountCents: 1000, taxaCents: 70, custoGatewayCents: 0, provider: 'onlyup' });
     await expect(getOwnedTransacao(testDb, b.user.id, transacaoId)).rejects.toBeInstanceOf(ForbiddenError);
   });
 

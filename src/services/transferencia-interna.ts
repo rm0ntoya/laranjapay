@@ -63,12 +63,19 @@ export async function transferirInterno(db: DB, input: TransferirInternoInput): 
     const dayTotal = Number(dayRows[0]?.sum ?? 0);
     if (dayTotal + input.amountCents > fromConta.dailyLimitCents) throw new DailyLimitExceededError();
 
+    // Transferência interna não passa por provedor externo — debita/credita a carteira
+    // padrão (onlyup). O saldo TOTAL é o que efetivamente governa essa movimentação P2P.
     const updated = await tx.update(contas)
       .set({
         saldoDisponivelCents: sql`${contas.saldoDisponivelCents} - ${input.amountCents}`,
+        saldoOnlyupCents: sql`${contas.saldoOnlyupCents} - ${input.amountCents}`,
         updatedAt: new Date(),
       })
-      .where(and(eq(contas.userId, input.fromUserId), gte(contas.saldoDisponivelCents, input.amountCents)))
+      .where(and(
+        eq(contas.userId, input.fromUserId),
+        gte(contas.saldoDisponivelCents, input.amountCents),
+        gte(contas.saldoOnlyupCents, input.amountCents),
+      ))
       .returning({ id: contas.id });
     if (updated.length === 0) throw new InsufficientFundsError();
 
@@ -92,6 +99,7 @@ export async function transferirInterno(db: DB, input: TransferirInternoInput): 
     await tx.update(contas)
       .set({
         saldoDisponivelCents: sql`${contas.saldoDisponivelCents} + ${input.amountCents}`,
+        saldoOnlyupCents: sql`${contas.saldoOnlyupCents} + ${input.amountCents}`,
         updatedAt: new Date(),
       })
       .where(eq(contas.userId, input.toUserId));

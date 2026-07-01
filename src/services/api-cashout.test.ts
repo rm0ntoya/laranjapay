@@ -22,7 +22,7 @@ describe('handleApiCashout', () => {
   beforeEach(async () => { await truncateAll(); });
 
   it('debits amount + fee and completes via provider on paid', async () => {
-    const { user } = await createUser({ saldo: 100000 });
+    const { user } = await createUser({ saldo: 100000, saldoGgpix: 100000 });
     const { app } = await createApp(testDb, {
       userId: user.id,
       name: 'Test App',
@@ -50,7 +50,7 @@ describe('handleApiCashout', () => {
   });
 
   it('leaves the transaction pending when provider returns pending', async () => {
-    const { user } = await createUser({ saldo: 100000 });
+    const { user } = await createUser({ saldo: 100000, saldoGgpix: 100000 });
     const { app } = await createApp(testDb, {
       userId: user.id,
       name: 'Test App',
@@ -73,7 +73,7 @@ describe('handleApiCashout', () => {
   });
 
   it('reverses the debit and throws PAYMENT_REJECTED when provider fails', async () => {
-    const { user } = await createUser({ saldo: 100000 });
+    const { user } = await createUser({ saldo: 100000, saldoGgpix: 100000 });
     const { app } = await createApp(testDb, {
       userId: user.id,
       name: 'Test App',
@@ -96,7 +96,7 @@ describe('handleApiCashout', () => {
   });
 
   it('throws NotVerifiedError when KYC is not approved', async () => {
-    const { user } = await createUser({ saldo: 100000, kycStatus: 'pending' });
+    const { user } = await createUser({ saldo: 100000, saldoGgpix: 100000, kycStatus: 'pending' });
     const { app } = await createApp(testDb, {
       userId: user.id,
       name: 'Test App',
@@ -110,7 +110,7 @@ describe('handleApiCashout', () => {
   });
 
   it('rejects invalid amount / PIX key', async () => {
-    const { user } = await createUser({ saldo: 100000 });
+    const { user } = await createUser({ saldo: 100000, saldoGgpix: 100000 });
     const { app } = await createApp(testDb, {
       userId: user.id,
       name: 'Test App',
@@ -129,7 +129,7 @@ describe('handleApiCashout', () => {
   });
 
   it('records actual supplier cost (custoGatewayCents) from fee config', async () => {
-    const { user } = await createUser({ saldo: 100000 });
+    const { user } = await createUser({ saldo: 100000, saldoGgpix: 100000 });
     const { app } = await createApp(testDb, {
       userId: user.id,
       name: 'Test App',

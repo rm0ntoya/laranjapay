@@ -23,7 +23,7 @@ async function criarComissaoPendente(opts: { idempotencyKey: string }) {
 
   await creditCashIn(testDb, {
     userId: indicado.id, idempotencyKey: opts.idempotencyKey,
-    valorBaseCents: 10000, taxaCents: 500, custoGatewayCents: 300,
+    valorBaseCents: 10000, taxaCents: 500, custoGatewayCents: 300, provider: 'onlyup',
   });
 
   const [tx] = await testDb.select().from(transacoes).where(eq(transacoes.userId, indicado.id));

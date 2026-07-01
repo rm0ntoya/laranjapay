@@ -85,11 +85,16 @@ export async function obterTransacaoAdmin(db: DB, id: string): Promise<Transacao
   return tx ?? null;
 }
 
-/** Soma o líquido de transações concluídas por provider — aproximação de "quanto passou por cada carteira" (não é saldo separado, a conta é única). */
+/**
+ * Soma o líquido de transações concluídas por provider — histórico de "quanto passou por cada
+ * carteira". liquidoCents já vem com o sinal certo (positivo no cash_in, negativo no cash_out —
+ * ver debitCashOut/creditCashIn em services/ledger.ts), então soma direta já dá o líquido; um
+ * CASE invertendo o sinal do cash_out (versão antiga) contava saque como crédito por engano.
+ */
 export async function movimentadoPorCarteira(db: DB, userId: string): Promise<Record<string, number>> {
   const rows = await db.select({
     provider: transacoes.provider,
-    total: sql<number>`sum(case when ${transacoes.direcao} = 'cash_in' then ${transacoes.liquidoCents} else -${transacoes.liquidoCents} end)`.mapWith(Number),
+    total: sql<number>`sum(${transacoes.liquidoCents})`.mapWith(Number),
   }).from(transacoes)
     .where(and(eq(transacoes.userId, userId), or(eq(transacoes.estado, 'confirmed'), eq(transacoes.estado, 'completed'))))
     .groupBy(transacoes.provider);

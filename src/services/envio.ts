@@ -62,6 +62,7 @@ export async function criarEnvio(db: DB, pix: PixProvider, input: CriarEnvioInpu
     amountCents: input.amountCents,
     taxaCents: feeCents,
     custoGatewayCents,
+    provider: pix.providerName,
     contraparte: input.recipientName,
   });
 
