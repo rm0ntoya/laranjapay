@@ -13,6 +13,7 @@ export const criarEnvioFn = createServerFn({ method: 'POST' })
     securityKey: z.string().length(6),
     totpToken: z.string().min(6).max(12).optional(),
     idempotencyKey: z.string().uuid(),
+    wallet: z.enum(['onlyup', 'ggpix']).optional().default('ggpix'),
   }))
   .handler(async ({ context, data }) => {
     const { checkRateLimit } = await import('@/lib/server/rate-limit');
@@ -22,17 +23,17 @@ export const criarEnvioFn = createServerFn({ method: 'POST' })
     }
 
     const { getDb } = await import('@/lib/server/db.server');
-    const { pix } = await import('@/lib/payments/instance');
+    const { getPixProvider } = await import('@/lib/payments/instance');
     const { criarEnvio } = await import('@/services/envio');
     const { reaisToCents, centsToReais } = await import('@/adapters/money');
     const { assertVerified } = await import('@/services/verification');
     await assertVerified(getDb(), context.userId);
 
-    // 2FA: se ativo, exige o código do autenticador junto do PIN.
     const { assert2FAIfEnabled } = await import('@/services/two-factor');
     await assert2FAIfEnabled(getDb(), context.userId, data.totpToken);
 
-    const r = await criarEnvio(getDb(), pix, {
+    const provider = getPixProvider(data.wallet);
+    const r = await criarEnvio(getDb(), provider, {
       userId: context.userId,
       amountCents: reaisToCents(data.valorReais),
       pixKey: data.pixKey,

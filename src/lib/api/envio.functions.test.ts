@@ -1,4 +1,6 @@
 import { describe, it, expect, beforeAll, beforeEach } from 'vitest';
+import { readFile } from 'node:fs/promises';
+import { fileURLToPath } from 'node:url';
 import { ensureMigrated, truncateAll, testDb } from '@/test/db';
 import { createUser } from '@/test/factories';
 import { setSecurityKey } from '@/services/security-key';
@@ -8,6 +10,26 @@ import { criarEnvio } from '@/services/envio';
 import { SecurityKeyError, NotVerifiedError } from '@/lib/errors';
 
 const RECIPIENT = { pixKey: 'maria@example.com', pixKeyType: 'email' as const, recipientName: 'Maria Teste', recipientDocument: '52998224725' };
+
+// `criarEnvioFn` é um TanStack Start server function: sem a transformação babel
+// de build, chamá-lo diretamente em Vitest não exercita o validator do zod nem
+// o middleware junto com o handler (o pipeline client/server se divide de um
+// jeito que não reproduz o comportamento real fora do runtime compilado — ver
+// node_modules/@tanstack/start-client-core/src/createServerFn.ts). Por isso,
+// assim como os outros testes deste arquivo, a asserção de contrato roda no
+// nível de código-fonte: garante que o handler resolve o provedor via
+// `getPixProvider(wallet)` — nunca mais importando `pix` (OnlyUp) hardcoded —
+// e que `wallet` tem default 'ggpix' (OnlyUp não funciona pra cash-out, Task 1).
+describe('criarEnvioFn resolve o provedor via getPixProvider(wallet)', () => {
+  it('não importa mais `pix` hardcoded — usa getPixProvider(data.wallet), com default "ggpix"', async () => {
+    const path = fileURLToPath(new URL('./envio.functions.ts', import.meta.url));
+    const src = await readFile(path, 'utf-8');
+
+    expect(src).not.toMatch(/\{\s*pix\s*\}\s*=\s*await import\(\s*['"]@\/lib\/payments\/instance['"]\s*\)/);
+    expect(src).toMatch(/getPixProvider\s*\(\s*data\.wallet\s*\)/);
+    expect(src).toMatch(/wallet:\s*z\.enum\(\['onlyup',\s*'ggpix'\]\)\.optional\(\)\.default\(['"]ggpix['"]\)/);
+  });
+});
 
 // Estes testes exercitam, no nível de serviço, exatamente as garantias que
 // `criarEnvioFn` (src/lib/api/envio.functions.ts) delega para `criarEnvio`:
