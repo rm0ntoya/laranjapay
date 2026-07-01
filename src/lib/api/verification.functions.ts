@@ -45,11 +45,13 @@ export const getVerificationStatusFn = createServerFn({ method: 'GET' }).handler
   const { getDb } = await import('@/lib/server/db.server');
   const { users } = await import('@/db/schema');
   const { eq } = await import('drizzle-orm');
-  const [u] = await getDb()
-    .select({ ev: users.emailVerified, kyc: users.kycStatus, email: users.email })
-    .from(users)
-    .where(eq(users.id, userId));
-  return { emailVerified: !!u?.ev, kycApproved: u?.kyc === 'approved', loggedIn: true, email: u?.email ?? null };
+  const { isKycEnabled } = await import('@/services/platform-settings');
+  const db = getDb();
+  const [[u], kycEnabled] = await Promise.all([
+    db.select({ ev: users.emailVerified, kyc: users.kycStatus, email: users.email }).from(users).where(eq(users.id, userId)),
+    isKycEnabled(db),
+  ]);
+  return { emailVerified: !!u?.ev, kycApproved: !kycEnabled || u?.kyc === 'approved', loggedIn: true, email: u?.email ?? null };
 });
 
 export const requestPasswordResetFn = createServerFn({ method: 'POST' })

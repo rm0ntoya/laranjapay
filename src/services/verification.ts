@@ -75,9 +75,16 @@ export async function confirmPasswordReset(db: DB, email: string, code: string, 
 }
 
 import { requireVerified } from '@/lib/verification-gate';
+import { isKycEnabled } from '@/services/platform-settings';
 
-/** Busca o usuário e lança NOT_VERIFIED se email+KYC não estiverem completos. Use nas ações de dinheiro. */
+/**
+ * Busca o usuário e lança NOT_VERIFIED se email+KYC não estiverem completos. Use nas ações de dinheiro.
+ * Se o admin desligou a verificação de KYC na plataforma, o status real de documentos fica congelado
+ * no banco (não é sobrescrito) — só a checagem é pulada. Assim, ao religar o KYC, quem nunca verificou
+ * de fato volta a ser bloqueado até completar a verificação.
+ */
 export async function assertVerified(db: DB, userId: string): Promise<void> {
   const [u] = await db.select({ emailVerified: users.emailVerified, kycStatus: users.kycStatus }).from(users).where(eq(users.id, userId));
-  requireVerified({ emailVerified: !!u?.emailVerified, kycStatus: (u?.kycStatus ?? 'pending') as any });
+  const kycStatus = (await isKycEnabled(db)) ? (u?.kycStatus ?? 'pending') : 'approved';
+  requireVerified({ emailVerified: !!u?.emailVerified, kycStatus: kycStatus as any });
 }

@@ -40,3 +40,4 @@ export * from './funnel-jobs';
 export * from './funnel-subscriptions';
 export * from './telegram-bot-chats';
 export * from './link-subscribers';
+export * from './platform-settings';

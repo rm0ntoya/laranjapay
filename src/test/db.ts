@@ -32,7 +32,8 @@ export async function truncateAll() {
       contatos, tickets, notificacoes, security_keys, contas, users,
       user_fees, fee_config,
       api_nonces, api_tokens, api_apps,
-      affiliate_commissions, affiliate_conversions, affiliate_clicks, affiliates
+      affiliate_commissions, affiliate_conversions, affiliate_clicks, affiliates,
+      platform_settings
     RESTART IDENTITY CASCADE;
   `);
 }
