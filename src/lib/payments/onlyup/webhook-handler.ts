@@ -74,6 +74,13 @@ export async function handleOnlyUpWebhook(rawBody: string): Promise<Response> {
         } catch (e) {
           console.error('[onlyup-webhook] sendDeliveryIfEnabled falhou', e);
         }
+
+        try {
+          const { notifyCobrancaPaid } = await import('@/services/cobranca');
+          await notifyCobrancaPaid(db, resolvedExternalId);
+        } catch (e) {
+          console.error('[onlyup-webhook] notifyCobrancaPaid falhou', e);
+        }
       } else if (ev.status === 'paid' || ev.status === 'failed' || ev.status === 'canceled') {
         await processTransferEvent(db, {
           providerEventId,

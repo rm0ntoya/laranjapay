@@ -1,0 +1,248 @@
+// src/services/cobranca-reminders.test.ts
+import { describe, it, expect, beforeAll, beforeEach, afterAll, vi } from 'vitest';
+import { eq } from 'drizzle-orm';
+import { ensureMigrated, truncateAll, testDb } from '@/test/db';
+import { createUser } from '@/test/factories';
+import { cobrancas, paymentLinks, linkPayments, cobrancaRemindersSent } from '@/db/schema';
+import { criarCobranca } from '@/services/cobranca';
+import { createMockGgpix } from '@/lib/payments/ggpix/mock';
+import {
+  upsertChargeMessageConfig,
+  resolveReminderTarget,
+  findDueReminders,
+  sendReminder,
+} from './cobranca-reminders';
+
+vi.mock('@/lib/email/send', () => ({
+  sendCobrancaReminderEmail: vi.fn().mockResolvedValue(undefined),
+  sendCobrancaThankYouEmail: vi.fn().mockResolvedValue(undefined),
+}));
+
+const POSTBACK = 'https://app.example/api/webhooks/bspay/tok';
+
+async function createPendingCobranca(userId: string, overrides: Partial<{ recipientEmail: string; recipientPhone: string; valorCents: number }> = {}) {
+  const bspay = createMockGgpix();
+  return criarCobranca(testDb, bspay, {
+    userId,
+    valorCents: overrides.valorCents ?? 10000,
+    postbackUrl: POSTBACK,
+    recipientEmail: overrides.recipientEmail,
+    recipientPhone: overrides.recipientPhone,
+  });
+}
+
+describe('resolveReminderTarget', () => {
+  beforeAll(async () => { await ensureMigrated(); });
+  beforeEach(async () => { await truncateAll(); vi.clearAllMocks(); });
+
+  it('usa recipientEmail/recipientPhone quando presentes (Cobrar por Email/WhatsApp)', async () => {
+    const { user } = await createUser({ saldo: 0 });
+    const cob = await createPendingCobranca(user.id, { recipientEmail: 'a@b.com', recipientPhone: '11988887777' });
+    const target = await resolveReminderTarget(testDb, cob);
+    expect(target?.email).toBe('a@b.com');
+    expect(target?.phone).toBeTruthy();
+  });
+
+  it('cai pro payerEmail de linkPayments quando a cobrança veio de payment link (sem telefone)', async () => {
+    const { user } = await createUser({ saldo: 0 });
+    const cob = await createPendingCobranca(user.id);
+    const [link] = await testDb.insert(paymentLinks).values({
+      userId: user.id, slug: `slug-${Date.now()}`, title: 'T', priceMode: 'fixed', amountCents: 10000,
+    }).returning();
+    await testDb.update(cobrancas).set({ paymentLinkId: link.id }).where(eq(cobrancas.id, cob.id));
+    await testDb.insert(linkPayments).values({
+      paymentLinkId: link.id, cobrancaId: cob.id, payerEmail: 'payer@example.com', grossAmountCents: 10000,
+    });
+
+    const updated = { ...cob, paymentLinkId: link.id };
+    const target = await resolveReminderTarget(testDb, updated);
+    expect(target?.email).toBe('payer@example.com');
+    expect(target?.phone).toBeUndefined();
+  });
+
+  it('retorna null quando não há nenhum jeito de contatar o pagador', async () => {
+    const { user } = await createUser({ saldo: 0 });
+    const cob = await createPendingCobranca(user.id);
+    const target = await resolveReminderTarget(testDb, cob);
+    expect(target).toBeNull();
+  });
+});
+
+describe('findDueReminders', () => {
+  beforeAll(async () => { await ensureMigrated(); });
+  beforeEach(async () => { await truncateAll(); vi.clearAllMocks(); });
+
+  it('não considera lembrete antes do delay configurado ter passado', async () => {
+    const { user } = await createUser({ saldo: 0 });
+    const cob = await createPendingCobranca(user.id, { recipientEmail: 'a@b.com' });
+    await upsertChargeMessageConfig(testDb, user.id, {
+      channel: 'email', kind: 'reminder', stepNumber: 1, delayMinutes: 30, messageTemplate: 'oi {{nome}}',
+    });
+
+    const due = await findDueReminders(testDb, new Date(Date.now() + 5 * 60000));
+    expect(due).toHaveLength(0);
+  });
+
+  it('encontra o lembrete devido depois do delay elapsed', async () => {
+    const { user } = await createUser({ saldo: 0 });
+    const cob = await createPendingCobranca(user.id, { recipientEmail: 'a@b.com' });
+    await upsertChargeMessageConfig(testDb, user.id, {
+      channel: 'email', kind: 'reminder', stepNumber: 1, delayMinutes: 10, messageTemplate: 'oi {{nome}}',
+    });
+
+    const due = await findDueReminders(testDb, new Date(Date.now() + 11 * 60000));
+    expect(due).toHaveLength(1);
+    expect(due[0].cobranca.id).toBe(cob.id);
+    expect(due[0].config.stepNumber).toBe(1);
+  });
+
+  it('nunca pula pro step 2 antes do step 1 ter sido enviado, mesmo se step 2 já venceu', async () => {
+    const { user } = await createUser({ saldo: 0 });
+    const cob = await createPendingCobranca(user.id, { recipientEmail: 'a@b.com' });
+    await upsertChargeMessageConfig(testDb, user.id, {
+      channel: 'email', kind: 'reminder', stepNumber: 1, delayMinutes: 10, messageTemplate: 'step1 {{nome}}',
+    });
+    await upsertChargeMessageConfig(testDb, user.id, {
+      channel: 'email', kind: 'reminder', stepNumber: 2, delayMinutes: 20, messageTemplate: 'step2 {{nome}}',
+    });
+
+    const due = await findDueReminders(testDb, new Date(Date.now() + 25 * 60000));
+    expect(due).toHaveLength(1);
+    expect(due[0].config.stepNumber).toBe(1);
+  });
+
+  it('depois do step 1 enviado, considera o step 2 a partir do delay contado da criação original (sem desconto)', async () => {
+    const { user } = await createUser({ saldo: 0 });
+    const cob = await createPendingCobranca(user.id, { recipientEmail: 'a@b.com' });
+    await upsertChargeMessageConfig(testDb, user.id, {
+      channel: 'email', kind: 'reminder', stepNumber: 1, delayMinutes: 10, messageTemplate: 'step1 {{nome}}',
+    });
+    await upsertChargeMessageConfig(testDb, user.id, {
+      channel: 'email', kind: 'reminder', stepNumber: 2, delayMinutes: 20, messageTemplate: 'step2 {{nome}}',
+    });
+    await testDb.insert(cobrancaRemindersSent).values({ cobrancaId: cob.id, channel: 'email', stepNumber: 1 });
+
+    const due = await findDueReminders(testDb, new Date(Date.now() + 25 * 60000));
+    expect(due).toHaveLength(1);
+    expect(due[0].config.stepNumber).toBe(2);
+  });
+
+  it('anda a cadeia de discountCobrancaId pra medir o delay a partir da cobrança viva mais recente', async () => {
+    const { user } = await createUser({ saldo: 0 });
+    const cob = await createPendingCobranca(user.id, { recipientEmail: 'a@b.com' });
+    const discounted = await createPendingCobranca(user.id, { recipientEmail: 'a@b.com', valorCents: 8000 });
+
+    await upsertChargeMessageConfig(testDb, user.id, {
+      channel: 'email', kind: 'reminder', stepNumber: 1, delayMinutes: 10, messageTemplate: 'step1', discountPercent: 20,
+    });
+    await upsertChargeMessageConfig(testDb, user.id, {
+      channel: 'email', kind: 'reminder', stepNumber: 2, delayMinutes: 5, messageTemplate: 'step2',
+    });
+    await testDb.insert(cobrancaRemindersSent).values({
+      cobrancaId: cob.id, channel: 'email', stepNumber: 1, discountCobrancaId: discounted.id,
+    });
+
+    // só 3 min desde a criação da cobrança com desconto (que é bem mais recente que a original)
+    // — não deve estar due ainda mesmo que a original tenha sido criada há muito tempo.
+    const notYetDue = await findDueReminders(testDb, new Date(discounted.createdAt.getTime() + 3 * 60000));
+    expect(notYetDue).toHaveLength(0);
+
+    const due = await findDueReminders(testDb, new Date(discounted.createdAt.getTime() + 6 * 60000));
+    expect(due).toHaveLength(1);
+    expect(due[0].cobranca.id).toBe(discounted.id);
+  });
+
+  it('pula WhatsApp para cobranças de origem payment-link (sem telefone)', async () => {
+    const { user } = await createUser({ saldo: 0 });
+    const cob = await createPendingCobranca(user.id);
+    const [link] = await testDb.insert(paymentLinks).values({
+      userId: user.id, slug: `slug-${Date.now()}`, title: 'T', priceMode: 'fixed', amountCents: 10000,
+    }).returning();
+    await testDb.update(cobrancas).set({ paymentLinkId: link.id }).where(eq(cobrancas.id, cob.id));
+    await testDb.insert(linkPayments).values({
+      paymentLinkId: link.id, cobrancaId: cob.id, payerEmail: 'payer@example.com', grossAmountCents: 10000,
+    });
+
+    await upsertChargeMessageConfig(testDb, user.id, {
+      channel: 'whatsapp', kind: 'reminder', stepNumber: 1, delayMinutes: 10, messageTemplate: 'oi',
+    });
+    await upsertChargeMessageConfig(testDb, user.id, {
+      channel: 'email', kind: 'reminder', stepNumber: 1, delayMinutes: 10, messageTemplate: 'oi email',
+    });
+
+    const due = await findDueReminders(testDb, new Date(Date.now() + 15 * 60000));
+    expect(due).toHaveLength(1);
+    expect(due[0].config.channel).toBe('email');
+  });
+});
+
+describe('sendReminder', () => {
+  const originalFetch = global.fetch;
+  beforeAll(async () => { await ensureMigrated(); });
+  beforeEach(async () => {
+    await truncateAll();
+    vi.clearAllMocks();
+    global.fetch = vi.fn().mockResolvedValue(new Response('{}', { status: 200 })) as unknown as typeof fetch;
+  });
+
+  it('sem desconto: envia apontando pra cobrança original e grava cobranca_reminders_sent sem discountCobrancaId', async () => {
+    const { user } = await createUser({ saldo: 0 });
+    const cob = await createPendingCobranca(user.id, { recipientEmail: 'a@b.com' });
+    const config = await upsertChargeMessageConfig(testDb, user.id, {
+      channel: 'email', kind: 'reminder', stepNumber: 1, delayMinutes: 10, messageTemplate: 'oi {{nome}}, pague {{valor}}',
+    });
+    const target = await resolveReminderTarget(testDb, cob);
+    const bspay = createMockGgpix();
+
+    const result = await sendReminder(testDb, bspay, cob, config, target!);
+    expect(result.sent).toBe(true);
+    expect(result.newCobranca).toBeUndefined();
+
+    const [row] = await testDb.select().from(cobrancaRemindersSent).where(eq(cobrancaRemindersSent.cobrancaId, cob.id));
+    expect(row.discountCobrancaId).toBeNull();
+    expect(row.stepNumber).toBe(1);
+
+    const { sendCobrancaReminderEmail } = await import('@/lib/email/send');
+    expect(sendCobrancaReminderEmail).toHaveBeenCalledTimes(1);
+  });
+
+  it('com desconto: gera nova cobranca mais barata e grava discountCobrancaId apontando pra ela', async () => {
+    const { user } = await createUser({ saldo: 0 });
+    const cob = await createPendingCobranca(user.id, { recipientEmail: 'a@b.com', valorCents: 10000 });
+    const config = await upsertChargeMessageConfig(testDb, user.id, {
+      channel: 'email', kind: 'reminder', stepNumber: 1, delayMinutes: 10, messageTemplate: 'oi {{nome}}, {{desconto}}', discountPercent: 20,
+    });
+    const target = await resolveReminderTarget(testDb, cob);
+    const bspay = createMockGgpix();
+
+    const result = await sendReminder(testDb, bspay, cob, config, target!);
+    expect(result.sent).toBe(true);
+    expect(result.newCobranca).toBeDefined();
+    expect(result.newCobranca!.valorBaseCents).toBe(8000);
+    expect(result.newCobranca!.id).not.toBe(cob.id);
+
+    const [row] = await testDb.select().from(cobrancaRemindersSent).where(eq(cobrancaRemindersSent.cobrancaId, cob.id));
+    expect(row.discountCobrancaId).toBe(result.newCobranca!.id);
+  });
+
+  it('não lança e não grava linha quando o envio falha (pra permitir retry no próximo cron)', async () => {
+    const { user } = await createUser({ saldo: 0 });
+    const cob = await createPendingCobranca(user.id, { recipientEmail: 'a@b.com' });
+    const config = await upsertChargeMessageConfig(testDb, user.id, {
+      channel: 'email', kind: 'reminder', stepNumber: 1, delayMinutes: 10, messageTemplate: 'oi',
+    });
+    const target = await resolveReminderTarget(testDb, cob);
+    const bspay = createMockGgpix();
+
+    const { sendCobrancaReminderEmail } = await import('@/lib/email/send');
+    (sendCobrancaReminderEmail as ReturnType<typeof vi.fn>).mockRejectedValueOnce(new Error('smtp down'));
+
+    const result = await sendReminder(testDb, bspay, cob, config, target!);
+    expect(result.sent).toBe(false);
+
+    const rows = await testDb.select().from(cobrancaRemindersSent).where(eq(cobrancaRemindersSent.cobrancaId, cob.id));
+    expect(rows).toHaveLength(0);
+  });
+
+  afterAll(() => { global.fetch = originalFetch; });
+});

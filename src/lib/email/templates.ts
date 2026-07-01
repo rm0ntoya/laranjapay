@@ -551,6 +551,59 @@ Acompanhe o status do pagamento em: ${args.statusUrl}
   return { subject, html, text };
 }
 
+/** Email de lembrete de cobrança pendente — mesma marca/estrutura de `cobrancaEmailTemplate`,
+ *  mas com corpo (`bodyText`) definido pelo próprio merchant via `charge_message_configs`
+ *  (já interpolado com {{nome}}/{{valor}}/{{descricao}}/{{link}}/{{desconto}}/{{codigo_pix}}). */
+export function cobrancaReminderEmail(args: {
+  merchantName: string;
+  valorReais: string;
+  descricao?: string | null;
+  qrCodeImageUrl: string;
+  copyPasteCode: string;
+  statusUrl: string;
+  bodyText: string;
+  primaryColor?: string;
+  accentColor?: string;
+}): EmailContent {
+  const primaryColor = args.primaryColor?.trim() || ORANGE;
+  const accentColor = args.accentColor?.trim() || ORANGE_DARK;
+  const subject = `Você ainda não pagou — ${args.merchantName} — LaranjaPay`;
+  const html = cobrancaEmailShell({
+    preheader: args.bodyText.slice(0, 140),
+    title: `Ainda não recebemos seu pagamento de R$ ${args.valorReais}`,
+    merchantName: args.merchantName,
+    valorReais: args.valorReais,
+    descricao: args.bodyText,
+    qrCodeImageUrl: args.qrCodeImageUrl,
+    copyPasteCode: args.copyPasteCode,
+    statusUrl: args.statusUrl,
+    expiresAt: 'em breve',
+    primaryColor,
+    accentColor,
+  });
+  const text = `${args.bodyText}\n\nCopie o código PIX abaixo e pague pelo app do seu banco:\n${args.copyPasteCode}\n\nAcompanhe o status do pagamento em: ${args.statusUrl}\n\n— LaranjaPay`;
+  return { subject, html, text };
+}
+
+/** Email de agradecimento enviado quando uma cobrança é confirmada como paga.
+ *  Corpo (`bodyText`) definido pelo merchant, sem QR/copia-e-cola (pagamento já concluído). */
+export function cobrancaThankYouEmail(args: {
+  merchantName: string;
+  valorReais: string;
+  descricao?: string | null;
+  bodyText: string;
+}): EmailContent {
+  const subject = `Pagamento confirmado — obrigado! — ${args.merchantName}`;
+  const html = `
+    <div style="font-family:'Segoe UI',Roboto,Helvetica,Arial,sans-serif;max-width:520px;margin:0 auto;padding:32px 16px">
+      <h1 style="color:#16181D;font-size:22px;margin-bottom:12px">Pagamento confirmado! 🎉</h1>
+      <p style="color:#6B7280;font-size:15px;line-height:1.65;white-space:pre-wrap">${args.bodyText}</p>
+      <p style="color:#9AA0A6;font-size:12px;margin-top:32px">LaranjaPay · Pagamentos seguros</p>
+    </div>`;
+  const text = args.bodyText;
+  return { subject, html, text };
+}
+
 export function passwordResetEmail(code: string): EmailContent {
   return {
     subject: 'Redefinição de senha — LaranjaPay',

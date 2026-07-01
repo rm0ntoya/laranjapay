@@ -295,3 +295,13 @@ export async function processCobrancaWebhook(
     return { processed: true, creditedUserId: cob.userId };
   });
 }
+
+/** Dispara a mensagem de agradecimento (se configurada) quando uma cobrança é
+ *  confirmada. Chamado FORA da transação principal do webhook (best-effort — uma
+ *  falha de envio não deve reverter a confirmação do pagamento). */
+export async function notifyCobrancaPaid(db: DB, cobrancaId: string): Promise<void> {
+  const [cob] = await db.select().from(cobrancas).where(eq(cobrancas.id, cobrancaId));
+  if (!cob || cob.status !== 'paid') return;
+  const { sendThankYouMessage } = await import('@/services/cobranca-reminders');
+  await sendThankYouMessage(db, cob);
+}

@@ -14,8 +14,8 @@ export const Route = createFileRoute('/api/cobranca-email/$id/qrcode')({
         const cob = await getCobrancaById(getDb(), params.id);
         if (!cob || !cob.qrCode) return new Response('not found', { status: 404 });
 
-        const QRCode = (await import('qrcode')).default;
-        const buffer = await QRCode.toBuffer(cob.qrCode, { margin: 1, width: 400 });
+        const { generateQrWithLogoPng } = await import('@/lib/qrcode-with-logo.server');
+        const buffer = await generateQrWithLogoPng(cob.qrCode, { width: 400 });
         return new Response(new Uint8Array(buffer), {
           status: 200,
           headers: {

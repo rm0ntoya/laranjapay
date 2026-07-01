@@ -1,0 +1,445 @@
+// src/services/cobranca-reminders.ts
+import { and, eq, inArray } from 'drizzle-orm';
+import type { DB } from '@/db/client';
+import type { PixProvider } from '@/lib/payments/types';
+import {
+  cobrancas,
+  chargeMessageConfigs,
+  cobrancaRemindersSent,
+  linkPayments,
+  users,
+  paymentLinks,
+  type Cobranca,
+  type ChargeMessageConfig,
+} from '@/db/schema';
+import { criarCobranca } from '@/services/cobranca';
+import { DomainError, NotFoundError } from '@/lib/errors';
+import { centsToReais } from '@/adapters/money';
+
+export type Channel = 'email' | 'whatsapp';
+export type Kind = 'reminder' | 'thank_you';
+
+export interface ReminderTarget {
+  email?: string;
+  phone?: string;
+  merchantName: string;
+}
+
+// ---------------------------------------------------------------------------
+// CRUD de configuração
+// ---------------------------------------------------------------------------
+
+export async function getChargeMessageConfigs(db: DB, userId: string): Promise<ChargeMessageConfig[]> {
+  return db.select().from(chargeMessageConfigs).where(eq(chargeMessageConfigs.userId, userId));
+}
+
+export interface UpsertChargeMessageConfigInput {
+  channel: Channel;
+  kind: Kind;
+  /** 1|2|3 pra reminder; ignorado (forçado a 0) pra thank_you. */
+  stepNumber?: number | null;
+  delayMinutes?: number | null;
+  messageTemplate: string;
+  discountPercent?: number | null;
+  enabled?: boolean;
+}
+
+export async function upsertChargeMessageConfig(
+  db: DB,
+  userId: string,
+  input: UpsertChargeMessageConfigInput,
+): Promise<ChargeMessageConfig> {
+  if (!input.messageTemplate || !input.messageTemplate.trim()) {
+    throw new DomainError('mensagem é obrigatória', 'INVALID_MESSAGE_TEMPLATE');
+  }
+
+  let stepNumber: number;
+  if (input.kind === 'thank_you') {
+    stepNumber = 0;
+  } else {
+    stepNumber = input.stepNumber ?? 0;
+    if (![1, 2, 3].includes(stepNumber)) {
+      throw new DomainError('stepNumber deve ser 1, 2 ou 3 para lembretes', 'INVALID_STEP_NUMBER');
+    }
+    if (!Number.isInteger(input.delayMinutes) || (input.delayMinutes as number) <= 0) {
+      throw new DomainError('delayMinutes deve ser um inteiro positivo para lembretes', 'INVALID_DELAY_MINUTES');
+    }
+  }
+
+  if (input.discountPercent != null) {
+    if (!Number.isInteger(input.discountPercent) || input.discountPercent < 0 || input.discountPercent > 100) {
+      throw new DomainError('discountPercent deve estar entre 0 e 100', 'INVALID_DISCOUNT_PERCENT');
+    }
+  }
+
+  const [existing] = await db
+    .select()
+    .from(chargeMessageConfigs)
+    .where(and(
+      eq(chargeMessageConfigs.userId, userId),
+      eq(chargeMessageConfigs.channel, input.channel),
+      eq(chargeMessageConfigs.kind, input.kind),
+      eq(chargeMessageConfigs.stepNumber, stepNumber),
+    ));
+
+  const values = {
+    delayMinutes: input.kind === 'thank_you' ? null : input.delayMinutes ?? null,
+    messageTemplate: input.messageTemplate,
+    discountPercent: input.kind === 'thank_you' ? null : input.discountPercent ?? null,
+    enabled: input.enabled ?? true,
+    updatedAt: new Date(),
+  };
+
+  if (existing) {
+    const [updated] = await db
+      .update(chargeMessageConfigs)
+      .set(values)
+      .where(eq(chargeMessageConfigs.id, existing.id))
+      .returning();
+    return updated;
+  }
+
+  const [created] = await db
+    .insert(chargeMessageConfigs)
+    .values({
+      userId,
+      channel: input.channel,
+      kind: input.kind,
+      stepNumber,
+      ...values,
+    })
+    .returning();
+  return created;
+}
+
+export async function deleteChargeMessageConfig(db: DB, id: string, userId: string): Promise<void> {
+  const [existing] = await db
+    .select()
+    .from(chargeMessageConfigs)
+    .where(and(eq(chargeMessageConfigs.id, id), eq(chargeMessageConfigs.userId, userId)));
+  if (!existing) throw new NotFoundError('configuração não encontrada');
+  await db.delete(chargeMessageConfigs).where(eq(chargeMessageConfigs.id, id));
+}
+
+// ---------------------------------------------------------------------------
+// Resolução de destinatário
+// ---------------------------------------------------------------------------
+
+export async function resolveReminderTarget(db: DB, cobranca: Cobranca): Promise<ReminderTarget | null> {
+  const [merchant] = await db.select({ fullName: users.fullName }).from(users).where(eq(users.id, cobranca.userId));
+  const merchantName = merchant?.fullName ?? 'Um vendedor LaranjaPay';
+
+  if (cobranca.recipientEmail || cobranca.recipientPhone) {
+    return {
+      email: cobranca.recipientEmail ?? undefined,
+      phone: cobranca.recipientPhone ?? undefined,
+      merchantName,
+    };
+  }
+
+  if (cobranca.paymentLinkId) {
+    const [lp] = await db.select().from(linkPayments).where(eq(linkPayments.cobrancaId, cobranca.id));
+    if (lp?.payerEmail) {
+      return { email: lp.payerEmail, merchantName };
+    }
+  }
+
+  return null;
+}
+
+// ---------------------------------------------------------------------------
+// Interpolação de template
+// ---------------------------------------------------------------------------
+
+export function interpolateTemplate(template: string, vars: {
+  nome: string;
+  valor: string;
+  descricao?: string | null;
+  link: string;
+  desconto?: string;
+  codigo_pix: string;
+}): string {
+  return template
+    .replace(/\{\{nome\}\}/g, vars.nome)
+    .replace(/\{\{valor\}\}/g, vars.valor)
+    .replace(/\{\{descricao\}\}/g, vars.descricao ?? '')
+    .replace(/\{\{link\}\}/g, vars.link)
+    .replace(/\{\{desconto\}\}/g, vars.desconto ?? '')
+    .replace(/\{\{codigo_pix\}\}/g, vars.codigo_pix);
+}
+
+// ---------------------------------------------------------------------------
+// findDueReminders
+// ---------------------------------------------------------------------------
+
+export interface DueReminder {
+  cobranca: Cobranca;
+  config: ChargeMessageConfig;
+  target: ReminderTarget;
+}
+
+/** Anda a cadeia de `discountCobrancaId` a partir de `origCobrancaId` pra achar a
+ *  cobrança CURRENTLY LIVE (a mais nova gerada por desconto), e a partir de qual
+ *  timestamp contar o próximo delay. Se nenhum step com desconto foi enviado ainda,
+ *  a própria cobrança original é a "viva". */
+async function resolveLiveCobranca(
+  db: DB,
+  channel: Channel,
+  original: Cobranca,
+  sentRows: { channel: Channel; stepNumber: number; discountCobrancaId: string | null }[],
+): Promise<Cobranca> {
+  const chanSent = sentRows.filter((r) => r.channel === channel).sort((a, b) => a.stepNumber - b.stepNumber);
+  let live = original;
+  for (const row of chanSent) {
+    if (row.discountCobrancaId) {
+      const [next] = await db.select().from(cobrancas).where(eq(cobrancas.id, row.discountCobrancaId));
+      if (next) live = next;
+    }
+  }
+  return live;
+}
+
+export async function findDueReminders(db: DB, now: Date): Promise<DueReminder[]> {
+  const pending = await db.select().from(cobrancas).where(eq(cobrancas.status, 'pending'));
+  if (pending.length === 0) return [];
+
+  const notExpired = pending.filter((c) => c.expiresAt.getTime() > now.getTime());
+  if (notExpired.length === 0) return [];
+
+  const userIds = [...new Set(notExpired.map((c) => c.userId))];
+  const configs = await db
+    .select()
+    .from(chargeMessageConfigs)
+    .where(and(inArray(chargeMessageConfigs.userId, userIds), eq(chargeMessageConfigs.kind, 'reminder')));
+
+  const cobIds = notExpired.map((c) => c.id);
+  const sent = await db.select().from(cobrancaRemindersSent).where(inArray(cobrancaRemindersSent.cobrancaId, cobIds));
+
+  const results: DueReminder[] = [];
+
+  for (const cob of notExpired) {
+    const target = await resolveReminderTarget(db, cob);
+    if (!target) continue;
+
+    const cobSent = sent.filter((s) => s.cobrancaId === cob.id);
+
+    for (const channel of ['email', 'whatsapp'] as Channel[]) {
+      if (channel === 'email' && !target.email) continue;
+      if (channel === 'whatsapp' && !target.phone) continue;
+
+      const sentSteps = new Set(cobSent.filter((s) => s.channel === channel).map((s) => s.stepNumber));
+      // Só considera o próximo step em ordem: 1, depois 2, depois 3.
+      let nextStep: number | null = null;
+      for (const step of [1, 2, 3]) {
+        if (!sentSteps.has(step)) { nextStep = step; break; }
+      }
+      if (nextStep === null) continue;
+      // Nunca pula: se step 1 não foi enviado ainda, não considera 2/3 mesmo que
+      // configurados — nextStep já garante isso por ser o primeiro faltante.
+
+      const config = configs.find((c) =>
+        c.userId === cob.userId && c.channel === channel && c.stepNumber === nextStep && c.enabled,
+      );
+      if (!config || !config.delayMinutes) continue;
+
+      const live = await resolveLiveCobranca(db, channel, cob, cobSent);
+      const elapsedMs = now.getTime() - live.createdAt.getTime();
+      const elapsedMinutes = elapsedMs / 60000;
+      if (elapsedMinutes < config.delayMinutes) continue;
+
+      results.push({ cobranca: live, config, target });
+    }
+  }
+
+  return results;
+}
+
+// ---------------------------------------------------------------------------
+// sendReminder
+// ---------------------------------------------------------------------------
+
+function appUrl(): string {
+  return process.env.APP_URL ?? 'https://www.laranja.site';
+}
+
+async function statusUrlFor(db: DB, channel: Channel, cob: Cobranca): Promise<string> {
+  const base = appUrl();
+  if (channel === 'whatsapp') return `${base}/cobranca-whatsapp/${cob.id}`;
+  if (cob.recipientEmail) return `${base}/cobranca-email/${cob.id}`;
+  if (cob.paymentLinkId) {
+    const [pl] = await db.select({ slug: paymentLinks.slug }).from(paymentLinks).where(eq(paymentLinks.id, cob.paymentLinkId));
+    if (pl) return `${base}/pay/${pl.slug}`;
+  }
+  return `${base}/cobranca-email/${cob.id}`;
+}
+
+async function sendWhatsappMessage(phone: string, caption: string, cob: Cobranca): Promise<void> {
+  const qrCodeImageUrl = `${appUrl()}/api/cobranca-email/${cob.id}/qrcode`;
+  const res = await fetch(`${process.env.WHATSAPP_SERVICE_URL}/send`, {
+    method: 'POST',
+    headers: {
+      'content-type': 'application/json',
+      'x-api-key': process.env.WHATSAPP_SERVICE_API_KEY ?? '',
+    },
+    body: JSON.stringify({ phone, imageUrl: qrCodeImageUrl, caption }),
+    signal: AbortSignal.timeout(10000),
+  });
+  if (!res.ok) {
+    const body = await res.text().catch(() => '');
+    throw new Error(`whatsapp service respondeu ${res.status}: ${body}`);
+  }
+}
+
+export async function sendReminder(
+  db: DB,
+  pix: PixProvider,
+  cobranca: Cobranca,
+  config: ChargeMessageConfig,
+  target: ReminderTarget,
+): Promise<{ sent: boolean; newCobranca?: Cobranca }> {
+  try {
+    let liveCob = cobranca;
+    let discountText = '';
+
+    if (config.discountPercent && config.discountPercent > 0) {
+      const discountedCents = Math.round(cobranca.valorBaseCents * (100 - config.discountPercent) / 100);
+      const newCob = await criarCobranca(db, pix, {
+        userId: cobranca.userId,
+        valorCents: discountedCents,
+        descricao: cobranca.descricao ?? undefined,
+        wallet: (cobranca.provider === 'ggpix' ? 'ggpix' : 'onlyup'),
+        recipientEmail: cobranca.recipientEmail ?? undefined,
+        recipientPhone: cobranca.recipientPhone ?? undefined,
+        primaryColor: cobranca.primaryColor ?? undefined,
+        accentColor: cobranca.accentColor ?? undefined,
+        postbackUrl: `${process.env.APP_URL}/api/webhook/ggpix`,
+      });
+      liveCob = newCob;
+      discountText = `${config.discountPercent}% de desconto`;
+    }
+
+    const valorFormatado = `R$ ${centsToReais(liveCob.valorBaseCents).toFixed(2).replace('.', ',')}`;
+    const link = await statusUrlFor(db, config.channel as Channel, liveCob);
+    const message = interpolateTemplate(config.messageTemplate, {
+      nome: target.merchantName,
+      valor: valorFormatado,
+      descricao: liveCob.descricao,
+      link,
+      desconto: discountText,
+      codigo_pix: liveCob.qrCode ?? '',
+    });
+
+    if (config.channel === 'email') {
+      if (!target.email) return { sent: false };
+      const { sendCobrancaReminderEmail } = await import('@/lib/email/send');
+      await sendCobrancaReminderEmail(target.email, {
+        merchantName: target.merchantName,
+        valorReais: valorFormatado,
+        descricao: liveCob.descricao,
+        qrCodeImageUrl: `${appUrl()}/api/cobranca-email/${liveCob.id}/qrcode`,
+        copyPasteCode: liveCob.qrCode ?? '',
+        statusUrl: link,
+        bodyText: message,
+      });
+    } else {
+      if (!target.phone) return { sent: false };
+      await sendWhatsappMessage(target.phone, message, liveCob);
+    }
+
+    await db.insert(cobrancaRemindersSent).values({
+      cobrancaId: cobranca.id,
+      channel: config.channel as Channel,
+      stepNumber: config.stepNumber,
+      discountCobrancaId: liveCob.id !== cobranca.id ? liveCob.id : null,
+    });
+
+    return { sent: true, newCobranca: liveCob.id !== cobranca.id ? liveCob : undefined };
+  } catch (err) {
+    console.error('[cobranca-reminders] falha ao enviar lembrete', cobranca.id, config.channel, config.stepNumber, err);
+    return { sent: false };
+  }
+}
+
+// ---------------------------------------------------------------------------
+// sendThankYouMessage
+// ---------------------------------------------------------------------------
+
+export async function sendThankYouMessage(db: DB, cobranca: Cobranca): Promise<void> {
+  const target = await resolveReminderTarget(db, cobranca);
+  if (!target) return;
+
+  const configs = await db
+    .select()
+    .from(chargeMessageConfigs)
+    .where(and(
+      eq(chargeMessageConfigs.userId, cobranca.userId),
+      eq(chargeMessageConfigs.kind, 'thank_you'),
+      eq(chargeMessageConfigs.enabled, true),
+    ));
+
+  const valorFormatado = `R$ ${centsToReais(cobranca.valorBaseCents).toFixed(2).replace('.', ',')}`;
+
+  for (const config of configs) {
+    if (config.channel === 'email' && !target.email) continue;
+    if (config.channel === 'whatsapp' && !target.phone) continue;
+
+    // idempotência: não manda agradecimento duas vezes pro mesmo canal/cobrança.
+    const [already] = await db
+      .select()
+      .from(cobrancaRemindersSent)
+      .where(and(
+        eq(cobrancaRemindersSent.cobrancaId, cobranca.id),
+        eq(cobrancaRemindersSent.channel, config.channel),
+        eq(cobrancaRemindersSent.stepNumber, 0),
+      ));
+    if (already) continue;
+
+    try {
+      const link = await statusUrlFor(db, config.channel as Channel, cobranca);
+      const message = interpolateTemplate(config.messageTemplate, {
+        nome: target.merchantName,
+        valor: valorFormatado,
+        descricao: cobranca.descricao,
+        link,
+        desconto: '',
+        codigo_pix: cobranca.qrCode ?? '',
+      });
+
+      if (config.channel === 'email') {
+        const { sendCobrancaThankYouEmail } = await import('@/lib/email/send');
+        await sendCobrancaThankYouEmail(target.email as string, {
+          merchantName: target.merchantName,
+          valorReais: valorFormatado,
+          descricao: cobranca.descricao,
+          bodyText: message,
+        });
+      } else {
+        await sendWhatsappThankYou(target.phone as string, message, cobranca);
+      }
+
+      await db.insert(cobrancaRemindersSent).values({
+        cobrancaId: cobranca.id,
+        channel: config.channel as Channel,
+        stepNumber: 0,
+      });
+    } catch (err) {
+      console.error('[cobranca-reminders] falha ao enviar agradecimento', cobranca.id, config.channel, err);
+    }
+  }
+}
+
+async function sendWhatsappThankYou(phone: string, caption: string, cob: Cobranca): Promise<void> {
+  const res = await fetch(`${process.env.WHATSAPP_SERVICE_URL}/send`, {
+    method: 'POST',
+    headers: {
+      'content-type': 'application/json',
+      'x-api-key': process.env.WHATSAPP_SERVICE_API_KEY ?? '',
+    },
+    body: JSON.stringify({ phone, caption }),
+    signal: AbortSignal.timeout(10000),
+  });
+  if (!res.ok) {
+    const body = await res.text().catch(() => '');
+    throw new Error(`whatsapp service respondeu ${res.status}: ${body}`);
+  }
+}

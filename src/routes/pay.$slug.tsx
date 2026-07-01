@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
-import QRCode from "qrcode";
+import { generateQrWithLogoDataUrl } from "@/lib/qrcode-with-logo";
 import { Loader2, Copy, Check, CheckCircle2, ShieldCheck, QrCode, Store, Lock, Eye, CreditCard, ChevronDown } from "lucide-react";
 import { getCheckoutFn, criarCheckoutCobrancaFn, getCheckoutStatusFn } from "@/lib/api/payment-link.functions";
 import { subscribeLinkFn } from "@/lib/api/link-subscriber.functions";
@@ -65,7 +65,7 @@ function CheckoutPage() {
   useEffect(() => {
     if (!result?.qrCode) { setQrImage(""); return; }
     let active = true;
-    QRCode.toDataURL(result.qrCode, { margin: 1, width: 220 })
+    generateQrWithLogoDataUrl(result.qrCode, { margin: 1, width: 220 })
       .then((url) => { if (active) setQrImage(url); })
       .catch(() => { if (active) setQrImage(""); });
     return () => { active = false; };
@@ -258,7 +258,7 @@ function FormalCheckout({ view }: { view: CheckoutView }) {
   useEffect(() => {
     if (!result?.qrCode) { setQrImage(""); return; }
     let active = true;
-    QRCode.toDataURL(result.qrCode, { margin: 1, width: 180 })
+    generateQrWithLogoDataUrl(result.qrCode, { margin: 1, width: 180 })
       .then((url) => { if (active) setQrImage(url); })
       .catch(() => { if (active) setQrImage(""); });
     return () => { active = false; };
@@ -501,7 +501,7 @@ function SimplesCheckout({ view }: { view: CheckoutView }) {
   useEffect(() => {
     if (!result?.qrCode) { setQrImage(""); return; }
     let active = true;
-    QRCode.toDataURL(result.qrCode, { margin: 1, width: 200 })
+    generateQrWithLogoDataUrl(result.qrCode, { margin: 1, width: 200 })
       .then((url) => { if (active) setQrImage(url); })
       .catch(() => { if (active) setQrImage(""); });
     return () => { active = false; };
@@ -675,7 +675,7 @@ function CompletoCheckout({ view }: { view: CheckoutView }) {
   useEffect(() => {
     if (!result?.qrCode) { setQrImage(""); return; }
     let active = true;
-    QRCode.toDataURL(result.qrCode, { margin: 1, width: 200 })
+    generateQrWithLogoDataUrl(result.qrCode, { margin: 1, width: 200 })
       .then((url) => { if (active) setQrImage(url); })
       .catch(() => { if (active) setQrImage(""); });
     return () => { active = false; };
@@ -961,7 +961,7 @@ function CreatorCheckout({
   useEffect(() => {
     if (!result?.qrCode) { setQrImage(""); return; }
     let active = true;
-    QRCode.toDataURL(result.qrCode, { margin: 1, width: 200 })
+    generateQrWithLogoDataUrl(result.qrCode, { margin: 1, width: 200 })
       .then((url) => { if (active) setQrImage(url); })
       .catch(() => { if (active) setQrImage(""); });
     return () => { active = false; };

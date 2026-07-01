@@ -2,7 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Copy, CheckCircle2, Loader2, QrCode, Zap, Gem } from "lucide-react";
-import QRCode from "qrcode";
+import { generateQrWithLogoDataUrl } from "@/lib/qrcode-with-logo";
 import { formatBRL } from "@/lib/mock-data";
 import { cn } from "@/lib/utils";
 import { criarCobrancaFn, calcularTaxaFn } from "@/lib/api/cobranca.functions";
@@ -205,7 +205,7 @@ function Receber() {
       return;
     }
     let cancelled = false;
-    QRCode.toDataURL(qrCode, { margin: 1, width: 220 })
+    generateQrWithLogoDataUrl(qrCode, { margin: 1, width: 220 })
       .then((url) => {
         if (!cancelled) setQrImage(url);
       })

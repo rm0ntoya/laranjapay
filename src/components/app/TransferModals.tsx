@@ -20,7 +20,7 @@ import {
   Download,
 } from "lucide-react";
 import { toast } from "sonner";
-import QRCode from "qrcode";
+import { generateQrWithLogoDataUrl } from "@/lib/qrcode-with-logo";
 import { formatBRL } from "@/lib/mock-data";
 import { cn } from "@/lib/utils";
 import {
@@ -790,7 +790,7 @@ function ReceiveModal({ open, onClose }: { open: boolean; onClose: () => void })
       return;
     }
     let cancelled = false;
-    QRCode.toDataURL(qrCode, { margin: 1, width: 200 })
+    generateQrWithLogoDataUrl(qrCode, { margin: 1, width: 200 })
       .then((url) => !cancelled && setQrImage(url))
       .catch(() => !cancelled && setQrImage(""));
     return () => {

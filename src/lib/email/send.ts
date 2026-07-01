@@ -1,4 +1,4 @@
-import type { EmailContent, cobrancaEmailTemplate } from './templates';
+import type { EmailContent, cobrancaEmailTemplate, cobrancaReminderEmail, cobrancaThankYouEmail } from './templates';
 
 async function deliver(to: string, content: EmailContent): Promise<void> {
   const { getTransporter, smtpFrom } = await import('./smtp');
@@ -37,6 +37,22 @@ export async function sendCobrancaEmail(
 ): Promise<void> {
   const { cobrancaEmailTemplate } = await import('./templates');
   await deliver(to, cobrancaEmailTemplate(args));
+}
+
+export async function sendCobrancaReminderEmail(
+  to: string,
+  args: Parameters<typeof cobrancaReminderEmail>[0],
+): Promise<void> {
+  const { cobrancaReminderEmail } = await import('./templates');
+  await deliver(to, cobrancaReminderEmail(args));
+}
+
+export async function sendCobrancaThankYouEmail(
+  to: string,
+  args: Parameters<typeof cobrancaThankYouEmail>[0],
+): Promise<void> {
+  const { cobrancaThankYouEmail } = await import('./templates');
+  await deliver(to, cobrancaThankYouEmail(args));
 }
 
 export async function sendDeliveryEmail(to: string, args: {

@@ -65,6 +65,7 @@ import { Route as AppLinksLinkIdRouteImport } from './routes/app.links.$linkId'
 import { Route as AppFluxosFlowIdRouteImport } from './routes/app.fluxos.$flowId'
 import { Route as AppExtratoIdRouteImport } from './routes/app.extrato.$id'
 import { Route as AppConfigSegurancaRouteImport } from './routes/app.config.seguranca'
+import { Route as AppConfigLembretesRouteImport } from './routes/app.config.lembretes'
 import { Route as AppApiAppIdRouteImport } from './routes/app.api.$appId'
 import { Route as ApiWebhookDiditRouteImport } from './routes/api/webhook/didit'
 import { Route as ApiV2ProfileRouteImport } from './routes/api/v2/profile'
@@ -74,6 +75,7 @@ import { Route as ApiCronLiberarComissoesRouteImport } from './routes/api/cron/l
 import { Route as ApiCronFunnelJobsRouteImport } from './routes/api/cron/funnel-jobs'
 import { Route as ApiCronFlowJobsRouteImport } from './routes/api/cron/flow-jobs'
 import { Route as ApiCronDeliverWebhooksRouteImport } from './routes/api/cron/deliver-webhooks'
+import { Route as ApiCronCobrancaRemindersRouteImport } from './routes/api/cron/cobranca-reminders'
 import { Route as AdminUsuariosUserIdRouteImport } from './routes/admin.usuarios.$userId'
 import { Route as AdminAfiliadosContasRouteImport } from './routes/admin.afiliados.contas'
 import { Route as AppBotsBotIdDashboardRouteImport } from './routes/app.bots.$botId.dashboard'
@@ -366,6 +368,11 @@ const AppConfigSegurancaRoute = AppConfigSegurancaRouteImport.update({
   path: '/config/seguranca',
   getParentRoute: () => AppRoute,
 } as any)
+const AppConfigLembretesRoute = AppConfigLembretesRouteImport.update({
+  id: '/config/lembretes',
+  path: '/config/lembretes',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppApiAppIdRoute = AppApiAppIdRouteImport.update({
   id: '/$appId',
   path: '/$appId',
@@ -411,6 +418,12 @@ const ApiCronDeliverWebhooksRoute = ApiCronDeliverWebhooksRouteImport.update({
   path: '/api/cron/deliver-webhooks',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiCronCobrancaRemindersRoute =
+  ApiCronCobrancaRemindersRouteImport.update({
+    id: '/api/cron/cobranca-reminders',
+    path: '/api/cron/cobranca-reminders',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const AdminUsuariosUserIdRoute = AdminUsuariosUserIdRouteImport.update({
   id: '/$userId',
   path: '/$userId',
@@ -516,6 +529,7 @@ export interface FileRoutesByFullPath {
   '/onboarding/': typeof OnboardingIndexRoute
   '/admin/afiliados/contas': typeof AdminAfiliadosContasRoute
   '/admin/usuarios/$userId': typeof AdminUsuariosUserIdRoute
+  '/api/cron/cobranca-reminders': typeof ApiCronCobrancaRemindersRoute
   '/api/cron/deliver-webhooks': typeof ApiCronDeliverWebhooksRoute
   '/api/cron/flow-jobs': typeof ApiCronFlowJobsRoute
   '/api/cron/funnel-jobs': typeof ApiCronFunnelJobsRoute
@@ -525,6 +539,7 @@ export interface FileRoutesByFullPath {
   '/api/v2/profile': typeof ApiV2ProfileRoute
   '/api/webhook/didit': typeof ApiWebhookDiditRoute
   '/app/api/$appId': typeof AppApiAppIdRoute
+  '/app/config/lembretes': typeof AppConfigLembretesRoute
   '/app/config/seguranca': typeof AppConfigSegurancaRoute
   '/app/extrato/$id': typeof AppExtratoIdRoute
   '/app/fluxos/$flowId': typeof AppFluxosFlowIdRoute
@@ -585,6 +600,7 @@ export interface FileRoutesByTo {
   '/onboarding': typeof OnboardingIndexRoute
   '/admin/afiliados/contas': typeof AdminAfiliadosContasRoute
   '/admin/usuarios/$userId': typeof AdminUsuariosUserIdRoute
+  '/api/cron/cobranca-reminders': typeof ApiCronCobrancaRemindersRoute
   '/api/cron/deliver-webhooks': typeof ApiCronDeliverWebhooksRoute
   '/api/cron/flow-jobs': typeof ApiCronFlowJobsRoute
   '/api/cron/funnel-jobs': typeof ApiCronFunnelJobsRoute
@@ -594,6 +610,7 @@ export interface FileRoutesByTo {
   '/api/v2/profile': typeof ApiV2ProfileRoute
   '/api/webhook/didit': typeof ApiWebhookDiditRoute
   '/app/api/$appId': typeof AppApiAppIdRoute
+  '/app/config/lembretes': typeof AppConfigLembretesRoute
   '/app/config/seguranca': typeof AppConfigSegurancaRoute
   '/app/extrato/$id': typeof AppExtratoIdRoute
   '/app/fluxos/$flowId': typeof AppFluxosFlowIdRoute
@@ -664,6 +681,7 @@ export interface FileRoutesById {
   '/onboarding/': typeof OnboardingIndexRoute
   '/admin/afiliados/contas': typeof AdminAfiliadosContasRoute
   '/admin/usuarios/$userId': typeof AdminUsuariosUserIdRoute
+  '/api/cron/cobranca-reminders': typeof ApiCronCobrancaRemindersRoute
   '/api/cron/deliver-webhooks': typeof ApiCronDeliverWebhooksRoute
   '/api/cron/flow-jobs': typeof ApiCronFlowJobsRoute
   '/api/cron/funnel-jobs': typeof ApiCronFunnelJobsRoute
@@ -673,6 +691,7 @@ export interface FileRoutesById {
   '/api/v2/profile': typeof ApiV2ProfileRoute
   '/api/webhook/didit': typeof ApiWebhookDiditRoute
   '/app/api/$appId': typeof AppApiAppIdRoute
+  '/app/config/lembretes': typeof AppConfigLembretesRoute
   '/app/config/seguranca': typeof AppConfigSegurancaRoute
   '/app/extrato/$id': typeof AppExtratoIdRoute
   '/app/fluxos/$flowId': typeof AppFluxosFlowIdRoute
@@ -744,6 +763,7 @@ export interface FileRouteTypes {
     | '/onboarding/'
     | '/admin/afiliados/contas'
     | '/admin/usuarios/$userId'
+    | '/api/cron/cobranca-reminders'
     | '/api/cron/deliver-webhooks'
     | '/api/cron/flow-jobs'
     | '/api/cron/funnel-jobs'
@@ -753,6 +773,7 @@ export interface FileRouteTypes {
     | '/api/v2/profile'
     | '/api/webhook/didit'
     | '/app/api/$appId'
+    | '/app/config/lembretes'
     | '/app/config/seguranca'
     | '/app/extrato/$id'
     | '/app/fluxos/$flowId'
@@ -813,6 +834,7 @@ export interface FileRouteTypes {
     | '/onboarding'
     | '/admin/afiliados/contas'
     | '/admin/usuarios/$userId'
+    | '/api/cron/cobranca-reminders'
     | '/api/cron/deliver-webhooks'
     | '/api/cron/flow-jobs'
     | '/api/cron/funnel-jobs'
@@ -822,6 +844,7 @@ export interface FileRouteTypes {
     | '/api/v2/profile'
     | '/api/webhook/didit'
     | '/app/api/$appId'
+    | '/app/config/lembretes'
     | '/app/config/seguranca'
     | '/app/extrato/$id'
     | '/app/fluxos/$flowId'
@@ -891,6 +914,7 @@ export interface FileRouteTypes {
     | '/onboarding/'
     | '/admin/afiliados/contas'
     | '/admin/usuarios/$userId'
+    | '/api/cron/cobranca-reminders'
     | '/api/cron/deliver-webhooks'
     | '/api/cron/flow-jobs'
     | '/api/cron/funnel-jobs'
@@ -900,6 +924,7 @@ export interface FileRouteTypes {
     | '/api/v2/profile'
     | '/api/webhook/didit'
     | '/app/api/$appId'
+    | '/app/config/lembretes'
     | '/app/config/seguranca'
     | '/app/extrato/$id'
     | '/app/fluxos/$flowId'
@@ -941,6 +966,7 @@ export interface RootRouteChildren {
   PaySlugRoute: typeof PaySlugRoute
   RCodeRoute: typeof RCodeRoute
   OnboardingIndexRoute: typeof OnboardingIndexRoute
+  ApiCronCobrancaRemindersRoute: typeof ApiCronCobrancaRemindersRoute
   ApiCronDeliverWebhooksRoute: typeof ApiCronDeliverWebhooksRoute
   ApiCronFlowJobsRoute: typeof ApiCronFlowJobsRoute
   ApiCronFunnelJobsRoute: typeof ApiCronFunnelJobsRoute
@@ -1353,6 +1379,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppConfigSegurancaRouteImport
       parentRoute: typeof AppRoute
     }
+    '/app/config/lembretes': {
+      id: '/app/config/lembretes'
+      path: '/config/lembretes'
+      fullPath: '/app/config/lembretes'
+      preLoaderRoute: typeof AppConfigLembretesRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/app/api/$appId': {
       id: '/app/api/$appId'
       path: '/$appId'
@@ -1414,6 +1447,13 @@ declare module '@tanstack/react-router' {
       path: '/api/cron/deliver-webhooks'
       fullPath: '/api/cron/deliver-webhooks'
       preLoaderRoute: typeof ApiCronDeliverWebhooksRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/cron/cobranca-reminders': {
+      id: '/api/cron/cobranca-reminders'
+      path: '/api/cron/cobranca-reminders'
+      fullPath: '/api/cron/cobranca-reminders'
+      preLoaderRoute: typeof ApiCronCobrancaRemindersRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/admin/usuarios/$userId': {
@@ -1661,6 +1701,7 @@ interface AppRouteChildren {
   AppSaqueAutomaticoRoute: typeof AppSaqueAutomaticoRoute
   AppTransferirRoute: typeof AppTransferirRoute
   AppIndexRoute: typeof AppIndexRoute
+  AppConfigLembretesRoute: typeof AppConfigLembretesRoute
   AppConfigSegurancaRoute: typeof AppConfigSegurancaRoute
 }
 
@@ -1685,6 +1726,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppSaqueAutomaticoRoute: AppSaqueAutomaticoRoute,
   AppTransferirRoute: AppTransferirRoute,
   AppIndexRoute: AppIndexRoute,
+  AppConfigLembretesRoute: AppConfigLembretesRoute,
   AppConfigSegurancaRoute: AppConfigSegurancaRoute,
 }
 
@@ -1706,6 +1748,7 @@ const rootRouteChildren: RootRouteChildren = {
   PaySlugRoute: PaySlugRoute,
   RCodeRoute: RCodeRoute,
   OnboardingIndexRoute: OnboardingIndexRoute,
+  ApiCronCobrancaRemindersRoute: ApiCronCobrancaRemindersRoute,
   ApiCronDeliverWebhooksRoute: ApiCronDeliverWebhooksRoute,
   ApiCronFlowJobsRoute: ApiCronFlowJobsRoute,
   ApiCronFunnelJobsRoute: ApiCronFunnelJobsRoute,
