@@ -173,14 +173,17 @@ export function createRealOnlyUp(cfg: RealOnlyUpConfig): PixProvider {
     },
 
     async cashOut(input: CashOutInput): Promise<CashOutResult> {
+      if (!input.recipientDocument?.trim()) {
+        throw new Error('onlyup: creditorDocument é obrigatório pra transferência por chave PIX');
+      }
       const { status, json } = await accountsPost(
         '/pix/payments/dict',
         {
           pixKey: input.pixKey,
-          ...(input.recipientDocument ? { creditorDocument: input.recipientDocument.replace(/\D/g, '') } : {}),
+          creditorDocument: input.recipientDocument.replace(/\D/g, ''),
           payment: { amount: centsToDecimal(input.amountCents) },
           ...(input.description ? { description: input.description } : {}),
-          priority: input.recipientDocument ? 'HIGH' : 'NORM',
+          priority: 'HIGH',
         },
         { 'x-idempotency-key': input.externalId },
       );

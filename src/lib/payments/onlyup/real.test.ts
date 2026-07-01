@@ -99,6 +99,29 @@ describe('createRealOnlyUp.cashOut', () => {
     const [, init] = accountsFetchImpl.mock.calls[0];
     expect((init.headers as Record<string, string>).authorization).toBe('Bearer token-accounts');
   });
+
+  it('rejeita cashOut sem creditorDocument — campo obrigatório na API da OnlyUp', async () => {
+    const accountsFetchImpl = makeMockFetch(202, {});
+    const pix = createRealOnlyUp({
+      pixBaseUrl: 'https://api.pix.onlyup.com.br',
+      accountsBaseUrl: 'https://accounts.onlyup.com.br/api/v2',
+      pixKey: 'chave@teste.com',
+      auth: { getToken: async () => 'token-pix' },
+      accountsAuth: { getToken: async () => 'token-accounts' },
+      fetchImpl: makeMockFetch(200, {}),
+      accountsFetchImpl,
+    });
+
+    await expect(pix.cashOut({
+      amountCents: 1000,
+      externalId: 'ext-2',
+      pixKey: '11999999999',
+      pixKeyType: 'CPF',
+      // recipientDocument ausente de propósito
+    })).rejects.toThrow(/creditorDocument/);
+
+    expect(accountsFetchImpl).not.toHaveBeenCalled();
+  });
 });
 
 describe('createRealOnlyUp.getBalance', () => {
