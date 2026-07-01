@@ -28,6 +28,7 @@ import {
   Zap,
   Workflow,
   Mail,
+  MessageCircle,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { SidebarNavGroups, type SidebarNavGroup } from "@/components/ui/sidebar-nav";
@@ -60,6 +61,7 @@ const NAV: {
   { to: "/app/transferir", label: "Transferir", icon: ArrowLeftRight },
   { to: "/app/links", label: "Link de pagamento", icon: Link2 },
   { to: "/app/cobrar-email", label: "Cobrar por Email", icon: Mail },
+  { to: "/app/cobrar-whatsapp", label: "Cobrar por WhatsApp", icon: MessageCircle },
   { to: "/app/produtos", label: "Produtos", icon: Package },
   { to: "/app/meus-fluxos", label: "Meus Fluxos", icon: Workflow },
   { to: "/app/extrato", label: "Extrato", icon: Receipt },
@@ -81,6 +83,7 @@ const PAGE_TITLES: Record<string, string> = {
   "/app/transferir": "Transferir",
   "/app/links": "Link de pagamento",
   "/app/cobrar-email": "Cobrar por Email",
+  "/app/cobrar-whatsapp": "Cobrar por WhatsApp",
   "/app/produtos": "Produtos",
   "/app/meus-fluxos": "Meus Fluxos",
   "/app/extrato": "Extrato",
@@ -194,7 +197,7 @@ function Shell({ children }: { children: ReactNode }) {
     },
     {
       heading: "Vendas",
-      items: NAV.filter((n) => ["/app/links", "/app/cobrar-email", "/app/produtos", "/app/meus-fluxos", "/app/extrato", "/app/relatorios", "/app/inscritos"].includes(n.to)),
+      items: NAV.filter((n) => ["/app/links", "/app/cobrar-email", "/app/cobrar-whatsapp", "/app/produtos", "/app/meus-fluxos", "/app/extrato", "/app/relatorios", "/app/inscritos"].includes(n.to)),
     },
     {
       heading: "Comunidade",
@@ -403,7 +406,7 @@ function Shell({ children }: { children: ReactNode }) {
               </button>
             </div>
             <div className="grid gap-1">
-              {NAV.filter((n) => ["/app/saque-automatico", "/app/links", "/app/cobrar-email", "/app/produtos", "/app/meus-fluxos", "/app/relatorios", "/app/inscritos", "/app/contatos", "/app/conquistas", "/app/afiliados", "/app/api", "/app/config/seguranca", "/app/ajuda"].includes(n.to)).map(
+              {NAV.filter((n) => ["/app/saque-automatico", "/app/links", "/app/cobrar-email", "/app/cobrar-whatsapp", "/app/produtos", "/app/meus-fluxos", "/app/relatorios", "/app/inscritos", "/app/contatos", "/app/conquistas", "/app/afiliados", "/app/api", "/app/config/seguranca", "/app/ajuda"].includes(n.to)).map(
                 ({ to, label, icon: Icon }) => (
                   <Link
                     key={to}

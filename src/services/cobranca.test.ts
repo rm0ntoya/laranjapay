@@ -100,6 +100,71 @@ describe('criarCobranca — "Cobrar por Email"', () => {
   });
 });
 
+describe('criarCobranca — "Cobrar por WhatsApp"', () => {
+  beforeAll(async () => { await ensureMigrated(); });
+  beforeEach(async () => { await truncateAll(); });
+
+  it('grava recipientPhone normalizado (digits-only, prefixado com 55) quando informado', async () => {
+    const { user } = await createUser({ saldo: 0 });
+    const bspay = createMockGgpix();
+    const cob = await criarCobranca(testDb, bspay, {
+      userId: user.id,
+      valorCents: 10000,
+      postbackUrl: POSTBACK,
+      recipientPhone: '11952029464',
+    });
+
+    expect(cob.recipientPhone).toBe('5511952029464');
+  });
+
+  it('aceita recipientPhone já prefixado com 55', async () => {
+    const { user } = await createUser({ saldo: 0 });
+    const bspay = createMockGgpix();
+    const cob = await criarCobranca(testDb, bspay, {
+      userId: user.id,
+      valorCents: 10000,
+      postbackUrl: POSTBACK,
+      recipientPhone: '5511952029464',
+    });
+
+    expect(cob.recipientPhone).toBe('5511952029464');
+  });
+
+  it('aceita recipientPhone com máscara (parênteses, espaço, hífen)', async () => {
+    const { user } = await createUser({ saldo: 0 });
+    const bspay = createMockGgpix();
+    const cob = await criarCobranca(testDb, bspay, {
+      userId: user.id,
+      valorCents: 10000,
+      postbackUrl: POSTBACK,
+      recipientPhone: '(11) 95202-9464',
+    });
+
+    expect(cob.recipientPhone).toBe('5511952029464');
+  });
+
+  it('rejeita telefone implausível com DomainError INVALID_PHONE', async () => {
+    const { user } = await createUser({ saldo: 0 });
+    const bspay = createMockGgpix();
+    await expect(
+      criarCobranca(testDb, bspay, {
+        userId: user.id,
+        valorCents: 10000,
+        postbackUrl: POSTBACK,
+        recipientPhone: '123',
+      }),
+    ).rejects.toMatchObject({ code: 'INVALID_PHONE' });
+  });
+
+  it('cobrança sem recipientPhone não grava nada relacionado a WhatsApp', async () => {
+    const { user } = await createUser({ saldo: 0 });
+    const bspay = createMockGgpix();
+    const cob = await criarCobranca(testDb, bspay, { userId: user.id, valorCents: 10000, postbackUrl: POSTBACK });
+
+    expect(cob.recipientPhone).toBeNull();
+  });
+});
+
 describe('getCobrancaById', () => {
   beforeAll(async () => { await ensureMigrated(); });
   beforeEach(async () => { await truncateAll(); });

@@ -33,6 +33,9 @@ export const cobrancas = pgTable('cobrancas', {
   primaryColor: text('primary_color'),
   accentColor: text('accent_color'),
   emailSentAt: timestamp('email_sent_at', { withTimezone: true }),
+  // "Cobrar por WhatsApp": destinatário (telefone, digits-only, prefixado com 55) + timestamp de envio.
+  recipientPhone: text('recipient_phone'),
+  whatsappSentAt: timestamp('whatsapp_sent_at', { withTimezone: true }),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 }, (t) => ({
   byUser: index('cobrancas_user_idx').on(t.userId, t.createdAt),

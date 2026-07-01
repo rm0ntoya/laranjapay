@@ -309,6 +309,13 @@
 			"when": 1782901400000,
 			"tag": "0044_cobranca_email",
 			"breakpoints": true
+		},
+		{
+			"idx": 44,
+			"version": "7",
+			"when": 1782901500000,
+			"tag": "0045_cobranca_whatsapp",
+			"breakpoints": true
 		}
 	]
 }

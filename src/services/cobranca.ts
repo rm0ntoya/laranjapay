@@ -22,6 +22,18 @@ const COBRANCA_TTL_MS = 30 * 60 * 1000;
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
+/** Normaliza telefone pra digits-only prefixado com 55 (DDI Brasil), igual ao
+ *  `normalizePhone` do serviço de WhatsApp. Aceita com ou sem DDI já incluso. */
+function normalizePhone(raw: string): string {
+  const digits = raw.replace(/\D/g, "");
+  return digits.startsWith("55") ? digits : `55${digits}`;
+}
+
+function isPlausibleBrazilianPhone(digits: string): boolean {
+  // sem DDI: 10 ou 11 dígitos (DDD + número)
+  return digits.length === 10 || digits.length === 11;
+}
+
 export interface CriarCobrancaInput {
   userId: string;
   valorCents: number;
@@ -39,6 +51,10 @@ export interface CriarCobrancaInput {
   recipientEmail?: string;
   primaryColor?: string;
   accentColor?: string;
+  /** "Cobrar por WhatsApp": destinatário. Normalizado (digits-only, prefixo 55) e
+   *  persistido do mesmo jeito que recipientEmail. Envio real acontece na camada
+   *  de server function, depois que criarCobranca retorna (serviço fica puro). */
+  recipientPhone?: string;
 }
 
 async function getPayerInfo(db: DB, userId: string): Promise<{ name: string; document: string }> {
@@ -84,6 +100,15 @@ export async function criarCobranca(
   if (input.recipientEmail && !EMAIL_RE.test(input.recipientEmail)) {
     throw new DomainError('email inválido', 'INVALID_EMAIL');
   }
+  let recipientPhone: string | undefined;
+  if (input.recipientPhone) {
+    const stripped = input.recipientPhone.replace(/\D/g, "");
+    const withoutDdi = stripped.startsWith("55") && stripped.length > 11 ? stripped.slice(2) : stripped;
+    if (!isPlausibleBrazilianPhone(withoutDdi)) {
+      throw new DomainError('telefone inválido', 'INVALID_PHONE');
+    }
+    recipientPhone = normalizePhone(input.recipientPhone);
+  }
   const wallet = input.wallet ?? 'onlyup';
   const feeMode = input.feeMode ?? 'absorb';
   const { resolveFeeConfig } = await import("@/services/fee");
@@ -111,6 +136,7 @@ export async function criarCobranca(
       recipientEmail: input.recipientEmail,
       primaryColor: input.primaryColor,
       accentColor: input.accentColor,
+      recipientPhone,
     })
     .returning();
 

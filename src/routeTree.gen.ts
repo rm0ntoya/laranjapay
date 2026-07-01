@@ -24,6 +24,7 @@ import { Route as AdminIndexRouteImport } from './routes/admin.index'
 import { Route as RCodeRouteImport } from './routes/r.$code'
 import { Route as PaySlugRouteImport } from './routes/pay.$slug'
 import { Route as OnboardingRetornoRouteImport } from './routes/onboarding.retorno'
+import { Route as CobrancaWhatsappIdRouteImport } from './routes/cobranca-whatsapp.$id'
 import { Route as CobrancaEmailIdRouteImport } from './routes/cobranca-email.$id'
 import { Route as AppTransferirRouteImport } from './routes/app.transferir'
 import { Route as AppSaqueAutomaticoRouteImport } from './routes/app.saque-automatico'
@@ -38,6 +39,7 @@ import { Route as AppExtratoRouteImport } from './routes/app.extrato'
 import { Route as AppEnviarRouteImport } from './routes/app.enviar'
 import { Route as AppContatosRouteImport } from './routes/app.contatos'
 import { Route as AppConquistasRouteImport } from './routes/app.conquistas'
+import { Route as AppCobrarWhatsappRouteImport } from './routes/app.cobrar-whatsapp'
 import { Route as AppCobrarEmailRouteImport } from './routes/app.cobrar-email'
 import { Route as AppBotsRouteImport } from './routes/app.bots'
 import { Route as AppApiRouteImport } from './routes/app.api'
@@ -159,6 +161,11 @@ const OnboardingRetornoRoute = OnboardingRetornoRouteImport.update({
   path: '/onboarding/retorno',
   getParentRoute: () => rootRouteImport,
 } as any)
+const CobrancaWhatsappIdRoute = CobrancaWhatsappIdRouteImport.update({
+  id: '/cobranca-whatsapp/$id',
+  path: '/cobranca-whatsapp/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const CobrancaEmailIdRoute = CobrancaEmailIdRouteImport.update({
   id: '/cobranca-email/$id',
   path: '/cobranca-email/$id',
@@ -227,6 +234,11 @@ const AppContatosRoute = AppContatosRouteImport.update({
 const AppConquistasRoute = AppConquistasRouteImport.update({
   id: '/conquistas',
   path: '/conquistas',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppCobrarWhatsappRoute = AppCobrarWhatsappRouteImport.update({
+  id: '/cobrar-whatsapp',
+  path: '/cobrar-whatsapp',
   getParentRoute: () => AppRoute,
 } as any)
 const AppCobrarEmailRoute = AppCobrarEmailRouteImport.update({
@@ -480,6 +492,7 @@ export interface FileRoutesByFullPath {
   '/app/api': typeof AppApiRouteWithChildren
   '/app/bots': typeof AppBotsRouteWithChildren
   '/app/cobrar-email': typeof AppCobrarEmailRoute
+  '/app/cobrar-whatsapp': typeof AppCobrarWhatsappRoute
   '/app/conquistas': typeof AppConquistasRoute
   '/app/contatos': typeof AppContatosRoute
   '/app/enviar': typeof AppEnviarRoute
@@ -494,6 +507,7 @@ export interface FileRoutesByFullPath {
   '/app/saque-automatico': typeof AppSaqueAutomaticoRoute
   '/app/transferir': typeof AppTransferirRoute
   '/cobranca-email/$id': typeof CobrancaEmailIdRoute
+  '/cobranca-whatsapp/$id': typeof CobrancaWhatsappIdRoute
   '/onboarding/retorno': typeof OnboardingRetornoRoute
   '/pay/$slug': typeof PaySlugRoute
   '/r/$code': typeof RCodeRoute
@@ -551,6 +565,7 @@ export interface FileRoutesByTo {
   '/app/ajuda': typeof AppAjudaRoute
   '/app/api': typeof AppApiRouteWithChildren
   '/app/cobrar-email': typeof AppCobrarEmailRoute
+  '/app/cobrar-whatsapp': typeof AppCobrarWhatsappRoute
   '/app/conquistas': typeof AppConquistasRoute
   '/app/contatos': typeof AppContatosRoute
   '/app/enviar': typeof AppEnviarRoute
@@ -561,6 +576,7 @@ export interface FileRoutesByTo {
   '/app/saque-automatico': typeof AppSaqueAutomaticoRoute
   '/app/transferir': typeof AppTransferirRoute
   '/cobranca-email/$id': typeof CobrancaEmailIdRoute
+  '/cobranca-whatsapp/$id': typeof CobrancaWhatsappIdRoute
   '/onboarding/retorno': typeof OnboardingRetornoRoute
   '/pay/$slug': typeof PaySlugRoute
   '/r/$code': typeof RCodeRoute
@@ -624,6 +640,7 @@ export interface FileRoutesById {
   '/app/api': typeof AppApiRouteWithChildren
   '/app/bots': typeof AppBotsRouteWithChildren
   '/app/cobrar-email': typeof AppCobrarEmailRoute
+  '/app/cobrar-whatsapp': typeof AppCobrarWhatsappRoute
   '/app/conquistas': typeof AppConquistasRoute
   '/app/contatos': typeof AppContatosRoute
   '/app/enviar': typeof AppEnviarRoute
@@ -638,6 +655,7 @@ export interface FileRoutesById {
   '/app/saque-automatico': typeof AppSaqueAutomaticoRoute
   '/app/transferir': typeof AppTransferirRoute
   '/cobranca-email/$id': typeof CobrancaEmailIdRoute
+  '/cobranca-whatsapp/$id': typeof CobrancaWhatsappIdRoute
   '/onboarding/retorno': typeof OnboardingRetornoRoute
   '/pay/$slug': typeof PaySlugRoute
   '/r/$code': typeof RCodeRoute
@@ -702,6 +720,7 @@ export interface FileRouteTypes {
     | '/app/api'
     | '/app/bots'
     | '/app/cobrar-email'
+    | '/app/cobrar-whatsapp'
     | '/app/conquistas'
     | '/app/contatos'
     | '/app/enviar'
@@ -716,6 +735,7 @@ export interface FileRouteTypes {
     | '/app/saque-automatico'
     | '/app/transferir'
     | '/cobranca-email/$id'
+    | '/cobranca-whatsapp/$id'
     | '/onboarding/retorno'
     | '/pay/$slug'
     | '/r/$code'
@@ -773,6 +793,7 @@ export interface FileRouteTypes {
     | '/app/ajuda'
     | '/app/api'
     | '/app/cobrar-email'
+    | '/app/cobrar-whatsapp'
     | '/app/conquistas'
     | '/app/contatos'
     | '/app/enviar'
@@ -783,6 +804,7 @@ export interface FileRouteTypes {
     | '/app/saque-automatico'
     | '/app/transferir'
     | '/cobranca-email/$id'
+    | '/cobranca-whatsapp/$id'
     | '/onboarding/retorno'
     | '/pay/$slug'
     | '/r/$code'
@@ -845,6 +867,7 @@ export interface FileRouteTypes {
     | '/app/api'
     | '/app/bots'
     | '/app/cobrar-email'
+    | '/app/cobrar-whatsapp'
     | '/app/conquistas'
     | '/app/contatos'
     | '/app/enviar'
@@ -859,6 +882,7 @@ export interface FileRouteTypes {
     | '/app/saque-automatico'
     | '/app/transferir'
     | '/cobranca-email/$id'
+    | '/cobranca-whatsapp/$id'
     | '/onboarding/retorno'
     | '/pay/$slug'
     | '/r/$code'
@@ -912,6 +936,7 @@ export interface RootRouteChildren {
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
   TermosRoute: typeof TermosRoute
   CobrancaEmailIdRoute: typeof CobrancaEmailIdRoute
+  CobrancaWhatsappIdRoute: typeof CobrancaWhatsappIdRoute
   OnboardingRetornoRoute: typeof OnboardingRetornoRoute
   PaySlugRoute: typeof PaySlugRoute
   RCodeRoute: typeof RCodeRoute
@@ -1041,6 +1066,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof OnboardingRetornoRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/cobranca-whatsapp/$id': {
+      id: '/cobranca-whatsapp/$id'
+      path: '/cobranca-whatsapp/$id'
+      fullPath: '/cobranca-whatsapp/$id'
+      preLoaderRoute: typeof CobrancaWhatsappIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/cobranca-email/$id': {
       id: '/cobranca-email/$id'
       path: '/cobranca-email/$id'
@@ -1137,6 +1169,13 @@ declare module '@tanstack/react-router' {
       path: '/conquistas'
       fullPath: '/app/conquistas'
       preLoaderRoute: typeof AppConquistasRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/app/cobrar-whatsapp': {
+      id: '/app/cobrar-whatsapp'
+      path: '/cobrar-whatsapp'
+      fullPath: '/app/cobrar-whatsapp'
+      preLoaderRoute: typeof AppCobrarWhatsappRouteImport
       parentRoute: typeof AppRoute
     }
     '/app/cobrar-email': {
@@ -1607,6 +1646,7 @@ interface AppRouteChildren {
   AppApiRoute: typeof AppApiRouteWithChildren
   AppBotsRoute: typeof AppBotsRouteWithChildren
   AppCobrarEmailRoute: typeof AppCobrarEmailRoute
+  AppCobrarWhatsappRoute: typeof AppCobrarWhatsappRoute
   AppConquistasRoute: typeof AppConquistasRoute
   AppContatosRoute: typeof AppContatosRoute
   AppEnviarRoute: typeof AppEnviarRoute
@@ -1630,6 +1670,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppApiRoute: AppApiRouteWithChildren,
   AppBotsRoute: AppBotsRouteWithChildren,
   AppCobrarEmailRoute: AppCobrarEmailRoute,
+  AppCobrarWhatsappRoute: AppCobrarWhatsappRoute,
   AppConquistasRoute: AppConquistasRoute,
   AppContatosRoute: AppContatosRoute,
   AppEnviarRoute: AppEnviarRoute,
@@ -1660,6 +1701,7 @@ const rootRouteChildren: RootRouteChildren = {
   SitemapDotxmlRoute: SitemapDotxmlRoute,
   TermosRoute: TermosRoute,
   CobrancaEmailIdRoute: CobrancaEmailIdRoute,
+  CobrancaWhatsappIdRoute: CobrancaWhatsappIdRoute,
   OnboardingRetornoRoute: OnboardingRetornoRoute,
   PaySlugRoute: PaySlugRoute,
   RCodeRoute: RCodeRoute,
