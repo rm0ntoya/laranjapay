@@ -47,6 +47,10 @@ function buildOnlyUp(): PixProvider {
     pfxPass: pfxPass ?? '',
   });
 
+  // API de accounts tem whitelist de IP — Vercel muda de IP a cada invocação, então precisa
+  // sair pelo IP fixo do Fixie (mesmo proxy já usado pelo GGPix) tanto pro token quanto pro pagamento.
+  const accountsProxyUrl = process.env.FIXIE_URL;
+
   const accountsAuth = (accountsPfxB64 && accountsClientId && accountsClientSecret)
     ? createOnlyUpAuth({
         clientId: accountsClientId,
@@ -55,6 +59,7 @@ function buildOnlyUp(): PixProvider {
         pfxB64: accountsPfxB64,
         pfxPass: accountsPfxPass ?? '',
         hostHeaderOverride: ONLYUP_ACCOUNTS_HOST_HEADER,
+        proxyUrl: accountsProxyUrl,
       })
     : auth;
 
@@ -77,6 +82,7 @@ function buildOnlyUp(): PixProvider {
     accountsPfxB64,
     accountsPfxPass,
     accountsHostHeaderOverride: ONLYUP_ACCOUNTS_HOST_HEADER,
+    accountsProxyUrl,
   });
 }
 

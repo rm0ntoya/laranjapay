@@ -1,4 +1,5 @@
 import { request as httpsRequest } from 'node:https';
+import { HttpsProxyAgent } from 'https-proxy-agent';
 
 export interface OnlyUpAuthConfig {
   clientId: string;
@@ -14,6 +15,8 @@ export interface OnlyUpAuthConfig {
    * (confirmada testando manualmente), o token de accounts nunca é emitido.
    */
   hostHeaderOverride?: string;
+  /** API de accounts tem whitelist de IP — precisa sair por um IP fixo (Fixie) em produção. */
+  proxyUrl?: string;
 }
 
 interface TokenCache {
@@ -30,6 +33,9 @@ export function createOnlyUpAuth(cfg: OnlyUpAuthConfig): OnlyUpAuth {
 
   function makeProxyFetch(): typeof fetch {
     const pfxBuf = cfg.pfxB64 ? Buffer.from(cfg.pfxB64, 'base64') : undefined;
+    const agent = cfg.proxyUrl
+      ? new HttpsProxyAgent(cfg.proxyUrl, { pfx: pfxBuf, passphrase: cfg.pfxPass, rejectUnauthorized: false })
+      : undefined;
     return (url: RequestInfo | URL, init?: RequestInit) =>
       new Promise((resolve, reject) => {
         const body = (init?.body as string) ?? '';
@@ -45,7 +51,7 @@ export function createOnlyUpAuth(cfg: OnlyUpAuthConfig): OnlyUpAuth {
               ...(cfg.hostHeaderOverride ? { host: cfg.hostHeaderOverride } : {}),
               'content-length': Buffer.byteLength(body).toString(),
             },
-            ...(pfxBuf ? { pfx: pfxBuf, passphrase: cfg.pfxPass } : {}),
+            ...(agent ? { agent } : (pfxBuf ? { pfx: pfxBuf, passphrase: cfg.pfxPass } : {})),
             rejectUnauthorized: false,
           },
           (res) => {

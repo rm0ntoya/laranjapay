@@ -1,4 +1,5 @@
 import { request as httpsRequest } from 'node:https';
+import { HttpsProxyAgent } from 'https-proxy-agent';
 import type {
   BalanceResult, CashInInput, CashInResult, CashOutInput, CashOutResult,
   DecodeResult, PixProvider, ProviderTx, TxStatus,
@@ -25,10 +26,20 @@ export interface RealOnlyUpConfig {
    * accountsBaseUrl deve apontar pro host secureapi; este campo força o Host header correto.
    */
   accountsHostHeaderOverride?: string;
+  /**
+   * API de accounts tem whitelist de IP (5 IPs fixos cadastrados no painel da OnlyUp) — a
+   * origem serverless da Vercel muda de IP a cada invocação, então cash-out real só funciona
+   * saindo por um proxy de IP fixo (mesmo usado pelo GGPix). Confirmado em produção: sem isso,
+   * toda chamada cai em 401 "IP not authorized".
+   */
+  accountsProxyUrl?: string;
 }
 
-function makeFetch(pfxB64?: string, pfxPass?: string, hostHeaderOverride?: string): typeof fetch {
+function makeFetch(pfxB64?: string, pfxPass?: string, hostHeaderOverride?: string, proxyUrl?: string): typeof fetch {
   const pfxBuf = pfxB64 ? Buffer.from(pfxB64, 'base64') : undefined;
+  const agent = proxyUrl
+    ? new HttpsProxyAgent(proxyUrl, { pfx: pfxBuf, passphrase: pfxPass, rejectUnauthorized: false })
+    : undefined;
   return (url: RequestInfo | URL, init?: RequestInit) =>
     new Promise((resolve, reject) => {
       const body = (init?.body as string) ?? '';
@@ -45,7 +56,7 @@ function makeFetch(pfxB64?: string, pfxPass?: string, hostHeaderOverride?: strin
           path: u.pathname + u.search,
           method: init?.method ?? 'GET',
           headers,
-          ...(pfxBuf ? { pfx: pfxBuf, passphrase: pfxPass } : {}),
+          ...(agent ? { agent } : (pfxBuf ? { pfx: pfxBuf, passphrase: pfxPass } : {})),
           rejectUnauthorized: false,
         },
         (res) => {
@@ -93,7 +104,7 @@ function decimalToCents(value: unknown): number {
 
 export function createRealOnlyUp(cfg: RealOnlyUpConfig): PixProvider {
   const doFetch = cfg.fetchImpl ?? makeFetch(cfg.pfxB64, cfg.pfxPass);
-  const accountsDoFetch = cfg.accountsFetchImpl ?? makeFetch(cfg.accountsPfxB64, cfg.accountsPfxPass, cfg.accountsHostHeaderOverride);
+  const accountsDoFetch = cfg.accountsFetchImpl ?? makeFetch(cfg.accountsPfxB64, cfg.accountsPfxPass, cfg.accountsHostHeaderOverride, cfg.accountsProxyUrl);
 
   async function authHeaders(): Promise<Record<string, string>> {
     const token = await cfg.auth.getToken();
