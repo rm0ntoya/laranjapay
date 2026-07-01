@@ -218,6 +218,7 @@ function SendModal({ open, onClose }: { open: boolean; onClose: () => void }) {
   const [resultado, setResultado] = useState<EnvioResultado | null>(null);
   const [baixando, setBaixando] = useState(false);
   const idempRef = useRef<string | null>(null);
+  const [wallet, setWallet] = useState<"onlyup" | "ggpix">("ggpix");
 
   const tipoChave = chave.trim() ? detectPixKeyType(chave) : "random";
 
@@ -233,6 +234,7 @@ function SendModal({ open, onClose }: { open: boolean; onClose: () => void }) {
     setResultado(null);
     setBaixando(false);
     idempRef.current = null;
+    setWallet("ggpix");
   }, []);
 
   const close = useCallback(() => {
@@ -276,6 +278,7 @@ function SendModal({ open, onClose }: { open: boolean; onClose: () => void }) {
           securityKey: pinCode,
           ...(totpCode ? { totpToken: totpCode } : {}),
           idempotencyKey: idempRef.current,
+          wallet,
         },
       });
       setResultado({
@@ -347,6 +350,40 @@ function SendModal({ open, onClose }: { open: boolean; onClose: () => void }) {
             onClose={close}
             tint="bg-gradient-brand"
           />
+          <div>
+            <label className="mb-2 block text-sm font-medium text-foreground">Carteira de envio</label>
+            <div className="grid grid-cols-2 gap-3">
+              {(Object.keys(WALLET_META) as (keyof typeof WALLET_META)[]).map((w) => {
+                const m = WALLET_META[w];
+                const disabled = w === "onlyup"; // OnlyUp ainda não suporta saque — só GGPix por enquanto.
+                const active = wallet === w;
+                return (
+                  <button
+                    key={w}
+                    type="button"
+                    disabled={disabled}
+                    onClick={() => !disabled && setWallet(w)}
+                    className={cn(
+                      "relative flex flex-col gap-1.5 rounded-2xl border-2 p-3 text-left transition-all",
+                      disabled
+                        ? "cursor-not-allowed border-border bg-muted/30 opacity-50"
+                        : active
+                          ? cn("border-current bg-gradient-to-br", m.color, m.gradient)
+                          : "border-border bg-card hover:border-muted-foreground/30",
+                    )}
+                  >
+                    {disabled && (
+                      <span className="absolute right-2 top-2 rounded-full bg-muted px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+                        Em breve
+                      </span>
+                    )}
+                    <span className="text-lg">{m.emoji}</span>
+                    <p className={cn("text-sm font-bold", active && !disabled ? "text-current" : "text-foreground")}>{m.label}</p>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
           <div className="space-y-4">
             <div>
               <label className="mb-2 block text-sm font-medium text-foreground">Valor</label>
