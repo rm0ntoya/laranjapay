@@ -19,15 +19,16 @@ const RECIPIENT = { pixKey: 'maria@example.com', pixKeyType: 'email' as const, r
 // assim como os outros testes deste arquivo, a asserção de contrato roda no
 // nível de código-fonte: garante que o handler resolve o provedor via
 // `getPixProvider(wallet)` — nunca mais importando `pix` (OnlyUp) hardcoded —
-// e que `wallet` tem default 'ggpix' (OnlyUp não funciona pra cash-out, Task 1).
+// e que `wallet` tem default 'onlyup' (PIX Principal volta a ser a carteira
+// padrão agora que o cash-out via OnlyUp funciona, Task 4).
 describe('criarEnvioFn resolve o provedor via getPixProvider(wallet)', () => {
-  it('não importa mais `pix` hardcoded — usa getPixProvider(data.wallet), com default "ggpix"', async () => {
+  it('não importa mais `pix` hardcoded — usa getPixProvider(data.wallet), com default "onlyup"', async () => {
     const path = fileURLToPath(new URL('./envio.functions.ts', import.meta.url));
     const src = await readFile(path, 'utf-8');
 
     expect(src).not.toMatch(/\{\s*pix\s*\}\s*=\s*await import\(\s*['"]@\/lib\/payments\/instance['"]\s*\)/);
     expect(src).toMatch(/getPixProvider\s*\(\s*data\.wallet\s*\)/);
-    expect(src).toMatch(/wallet:\s*z\.enum\(\['onlyup',\s*'ggpix'\]\)\.optional\(\)\.default\(['"]ggpix['"]\)/);
+    expect(src).toMatch(/wallet:\s*z\.enum\(\['onlyup',\s*'ggpix'\]\)\.optional\(\)\.default\(['"]onlyup['"]\)/);
   });
 });
 

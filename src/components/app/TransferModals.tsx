@@ -218,7 +218,7 @@ function SendModal({ open, onClose }: { open: boolean; onClose: () => void }) {
   const [resultado, setResultado] = useState<EnvioResultado | null>(null);
   const [baixando, setBaixando] = useState(false);
   const idempRef = useRef<string | null>(null);
-  const [wallet, setWallet] = useState<"onlyup" | "ggpix">("ggpix");
+  const [wallet, setWallet] = useState<"onlyup" | "ggpix">("onlyup");
 
   const tipoChave = chave.trim() ? detectPixKeyType(chave) : "random";
 
@@ -234,7 +234,7 @@ function SendModal({ open, onClose }: { open: boolean; onClose: () => void }) {
     setResultado(null);
     setBaixando(false);
     idempRef.current = null;
-    setWallet("ggpix");
+    setWallet("onlyup");
   }, []);
 
   const close = useCallback(() => {
@@ -355,7 +355,7 @@ function SendModal({ open, onClose }: { open: boolean; onClose: () => void }) {
             <div className="grid grid-cols-2 gap-3">
               {(Object.keys(WALLET_META) as (keyof typeof WALLET_META)[]).map((w) => {
                 const m = WALLET_META[w];
-                const disabled = w === "onlyup"; // OnlyUp ainda não suporta saque — só GGPix por enquanto.
+                const disabled = false; // Ambas as carteiras suportam saque agora.
                 const active = wallet === w;
                 return (
                   <button

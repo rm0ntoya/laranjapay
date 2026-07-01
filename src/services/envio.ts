@@ -47,13 +47,6 @@ export async function criarEnvio(db: DB, pix: PixProvider, input: CriarEnvioInpu
     throw new DomainError('destinatário inválido', 'INVALID_RECIPIENT');
   }
 
-  if (pix.providerName !== 'ggpix') {
-    throw new DomainError(
-      'este método de saque está temporariamente indisponível — tente novamente em instantes',
-      'PROVIDER_NOT_AVAILABLE_FOR_CASHOUT',
-    );
-  }
-
   const ok = await verifySecurityKey(db, input.userId, input.securityKey);
   if (!ok) throw new SecurityKeyError();
 
