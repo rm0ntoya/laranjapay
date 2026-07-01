@@ -259,12 +259,12 @@ describe('criarEnvio', () => {
     await criarEnvio(testDb, pixOnlyUp, {
       userId: user.id, amountCents: 50000, securityKey: '246810',
       idempotencyKey: 'env-onlyup-2',
-      pixKey: '178.549.046-00',
+      pixKey: '111.222.333-96',
       pixKeyType: 'cpf',
       recipientName: 'Fulano',
       // recipientDocument ausente de propósito — chave já é o CPF.
     });
 
-    expect(capturedDocument).toBe('17854904600');
+    expect(capturedDocument).toBe('11122233396');
   });
 });
