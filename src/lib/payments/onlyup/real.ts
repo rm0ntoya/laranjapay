@@ -218,6 +218,8 @@ export function createRealOnlyUp(cfg: RealOnlyUpConfig): PixProvider {
       if (prefix === 'in') {
         const json = await pixGet(`/cob/${encodeURIComponent(id)}`);
         const valorObj = (json.valor ?? {}) as Record<string, unknown>;
+        const pixEntry = Array.isArray(json.pix) ? (json.pix as Array<Record<string, unknown>>)[0] : null;
+        const pagador = (pixEntry?.pagador ?? null) as Record<string, unknown> | null;
         return {
           providerRef,
           type: 'PIX_IN',
@@ -226,17 +228,18 @@ export function createRealOnlyUp(cfg: RealOnlyUpConfig): PixProvider {
           gatewayFeeCents: null,
           netAmountCents: null,
           endToEndId: json.endToEndId != null ? String(json.endToEndId) : null,
-          paidAt: json.pix != null
-            ? ((json.pix as Array<Record<string, unknown>>)[0]?.horario != null
-              ? String((json.pix as Array<Record<string, unknown>>)[0].horario)
-              : null)
-            : null,
-          counterparty: null,
+          paidAt: pixEntry?.horario != null ? String(pixEntry.horario) : null,
+          counterparty: pagador ? {
+            name: pagador.nome != null ? String(pagador.nome) : null,
+            document: (pagador.cpf ?? pagador.cnpj) != null ? String(pagador.cpf ?? pagador.cnpj) : null,
+            bankName: null,
+          } : null,
         };
       }
 
       // "out:{externalId}"
       const json = await accountsGet(`/pix/payments/idempotencyKey/${encodeURIComponent(id)}`);
+      const creditor = (json.creditorAccount ?? json.favorecido ?? null) as Record<string, unknown> | null;
       return {
         providerRef,
         type: 'PIX_OUT',
@@ -246,7 +249,11 @@ export function createRealOnlyUp(cfg: RealOnlyUpConfig): PixProvider {
         netAmountCents: null,
         endToEndId: json.endToEndId != null ? String(json.endToEndId) : null,
         paidAt: json.completedAt != null ? String(json.completedAt) : json.finishedAt != null ? String(json.finishedAt) : null,
-        counterparty: null,
+        counterparty: creditor ? {
+          name: creditor.name != null ? String(creditor.name) : creditor.nome != null ? String(creditor.nome) : null,
+          document: creditor.document != null ? String(creditor.document) : (creditor.cpf ?? creditor.cnpj) != null ? String(creditor.cpf ?? creditor.cnpj) : null,
+          bankName: creditor.bankName != null ? String(creditor.bankName) : null,
+        } : null,
       };
     },
   };

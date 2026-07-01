@@ -4,6 +4,7 @@ import { users, contas, kycSessions } from '@/db/schema';
 import { DomainError } from '@/lib/errors';
 import { listarDispositivos, listarLogins } from './login-events';
 import { listarTransacoes } from '@/services/extrato';
+import { movimentadoPorCarteira } from './transacoes';
 
 export interface ListarUsuariosArgs {
   q?: string; status?: 'active' | 'suspended'; kyc?: 'pending' | 'in_review' | 'approved' | 'rejected';
@@ -39,6 +40,13 @@ export async function listarUsuarios(db: DB, args: ListarUsuariosArgs): Promise<
 export interface UsuarioDetalhe extends UsuarioListItem {
   saldoALiberarCents: number; dailyLimitCents: number;
   kyc: { status: string; updatedAt: Date | null } | null;
+  contato: { whatsapp: string | null; ramoAtuacao: string | null; site: string | null };
+  endereco: {
+    cep: string | null; logradouro: string | null; numero: string | null; complemento: string | null;
+    bairro: string | null; cidade: string | null; uf: string | null;
+  };
+  saldoTotalCents: number;
+  movimentadoPorCarteira: Record<string, number>;
 }
 
 export async function detalheUsuario(db: DB, userId: string): Promise<UsuarioDetalhe | null> {
@@ -46,13 +54,22 @@ export async function detalheUsuario(db: DB, userId: string): Promise<UsuarioDet
   if (!u) return null;
   const [c] = await db.select().from(contas).where(eq(contas.userId, userId));
   const [k] = await db.select().from(kycSessions).where(eq(kycSessions.userId, userId));
+  const carteiras = await movimentadoPorCarteira(db, userId);
+  const saldoDisponivelCents = Number(c?.saldoDisponivelCents ?? 0);
+  const saldoALiberarCents = Number(c?.saldoALiberarCents ?? 0);
   return {
     id: u.id, fullName: u.fullName, email: u.email, username: u.username, cpf: u.cpf,
     status: u.status, kycStatus: u.kycStatus, createdAt: u.createdAt,
-    saldoDisponivelCents: Number(c?.saldoDisponivelCents ?? 0),
-    saldoALiberarCents: Number(c?.saldoALiberarCents ?? 0),
+    saldoDisponivelCents, saldoALiberarCents,
+    saldoTotalCents: saldoDisponivelCents + saldoALiberarCents,
     dailyLimitCents: Number(c?.dailyLimitCents ?? 0),
     kyc: k ? { status: k.diditStatus, updatedAt: k.updatedAt } : null,
+    contato: { whatsapp: u.whatsapp, ramoAtuacao: u.ramoAtuacao, site: u.site },
+    endereco: {
+      cep: u.cep, logradouro: u.logradouro, numero: u.numero, complemento: u.complemento,
+      bairro: u.bairro, cidade: u.cidade, uf: u.uf,
+    },
+    movimentadoPorCarteira: carteiras,
   };
 }
 

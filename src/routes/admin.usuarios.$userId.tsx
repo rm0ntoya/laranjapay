@@ -1,10 +1,13 @@
 import { createFileRoute } from '@tanstack/react-router';
+import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
+import { UserSearch } from 'lucide-react';
 import {
   detalheUsuarioFn, suspenderUsuarioFn, reativarUsuarioFn, ajustarLimiteFn, revisarKycFn, montarDossieFn,
 } from '@/lib/api/admin-usuarios.functions';
 import { getUserFeesFn, setUserFeesFn, clearUserFeesFn } from '@/lib/api/admin-taxas.functions';
+import { listarTransacoesAdminFn, consultarPagadorFn } from '@/lib/api/admin-transacoes.functions';
 import { dossiePdf } from '@/lib/admin/dossie-pdf';
 
 export const Route = createFileRoute('/admin/usuarios/$userId')({
@@ -13,6 +16,51 @@ export const Route = createFileRoute('/admin/usuarios/$userId')({
 });
 
 const brl = (c: number) => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(c / 100);
+const fmtDate = (d: string | Date) => new Date(d).toLocaleString('pt-BR');
+
+const ESTADO_LABEL: Record<string, string> = {
+  pending_payment: 'Aguardando pagamento', processing: 'Processando', confirmed: 'Confirmada',
+  completed: 'Concluída', failed: 'Falhou', rejected: 'Rejeitada', expired: 'Expirada',
+};
+const ESTADO_COLOR: Record<string, string> = {
+  pending_payment: 'text-warning', processing: 'text-muted-foreground', confirmed: 'text-success',
+  completed: 'text-success', failed: 'text-destructive', rejected: 'text-destructive', expired: 'text-muted-foreground',
+};
+
+function LinhaTransacao({ tx }: { tx: { id: string; direcao: string; estado: string; valorBaseCents: number; provider: string; contraparte: string | null; providerRef: string | null; createdAt: string | Date } }) {
+  const [aberto, setAberto] = useState(false);
+  const pagador = useMutation({ mutationFn: () => consultarPagadorFn({ data: { id: tx.id } }) });
+
+  return (
+    <div className="border-b border-border last:border-0">
+      <button onClick={() => setAberto((v) => !v)} className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left text-sm hover:bg-muted/40">
+        <span className="w-28 shrink-0">{tx.direcao === 'cash_in' ? 'Recebimento' : 'Envio'}</span>
+        <span className="flex-1 font-medium tabular-nums">{brl(tx.valorBaseCents)}</span>
+        <span className={`w-36 shrink-0 font-medium ${ESTADO_COLOR[tx.estado] ?? ''}`}>{ESTADO_LABEL[tx.estado] ?? tx.estado}</span>
+        <span className="w-20 shrink-0 text-muted-foreground">{tx.provider}</span>
+        <span className="w-40 shrink-0 text-right text-muted-foreground">{fmtDate(tx.createdAt)}</span>
+      </button>
+      {aberto && (
+        <div className="space-y-2 border-t border-border bg-muted/20 px-4 py-3 text-sm">
+          <div className="flex justify-between"><span className="text-muted-foreground">Contraparte (registrada)</span><span>{tx.contraparte ?? '—'}</span></div>
+          {tx.providerRef && (
+            <div>
+              <button onClick={() => pagador.mutate()} disabled={pagador.isPending} className="inline-flex items-center gap-1.5 rounded-lg border border-border px-3 py-1.5 text-xs font-medium disabled:opacity-60">
+                <UserSearch className="h-3.5 w-3.5" /> {pagador.isPending ? 'Consultando…' : 'Ver quem pagou (consulta ao provedor)'}
+              </button>
+              {pagador.data && (
+                <div className="mt-2 rounded-lg border border-border bg-card p-2.5 text-xs">
+                  <div className="flex justify-between"><span className="text-muted-foreground">Nome</span><span className="font-medium">{pagador.data.counterparty?.name ?? '—'}</span></div>
+                  <div className="flex justify-between"><span className="text-muted-foreground">Documento</span><span className="font-medium">{pagador.data.counterparty?.document ?? '—'}</span></div>
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
 
 function DetalheUsuario() {
   const { userId } = Route.useParams();
@@ -49,6 +97,13 @@ function DetalheUsuario() {
     if (d) dossiePdf(d);
   };
 
+  const [txPage, setTxPage] = useState(0);
+  const TX_LIMIT = 15;
+  const { data: txs } = useQuery({
+    queryKey: ['admin-usuario-tx', userId, txPage],
+    queryFn: () => listarTransacoesAdminFn({ data: { userId, limit: TX_LIMIT, offset: txPage * TX_LIMIT } }),
+  });
+
   if (!u) return <p className="text-sm text-muted-foreground">Carregando...</p>;
 
   return (
@@ -58,10 +113,43 @@ function DetalheUsuario() {
         <p className="text-sm text-muted-foreground">{u.email} · CPF {u.cpf}</p>
       </div>
 
-      <div className="grid gap-3 sm:grid-cols-3">
-        <div className="rounded-2xl border border-border bg-card p-4"><p className="text-xs text-muted-foreground">Saldo</p><p className="text-lg font-bold">{brl(u.saldoDisponivelCents)}</p></div>
+      <div className="grid gap-3 sm:grid-cols-4">
+        <div className="rounded-2xl border border-border bg-card p-4"><p className="text-xs text-muted-foreground">Saldo disponível</p><p className="text-lg font-bold">{brl(u.saldoDisponivelCents)}</p></div>
+        <div className="rounded-2xl border border-border bg-card p-4"><p className="text-xs text-muted-foreground">A liberar</p><p className="text-lg font-bold">{brl(u.saldoALiberarCents)}</p></div>
         <div className="rounded-2xl border border-border bg-card p-4"><p className="text-xs text-muted-foreground">Status</p><p className="text-lg font-bold">{u.status}</p></div>
         <div className="rounded-2xl border border-border bg-card p-4"><p className="text-xs text-muted-foreground">KYC</p><p className="text-lg font-bold">{u.kycStatus}</p></div>
+      </div>
+
+      <div className="rounded-2xl border border-border bg-card p-4">
+        <div className="flex items-baseline justify-between">
+          <p className="text-sm font-semibold text-foreground">Saldo total</p>
+          <p className="text-xl font-bold">{brl(u.saldoTotalCents)}</p>
+        </div>
+        <p className="mt-1 text-xs text-muted-foreground">A conta é única (não há saldo separado por carteira) — abaixo, o quanto foi movimentado (líquido, confirmado/concluído) em cada carteira/provedor.</p>
+        <div className="mt-3 flex flex-wrap gap-3">
+          {Object.entries(u.movimentadoPorCarteira).length === 0 && <span className="text-sm text-muted-foreground">Sem movimentação ainda.</span>}
+          {Object.entries(u.movimentadoPorCarteira).map(([carteira, cents]) => (
+            <div key={carteira} className="rounded-xl border border-border bg-muted/30 px-3 py-2">
+              <p className="text-xs uppercase tracking-wide text-muted-foreground">{carteira}</p>
+              <p className="text-sm font-semibold">{brl(cents)}</p>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      <div className="rounded-2xl border border-border bg-card p-4">
+        <p className="mb-3 text-sm font-semibold text-foreground">Contato e endereço</p>
+        <div className="grid gap-x-6 gap-y-2 text-sm sm:grid-cols-2">
+          <div className="flex justify-between"><span className="text-muted-foreground">Email</span><span>{u.email}</span></div>
+          <div className="flex justify-between"><span className="text-muted-foreground">WhatsApp</span><span>{u.contato.whatsapp ?? '—'}</span></div>
+          <div className="flex justify-between"><span className="text-muted-foreground">CPF</span><span>{u.cpf}</span></div>
+          <div className="flex justify-between"><span className="text-muted-foreground">Ramo de atuação</span><span>{u.contato.ramoAtuacao ?? '—'}</span></div>
+          <div className="flex justify-between"><span className="text-muted-foreground">Site</span><span>{u.contato.site ?? '—'}</span></div>
+          <div className="flex justify-between"><span className="text-muted-foreground">CEP</span><span>{u.endereco.cep ?? '—'}</span></div>
+          <div className="flex justify-between sm:col-span-2"><span className="text-muted-foreground">Endereço</span><span>{[u.endereco.logradouro, u.endereco.numero, u.endereco.complemento].filter(Boolean).join(', ') || '—'}</span></div>
+          <div className="flex justify-between"><span className="text-muted-foreground">Bairro</span><span>{u.endereco.bairro ?? '—'}</span></div>
+          <div className="flex justify-between"><span className="text-muted-foreground">Cidade/UF</span><span>{u.endereco.cidade ? `${u.endereco.cidade}/${u.endereco.uf ?? ''}` : '—'}</span></div>
+        </div>
       </div>
 
       <div className="flex flex-wrap gap-2">
@@ -85,6 +173,24 @@ function DetalheUsuario() {
           <button onClick={() => { const v = prompt('Cash-out % (vazio = herdar):', ''); const f = prompt('Cash-out fixo R$ (vazio = herdar):', ''); salvarFee.mutate({ cashOutPercentBps: v ? Math.round(parseFloat(v.replace(',', '.')) * 100) : null, cashOutFixedCents: f ? Math.round(parseFloat(f.replace(',', '.')) * 100) : null }); }} className="rounded-xl border border-border px-4 py-2 text-sm">Definir cash-out</button>
           {uf && <button onClick={() => limparFee.mutate()} className="rounded-xl border border-destructive px-4 py-2 text-sm text-destructive">Remover override</button>}
         </div>
+      </div>
+
+      <div className="rounded-2xl border border-border bg-card">
+        <div className="border-b border-border p-4">
+          <p className="text-sm font-semibold text-foreground">Transações detalhadas</p>
+          <p className="text-xs text-muted-foreground">Clique numa linha pra expandir e, se for PIX recebido, consultar quem pagou direto no provedor.</p>
+        </div>
+        {txs?.items.map((tx) => <LinhaTransacao key={tx.id} tx={tx} />)}
+        {txs && txs.items.length === 0 && <p className="p-4 text-sm text-muted-foreground">Sem transações.</p>}
+        {txs && txs.total > TX_LIMIT && (
+          <div className="flex items-center justify-between border-t border-border p-4 text-sm text-muted-foreground">
+            <span>{txs.total} transações no total</span>
+            <div className="flex gap-2">
+              <button disabled={txPage === 0} onClick={() => setTxPage((p) => p - 1)} className="rounded-lg border border-border px-3 py-1.5 disabled:opacity-40">Anterior</button>
+              <button disabled={!txs.hasMore} onClick={() => setTxPage((p) => p + 1)} className="rounded-lg border border-border px-3 py-1.5 disabled:opacity-40">Próxima</button>
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );
