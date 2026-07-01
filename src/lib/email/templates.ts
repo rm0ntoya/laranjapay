@@ -396,6 +396,161 @@ Acesse sua conta: ${appUrl}/app
   return { subject, html, text };
 }
 
+interface CobrancaEmailLayoutOpts {
+  preheader: string;
+  title: string;
+  merchantName: string;
+  valorReais: string;
+  descricao?: string | null;
+  qrCodeImageUrl: string;
+  copyPasteCode: string;
+  statusUrl: string;
+  expiresAt: string;
+  primaryColor: string;
+  accentColor: string;
+}
+
+/** Layout específico de cobrança PIX enviada por email — QR + copia-e-cola + status.
+ *  Não reaproveita shell() (que é moldado pra código OTP), mas segue os mesmos
+ *  padrões de segurança de email (tabelas, estilos inline, preheader oculto). */
+function cobrancaEmailShell(o: CobrancaEmailLayoutOpts): string {
+  const year = new Date().getFullYear();
+  const font = "'Segoe UI',Roboto,Helvetica,Arial,sans-serif";
+  return `<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="x-apple-disable-message-reformatting">
+<meta name="color-scheme" content="light">
+<title>${o.title}</title>
+</head>
+<body style="margin:0;padding:0;background:${BG};">
+<div style="display:none;max-height:0;overflow:hidden;opacity:0;color:${BG};font-size:1px;line-height:1px;">${o.preheader}</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${BG};">
+  <tr><td align="center" style="padding:40px 16px;">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;width:100%;">
+
+      <!-- marca -->
+      <tr><td style="padding:0 4px 20px;">
+        <table role="presentation" cellpadding="0" cellspacing="0"><tr>
+          <td style="vertical-align:middle;">
+            <span style="display:inline-block;width:30px;height:30px;border-radius:9px;background:${o.primaryColor};color:#fff;text-align:center;line-height:30px;font-family:Arial,sans-serif;font-weight:800;font-size:16px;">L</span>
+          </td>
+          <td style="vertical-align:middle;padding-left:10px;font-family:${font};font-size:18px;font-weight:700;letter-spacing:-0.3px;color:${INK};">LaranjaPay</td>
+        </tr></table>
+      </td></tr>
+
+      <!-- card -->
+      <tr><td style="background:#ffffff;border:1px solid ${LINE};border-radius:18px;overflow:hidden;">
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
+          <tr><td style="height:4px;background:linear-gradient(90deg,${o.primaryColor},${o.accentColor});font-size:0;line-height:0;">&nbsp;</td></tr>
+          <tr><td style="padding:36px 40px 4px;">
+            <p style="margin:0 0 4px;font-family:${font};font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:1px;color:${MUTED};">${o.merchantName} está te cobrando</p>
+            <h1 style="margin:0;font-family:${font};font-size:22px;line-height:1.3;font-weight:700;letter-spacing:-0.4px;color:${INK};">${o.title}</h1>
+          </td></tr>
+          ${o.descricao ? `<tr><td style="padding:10px 40px 0;"><p style="margin:0;font-family:${font};font-size:14px;line-height:1.6;color:${MUTED};">${o.descricao}</p></td></tr>` : ''}
+
+          <!-- valor -->
+          <tr><td style="padding:24px 40px 4px;">
+            <table role="presentation" cellpadding="0" cellspacing="0" width="100%"><tr>
+              <td align="center" style="background:${o.primaryColor}0D;border:1px solid ${o.primaryColor}33;border-radius:14px;padding:22px 16px;">
+                <p style="margin:0 0 4px;font-family:${font};font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:1.2px;color:${o.accentColor};">Valor a pagar</p>
+                <span style="font-family:${font};font-size:36px;font-weight:800;color:${INK};letter-spacing:-0.5px;">R$ ${o.valorReais}</span>
+              </td>
+            </tr></table>
+          </td></tr>
+
+          <!-- qr code -->
+          <tr><td align="center" style="padding:28px 40px 4px;">
+            <p style="margin:0 0 12px;font-family:${font};font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:1px;color:${MUTED};">Escaneie com o app do seu banco</p>
+            <img src="${o.qrCodeImageUrl}" width="220" height="220" alt="QR Code PIX" style="display:block;width:220px;height:220px;border-radius:14px;border:1px solid ${LINE};">
+          </td></tr>
+
+          <!-- copia e cola -->
+          <tr><td style="padding:20px 40px 4px;">
+            <p style="margin:0 0 8px;font-family:${font};font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:1px;color:${MUTED};">Ou copie o código PIX</p>
+            <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>
+              <td style="background:${BG};border:1px solid ${LINE};border-radius:10px;padding:14px 16px;">
+                <span style="font-family:'SF Mono',Menlo,Consolas,monospace;font-size:11px;line-height:1.5;color:${INK};word-break:break-all;">${o.copyPasteCode}</span>
+              </td>
+            </tr></table>
+          </td></tr>
+
+          <!-- cta -->
+          <tr><td align="center" style="padding:26px 40px 8px;">
+            <table role="presentation" cellpadding="0" cellspacing="0" width="100%"><tr>
+              <td align="center" style="border-radius:12px;background:linear-gradient(90deg,${o.primaryColor},${o.accentColor});">
+                <a href="${o.statusUrl}" style="display:block;padding:15px 28px;font-family:${font};font-size:15px;font-weight:700;color:#fff;text-decoration:none;">Acompanhar pagamento →</a>
+              </td>
+            </tr></table>
+          </td></tr>
+
+          <!-- expiração -->
+          <tr><td style="padding:8px 40px 32px;">
+            <p style="margin:0;font-family:${font};font-size:12.5px;color:${MUTED};text-align:center;">Este PIX expira em ${o.expiresAt}.</p>
+          </td></tr>
+        </table>
+      </td></tr>
+
+      <!-- rodapé -->
+      <tr><td style="padding:24px 24px 0;text-align:center;">
+        <p style="margin:0 0 6px;font-family:${font};font-size:12px;line-height:1.6;color:${MUTED};">
+          Precisa de ajuda? Fale com a gente em <a href="mailto:${SUPPORT}" style="color:${ORANGE_DARK};text-decoration:none;font-weight:600;">${SUPPORT}</a>
+        </p>
+        <p style="margin:0;font-family:${font};font-size:11px;line-height:1.6;color:#9AA0A6;">
+          © ${year} LaranjaPay · Intermediadora de pagamentos<br>
+          Você recebeu este email porque ${o.merchantName} solicitou um pagamento pra este endereço.
+        </p>
+      </td></tr>
+
+    </table>
+  </td></tr>
+</table>
+</body>
+</html>`;
+}
+
+export function cobrancaEmailTemplate(args: {
+  valorReais: string;
+  descricao?: string | null;
+  qrCodeImageUrl: string;
+  copyPasteCode: string;
+  statusUrl: string;
+  merchantName: string;
+  primaryColor?: string;
+  accentColor?: string;
+  expiresAt: string;
+}): EmailContent {
+  const primaryColor = args.primaryColor?.trim() || ORANGE;
+  const accentColor = args.accentColor?.trim() || ORANGE_DARK;
+  const subject = `${args.merchantName} está te cobrando R$ ${args.valorReais} — LaranjaPay`;
+  const html = cobrancaEmailShell({
+    preheader: `${args.merchantName} está te cobrando R$ ${args.valorReais} via PIX. Escaneie o QR code ou copie o código pra pagar.`,
+    title: `Cobrança de R$ ${args.valorReais}`,
+    merchantName: args.merchantName,
+    valorReais: args.valorReais,
+    descricao: args.descricao,
+    qrCodeImageUrl: args.qrCodeImageUrl,
+    copyPasteCode: args.copyPasteCode,
+    statusUrl: args.statusUrl,
+    expiresAt: args.expiresAt,
+    primaryColor,
+    accentColor,
+  });
+  const text = `${args.merchantName} está te cobrando R$ ${args.valorReais} via PIX.
+
+${args.descricao ? `${args.descricao}\n\n` : ''}Copie o código PIX abaixo e pague pelo app do seu banco:
+${args.copyPasteCode}
+
+Este PIX expira em ${args.expiresAt}.
+
+Acompanhe o status do pagamento em: ${args.statusUrl}
+
+— LaranjaPay`;
+  return { subject, html, text };
+}
+
 export function passwordResetEmail(code: string): EmailContent {
   return {
     subject: 'Redefinição de senha — LaranjaPay',

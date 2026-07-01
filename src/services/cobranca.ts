@@ -20,6 +20,7 @@ import { NotFoundError, DomainError } from "@/lib/errors";
 const COBRANCA_TTL_MS = 30 * 60 * 1000;
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export interface CriarCobrancaInput {
   userId: string;
@@ -33,6 +34,11 @@ export interface CriarCobrancaInput {
   wallet?: 'onlyup' | 'ggpix';
   /** absorb = taxa sai do recebível; pass = taxa somada ao QR (gross-up). */
   feeMode?: 'absorb' | 'pass';
+  /** "Cobrar por Email": destinatário + customização de marca. Envio real acontece
+   *  na camada de server function, depois que criarCobranca retorna (serviço fica puro). */
+  recipientEmail?: string;
+  primaryColor?: string;
+  accentColor?: string;
 }
 
 async function getPayerInfo(db: DB, userId: string): Promise<{ name: string; document: string }> {
@@ -75,6 +81,9 @@ export async function criarCobranca(
       "AMOUNT_BELOW_MIN",
     );
   }
+  if (input.recipientEmail && !EMAIL_RE.test(input.recipientEmail)) {
+    throw new DomainError('email inválido', 'INVALID_EMAIL');
+  }
   const wallet = input.wallet ?? 'onlyup';
   const feeMode = input.feeMode ?? 'absorb';
   const { resolveFeeConfig } = await import("@/services/fee");
@@ -99,6 +108,9 @@ export async function criarCobranca(
       status: "pending",
       provider: wallet,
       expiresAt: new Date(Date.now() + COBRANCA_TTL_MS),
+      recipientEmail: input.recipientEmail,
+      primaryColor: input.primaryColor,
+      accentColor: input.accentColor,
     })
     .returning();
 
@@ -126,6 +138,14 @@ export async function getCobranca(
     .select()
     .from(cobrancas)
     .where(and(eq(cobrancas.id, args.id), eq(cobrancas.userId, args.userId)));
+  return row ?? null;
+}
+
+/** Busca por id sem checar dono — usado só pelas rotas públicas de "Cobrar por Email"
+ *  (QR code image + status page), que precisam ser acessíveis sem login. IDs são UUIDs
+ *  praticamente impossíveis de adivinhar. */
+export async function getCobrancaById(db: DB, id: string): Promise<Cobranca | null> {
+  const [row] = await db.select().from(cobrancas).where(eq(cobrancas.id, id));
   return row ?? null;
 }
 

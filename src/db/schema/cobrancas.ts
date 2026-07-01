@@ -28,6 +28,11 @@ export const cobrancas = pgTable('cobrancas', {
   externalId: text('external_id'),
   apiAppId: uuid('api_app_id').references(() => apiApps.id),
   flowExecutionId: uuid('flow_execution_id'),
+  // "Cobrar por Email": destinatário + customização de marca do merchant + timestamp de envio.
+  recipientEmail: text('recipient_email'),
+  primaryColor: text('primary_color'),
+  accentColor: text('accent_color'),
+  emailSentAt: timestamp('email_sent_at', { withTimezone: true }),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 }, (t) => ({
   byUser: index('cobrancas_user_idx').on(t.userId, t.createdAt),

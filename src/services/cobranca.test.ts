@@ -4,7 +4,7 @@ import { ensureMigrated, truncateAll, testDb } from '@/test/db';
 import { createUser } from '@/test/factories';
 import { cobrancas } from '@/db/schema';
 import { getSaldo } from '@/services/ledger';
-import { criarCobranca, getCobranca, processCobrancaWebhook } from './cobranca';
+import { criarCobranca, getCobranca, getCobrancaById, processCobrancaWebhook } from './cobranca';
 import { createMockGgpix } from '@/lib/payments/ggpix/mock';
 import { NotFoundError } from '@/lib/errors';
 
@@ -51,6 +51,70 @@ describe('criarCobranca', () => {
     expect(row.custoGatewayCents).toBe(350); // 3,5% de 10000
     expect(row.taxaCents).toBe(450);       // 4,5% de 10000
     // margem = 450 - 350 = 100
+  });
+});
+
+describe('criarCobranca — "Cobrar por Email"', () => {
+  beforeAll(async () => { await ensureMigrated(); });
+  beforeEach(async () => { await truncateAll(); });
+
+  it('grava recipientEmail/primaryColor/accentColor quando informados', async () => {
+    const { user } = await createUser({ saldo: 0 });
+    const bspay = createMockGgpix();
+    const cob = await criarCobranca(testDb, bspay, {
+      userId: user.id,
+      valorCents: 10000,
+      postbackUrl: POSTBACK,
+      recipientEmail: 'cliente@example.com',
+      primaryColor: '#123456',
+      accentColor: '#654321',
+    });
+
+    expect(cob.recipientEmail).toBe('cliente@example.com');
+    expect(cob.primaryColor).toBe('#123456');
+    expect(cob.accentColor).toBe('#654321');
+    expect(cob.emailSentAt).toBeNull();
+  });
+
+  it('rejeita email inválido com DomainError INVALID_EMAIL', async () => {
+    const { user } = await createUser({ saldo: 0 });
+    const bspay = createMockGgpix();
+    await expect(
+      criarCobranca(testDb, bspay, {
+        userId: user.id,
+        valorCents: 10000,
+        postbackUrl: POSTBACK,
+        recipientEmail: 'nao-e-um-email',
+      }),
+    ).rejects.toMatchObject({ code: 'INVALID_EMAIL' });
+  });
+
+  it('cobrança sem recipientEmail não grava nada relacionado a email', async () => {
+    const { user } = await createUser({ saldo: 0 });
+    const bspay = createMockGgpix();
+    const cob = await criarCobranca(testDb, bspay, { userId: user.id, valorCents: 10000, postbackUrl: POSTBACK });
+
+    expect(cob.recipientEmail).toBeNull();
+    expect(cob.primaryColor).toBeNull();
+    expect(cob.accentColor).toBeNull();
+  });
+});
+
+describe('getCobrancaById', () => {
+  beforeAll(async () => { await ensureMigrated(); });
+  beforeEach(async () => { await truncateAll(); });
+
+  it('encontra a cobrança sem exigir userId (uso em rotas públicas)', async () => {
+    const { user } = await createUser({ saldo: 0 });
+    const bspay = createMockGgpix();
+    const cob = await criarCobranca(testDb, bspay, { userId: user.id, valorCents: 5000, postbackUrl: POSTBACK });
+
+    const found = await getCobrancaById(testDb, cob.id);
+    expect(found?.id).toBe(cob.id);
+  });
+
+  it('retorna null para id inexistente', async () => {
+    expect(await getCobrancaById(testDb, '00000000-0000-0000-0000-000000000000')).toBeNull();
   });
 });
 

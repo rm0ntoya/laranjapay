@@ -24,6 +24,7 @@ import { Route as AdminIndexRouteImport } from './routes/admin.index'
 import { Route as RCodeRouteImport } from './routes/r.$code'
 import { Route as PaySlugRouteImport } from './routes/pay.$slug'
 import { Route as OnboardingRetornoRouteImport } from './routes/onboarding.retorno'
+import { Route as CobrancaEmailIdRouteImport } from './routes/cobranca-email.$id'
 import { Route as AppTransferirRouteImport } from './routes/app.transferir'
 import { Route as AppSaqueAutomaticoRouteImport } from './routes/app.saque-automatico'
 import { Route as AppRelatoriosRouteImport } from './routes/app.relatorios'
@@ -31,19 +32,22 @@ import { Route as AppReceberRouteImport } from './routes/app.receber'
 import { Route as AppProdutosRouteImport } from './routes/app.produtos'
 import { Route as AppMeusFluxosRouteImport } from './routes/app.meus-fluxos'
 import { Route as AppLinksRouteImport } from './routes/app.links'
+import { Route as AppInscritosRouteImport } from './routes/app.inscritos'
 import { Route as AppFluxosRouteImport } from './routes/app.fluxos'
 import { Route as AppExtratoRouteImport } from './routes/app.extrato'
 import { Route as AppEnviarRouteImport } from './routes/app.enviar'
 import { Route as AppContatosRouteImport } from './routes/app.contatos'
 import { Route as AppConquistasRouteImport } from './routes/app.conquistas'
-import { Route as AppInscritosRouteImport } from './routes/app.inscritos'
+import { Route as AppCobrarEmailRouteImport } from './routes/app.cobrar-email'
 import { Route as AppBotsRouteImport } from './routes/app.bots'
 import { Route as AppApiRouteImport } from './routes/app.api'
 import { Route as AppAjudaRouteImport } from './routes/app.ajuda'
 import { Route as AppAfiliadosRouteImport } from './routes/app.afiliados'
 import { Route as AdminUsuariosRouteImport } from './routes/admin.usuarios'
+import { Route as AdminTransacoesRouteImport } from './routes/admin.transacoes'
 import { Route as AdminTesourariaRouteImport } from './routes/admin.tesouraria'
 import { Route as AdminTaxasRouteImport } from './routes/admin.taxas'
+import { Route as AdminConfiguracoesRouteImport } from './routes/admin.configuracoes'
 import { Route as AdminAfiliadosRouteImport } from './routes/admin.afiliados'
 import { Route as AppProdutosIndexRouteImport } from './routes/app.produtos.index'
 import { Route as AppMeusFluxosIndexRouteImport } from './routes/app.meus-fluxos.index'
@@ -71,11 +75,12 @@ import { Route as ApiCronDeliverWebhooksRouteImport } from './routes/api/cron/de
 import { Route as AdminUsuariosUserIdRouteImport } from './routes/admin.usuarios.$userId'
 import { Route as AdminAfiliadosContasRouteImport } from './routes/admin.afiliados.contas'
 import { Route as AppBotsBotIdDashboardRouteImport } from './routes/app.bots.$botId.dashboard'
-import { Route as ApiWebhookGgpixTokenRouteImport } from './routes/api/webhook/ggpix.$token'
 import { Route as ApiWebhookOnlyupTokenRouteImport } from './routes/api/webhook/onlyup.$token'
+import { Route as ApiWebhookGgpixTokenRouteImport } from './routes/api/webhook/ggpix.$token'
 import { Route as ApiV2TransactionsCashoutRouteImport } from './routes/api/v2/transactions/cashout'
 import { Route as ApiV2TransactionsCashinRouteImport } from './routes/api/v2/transactions/cashin'
 import { Route as ApiV2OauthTokenRouteImport } from './routes/api/v2/oauth/token'
+import { Route as ApiCobrancaEmailIdQrcodeRouteImport } from './routes/api/cobranca-email.$id.qrcode'
 import { Route as ApiV2AccountTransactionsListRouteImport } from './routes/api/v2/account/transactions/list'
 import { Route as ApiTelegramWebhookBotIdSecretRouteImport } from './routes/api/telegram/webhook.$botId.$secret'
 
@@ -154,6 +159,11 @@ const OnboardingRetornoRoute = OnboardingRetornoRouteImport.update({
   path: '/onboarding/retorno',
   getParentRoute: () => rootRouteImport,
 } as any)
+const CobrancaEmailIdRoute = CobrancaEmailIdRouteImport.update({
+  id: '/cobranca-email/$id',
+  path: '/cobranca-email/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AppTransferirRoute = AppTransferirRouteImport.update({
   id: '/transferir',
   path: '/transferir',
@@ -189,6 +199,11 @@ const AppLinksRoute = AppLinksRouteImport.update({
   path: '/links',
   getParentRoute: () => AppRoute,
 } as any)
+const AppInscritosRoute = AppInscritosRouteImport.update({
+  id: '/inscritos',
+  path: '/inscritos',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppFluxosRoute = AppFluxosRouteImport.update({
   id: '/fluxos',
   path: '/fluxos',
@@ -214,9 +229,9 @@ const AppConquistasRoute = AppConquistasRouteImport.update({
   path: '/conquistas',
   getParentRoute: () => AppRoute,
 } as any)
-const AppInscritosRoute = AppInscritosRouteImport.update({
-  id: '/inscritos',
-  path: '/inscritos',
+const AppCobrarEmailRoute = AppCobrarEmailRouteImport.update({
+  id: '/cobrar-email',
+  path: '/cobrar-email',
   getParentRoute: () => AppRoute,
 } as any)
 const AppBotsRoute = AppBotsRouteImport.update({
@@ -244,6 +259,11 @@ const AdminUsuariosRoute = AdminUsuariosRouteImport.update({
   path: '/usuarios',
   getParentRoute: () => AdminRoute,
 } as any)
+const AdminTransacoesRoute = AdminTransacoesRouteImport.update({
+  id: '/transacoes',
+  path: '/transacoes',
+  getParentRoute: () => AdminRoute,
+} as any)
 const AdminTesourariaRoute = AdminTesourariaRouteImport.update({
   id: '/tesouraria',
   path: '/tesouraria',
@@ -252,6 +272,11 @@ const AdminTesourariaRoute = AdminTesourariaRouteImport.update({
 const AdminTaxasRoute = AdminTaxasRouteImport.update({
   id: '/taxas',
   path: '/taxas',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminConfiguracoesRoute = AdminConfiguracoesRouteImport.update({
+  id: '/configuracoes',
+  path: '/configuracoes',
   getParentRoute: () => AdminRoute,
 } as any)
 const AdminAfiliadosRoute = AdminAfiliadosRouteImport.update({
@@ -389,14 +414,14 @@ const AppBotsBotIdDashboardRoute = AppBotsBotIdDashboardRouteImport.update({
   path: '/$botId/dashboard',
   getParentRoute: () => AppBotsRoute,
 } as any)
-const ApiWebhookGgpixTokenRoute = ApiWebhookGgpixTokenRouteImport.update({
-  id: '/api/webhook/ggpix/$token',
-  path: '/api/webhook/ggpix/$token',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const ApiWebhookOnlyupTokenRoute = ApiWebhookOnlyupTokenRouteImport.update({
   id: '/api/webhook/onlyup/$token',
   path: '/api/webhook/onlyup/$token',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiWebhookGgpixTokenRoute = ApiWebhookGgpixTokenRouteImport.update({
+  id: '/api/webhook/ggpix/$token',
+  path: '/api/webhook/ggpix/$token',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiV2TransactionsCashoutRoute =
@@ -415,6 +440,12 @@ const ApiV2OauthTokenRoute = ApiV2OauthTokenRouteImport.update({
   path: '/api/v2/oauth/token',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiCobrancaEmailIdQrcodeRoute =
+  ApiCobrancaEmailIdQrcodeRouteImport.update({
+    id: '/api/cobranca-email/$id/qrcode',
+    path: '/api/cobranca-email/$id/qrcode',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiV2AccountTransactionsListRoute =
   ApiV2AccountTransactionsListRouteImport.update({
     id: '/api/v2/account/transactions/list',
@@ -439,19 +470,22 @@ export interface FileRoutesByFullPath {
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/termos': typeof TermosRoute
   '/admin/afiliados': typeof AdminAfiliadosRouteWithChildren
+  '/admin/configuracoes': typeof AdminConfiguracoesRoute
   '/admin/taxas': typeof AdminTaxasRoute
   '/admin/tesouraria': typeof AdminTesourariaRoute
+  '/admin/transacoes': typeof AdminTransacoesRoute
   '/admin/usuarios': typeof AdminUsuariosRouteWithChildren
   '/app/afiliados': typeof AppAfiliadosRoute
   '/app/ajuda': typeof AppAjudaRoute
   '/app/api': typeof AppApiRouteWithChildren
   '/app/bots': typeof AppBotsRouteWithChildren
+  '/app/cobrar-email': typeof AppCobrarEmailRoute
   '/app/conquistas': typeof AppConquistasRoute
-  '/app/inscritos': typeof AppInscritosRoute
   '/app/contatos': typeof AppContatosRoute
   '/app/enviar': typeof AppEnviarRoute
   '/app/extrato': typeof AppExtratoRouteWithChildren
   '/app/fluxos': typeof AppFluxosRouteWithChildren
+  '/app/inscritos': typeof AppInscritosRoute
   '/app/links': typeof AppLinksRouteWithChildren
   '/app/meus-fluxos': typeof AppMeusFluxosRouteWithChildren
   '/app/produtos': typeof AppProdutosRouteWithChildren
@@ -459,6 +493,7 @@ export interface FileRoutesByFullPath {
   '/app/relatorios': typeof AppRelatoriosRoute
   '/app/saque-automatico': typeof AppSaqueAutomaticoRoute
   '/app/transferir': typeof AppTransferirRoute
+  '/cobranca-email/$id': typeof CobrancaEmailIdRoute
   '/onboarding/retorno': typeof OnboardingRetornoRoute
   '/pay/$slug': typeof PaySlugRoute
   '/r/$code': typeof RCodeRoute
@@ -490,6 +525,7 @@ export interface FileRoutesByFullPath {
   '/app/links/': typeof AppLinksIndexRoute
   '/app/meus-fluxos/': typeof AppMeusFluxosIndexRoute
   '/app/produtos/': typeof AppProdutosIndexRoute
+  '/api/cobranca-email/$id/qrcode': typeof ApiCobrancaEmailIdQrcodeRoute
   '/api/v2/oauth/token': typeof ApiV2OauthTokenRoute
   '/api/v2/transactions/cashin': typeof ApiV2TransactionsCashinRoute
   '/api/v2/transactions/cashout': typeof ApiV2TransactionsCashoutRoute
@@ -507,20 +543,24 @@ export interface FileRoutesByTo {
   '/privacidade': typeof PrivacidadeRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/termos': typeof TermosRoute
+  '/admin/configuracoes': typeof AdminConfiguracoesRoute
   '/admin/taxas': typeof AdminTaxasRoute
   '/admin/tesouraria': typeof AdminTesourariaRoute
+  '/admin/transacoes': typeof AdminTransacoesRoute
   '/app/afiliados': typeof AppAfiliadosRoute
   '/app/ajuda': typeof AppAjudaRoute
   '/app/api': typeof AppApiRouteWithChildren
+  '/app/cobrar-email': typeof AppCobrarEmailRoute
   '/app/conquistas': typeof AppConquistasRoute
-  '/app/inscritos': typeof AppInscritosRoute
   '/app/contatos': typeof AppContatosRoute
   '/app/enviar': typeof AppEnviarRoute
   '/app/extrato': typeof AppExtratoRouteWithChildren
+  '/app/inscritos': typeof AppInscritosRoute
   '/app/receber': typeof AppReceberRoute
   '/app/relatorios': typeof AppRelatoriosRoute
   '/app/saque-automatico': typeof AppSaqueAutomaticoRoute
   '/app/transferir': typeof AppTransferirRoute
+  '/cobranca-email/$id': typeof CobrancaEmailIdRoute
   '/onboarding/retorno': typeof OnboardingRetornoRoute
   '/pay/$slug': typeof PaySlugRoute
   '/r/$code': typeof RCodeRoute
@@ -552,6 +592,7 @@ export interface FileRoutesByTo {
   '/app/links': typeof AppLinksIndexRoute
   '/app/meus-fluxos': typeof AppMeusFluxosIndexRoute
   '/app/produtos': typeof AppProdutosIndexRoute
+  '/api/cobranca-email/$id/qrcode': typeof ApiCobrancaEmailIdQrcodeRoute
   '/api/v2/oauth/token': typeof ApiV2OauthTokenRoute
   '/api/v2/transactions/cashin': typeof ApiV2TransactionsCashinRoute
   '/api/v2/transactions/cashout': typeof ApiV2TransactionsCashoutRoute
@@ -573,19 +614,22 @@ export interface FileRoutesById {
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/termos': typeof TermosRoute
   '/admin/afiliados': typeof AdminAfiliadosRouteWithChildren
+  '/admin/configuracoes': typeof AdminConfiguracoesRoute
   '/admin/taxas': typeof AdminTaxasRoute
   '/admin/tesouraria': typeof AdminTesourariaRoute
+  '/admin/transacoes': typeof AdminTransacoesRoute
   '/admin/usuarios': typeof AdminUsuariosRouteWithChildren
   '/app/afiliados': typeof AppAfiliadosRoute
   '/app/ajuda': typeof AppAjudaRoute
   '/app/api': typeof AppApiRouteWithChildren
   '/app/bots': typeof AppBotsRouteWithChildren
+  '/app/cobrar-email': typeof AppCobrarEmailRoute
   '/app/conquistas': typeof AppConquistasRoute
-  '/app/inscritos': typeof AppInscritosRoute
   '/app/contatos': typeof AppContatosRoute
   '/app/enviar': typeof AppEnviarRoute
   '/app/extrato': typeof AppExtratoRouteWithChildren
   '/app/fluxos': typeof AppFluxosRouteWithChildren
+  '/app/inscritos': typeof AppInscritosRoute
   '/app/links': typeof AppLinksRouteWithChildren
   '/app/meus-fluxos': typeof AppMeusFluxosRouteWithChildren
   '/app/produtos': typeof AppProdutosRouteWithChildren
@@ -593,6 +637,7 @@ export interface FileRoutesById {
   '/app/relatorios': typeof AppRelatoriosRoute
   '/app/saque-automatico': typeof AppSaqueAutomaticoRoute
   '/app/transferir': typeof AppTransferirRoute
+  '/cobranca-email/$id': typeof CobrancaEmailIdRoute
   '/onboarding/retorno': typeof OnboardingRetornoRoute
   '/pay/$slug': typeof PaySlugRoute
   '/r/$code': typeof RCodeRoute
@@ -624,6 +669,7 @@ export interface FileRoutesById {
   '/app/links/': typeof AppLinksIndexRoute
   '/app/meus-fluxos/': typeof AppMeusFluxosIndexRoute
   '/app/produtos/': typeof AppProdutosIndexRoute
+  '/api/cobranca-email/$id/qrcode': typeof ApiCobrancaEmailIdQrcodeRoute
   '/api/v2/oauth/token': typeof ApiV2OauthTokenRoute
   '/api/v2/transactions/cashin': typeof ApiV2TransactionsCashinRoute
   '/api/v2/transactions/cashout': typeof ApiV2TransactionsCashoutRoute
@@ -646,19 +692,22 @@ export interface FileRouteTypes {
     | '/sitemap.xml'
     | '/termos'
     | '/admin/afiliados'
+    | '/admin/configuracoes'
     | '/admin/taxas'
     | '/admin/tesouraria'
+    | '/admin/transacoes'
     | '/admin/usuarios'
     | '/app/afiliados'
     | '/app/ajuda'
     | '/app/api'
     | '/app/bots'
+    | '/app/cobrar-email'
     | '/app/conquistas'
-    | '/app/inscritos'
     | '/app/contatos'
     | '/app/enviar'
     | '/app/extrato'
     | '/app/fluxos'
+    | '/app/inscritos'
     | '/app/links'
     | '/app/meus-fluxos'
     | '/app/produtos'
@@ -666,6 +715,7 @@ export interface FileRouteTypes {
     | '/app/relatorios'
     | '/app/saque-automatico'
     | '/app/transferir'
+    | '/cobranca-email/$id'
     | '/onboarding/retorno'
     | '/pay/$slug'
     | '/r/$code'
@@ -697,6 +747,7 @@ export interface FileRouteTypes {
     | '/app/links/'
     | '/app/meus-fluxos/'
     | '/app/produtos/'
+    | '/api/cobranca-email/$id/qrcode'
     | '/api/v2/oauth/token'
     | '/api/v2/transactions/cashin'
     | '/api/v2/transactions/cashout'
@@ -714,20 +765,24 @@ export interface FileRouteTypes {
     | '/privacidade'
     | '/sitemap.xml'
     | '/termos'
+    | '/admin/configuracoes'
     | '/admin/taxas'
     | '/admin/tesouraria'
+    | '/admin/transacoes'
     | '/app/afiliados'
     | '/app/ajuda'
     | '/app/api'
+    | '/app/cobrar-email'
     | '/app/conquistas'
-    | '/app/inscritos'
     | '/app/contatos'
     | '/app/enviar'
     | '/app/extrato'
+    | '/app/inscritos'
     | '/app/receber'
     | '/app/relatorios'
     | '/app/saque-automatico'
     | '/app/transferir'
+    | '/cobranca-email/$id'
     | '/onboarding/retorno'
     | '/pay/$slug'
     | '/r/$code'
@@ -759,6 +814,7 @@ export interface FileRouteTypes {
     | '/app/links'
     | '/app/meus-fluxos'
     | '/app/produtos'
+    | '/api/cobranca-email/$id/qrcode'
     | '/api/v2/oauth/token'
     | '/api/v2/transactions/cashin'
     | '/api/v2/transactions/cashout'
@@ -779,19 +835,22 @@ export interface FileRouteTypes {
     | '/sitemap.xml'
     | '/termos'
     | '/admin/afiliados'
+    | '/admin/configuracoes'
     | '/admin/taxas'
     | '/admin/tesouraria'
+    | '/admin/transacoes'
     | '/admin/usuarios'
     | '/app/afiliados'
     | '/app/ajuda'
     | '/app/api'
     | '/app/bots'
+    | '/app/cobrar-email'
     | '/app/conquistas'
-    | '/app/inscritos'
     | '/app/contatos'
     | '/app/enviar'
     | '/app/extrato'
     | '/app/fluxos'
+    | '/app/inscritos'
     | '/app/links'
     | '/app/meus-fluxos'
     | '/app/produtos'
@@ -799,6 +858,7 @@ export interface FileRouteTypes {
     | '/app/relatorios'
     | '/app/saque-automatico'
     | '/app/transferir'
+    | '/cobranca-email/$id'
     | '/onboarding/retorno'
     | '/pay/$slug'
     | '/r/$code'
@@ -830,6 +890,7 @@ export interface FileRouteTypes {
     | '/app/links/'
     | '/app/meus-fluxos/'
     | '/app/produtos/'
+    | '/api/cobranca-email/$id/qrcode'
     | '/api/v2/oauth/token'
     | '/api/v2/transactions/cashin'
     | '/api/v2/transactions/cashout'
@@ -850,6 +911,7 @@ export interface RootRouteChildren {
   PrivacidadeRoute: typeof PrivacidadeRoute
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
   TermosRoute: typeof TermosRoute
+  CobrancaEmailIdRoute: typeof CobrancaEmailIdRoute
   OnboardingRetornoRoute: typeof OnboardingRetornoRoute
   PaySlugRoute: typeof PaySlugRoute
   RCodeRoute: typeof RCodeRoute
@@ -862,6 +924,7 @@ export interface RootRouteChildren {
   ApiV2BalanceRoute: typeof ApiV2BalanceRoute
   ApiV2ProfileRoute: typeof ApiV2ProfileRoute
   ApiWebhookDiditRoute: typeof ApiWebhookDiditRoute
+  ApiCobrancaEmailIdQrcodeRoute: typeof ApiCobrancaEmailIdQrcodeRoute
   ApiV2OauthTokenRoute: typeof ApiV2OauthTokenRoute
   ApiV2TransactionsCashinRoute: typeof ApiV2TransactionsCashinRoute
   ApiV2TransactionsCashoutRoute: typeof ApiV2TransactionsCashoutRoute
@@ -978,6 +1041,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof OnboardingRetornoRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/cobranca-email/$id': {
+      id: '/cobranca-email/$id'
+      path: '/cobranca-email/$id'
+      fullPath: '/cobranca-email/$id'
+      preLoaderRoute: typeof CobrancaEmailIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/app/transferir': {
       id: '/app/transferir'
       path: '/transferir'
@@ -1027,6 +1097,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppLinksRouteImport
       parentRoute: typeof AppRoute
     }
+    '/app/inscritos': {
+      id: '/app/inscritos'
+      path: '/inscritos'
+      fullPath: '/app/inscritos'
+      preLoaderRoute: typeof AppInscritosRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/app/fluxos': {
       id: '/app/fluxos'
       path: '/fluxos'
@@ -1062,11 +1139,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppConquistasRouteImport
       parentRoute: typeof AppRoute
     }
-    '/app/inscritos': {
-      id: '/app/inscritos'
-      path: '/inscritos'
-      fullPath: '/app/inscritos'
-      preLoaderRoute: typeof AppInscritosRouteImport
+    '/app/cobrar-email': {
+      id: '/app/cobrar-email'
+      path: '/cobrar-email'
+      fullPath: '/app/cobrar-email'
+      preLoaderRoute: typeof AppCobrarEmailRouteImport
       parentRoute: typeof AppRoute
     }
     '/app/bots': {
@@ -1104,6 +1181,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminUsuariosRouteImport
       parentRoute: typeof AdminRoute
     }
+    '/admin/transacoes': {
+      id: '/admin/transacoes'
+      path: '/transacoes'
+      fullPath: '/admin/transacoes'
+      preLoaderRoute: typeof AdminTransacoesRouteImport
+      parentRoute: typeof AdminRoute
+    }
     '/admin/tesouraria': {
       id: '/admin/tesouraria'
       path: '/tesouraria'
@@ -1116,6 +1200,13 @@ declare module '@tanstack/react-router' {
       path: '/taxas'
       fullPath: '/admin/taxas'
       preLoaderRoute: typeof AdminTaxasRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/configuracoes': {
+      id: '/admin/configuracoes'
+      path: '/configuracoes'
+      fullPath: '/admin/configuracoes'
+      preLoaderRoute: typeof AdminConfiguracoesRouteImport
       parentRoute: typeof AdminRoute
     }
     '/admin/afiliados': {
@@ -1307,18 +1398,18 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppBotsBotIdDashboardRouteImport
       parentRoute: typeof AppBotsRoute
     }
-    '/api/webhook/ggpix/$token': {
-      id: '/api/webhook/ggpix/$token'
-      path: '/api/webhook/ggpix/$token'
-      fullPath: '/api/webhook/ggpix/$token'
-      preLoaderRoute: typeof ApiWebhookGgpixTokenRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/api/webhook/onlyup/$token': {
       id: '/api/webhook/onlyup/$token'
       path: '/api/webhook/onlyup/$token'
       fullPath: '/api/webhook/onlyup/$token'
       preLoaderRoute: typeof ApiWebhookOnlyupTokenRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/webhook/ggpix/$token': {
+      id: '/api/webhook/ggpix/$token'
+      path: '/api/webhook/ggpix/$token'
+      fullPath: '/api/webhook/ggpix/$token'
+      preLoaderRoute: typeof ApiWebhookGgpixTokenRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/v2/transactions/cashout': {
@@ -1340,6 +1431,13 @@ declare module '@tanstack/react-router' {
       path: '/api/v2/oauth/token'
       fullPath: '/api/v2/oauth/token'
       preLoaderRoute: typeof ApiV2OauthTokenRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/cobranca-email/$id/qrcode': {
+      id: '/api/cobranca-email/$id/qrcode'
+      path: '/api/cobranca-email/$id/qrcode'
+      fullPath: '/api/cobranca-email/$id/qrcode'
+      preLoaderRoute: typeof ApiCobrancaEmailIdQrcodeRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/v2/account/transactions/list': {
@@ -1389,16 +1487,20 @@ const AdminUsuariosRouteWithChildren = AdminUsuariosRoute._addFileChildren(
 
 interface AdminRouteChildren {
   AdminAfiliadosRoute: typeof AdminAfiliadosRouteWithChildren
+  AdminConfiguracoesRoute: typeof AdminConfiguracoesRoute
   AdminTaxasRoute: typeof AdminTaxasRoute
   AdminTesourariaRoute: typeof AdminTesourariaRoute
+  AdminTransacoesRoute: typeof AdminTransacoesRoute
   AdminUsuariosRoute: typeof AdminUsuariosRouteWithChildren
   AdminIndexRoute: typeof AdminIndexRoute
 }
 
 const AdminRouteChildren: AdminRouteChildren = {
   AdminAfiliadosRoute: AdminAfiliadosRouteWithChildren,
+  AdminConfiguracoesRoute: AdminConfiguracoesRoute,
   AdminTaxasRoute: AdminTaxasRoute,
   AdminTesourariaRoute: AdminTesourariaRoute,
+  AdminTransacoesRoute: AdminTransacoesRoute,
   AdminUsuariosRoute: AdminUsuariosRouteWithChildren,
   AdminIndexRoute: AdminIndexRoute,
 }
@@ -1504,12 +1606,13 @@ interface AppRouteChildren {
   AppAjudaRoute: typeof AppAjudaRoute
   AppApiRoute: typeof AppApiRouteWithChildren
   AppBotsRoute: typeof AppBotsRouteWithChildren
+  AppCobrarEmailRoute: typeof AppCobrarEmailRoute
   AppConquistasRoute: typeof AppConquistasRoute
-  AppInscritosRoute: typeof AppInscritosRoute
   AppContatosRoute: typeof AppContatosRoute
   AppEnviarRoute: typeof AppEnviarRoute
   AppExtratoRoute: typeof AppExtratoRouteWithChildren
   AppFluxosRoute: typeof AppFluxosRouteWithChildren
+  AppInscritosRoute: typeof AppInscritosRoute
   AppLinksRoute: typeof AppLinksRouteWithChildren
   AppMeusFluxosRoute: typeof AppMeusFluxosRouteWithChildren
   AppProdutosRoute: typeof AppProdutosRouteWithChildren
@@ -1526,12 +1629,13 @@ const AppRouteChildren: AppRouteChildren = {
   AppAjudaRoute: AppAjudaRoute,
   AppApiRoute: AppApiRouteWithChildren,
   AppBotsRoute: AppBotsRouteWithChildren,
+  AppCobrarEmailRoute: AppCobrarEmailRoute,
   AppConquistasRoute: AppConquistasRoute,
-  AppInscritosRoute: AppInscritosRoute,
   AppContatosRoute: AppContatosRoute,
   AppEnviarRoute: AppEnviarRoute,
   AppExtratoRoute: AppExtratoRouteWithChildren,
   AppFluxosRoute: AppFluxosRouteWithChildren,
+  AppInscritosRoute: AppInscritosRoute,
   AppLinksRoute: AppLinksRouteWithChildren,
   AppMeusFluxosRoute: AppMeusFluxosRouteWithChildren,
   AppProdutosRoute: AppProdutosRouteWithChildren,
@@ -1555,6 +1659,7 @@ const rootRouteChildren: RootRouteChildren = {
   PrivacidadeRoute: PrivacidadeRoute,
   SitemapDotxmlRoute: SitemapDotxmlRoute,
   TermosRoute: TermosRoute,
+  CobrancaEmailIdRoute: CobrancaEmailIdRoute,
   OnboardingRetornoRoute: OnboardingRetornoRoute,
   PaySlugRoute: PaySlugRoute,
   RCodeRoute: RCodeRoute,
@@ -1567,6 +1672,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiV2BalanceRoute: ApiV2BalanceRoute,
   ApiV2ProfileRoute: ApiV2ProfileRoute,
   ApiWebhookDiditRoute: ApiWebhookDiditRoute,
+  ApiCobrancaEmailIdQrcodeRoute: ApiCobrancaEmailIdQrcodeRoute,
   ApiV2OauthTokenRoute: ApiV2OauthTokenRoute,
   ApiV2TransactionsCashinRoute: ApiV2TransactionsCashinRoute,
   ApiV2TransactionsCashoutRoute: ApiV2TransactionsCashoutRoute,

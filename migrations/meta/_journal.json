@@ -302,6 +302,13 @@
 			"when": 1782901300000,
 			"tag": "0043_saldo_wallets_sum_constraint",
 			"breakpoints": true
+		},
+		{
+			"idx": 43,
+			"version": "7",
+			"when": 1782901400000,
+			"tag": "0044_cobranca_email",
+			"breakpoints": true
 		}
 	]
 }
