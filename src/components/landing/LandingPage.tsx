@@ -912,9 +912,9 @@ function fmtBRL(n: number) {
 
 // Concorrentes com taxa fixa (para comparativo no cliente)
 const COMPETITORS = [
-  { name: "Kiwify",  pct: 0.0999, fixed: 0,    color: "bg-slate-400/20 text-slate-400", label: "9,99%" },
-  { name: "Stripe",  pct: 0.0479, fixed: 0.39,  color: "bg-slate-400/20 text-slate-400", label: "4,79% + R$0,39" },
-  { name: "Ghost",   pct: 0.035,  fixed: 0,     color: "bg-slate-400/20 text-slate-400", label: "3,5%" },
+  { name: "K...",  pct: 0.0999, fixed: 0,    color: "bg-slate-400/20 text-slate-400", label: "9,99%" },
+  { name: "S...",  pct: 0.0479, fixed: 0.39,  color: "bg-slate-400/20 text-slate-400", label: "4,79% + R$0,39" },
+  { name: "G...",  pct: 0.035,  fixed: 0,     color: "bg-slate-400/20 text-slate-400", label: "3,5%" },
 ] as const;
 
 function FeeCalculator() {
