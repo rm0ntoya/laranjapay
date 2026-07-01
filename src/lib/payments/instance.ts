@@ -21,20 +21,33 @@ function buildOnlyUp(): PixProvider {
   const clientSecret = process.env.ONLYUP_CLIENT_SECRET;
   const pfxB64 = process.env.ONLYUP_CASHIN_PFX_B64;
   const pfxPass = process.env.ONLYUP_CASHIN_PFX_PASS;
+  const accountsPfxB64 = process.env.ONLYUP_CASHOUT_PFX_B64;
+  const accountsPfxPass = process.env.ONLYUP_CASHOUT_PFX_PASS;
 
   if (!clientId || !clientSecret || !pfxB64) return createMockOnlyUp();
+
+  const tokenUrl = 'https://api.pix.onlyup.com.br/oauth/token';
 
   const auth = createOnlyUpAuth({
     clientId,
     clientSecret,
-    tokenUrl: 'https://api.pix.onlyup.com.br/oauth/token',
+    tokenUrl,
     pfxB64,
     pfxPass: pfxPass ?? '',
   });
 
+  // Sem certificado de accounts: cai pro mesmo client de cash-in (cash-out continuará falhando
+  // até o cert de accounts ser configurado — melhor que quebrar o cash-in por falta de config).
+  const accountsAuth = accountsPfxB64
+    ? createOnlyUpAuth({ clientId, clientSecret, tokenUrl, pfxB64: accountsPfxB64, pfxPass: accountsPfxPass ?? '' })
+    : auth;
+
   const pixKey = process.env.ONLYUP_CASHIN_PIX_KEY ?? '';
   if (!pixKey) {
     console.warn('[onlyup] ONLYUP_CASHIN_PIX_KEY não definido — cashIn vai falhar');
+  }
+  if (!accountsPfxB64) {
+    console.warn('[onlyup] ONLYUP_CASHOUT_PFX_B64 não definido — cashOut via OnlyUp vai falhar');
   }
 
   return createRealOnlyUp({
@@ -44,6 +57,9 @@ function buildOnlyUp(): PixProvider {
     auth,
     pfxB64,
     pfxPass: pfxPass ?? '',
+    accountsAuth,
+    accountsPfxB64,
+    accountsPfxPass,
   });
 }
 

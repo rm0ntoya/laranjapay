@@ -13,6 +13,11 @@ export interface RealOnlyUpConfig {
   pfxB64?: string;
   pfxPass?: string;
   fetchImpl?: typeof fetch;
+  /** Autenticação e certificado dedicados pra API de accounts (cash-out) — OnlyUp exige mTLS separado do de cash-in. */
+  accountsAuth: OnlyUpAuth;
+  accountsPfxB64?: string;
+  accountsPfxPass?: string;
+  accountsFetchImpl?: typeof fetch;
 }
 
 function makeFetch(pfxB64?: string, pfxPass?: string): typeof fetch {
@@ -80,9 +85,15 @@ function decimalToCents(value: unknown): number {
 
 export function createRealOnlyUp(cfg: RealOnlyUpConfig): PixProvider {
   const doFetch = cfg.fetchImpl ?? makeFetch(cfg.pfxB64, cfg.pfxPass);
+  const accountsDoFetch = cfg.accountsFetchImpl ?? makeFetch(cfg.accountsPfxB64, cfg.accountsPfxPass);
 
   async function authHeaders(): Promise<Record<string, string>> {
     const token = await cfg.auth.getToken();
+    return { 'authorization': `Bearer ${token}`, 'content-type': 'application/json' };
+  }
+
+  async function accountsAuthHeaders(): Promise<Record<string, string>> {
+    const token = await cfg.accountsAuth.getToken();
     return { 'authorization': `Bearer ${token}`, 'content-type': 'application/json' };
   }
 
@@ -109,9 +120,9 @@ export function createRealOnlyUp(cfg: RealOnlyUpConfig): PixProvider {
   }
 
   async function accountsPost(path: string, body: unknown, extraHeaders: Record<string, string> = {}): Promise<{ status: number; json: Record<string, unknown> }> {
-    const res = await doFetch(`${cfg.accountsBaseUrl}${path}`, {
+    const res = await accountsDoFetch(`${cfg.accountsBaseUrl}${path}`, {
       method: 'POST',
-      headers: { ...(await authHeaders()), ...extraHeaders },
+      headers: { ...(await accountsAuthHeaders()), ...extraHeaders },
       body: JSON.stringify(body),
     });
     const text = await res.text();
@@ -121,9 +132,9 @@ export function createRealOnlyUp(cfg: RealOnlyUpConfig): PixProvider {
   }
 
   async function accountsGet(path: string): Promise<Record<string, unknown>> {
-    const res = await doFetch(`${cfg.accountsBaseUrl}${path}`, {
+    const res = await accountsDoFetch(`${cfg.accountsBaseUrl}${path}`, {
       method: 'GET',
-      headers: await authHeaders(),
+      headers: await accountsAuthHeaders(),
     } as RequestInit);
     const text = await res.text();
     if (!res.ok) throw new Error(`onlyup: GET ${path} falhou (${res.status}): ${text.slice(0, 300)}`);

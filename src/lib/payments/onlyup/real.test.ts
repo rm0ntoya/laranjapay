@@ -25,6 +25,7 @@ describe('createRealOnlyUp.cashIn', () => {
       accountsBaseUrl: 'https://accounts.onlyup.com.br/api/v2',
       pixKey: 'merchant@pix.com',
       auth: makeMockAuth(),
+      accountsAuth: makeMockAuth(),
       fetchImpl,
     });
 
@@ -52,7 +53,9 @@ describe('createRealOnlyUp.cashOut', () => {
       accountsBaseUrl: 'https://accounts.onlyup.com.br/api/v2',
       pixKey: 'merchant@pix.com',
       auth: makeMockAuth(),
+      accountsAuth: makeMockAuth('tok'),
       fetchImpl,
+      accountsFetchImpl: fetchImpl,
     });
 
     const result = await pix.cashOut({
@@ -69,6 +72,33 @@ describe('createRealOnlyUp.cashOut', () => {
     const call = fetchImpl.mock.calls[0];
     expect(call[1].headers['x-idempotency-key']).toBe('ext-2');
   });
+
+  it('cashOut usa o cliente HTTP de accounts (cert dedicado), não o de pix', async () => {
+    const pixFetchImpl = makeMockFetch(200, { should: 'not be called for cashOut' });
+    const accountsFetchImpl = makeMockFetch(202, {});
+    const pix = createRealOnlyUp({
+      pixBaseUrl: 'https://api.pix.onlyup.com.br',
+      accountsBaseUrl: 'https://accounts.onlyup.com.br/api/v2',
+      pixKey: 'chave@teste.com',
+      auth: { getToken: async () => 'token-pix' },
+      accountsAuth: { getToken: async () => 'token-accounts' },
+      fetchImpl: pixFetchImpl,
+      accountsFetchImpl,
+    });
+
+    await pix.cashOut({
+      amountCents: 1000,
+      externalId: 'ext-1',
+      pixKey: '11999999999',
+      pixKeyType: 'CPF',
+      recipientDocument: '12345678900',
+    });
+
+    expect(accountsFetchImpl).toHaveBeenCalledTimes(1);
+    expect(pixFetchImpl).not.toHaveBeenCalled();
+    const [, init] = accountsFetchImpl.mock.calls[0];
+    expect((init.headers as Record<string, string>).authorization).toBe('Bearer token-accounts');
+  });
 });
 
 describe('createRealOnlyUp.getBalance', () => {
@@ -79,7 +109,9 @@ describe('createRealOnlyUp.getBalance', () => {
       accountsBaseUrl: 'https://accounts.onlyup.com.br/api/v2',
       pixKey: 'merchant@pix.com',
       auth: makeMockAuth(),
+      accountsAuth: makeMockAuth(),
       fetchImpl,
+      accountsFetchImpl: fetchImpl,
     });
 
     const result = await pix.getBalance();
