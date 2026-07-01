@@ -906,12 +906,19 @@ function AnonymitySection() {
 
 type CalcResult = { payerPaysReais: number; feeReais: number; netCreditReais: number; feePercentBps: number; feeFixedCents: number } | null;
 
-function formatBRLCalc(n: number) {
+function fmtBRL(n: number) {
   return n.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 }
 
+// Concorrentes com taxa fixa (para comparativo no cliente)
+const COMPETITORS = [
+  { name: "Kiwify",  pct: 0.0999, fixed: 0,    color: "bg-slate-400/20 text-slate-400", label: "9,99%" },
+  { name: "Stripe",  pct: 0.0479, fixed: 0.39,  color: "bg-slate-400/20 text-slate-400", label: "4,79% + R$0,39" },
+  { name: "Ghost",   pct: 0.035,  fixed: 0,     color: "bg-slate-400/20 text-slate-400", label: "3,5%" },
+] as const;
+
 function FeeCalculator() {
-  const [raw, setRaw] = useState("10000"); // 100,00 em centavos string
+  const [raw, setRaw] = useState("10000"); // centavos como string
   const [result, setResult] = useState<CalcResult>(null);
   const [loading, setLoading] = useState(false);
   const debounce = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -940,16 +947,21 @@ function FeeCalculator() {
     return () => { if (debounce.current) clearTimeout(debounce.current); };
   }, [numericReais, calc]);
 
-  // Initial load
   useEffect(() => { calc(100); }, [calc]);
 
-  const displayValue = numericCents
-    ? formatBRLCalc(numericCents / 100)
-    : "0,00";
+  const displayValue = numericCents ? fmtBRL(numericCents / 100) : "0,00";
 
   const feeLabel = result
-    ? `${(result.feePercentBps / 100).toFixed(result.feePercentBps % 100 === 0 ? 0 : 1)}%${result.feeFixedCents > 0 ? ` + R$ ${formatBRLCalc(result.feeFixedCents / 100)}` : ''}`
+    ? `${(result.feePercentBps / 100).toFixed(result.feePercentBps % 100 === 0 ? 0 : 2)}%${result.feeFixedCents > 0 ? ` + R$ ${fmtBRL(result.feeFixedCents / 100)}` : ''}`
     : "—";
+
+  // Calcula quanto receberiam nos concorrentes para o mesmo valor cobrado
+  const competitorNets = COMPETITORS.map((c) => ({
+    ...c,
+    net: Math.max(0, numericReais * (1 - c.pct) - c.fixed),
+  }));
+  const lpNet = result?.netCreditReais ?? 0;
+  const maxNet = Math.max(lpNet, ...competitorNets.map((c) => c.net), 0.01);
 
   return (
     <section id="simulador" className="mx-auto max-w-6xl px-5 py-20">
@@ -957,27 +969,28 @@ function FeeCalculator() {
         <div className="mb-12 text-center">
           <span className="inline-flex items-center gap-2 rounded-full border border-border bg-card/70 px-3.5 py-1.5 text-xs font-medium text-muted-foreground backdrop-blur">
             <TrendingDown className="h-3.5 w-3.5 text-lp-orange-light" />
-            Menor taxa do mercado
+            Comparativo de taxas
           </span>
           <h2 className="mt-4 text-3xl font-bold tracking-tight text-foreground md:text-4xl">
-            Simule quanto você vai <span className="text-gradient-brand">receber</span>
+            Simule e compare quanto você <span className="text-gradient-brand">recebe</span>
           </h2>
           <p className="mt-3 text-muted-foreground">
-            Calcule em tempo real usando a menor taxa disponível na plataforma.
+            Digite o valor e veja a diferença entre a LaranjaPay e as principais plataformas.
           </p>
         </div>
       </Reveal>
 
       <Reveal delay={80}>
-        <div className="mx-auto max-w-2xl">
+        <div className="mx-auto max-w-3xl space-y-4">
+
+          {/* Card calculadora */}
           <div className="relative overflow-hidden rounded-3xl border border-border bg-card shadow-elevated">
-            {/* Glow decorativo */}
             <div className="pointer-events-none absolute -right-20 -top-20 h-64 w-64 rounded-full bg-lp-orange-light/15 blur-3xl" />
             <div className="pointer-events-none absolute -bottom-20 -left-20 h-64 w-64 rounded-full bg-lp-orange/10 blur-3xl" />
 
             <div className="relative grid md:grid-cols-2">
-              {/* Coluna esquerda — input */}
-              <div className="flex flex-col justify-between border-b border-border p-8 md:border-b-0 md:border-r">
+              {/* Esquerda — input */}
+              <div className="flex flex-col justify-between border-b border-border p-7 md:border-b-0 md:border-r">
                 <div>
                   <p className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">Você cobra</p>
                   <div className="mt-3 flex items-baseline gap-1.5">
@@ -986,23 +999,21 @@ function FeeCalculator() {
                       inputMode="numeric"
                       value={displayValue}
                       onChange={(e) => handleInput(e.target.value)}
-                      className="w-full bg-transparent text-4xl font-black tabular-nums text-foreground outline-none placeholder:text-muted-foreground/30 md:text-5xl"
+                      className="w-full bg-transparent text-4xl font-black tabular-nums text-foreground outline-none md:text-5xl"
                       aria-label="Valor a cobrar"
                     />
                   </div>
                 </div>
-
-                {/* Presets rápidos */}
-                <div className="mt-6 flex flex-wrap gap-2">
+                <div className="mt-5 flex flex-wrap gap-2">
                   {[50, 100, 500, 1000].map((v) => (
                     <button
                       key={v}
                       type="button"
                       onClick={() => setRaw(String(v * 100))}
-                      className={`rounded-full border px-3 py-1 text-xs font-semibold transition-all cursor-pointer ${
+                      className={`cursor-pointer rounded-full border px-3 py-1 text-xs font-semibold transition-all ${
                         numericReais === v
                           ? "border-lp-orange bg-lp-orange/10 text-lp-orange"
-                          : "border-border text-muted-foreground hover:border-lp-orange/50 hover:text-foreground"
+                          : "border-border text-muted-foreground hover:border-lp-orange/40 hover:text-foreground"
                       }`}
                     >
                       R$ {v.toLocaleString('pt-BR')}
@@ -1011,51 +1022,94 @@ function FeeCalculator() {
                 </div>
               </div>
 
-              {/* Coluna direita — resultado */}
-              <div className="relative flex flex-col justify-between p-8">
+              {/* Direita — resultado LP */}
+              <div className="relative flex flex-col justify-between p-7">
                 <div>
-                  <p className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">Você recebe</p>
+                  <div className="flex items-center gap-2">
+                    <p className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">Você recebe</p>
+                    <span className="rounded-full bg-lp-orange/10 px-2 py-0.5 text-[10px] font-bold text-lp-orange">
+                      {loading ? <Loader2 className="inline h-2.5 w-2.5 animate-spin" /> : feeLabel}
+                    </span>
+                  </div>
                   <div className="mt-3 flex items-baseline gap-1.5">
                     <span className="text-2xl font-bold text-muted-foreground">R$</span>
-                    <span className={`text-4xl font-black tabular-nums transition-all md:text-5xl ${loading ? 'animate-pulse text-muted-foreground/40' : 'text-success'}`}>
-                      {loading ? "..." : result ? formatBRLCalc(result.netCreditReais) : "—"}
+                    <span className={`text-4xl font-black tabular-nums md:text-5xl ${loading ? 'animate-pulse text-muted-foreground/30' : 'text-success'}`}>
+                      {loading ? "..." : result ? fmtBRL(result.netCreditReais) : "—"}
                     </span>
                   </div>
                 </div>
-
-                {/* Breakdown */}
-                <div className="mt-6 space-y-2.5 text-sm">
-                  <div className="flex items-center justify-between">
-                    <span className="text-muted-foreground">Valor cobrado</span>
-                    <span className="tabular-nums font-medium text-foreground">
-                      {result ? `R$ ${formatBRLCalc(result.payerPaysReais)}` : "—"}
-                    </span>
+                <div className="mt-5 space-y-2 text-sm">
+                  <div className="flex justify-between text-muted-foreground">
+                    <span>Valor cobrado</span>
+                    <span className="tabular-nums font-medium text-foreground">{result ? `R$ ${fmtBRL(result.payerPaysReais)}` : "—"}</span>
                   </div>
-                  <div className="flex items-center justify-between">
-                    <span className="flex items-center gap-1.5 text-muted-foreground">
-                      Taxa
-                      <span className="rounded-full bg-lp-orange/10 px-1.5 py-0.5 text-[10px] font-bold text-lp-orange">
-                        {loading ? <Loader2 className="inline h-2.5 w-2.5 animate-spin" /> : feeLabel}
-                      </span>
-                    </span>
-                    <span className="tabular-nums text-muted-foreground">
-                      {result ? `− R$ ${formatBRLCalc(result.feeReais)}` : "—"}
-                    </span>
+                  <div className="flex justify-between text-muted-foreground">
+                    <span>Taxa</span>
+                    <span className="tabular-nums">− {result ? `R$ ${fmtBRL(result.feeReais)}` : "—"}</span>
                   </div>
-                  <div className="flex items-center justify-between border-t border-border pt-2.5 font-semibold">
+                  <div className="flex justify-between border-t border-border pt-2 font-semibold">
                     <span className="text-foreground">Crédito líquido</span>
-                    <span className={`tabular-nums ${loading ? 'text-muted-foreground/40' : 'text-success'}`}>
-                      {result ? `R$ ${formatBRLCalc(result.netCreditReais)}` : "—"}
+                    <span className={`tabular-nums ${loading ? 'text-muted-foreground/30' : 'text-success'}`}>
+                      {result ? `R$ ${fmtBRL(result.netCreditReais)}` : "—"}
                     </span>
                   </div>
                 </div>
               </div>
             </div>
+          </div>
 
-            {/* Rodapé */}
-            <div className="flex flex-col items-center justify-between gap-4 border-t border-border bg-muted/30 px-8 py-5 sm:flex-row">
-              <p className="text-center text-xs text-muted-foreground sm:text-left">
-                Simulação usa a menor taxa configurada. Sua conta pode ter taxa personalizada.
+          {/* Comparativo visual */}
+          <div className="rounded-3xl border border-border bg-card p-6">
+            <p className="mb-5 text-xs font-semibold uppercase tracking-widest text-muted-foreground">Comparativo — mesmo valor cobrado</p>
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+
+              {/* LaranjaPay — destaque */}
+              <div className="relative flex flex-col overflow-hidden rounded-2xl border-2 border-lp-orange bg-lp-orange/5 p-4">
+                <div className="pointer-events-none absolute -right-4 -top-4 h-16 w-16 rounded-full bg-lp-orange/20 blur-xl" />
+                <div className="mb-3 text-xs font-bold text-lp-orange">LaranjaPay ✓</div>
+                <div className={`text-xl font-black tabular-nums leading-none ${loading ? 'animate-pulse text-muted-foreground/30' : 'text-success'}`}>
+                  R$ {loading ? "..." : result ? fmtBRL(result.netCreditReais) : "—"}
+                </div>
+                <div className="mt-1 text-[11px] font-medium text-lp-orange">{feeLabel}</div>
+                {/* Barra proporcional */}
+                <div className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-border">
+                  <div
+                    className="h-full rounded-full bg-gradient-brand transition-all duration-500"
+                    style={{ width: `${maxNet > 0 ? (lpNet / maxNet) * 100 : 0}%` }}
+                  />
+                </div>
+              </div>
+
+              {/* Concorrentes */}
+              {competitorNets.map((c) => {
+                const pct = maxNet > 0 ? (c.net / maxNet) * 100 : 0;
+                const diff = lpNet - c.net;
+                return (
+                  <div key={c.name} className="flex flex-col rounded-2xl border border-border bg-muted/20 p-4">
+                    <div className="mb-3 text-xs font-semibold text-muted-foreground">{c.name}</div>
+                    <div className="text-xl font-black tabular-nums leading-none text-foreground">
+                      R$ {fmtBRL(c.net)}
+                    </div>
+                    <div className="mt-1 text-[11px] text-muted-foreground">{c.label}</div>
+                    <div className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-border">
+                      <div
+                        className="h-full rounded-full bg-slate-400/50 transition-all duration-500"
+                        style={{ width: `${pct}%` }}
+                      />
+                    </div>
+                    {result && diff > 0 && (
+                      <div className="mt-2 text-[10px] font-semibold text-success">
+                        + R$ {fmtBRL(diff)} a mais com a gente
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+
+            <div className="mt-5 flex flex-col items-center justify-between gap-4 border-t border-border pt-5 sm:flex-row">
+              <p className="text-xs text-muted-foreground">
+                Taxa PIX Principal. Concorrentes com taxas públicas aproximadas.
               </p>
               <Link
                 to="/auth"
@@ -1065,6 +1119,7 @@ function FeeCalculator() {
               </Link>
             </div>
           </div>
+
         </div>
       </Reveal>
     </section>

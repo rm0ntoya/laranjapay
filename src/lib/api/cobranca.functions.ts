@@ -164,7 +164,7 @@ export const getWalletFeesFn = createServerFn({ method: 'GET' })
     return { onlyup: fmt(onlyupCfg), ggpix: fmt(ggpixCfg) };
   });
 
-/** Cálculo de taxa público (sem auth) — usa a menor taxa admin configurada. Landing page. */
+/** Cálculo de taxa público (sem auth) — usa taxa do PIX Principal (onlyup). Landing page. */
 export const calcularTaxaPublicaFn = createServerFn({ method: 'GET' })
   .inputValidator(z.object({
     valorReais: z.number().positive(),
@@ -176,23 +176,13 @@ export const calcularTaxaPublicaFn = createServerFn({ method: 'GET' })
     const { cashInFace, cashInNet } = await import('@/domain/fee/fee-engine');
     const { reaisToCents, centsToReais } = await import('@/adapters/money');
     const db = getDb();
-    // Pega configurações de todas as carteiras e usa a menor taxa
-    const [globalCfg, onlyupCfg, ggpixCfg] = await Promise.all([
-      getGlobalFeeConfig(db),
-      getWalletFeeConfig(db, 'onlyup'),
-      getWalletFeeConfig(db, 'ggpix'),
-    ]);
-    const configs = ([globalCfg, onlyupCfg, ggpixCfg] as (typeof globalCfg)[]).filter(Boolean);
-    // Menor taxa = menor percentBps + menor fixedCents combinado
-    const bestCashIn = configs.reduce((best, cfg) => {
-      const score = cfg.cashIn.percentBps * 10000 + cfg.cashIn.fixedCents;
-      const bestScore = best.percentBps * 10000 + best.fixedCents;
-      return score < bestScore ? cfg.cashIn : best;
-    }, configs[0].cashIn);
+    // Usa taxa do PIX Principal (onlyup); fallback para global
+    const cfg = (await getWalletFeeConfig(db, 'onlyup')) ?? (await getGlobalFeeConfig(db));
+    const cashIn = cfg.cashIn;
     const valorCents = reaisToCents(data.valorReais);
     const result = data.feeMode === 'pass'
-      ? cashInNet(valorCents, bestCashIn)
-      : cashInFace(valorCents, bestCashIn);
+      ? cashInNet(valorCents, cashIn)
+      : cashInFace(valorCents, cashIn);
     return {
       payerPaysCents: result.payerPaysCents,
       feeCents: result.feeCents,
@@ -200,7 +190,7 @@ export const calcularTaxaPublicaFn = createServerFn({ method: 'GET' })
       payerPaysReais: centsToReais(result.payerPaysCents),
       feeReais: centsToReais(result.feeCents),
       netCreditReais: centsToReais(result.netCreditCents),
-      feePercentBps: bestCashIn.percentBps,
-      feeFixedCents: bestCashIn.fixedCents,
+      feePercentBps: cashIn.percentBps,
+      feeFixedCents: cashIn.fixedCents,
     };
   });
