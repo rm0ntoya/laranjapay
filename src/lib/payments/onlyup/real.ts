@@ -18,9 +18,16 @@ export interface RealOnlyUpConfig {
   accountsPfxB64?: string;
   accountsPfxPass?: string;
   accountsFetchImpl?: typeof fetch;
+  /**
+   * accounts.onlyup.com.br e secureapi.onlyup-prod.onz.software resolvem pro mesmo servidor
+   * (mesmo IP), mas só secureapi é confiável no handshake mTLS com o certificado de cash-out —
+   * as rotas documentadas, porém, só respondem com o header Host de accounts.onlyup.com.br.
+   * accountsBaseUrl deve apontar pro host secureapi; este campo força o Host header correto.
+   */
+  accountsHostHeaderOverride?: string;
 }
 
-function makeFetch(pfxB64?: string, pfxPass?: string): typeof fetch {
+function makeFetch(pfxB64?: string, pfxPass?: string, hostHeaderOverride?: string): typeof fetch {
   const pfxBuf = pfxB64 ? Buffer.from(pfxB64, 'base64') : undefined;
   return (url: RequestInfo | URL, init?: RequestInit) =>
     new Promise((resolve, reject) => {
@@ -28,6 +35,7 @@ function makeFetch(pfxB64?: string, pfxPass?: string): typeof fetch {
       const u = new URL(String(url));
       const headers: Record<string, string> = {
         ...(init?.headers as Record<string, string> ?? {}),
+        ...(hostHeaderOverride ? { host: hostHeaderOverride } : {}),
       };
       if (body) headers['content-length'] = Buffer.byteLength(body).toString();
       const req = httpsRequest(
@@ -85,7 +93,7 @@ function decimalToCents(value: unknown): number {
 
 export function createRealOnlyUp(cfg: RealOnlyUpConfig): PixProvider {
   const doFetch = cfg.fetchImpl ?? makeFetch(cfg.pfxB64, cfg.pfxPass);
-  const accountsDoFetch = cfg.accountsFetchImpl ?? makeFetch(cfg.accountsPfxB64, cfg.accountsPfxPass);
+  const accountsDoFetch = cfg.accountsFetchImpl ?? makeFetch(cfg.accountsPfxB64, cfg.accountsPfxPass, cfg.accountsHostHeaderOverride);
 
   async function authHeaders(): Promise<Record<string, string>> {
     const token = await cfg.auth.getToken();
@@ -181,7 +189,7 @@ export function createRealOnlyUp(cfg: RealOnlyUpConfig): PixProvider {
         {
           pixKey: input.pixKey,
           creditorDocument: input.recipientDocument.replace(/\D/g, ''),
-          payment: { amount: centsToDecimal(input.amountCents) },
+          payment: { amount: centsToDecimal(input.amountCents), currency: 'BRL' },
           ...(input.description ? { description: input.description } : {}),
           priority: 'HIGH',
         },

@@ -7,6 +7,13 @@ export interface OnlyUpAuthConfig {
   pfxB64: string;
   pfxPass: string;
   fetchImpl?: typeof fetch;
+  /**
+   * accounts.onlyup.com.br e secureapi.onlyup-prod.onz.software resolvem pro mesmo servidor
+   * (mesmo IP), mas só o segundo é confiável no handshake mTLS com nosso certificado — só que
+   * o roteamento das rotas documentadas exige o header Host do primeiro. Sem essa gambiarra
+   * (confirmada testando manualmente), o token de accounts nunca é emitido.
+   */
+  hostHeaderOverride?: string;
 }
 
 interface TokenCache {
@@ -35,6 +42,7 @@ export function createOnlyUpAuth(cfg: OnlyUpAuthConfig): OnlyUpAuth {
             method: init?.method ?? 'POST',
             headers: {
               ...(init?.headers as Record<string, string> ?? {}),
+              ...(cfg.hostHeaderOverride ? { host: cfg.hostHeaderOverride } : {}),
               'content-length': Buffer.byteLength(body).toString(),
             },
             ...(pfxBuf ? { pfx: pfxBuf, passphrase: cfg.pfxPass } : {}),

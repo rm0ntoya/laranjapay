@@ -73,6 +73,31 @@ describe('createRealOnlyUp.cashOut', () => {
     expect(call[1].headers['x-idempotency-key']).toBe('ext-2');
   });
 
+  it('envia payment.currency=BRL — a API da OnlyUp rejeita a chamada sem esse campo (bug real encontrado em produção)', async () => {
+    const fetchImpl = makeMockFetch(202, {});
+    const pix = createRealOnlyUp({
+      pixBaseUrl: 'https://api.pix.onlyup.com.br',
+      accountsBaseUrl: 'https://accounts.onlyup.com.br/api/v2',
+      pixKey: 'merchant@pix.com',
+      auth: makeMockAuth(),
+      accountsAuth: makeMockAuth('tok'),
+      fetchImpl,
+      accountsFetchImpl: fetchImpl,
+    });
+
+    await pix.cashOut({
+      amountCents: 500,
+      externalId: 'ext-3',
+      pixKey: '98765432100',
+      pixKeyType: 'CPF',
+      recipientDocument: '98765432100',
+    });
+
+    const call = fetchImpl.mock.calls[0];
+    const sentBody = JSON.parse(call[1].body);
+    expect(sentBody.payment).toEqual({ amount: '5.00', currency: 'BRL' });
+  });
+
   it('cashOut usa o cliente HTTP de accounts (cert dedicado), não o de pix', async () => {
     const pixFetchImpl = makeMockFetch(200, { should: 'not be called for cashOut' });
     const accountsFetchImpl = makeMockFetch(202, {});
