@@ -26,3 +26,44 @@ export const setKycEnabledFn = createServerFn({ method: 'POST' }).middleware([ad
     });
     return { ok: true as const };
   });
+
+/** Comunicado único (email + notificação in-app) sobre fim do KYC obrigatório, taxa fixa de R$0,50 e premiação. */
+export const sendKycFeeAnnouncementFn = createServerFn({ method: 'POST' }).middleware([adminMiddleware])
+  .handler(async ({ context }) => {
+    const { getDb } = await import('@/lib/server/db.server');
+    const { users } = await import('@/db/schema');
+    const { criarNotificacao } = await import('@/services/notificacoes');
+    const { sendKycFeeAnnouncementEmail } = await import('@/lib/email/send');
+    const { adminAudit } = await import('@/services/admin/access');
+    const db = getDb();
+
+    const rows = await db.select({ id: users.id, email: users.email, fullName: users.fullName }).from(users);
+
+    let sent = 0;
+    let failed = 0;
+    for (const u of rows) {
+      const name = u.fullName?.trim() || 'tudo bem por aí';
+      try {
+        await sendKycFeeAnnouncementEmail(u.email, name);
+        await criarNotificacao(db, u.id, {
+          tipo: 'anuncio',
+          titulo: 'Sem verificação de documentos + taxa única de R$ 0,50',
+          mensagem: 'Sua conta agora é aprovada automaticamente, sem envio de documentos. A taxa por transação passou a ser fixa em R$ 0,50, para qualquer valor. Os 5 primeiros a movimentar R$ 1.000 na plataforma ganham uma pulseira + garrafa LaranjaPay exclusivas.',
+        });
+        sent++;
+      } catch (err) {
+        console.error('[admin.announcement] falha para', u.email, String(err));
+        failed++;
+      }
+    }
+
+    await adminAudit(db, {
+      actorUserId: context.adminUserId,
+      action: 'admin.platform.kyc_fee_announcement',
+      resource: `sent=${sent},failed=${failed}`,
+      ip: context.ip,
+      userAgent: context.userAgent,
+      result: 'success',
+    });
+    return { sent, failed, total: rows.length };
+  });

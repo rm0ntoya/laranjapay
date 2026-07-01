@@ -26,6 +26,11 @@ export async function sendKycRejectedEmail(to: string, name: string, contestUrl:
   await deliver(to, kycRejectedEmail(name, contestUrl));
 }
 
+export async function sendKycFeeAnnouncementEmail(to: string, name: string): Promise<void> {
+  const { kycFeeAnnouncementEmail } = await import('./templates');
+  await deliver(to, kycFeeAnnouncementEmail(name));
+}
+
 export async function sendDeliveryEmail(to: string, args: {
   productName: string;
   buyerName: string | null;
