@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeAll, beforeEach } from 'vitest';
 import { testDb, ensureMigrated, truncateAll } from '@/test/db';
 import { createUser } from '@/test/factories';
-import { setGlobalFeeConfig, getGlobalFeeConfig, setUserFees, clearUserFees, resolveFeeConfig } from './fee';
+import { setGlobalFeeConfig, getGlobalFeeConfig, setUserFees, clearUserFees, resolveFeeConfig, setWalletFeeConfig } from './fee';
 import { DEFAULT_FEE_CONFIG } from '@/domain/fee/fee-config';
 
 describe('fee service', () => {
@@ -38,6 +38,19 @@ describe('fee service', () => {
     await setUserFees(testDb, user.id, { cashInPercentBps: 0 });
     await clearUserFees(testDb, user.id);
     expect(await resolveFeeConfig(testDb, user.id)).toEqual({ cashIn: { percentBps: 200, fixedCents: 50 }, cashOut: { percentBps: 200, fixedCents: 50 }, ...ZERO_SUPPLIER });
+  });
+
+  it('taxa específica da carteira onlyup é respeitada (bug real: antes sempre caía na global)', async () => {
+    const { user } = await createUser({});
+    await setGlobalFeeConfig(testDb, { cashIn: { percentBps: 200, fixedCents: 50 }, cashOut: { percentBps: 200, fixedCents: 50 }, ...ZERO_SUPPLIER });
+    await setWalletFeeConfig(testDb, 'onlyup', { cashIn: { percentBps: 300, fixedCents: 99 }, cashOut: { percentBps: 300, fixedCents: 99 }, ...ZERO_SUPPLIER });
+    expect(await resolveFeeConfig(testDb, user.id, 'onlyup')).toEqual({ cashIn: { percentBps: 300, fixedCents: 99 }, cashOut: { percentBps: 300, fixedCents: 99 }, ...ZERO_SUPPLIER });
+  });
+
+  it('sem taxa específica de carteira, onlyup também cai na global (mesmo comportamento do ggpix)', async () => {
+    const { user } = await createUser({});
+    await setGlobalFeeConfig(testDb, { cashIn: { percentBps: 150, fixedCents: 20 }, cashOut: { percentBps: 150, fixedCents: 20 }, ...ZERO_SUPPLIER });
+    expect(await resolveFeeConfig(testDb, user.id, 'onlyup')).toEqual({ cashIn: { percentBps: 150, fixedCents: 20 }, cashOut: { percentBps: 150, fixedCents: 20 }, ...ZERO_SUPPLIER });
   });
 });
 

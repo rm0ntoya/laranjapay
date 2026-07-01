@@ -128,9 +128,7 @@ export async function setWalletFeeConfig(db: AnyDb, wallet: 'onlyup' | 'ggpix', 
 }
 
 export async function resolveFeeConfig(db: AnyDb, userId: string, wallet: 'onlyup' | 'ggpix' = 'onlyup'): Promise<FeeConfig> {
-  const globalBase = wallet !== 'onlyup'
-    ? ((await getWalletFeeConfig(db, wallet)) ?? await getGlobalFeeConfig(db))
-    : await getGlobalFeeConfig(db);
+  const globalBase = (await getWalletFeeConfig(db, wallet)) ?? await getGlobalFeeConfig(db);
   const ov = await getUserFees(db, userId);
   if (!ov) return globalBase;
   return {

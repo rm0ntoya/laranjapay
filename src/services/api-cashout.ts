@@ -52,7 +52,7 @@ export async function handleApiCashout(
 
   const { resolveFeeConfig } = await import('@/services/fee');
   const { fee } = await import('@/domain/fee/fee-engine');
-  const feeCfg = await resolveFeeConfig(db, input.userId);
+  const feeCfg = await resolveFeeConfig(db, input.userId, pix.providerName);
   const { feeCents } = cashOut(input.amountCents, feeCfg.cashOut);
   const custoGatewayCents = fee(input.amountCents, feeCfg.supplierCashOut);
 
