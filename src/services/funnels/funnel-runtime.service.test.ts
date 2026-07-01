@@ -3,7 +3,14 @@ import { describe, it, expect, beforeAll, beforeEach, vi } from "vitest";
 import { eq } from "drizzle-orm";
 import { ensureMigrated, truncateAll, testDb } from "@/test/db";
 import { createUser } from "@/test/factories";
-import { telegramBots, funnelBots, funnelSales, funnelEvents, telegramContacts } from "@/db/schema";
+import {
+  telegramBots,
+  funnelBots,
+  funnelSales,
+  funnelEvents,
+  telegramContacts,
+  funnelSubscriptions,
+} from "@/db/schema";
 import { createMockTelegram } from "@/lib/telegram/mock";
 import * as telegramClient from "@/lib/telegram/client";
 import { encryptSecret } from "@/lib/crypto/secret-box";
@@ -390,6 +397,108 @@ describe("funnel-runtime", () => {
       const tg = await handleFunnelEventCapturing(cb(`check:${sale.id}`));
       const last = tg.sent[tg.sent.length - 1];
       expect(last.text).toContain("confirmado");
+    });
+  });
+
+  describe("renovação de assinatura", () => {
+    it("renew:<id> gera venda de renovacao com desconto quando habilitado", async () => {
+      const cfg = defaultFunnelConfig();
+      cfg.bots.linkedBotIds = [botId];
+      cfg.plans = [
+        {
+          id: planId,
+          name: "VIP",
+          priceCents: 10000,
+          duration: "monthly",
+          buttonColor: "default",
+          deliveryMode: "default",
+          delivery: null,
+          customOrderBump: null,
+          priceVariation: { enabled: false, amountCents: 0, direction: "random" },
+        },
+      ];
+      cfg.subscription.renewalDiscountEnabled = true;
+      cfg.subscription.renewalDiscountPercentage = 10;
+      await atualizarConfig(testDb, userId, funnelId, cfg);
+      const { atualizarStatus } = await import("./funnel.service");
+      await atualizarStatus(testDb, userId, funnelId, "active");
+
+      // cria o contato via /start (Bia, chatId 900)
+      await handleFunnelEvent(testDb, { botId, ev: start });
+      const [contact] = await testDb
+        .select()
+        .from(telegramContacts)
+        .where(eq(telegramContacts.botId, botId));
+
+      const [sub] = await testDb
+        .insert(funnelSubscriptions)
+        .values({
+          userId,
+          funnelId,
+          contactId: contact.id,
+          planId,
+          currentPeriodEnd: new Date(Date.now() + 86400000),
+        })
+        .returning();
+
+      await handleFunnelEvent(testDb, { botId, ev: cb(`renew:${sub.id}`) });
+
+      const sales = await testDb
+        .select()
+        .from(funnelSales)
+        .where(eq(funnelSales.funnelId, funnelId));
+      const renewalSale = sales.find((s) => s.source === "renewal");
+      expect(renewalSale?.status).toBe("pix_created");
+      expect(renewalSale?.totalCents).toBe(9000); // 10000 - 10%
+    });
+
+    it("renew:<id> sem desconto habilitado cobra preço cheio", async () => {
+      const cfg = defaultFunnelConfig();
+      cfg.bots.linkedBotIds = [botId];
+      cfg.plans = [
+        {
+          id: planId,
+          name: "VIP",
+          priceCents: 10000,
+          duration: "monthly",
+          buttonColor: "default",
+          deliveryMode: "default",
+          delivery: null,
+          customOrderBump: null,
+          priceVariation: { enabled: false, amountCents: 0, direction: "random" },
+        },
+      ];
+      cfg.subscription.renewalDiscountEnabled = false;
+      cfg.subscription.renewalDiscountPercentage = 10;
+      await atualizarConfig(testDb, userId, funnelId, cfg);
+      const { atualizarStatus } = await import("./funnel.service");
+      await atualizarStatus(testDb, userId, funnelId, "active");
+
+      await handleFunnelEvent(testDb, { botId, ev: start });
+      const [contact] = await testDb
+        .select()
+        .from(telegramContacts)
+        .where(eq(telegramContacts.botId, botId));
+
+      const [sub] = await testDb
+        .insert(funnelSubscriptions)
+        .values({
+          userId,
+          funnelId,
+          contactId: contact.id,
+          planId,
+          currentPeriodEnd: new Date(Date.now() + 86400000),
+        })
+        .returning();
+
+      await handleFunnelEvent(testDb, { botId, ev: cb(`renew:${sub.id}`) });
+
+      const sales = await testDb
+        .select()
+        .from(funnelSales)
+        .where(eq(funnelSales.funnelId, funnelId));
+      const renewalSale = sales.find((s) => s.source === "renewal");
+      expect(renewalSale?.totalCents).toBe(10000);
     });
   });
 

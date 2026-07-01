@@ -2,7 +2,7 @@
 import { eq, and, desc } from "drizzle-orm";
 import type { DB } from "@/db/client";
 import type { NormalizedEvent } from "@/lib/telegram/types";
-import { funnels, funnelBots, funnelSales, type Funnel } from "@/db/schema";
+import { funnels, funnelBots, funnelSales, funnelSubscriptions, type Funnel } from "@/db/schema";
 import { renderVars, saudacao } from "@/domain/funnel/variables";
 import { applyPriceVariation, applyDiscount } from "@/domain/funnel/cart";
 import { findPlanById } from "@/domain/funnel/plans";
@@ -499,6 +499,53 @@ export async function handleFunnelEvent(
         contactId: contact.id,
         type: "downsell.refused",
         payload: { sequenceId: seqId },
+      });
+      return;
+    }
+
+    // ---- "Renovar agora" → gera PIX de renovação (desconto se habilitado) → source renewal
+    if (data.startsWith("renew:")) {
+      const subscriptionId = data.slice("renew:".length);
+      // Escopo de tenant: só a assinatura do próprio contato — impede sondar UUIDs arbitrários.
+      const [sub] = await db
+        .select()
+        .from(funnelSubscriptions)
+        .where(
+          and(eq(funnelSubscriptions.id, subscriptionId), eq(funnelSubscriptions.contactId, contact.id)),
+        );
+      if (!sub) return;
+      // findPlanById resolve em plans + upsellPlans: uma assinatura pode referenciar um upsell-only plan.
+      const plan = findPlanById(cfg, sub.planId);
+      if (!plan) return;
+      const { criarCarrinho, gerarPix } = await import("./funnel-sales.service");
+      const { pix } = await import("@/lib/payments/instance");
+      const discountCents = cfg.subscription.renewalDiscountEnabled
+        ? applyDiscount(plan.priceCents, {
+            discountType: "percentage",
+            discountValue: cfg.subscription.renewalDiscountPercentage,
+          })
+        : 0;
+      const sale = await criarCarrinho(db, {
+        userId: funnel.userId,
+        funnelId: funnel.id,
+        botId,
+        contactId: contact.id,
+        source: "renewal",
+        planId: plan.id,
+        items: [
+          { id: plan.id, type: "renewal", name: plan.name, priceCents: plan.priceCents, quantity: 1 },
+        ],
+        discountCents,
+      });
+      const withPix = await gerarPix(db, pix, sale.id);
+      await sendPaymentGenerated(tg, ev.chatId, withPix, plan.name, cfg.payment.generated);
+      await logEvent(db, {
+        userId: funnel.userId,
+        funnelId: funnel.id,
+        botId,
+        contactId: contact.id,
+        saleId: sale.id,
+        type: "subscription.renewal_offered",
       });
       return;
     }
