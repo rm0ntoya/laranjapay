@@ -7,6 +7,7 @@ import type { PixProvider } from '../types';
 export function createMockOnlyUp(): PixProvider {
   let seq = 0;
   return {
+    providerName: 'onlyup',
     async cashIn(input) {
       seq += 1;
       return {

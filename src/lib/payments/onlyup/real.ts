@@ -131,6 +131,7 @@ export function createRealOnlyUp(cfg: RealOnlyUpConfig): PixProvider {
   }
 
   return {
+    providerName: 'onlyup',
     async cashIn(input: CashInInput): Promise<CashInResult> {
       const devedor: Record<string, string> = { nome: input.payer.name };
       const doc = input.payer.document.replace(/\D/g, '');

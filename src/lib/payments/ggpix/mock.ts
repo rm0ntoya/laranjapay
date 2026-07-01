@@ -7,6 +7,7 @@ import type { PixProvider, TreasuryProvider } from '../types';
 export function createMockGgpix(): PixProvider & TreasuryProvider {
   let seq = 0;
   return {
+    providerName: 'ggpix',
     async cashIn(input) {
       seq += 1;
       return {

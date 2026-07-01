@@ -174,6 +174,7 @@ export function createRealGgpix(cfg: RealGgpixConfig): PixProvider & TreasuryPro
   }
 
   return {
+    providerName: 'ggpix',
     async cashIn(input: CashInInput): Promise<CashInResult> {
       const json = await apiPost('/pix/in', {
         amountCents: input.amountCents,

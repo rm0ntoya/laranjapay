@@ -60,6 +60,7 @@ export interface ProviderTx {
 }
 
 export interface PixProvider {
+  providerName: 'onlyup' | 'ggpix';
   cashIn(i: CashInInput): Promise<CashInResult>;
   cashOut(i: CashOutInput): Promise<CashOutResult>;
   getBalance(): Promise<BalanceResult>;

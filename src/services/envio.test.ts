@@ -6,6 +6,7 @@ import { setSecurityKey } from '@/services/security-key';
 import { getSaldo } from '@/services/ledger';
 import { transacoes } from '@/db/schema';
 import { createMockGgpix } from '@/lib/payments/ggpix/mock';
+import { createMockOnlyUp } from '@/lib/payments/onlyup/mock';
 import type { PixProvider } from '@/lib/payments/types';
 import { criarEnvio } from './envio';
 import { setGlobalFeeConfig } from '@/services/fee';
@@ -222,5 +223,21 @@ describe('criarEnvio', () => {
     // Assert custoGatewayCents is recorded and equals fee(amountCents, supplierCashOut)
     expect(tx.custoGatewayCents).toBe(1750);
     expect(tx.custoGatewayCents).not.toBe(0);
+  });
+
+  it('rejeita cash-out via OnlyUp — provedor não disponível para saque', async () => {
+    const { user } = await createUser({ saldo: 100000 });
+    await setSecurityKey(testDb, user.id, '246810');
+    const pixOnlyUp: PixProvider = {
+      ...createMockOnlyUp(),
+      providerName: 'onlyup',
+    };
+
+    await expect(criarEnvio(testDb, pixOnlyUp, {
+      userId: user.id, amountCents: 50000, securityKey: '246810',
+      idempotencyKey: 'env-onlyup-1', ...RECIPIENT,
+    })).rejects.toMatchObject({ code: 'PROVIDER_NOT_AVAILABLE_FOR_CASHOUT' });
+
+    expect(await getSaldo(testDb, user.id)).toBe(100000);
   });
 });
