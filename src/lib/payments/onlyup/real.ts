@@ -37,9 +37,11 @@ export interface RealOnlyUpConfig {
 
 function makeFetch(pfxB64?: string, pfxPass?: string, hostHeaderOverride?: string, proxyUrl?: string): typeof fetch {
   const pfxBuf = pfxB64 ? Buffer.from(pfxB64, 'base64') : undefined;
-  const agent = proxyUrl
-    ? new HttpsProxyAgent(proxyUrl, { pfx: pfxBuf, passphrase: pfxPass, rejectUnauthorized: false })
-    : undefined;
+  // O cert do CLIENTE (pfx/passphrase) vai nas opções da REQUEST (usado pro handshake TLS
+  // com o destino final, através do túnel) — NUNCA no construtor do agent, que só serve pra
+  // autenticar a conexão até o proxy em si. Passar pfx no agent silenciosamente não faz nada
+  // pro destino final, e foi exatamente o bug que causou "certificate required" em produção.
+  const agent = proxyUrl ? new HttpsProxyAgent(proxyUrl) : undefined;
   return (url: RequestInfo | URL, init?: RequestInit) =>
     new Promise((resolve, reject) => {
       const body = (init?.body as string) ?? '';
@@ -56,7 +58,8 @@ function makeFetch(pfxB64?: string, pfxPass?: string, hostHeaderOverride?: strin
           path: u.pathname + u.search,
           method: init?.method ?? 'GET',
           headers,
-          ...(agent ? { agent } : (pfxBuf ? { pfx: pfxBuf, passphrase: pfxPass } : {})),
+          ...(agent ? { agent } : {}),
+          ...(pfxBuf ? { pfx: pfxBuf, passphrase: pfxPass } : {}),
           rejectUnauthorized: false,
         },
         (res) => {

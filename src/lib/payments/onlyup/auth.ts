@@ -33,9 +33,9 @@ export function createOnlyUpAuth(cfg: OnlyUpAuthConfig): OnlyUpAuth {
 
   function makeProxyFetch(): typeof fetch {
     const pfxBuf = cfg.pfxB64 ? Buffer.from(cfg.pfxB64, 'base64') : undefined;
-    const agent = cfg.proxyUrl
-      ? new HttpsProxyAgent(cfg.proxyUrl, { pfx: pfxBuf, passphrase: cfg.pfxPass, rejectUnauthorized: false })
-      : undefined;
+    // Cert do cliente vai nas opções da REQUEST (handshake com o destino final através do
+    // túnel), nunca no construtor do agent (que só autentica a conexão até o proxy).
+    const agent = cfg.proxyUrl ? new HttpsProxyAgent(cfg.proxyUrl) : undefined;
     return (url: RequestInfo | URL, init?: RequestInit) =>
       new Promise((resolve, reject) => {
         const body = (init?.body as string) ?? '';
@@ -51,7 +51,8 @@ export function createOnlyUpAuth(cfg: OnlyUpAuthConfig): OnlyUpAuth {
               ...(cfg.hostHeaderOverride ? { host: cfg.hostHeaderOverride } : {}),
               'content-length': Buffer.byteLength(body).toString(),
             },
-            ...(agent ? { agent } : (pfxBuf ? { pfx: pfxBuf, passphrase: cfg.pfxPass } : {})),
+            ...(agent ? { agent } : {}),
+            ...(pfxBuf ? { pfx: pfxBuf, passphrase: cfg.pfxPass } : {}),
             rejectUnauthorized: false,
           },
           (res) => {
