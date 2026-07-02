@@ -176,6 +176,9 @@ export interface DueReminder {
   cobranca: Cobranca;
   config: ChargeMessageConfig;
   target: ReminderTarget;
+  /** id da cobrança ORIGINAL (não a "viva"/com desconto) — é a chave usada em
+   *  `cobrancaRemindersSent` pra rastrear a cadeia. Ver comentário em sendReminder. */
+  originalCobrancaId: string;
 }
 
 /** Anda a cadeia de `discountCobrancaId` a partir de `origCobrancaId` pra achar a
@@ -259,7 +262,7 @@ export async function findDueReminders(db: DB, now: Date): Promise<DueReminder[]
       const elapsedMinutes = elapsedMs / 60000;
       if (elapsedMinutes < config.delayMinutes) continue;
 
-      results.push({ cobranca: live, config, target });
+      results.push({ cobranca: live, config, target, originalCobrancaId: cob.id });
     }
   }
 
@@ -349,6 +352,15 @@ export async function sendReminder(
   cobranca: Cobranca,
   config: ChargeMessageConfig,
   target: ReminderTarget,
+  // Id da cobrança ORIGINAL da cadeia — pode ser diferente de `cobranca.id` quando
+  // este step já parte de uma cobrança "viva" gerada por um step anterior com desconto
+  // (`cobranca` aqui é a viva, usada pra mensagem/valor; `originalCobrancaId` é quem
+  // referencia `findDueReminders`/`cobSent` pra decidir o próximo step). Sem essa
+  // separação, o marcador do step 2+ ficava gravado sob o id da cobrança-filha, e
+  // `cobSent` (filtrado pelo id da original) nunca via esse step como enviado — a
+  // cadeia travava pra sempre no mesmo step, step 3 nunca disparava. Default pra
+  // `cobranca.id` cobre o caso comum (step 1, sem cadeia prévia, os dois ids coincidem).
+  originalCobrancaId: string = cobranca.id,
 ): Promise<{ sent: boolean; newCobranca?: Cobranca }> {
   // Claim atômico ANTES de enviar: sem isso, qualquer falha entre o envio (que já
   // pode ter criado uma cobrança nova com desconto) e este insert fazia o próximo
@@ -358,7 +370,7 @@ export async function sendReminder(
   // (desta ou de um tick concorrente) processa este step; falha após o claim não
   // é reprocessada — mesma decisão de "desiste após 1 tentativa" do flow-jobs.ts.
   const [claim] = await db.insert(cobrancaRemindersSent).values({
-    cobrancaId: cobranca.id,
+    cobrancaId: originalCobrancaId,
     channel: config.channel as Channel,
     stepNumber: config.stepNumber,
   }).onConflictDoNothing({
@@ -436,7 +448,7 @@ export async function sendReminder(
 
     await logReminderSend(db, {
       userId: cobranca.userId,
-      cobrancaId: cobranca.id,
+      cobrancaId: originalCobrancaId,
       channel: config.channel as Channel,
       kind: 'reminder',
       stepNumber: config.stepNumber,
@@ -445,10 +457,10 @@ export async function sendReminder(
 
     return { sent: true, newCobranca: liveCob.id !== cobranca.id ? liveCob : undefined };
   } catch (err) {
-    console.error('[cobranca-reminders] falha ao enviar lembrete', cobranca.id, config.channel, config.stepNumber, err);
+    console.error('[cobranca-reminders] falha ao enviar lembrete', originalCobrancaId, config.channel, config.stepNumber, err);
     await logReminderSend(db, {
       userId: cobranca.userId,
-      cobrancaId: cobranca.id,
+      cobrancaId: originalCobrancaId,
       channel: config.channel as Channel,
       kind: 'reminder',
       stepNumber: config.stepNumber,

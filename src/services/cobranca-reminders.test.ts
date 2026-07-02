@@ -203,6 +203,56 @@ describe('findDueReminders', () => {
   });
 });
 
+describe('cadeia completa via findDueReminders + sendReminder (integração)', () => {
+  beforeAll(async () => { await ensureMigrated(); });
+  beforeEach(async () => { await truncateAll(); vi.clearAllMocks(); });
+
+  it('progride step1 -> step2 -> step3 mesmo com desconto (cobranca-filha) nos steps 1 e 2', async () => {
+    const { user } = await createUser({ saldo: 0 });
+    const cob = await createPendingCobranca(user.id, { recipientEmail: 'a@b.com' });
+    const bspay = createMockGgpix();
+
+    await upsertChargeMessageConfig(testDb, user.id, {
+      channel: 'email', kind: 'reminder', stepNumber: 1, delayMinutes: 10, messageTemplate: 'step1', discountPercent: 20,
+    });
+    await upsertChargeMessageConfig(testDb, user.id, {
+      channel: 'email', kind: 'reminder', stepNumber: 2, delayMinutes: 5, messageTemplate: 'step2', discountPercent: 10,
+    });
+    await upsertChargeMessageConfig(testDb, user.id, {
+      channel: 'email', kind: 'reminder', stepNumber: 3, delayMinutes: 5, messageTemplate: 'step3',
+    });
+
+    // step 1 due
+    let due = await findDueReminders(testDb, new Date(cob.createdAt.getTime() + 11 * 60000));
+    expect(due).toHaveLength(1);
+    expect(due[0].config.stepNumber).toBe(1);
+    let result = await sendReminder(testDb, bspay, due[0].cobranca, due[0].config, due[0].target, due[0].originalCobrancaId);
+    expect(result.sent).toBe(true);
+    const step1Child = result.newCobranca!;
+
+    // step 2 due, 6min depois da criação da filha do step1
+    due = await findDueReminders(testDb, new Date(step1Child.createdAt.getTime() + 6 * 60000));
+    expect(due).toHaveLength(1);
+    expect(due[0].config.stepNumber).toBe(2);
+    result = await sendReminder(testDb, bspay, due[0].cobranca, due[0].config, due[0].target, due[0].originalCobrancaId);
+    expect(result.sent).toBe(true);
+    const step2Child = result.newCobranca!;
+
+    // step 3 due — este era o caso travado pelo bug: marcador do step2 gravado sob o
+    // id da cobranca-filha (não da original) fazia cobSent nunca ver o step2 como
+    // enviado, travando a cadeia pra sempre nesse step e nunca chegando no step3.
+    due = await findDueReminders(testDb, new Date(step2Child.createdAt.getTime() + 6 * 60000));
+    expect(due).toHaveLength(1);
+    expect(due[0].config.stepNumber).toBe(3);
+    result = await sendReminder(testDb, bspay, due[0].cobranca, due[0].config, due[0].target, due[0].originalCobrancaId);
+    expect(result.sent).toBe(true);
+
+    // depois do step3, nada mais fica due pra essa cobrança.
+    const finalDue = await findDueReminders(testDb, new Date(step2Child.createdAt.getTime() + 60 * 60000));
+    expect(finalDue).toHaveLength(0);
+  });
+});
+
 describe('sendReminder', () => {
   const originalFetch = global.fetch;
   beforeAll(async () => { await ensureMigrated(); });
