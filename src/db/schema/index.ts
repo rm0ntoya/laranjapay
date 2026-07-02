@@ -42,3 +42,4 @@ export * from './telegram-bot-chats';
 export * from './link-subscribers';
 export * from './platform-settings';
 export * from './cobranca-reminders';
+export * from './user-whatsapp';
