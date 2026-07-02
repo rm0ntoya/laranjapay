@@ -1,114 +1,221 @@
-# Plano 4 — App Mobile LaranjaPay (Play Store) Implementation Plan
+# Plano 4 — App Mobile LaranjaPay (Play Store) Implementation Plan — v2 (revisado)
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** App Android (React Native + Expo) publicado na Play Store, com paridade das funções centrais do site: criar conta, login, ver saldo (total + por carteira), receber (gerar QR PIX), enviar PIX, cobrar por email/WhatsApp, extrato, notificações — tudo consumindo exclusivamente a API v2 (`https://api.laranja.site/v2/*`).
+**Goal:** App Android (React Native + Expo) publicado na Play Store com paridade das funções centrais do site — criar conta, login, saldo (total + por carteira), receber (QR PIX), enviar PIX, cobrar por email/WhatsApp, extrato, push de pagamento recebido — consumindo exclusivamente a API v2 (`https://api.laranja.site/v2/*`).
 
-**Architecture:** App 100% cliente da API pública v2 + endpoints mobile (`/api/v2/auth/*` do Plano 3 — PRÉ-REQUISITO OBRIGATÓRIO: Plano 3 Task 4 tem que estar em prod antes do app logar). Repositório NOVO e separado: `laranjapay-app` (não misturar com o monolito web — toolchains diferentes). Expo managed workflow + EAS Build para gerar o `.aab` da Play Store. Estado: React Query pra dados de servidor + Zustand pra sessão/UI. Navegação: Expo Router (file-based, familiar ao TanStack Router do web).
+**Architecture:** App 100% cliente da API. Repositório NOVO `laranjapay-app` (Expo managed + EAS Build). O backend ganha, na Fase 0, TODOS os endpoints que faltam (lista definitiva — auditada contra o codebase; nada de "se faltar"). Autenticação mobile: JWT de acesso 15min + refresh token 30d com rotação (contrato do Plano 3 Task 4, pré-requisito em prod). Estado: React Query (servidor) + Zustand (sessão). Navegação: Expo Router.
 
-**Tech Stack:** Expo SDK 53+ (ou o mais recente estável na data de execução — checar `npx create-expo-app` default), TypeScript, Expo Router, @tanstack/react-query, Zustand, expo-secure-store (tokens), expo-local-authentication (biometria), react-native-qrcode-svg (QR), expo-clipboard, expo-notifications (push — fase 2), EAS Build/Submit.
+**Tech Stack:** Expo SDK — a versão estável mais recente na data de execução, PINADA no primeiro commit (anotar a exata no README do app); TypeScript strict; Expo Router; @tanstack/react-query; Zustand; expo-secure-store; expo-local-authentication; expo-camera; expo-clipboard; expo-notifications; expo-screen-capture; react-native-qrcode-svg; Maestro (E2E); EAS Build/Submit; GitHub Actions (CI).
+
+## Glossário (pra ninguém se perder)
+
+| Termo | O que é, em uma linha |
+|---|---|
+| Expo | Framework sobre React Native que elimina configuração nativa manual |
+| EAS | Serviço de build da Expo na nuvem — gera o app assinado sem precisar de Android Studio |
+| AAB | Android App Bundle — o formato de arquivo que a Play Store exige (não é APK) |
+| APK | Formato instalável direto no aparelho — usamos só pra testar antes do submit |
+| JWT de acesso | "Crachá" de 15 minutos que o app manda em cada request |
+| Refresh token | "Chave reserva" de 30 dias que troca por um crachá novo quando ele vence |
+| Rotação | Cada uso do refresh token o invalida e emite outro — roubo de token vira corrida |
+| Keystore | Chave criptográfica que assina o app; PERDER = nunca mais atualizar o app |
+| Track | "Faixa" de distribuição na Play: internal → closed → open → production |
+| OTA (expo-updates) | Atualizar JS do app sem passar pela revisão da Play (só pra JS, não pra nativo) |
+| FLAG_SECURE | Flag Android que bloqueia screenshot/gravação de tela em telas sensíveis |
 
 ## Global Constraints
 
-- **API-first:** o app NÃO tem backend próprio. Toda funcionalidade nova que faltar na API vira task no Plano 3 (ou endpoint novo lá), nunca lógica embutida no app.
-- **Tokens:** access JWT 15min + refresh 30d com rotação (contrato do Plano 3 Task 4). Refresh automático transparente no client HTTP. Tokens SEMPRE em `expo-secure-store`, NUNCA em AsyncStorage.
-- **PIN:** toda ação de envio de dinheiro exige o `securityKey` de 6 dígitos (mesmo PIN do web) enviado no body — o app pede na hora, nunca armazena.
-- **Play Store (normas obrigatórias — não negociáveis):**
-  - Target API level: o mínimo exigido pela Play na data do submit (hoje: targetSdkVersion 35 / Android 15). EAS cuida disso com Expo atualizado.
-  - Data Safety form: declarar coleta de email, nome, CPF (dados financeiros!), telefone — finalidade "app functionality", com criptografia em trânsito, com opção de deleção de conta.
-  - **Deleção de conta obrigatória** (política Google para apps com criação de conta): app precisa de tela "Excluir conta" E URL web pública de deleção. Se a API não tiver endpoint de deleção → task no Plano 3 (adicionar `POST /api/v2/auth/delete-account` com confirmação por senha) ANTES do submit.
-  - Política de privacidade: URL pública obrigatória (`https://www.laranja.site/privacidade` — criar página no site se não existir; task aqui).
-  - App financeiro: Play exige o formulário "Financial features" declarado; como o app não é banco licenciado e sim intermediador, declarar como facilitador de pagamentos; ter Termos de Uso públicos.
-  - Nada de permissões desnecessárias (sem CAMERA a menos que scanner de QR entre no escopo — está: leitura de QR pra pagar precisa de câmera via expo-camera, declarar).
-- Idioma: 100% pt-BR.
-- Design: seguir identidade LaranjaPay (laranja `#E25A12` primário, dark `#C24A0E`, ink `#16181D` — mesmas constantes de `src/lib/email/templates.ts` do web). Nada genérico.
+- **API-first absoluto:** o app não tem backend próprio; funcionalidade faltante vira endpoint na Fase 0 (repo web), nunca lógica no app.
+- **Pré-requisito duro:** Plano 3 Task 4 (`/v2/auth/login|refresh|logout`) EM PRODUÇÃO antes da Fase 1 começar.
+- **Tokens:** somente `expo-secure-store`. Proibido AsyncStorage pra qualquer credencial.
+- **PIN de 6 dígitos** (o mesmo `security_keys` do web) em TODA saída de dinheiro; o app nunca armazena o PIN.
+- **Idioma:** 100% pt-BR. **Identidade:** laranja `#E25A12` / `#C24A0E` / ink `#16181D` (constantes de `src/lib/email/templates.ts` do web).
+- **Play Store:** targetSdk = exigência vigente no submit (hoje 35); Data Safety completo; deleção de conta (tela no app + URL web); política de privacidade e termos públicos; declaração de features financeiras; sem anúncios; público 18+; distribuição inicial só Brasil.
+- **Testes no repo web:** vitest + PG real (`DATABASE_URL_TEST=postgresql://postgres:postgres@localhost:5432/ultrapay_test`), única falha pré-existente tolerada: `getOnlyUpToken lança em resposta não-2xx`. Migrations manuais (padrão do repo — drizzle-kit generate quebrado). **Testes no repo app:** jest-expo (unit) + Maestro (E2E).
+- **Deploy contínuo:** cada task verde do backend vai pra prod na hora (regras do Plano 6).
 
-## Estrutura do repositório novo `laranjapay-app`
+## Contratos de API que o app consome (fonte única da verdade)
+
+Já existem (conferido no codebase): `GET /v2/balance` (com breakdown `wallets` após Plano 3 Task 3), `POST /v2/transactions/cashin` (com `wallet` após Plano 3 Task 1), `POST /v2/transactions/cashout` (com `wallet` após Task 2), `POST /v2/account/transactions/list`, `GET /v2/profile`. Auth do Plano 3 Task 4: `POST /v2/auth/login|refresh|logout`.
+
+**NÃO existem e são criados na Fase 0 deste plano** (auditado: nada disso está em `src/routes/api/v2/`):
+
+| Endpoint | Task |
+|---|---|
+| `POST /v2/auth/register` | 0.1 |
+| `POST /v2/auth/verify-email` + `POST /v2/auth/resend-code` | 0.1 |
+| `POST /v2/auth/forgot-password` + `POST /v2/auth/reset-password` | 0.1 |
+| `POST /v2/auth/delete-account` | 0.2 |
+| `GET /v2/security/pin-status` + `POST /v2/security/pin` | 0.3 |
+| `GET /v2/transactions/:id/status` (polling do Receber) | 0.4 |
+| `POST /v2/fees/preview` | 0.4 |
+| `POST /v2/pix/decode` | 0.4 |
+| `POST /v2/cobranca/email` + `/whatsapp` + `GET /v2/cobranca/list` | 0.5 |
+| `POST /v2/devices` + `DELETE /v2/devices/:token` (push) | 0.6 |
+
+## Tabela erro→mensagem (o app NUNCA mostra código de erro cru)
+
+| Código da API | Mensagem no app |
+|---|---|
+| INVALID_CREDENTIALS | "Email ou senha incorretos." |
+| TWO_FACTOR_REQUIRED | (revela o campo de código 2FA, sem toast de erro) |
+| ACCOUNT_SUSPENDED | "Sua conta está suspensa. Fale com o suporte." |
+| RATE_LIMITED | "Muitas tentativas. Aguarde alguns minutos." |
+| INSUFFICIENT_FUNDS | "Saldo insuficiente na carteira selecionada." |
+| INVALID_PIX_KEY | "Chave PIX inválida. Confira e tente de novo." |
+| INVALID_SECURITY_KEY | "PIN incorreto." |
+| KEY_NOT_SET | (redireciona pra tela de criar PIN) |
+| DAILY_LIMIT_EXCEEDED | "Você atingiu o limite diário de envios." |
+| PAYMENT_PROVIDER_ERROR | "Falha no provedor de pagamento — o valor voltou pro seu saldo." |
+| SESSION_EXPIRED | "Sessão expirada. Entre novamente." |
+| UNKNOWN / rede | "Algo deu errado. Verifique sua conexão e tente novamente." |
+
+---
+
+# FASE 0 — Backend (repo `ultrapay`; cada task = deploy próprio)
+
+### Task 0.1: Registro, verificação de email e reset de senha na v2
+
+**Files:**
+- Create: `src/routes/api/v2/auth/register.ts`, `verify-email.ts`, `resend-code.ts`, `forgot-password.ts`, `reset-password.ts`
+- Create: `src/services/mobile-auth-flows.ts` + `.test.ts` (orquestra reutilizando serviços web)
+- **Ler primeiro (obrigatório):** onde o web registra/verifica — procurar `registerFn`/`verifyEmailFn` em `src/lib/api/auth.functions.ts` e os serviços que eles chamam (hash de senha, criação de `contas`, `verification_codes`, `sendVerificationEmail`, `passwordResetEmail`). REUTILIZAR os mesmos serviços; a rota v2 é só casca HTTP. Reutilizar também o comportamento do KYC-toggle (`platform_settings.kyc_enabled` — quando off, contas nascem aprovadas).
+
+**Contratos:**
+```
+POST /v2/auth/register        { email, password, fullName, cpf }
+  → 201 { success, user_id, verification_required: true }
+  → 409 EMAIL_IN_USE | 409 CPF_IN_USE | 422 WEAK_PASSWORD (mesmas regras do web)
+POST /v2/auth/verify-email    { email, code }  → 200 { success } | 401 INVALID_CODE
+POST /v2/auth/resend-code     { email }        → 200 sempre (não vaza existência de conta)
+POST /v2/auth/forgot-password { email }        → 200 sempre
+POST /v2/auth/reset-password  { email, code, newPassword } → 200 | 401 INVALID_CODE
+```
+Rate limit: 5 req/15min por email nos endpoints de código (reusar a tabela `login_attempts` do Plano 3 Task 4, coluna extra `kind`).
+
+- [ ] **Step 1:** Testes do service (registro cria user+conta com kyc conforme toggle; verify marca `emailVerified`; reset troca hash e revoga refresh tokens do usuário).
+- [ ] **Step 2:** Implementar service + rotas (validação Zod, respostas via `apiError`/`apiSuccess`).
+- [ ] **Step 3:** Suite + typecheck + deploy + smoke com `curl` criando conta de teste real.
+
+### Task 0.2: Deleção de conta (obrigatório Play)
+
+**Files:** Create `src/routes/api/v2/auth/delete-account.ts`, `src/services/account-deletion.ts` + `.test.ts`.
+
+**Regras (explícitas — dinheiro em jogo):**
+1. Autenticado (JWT mobile), body `{ password }`, senha reconferida.
+2. **Se `contas.saldo_disponivel_cents > 0` → 409 `BALANCE_NOT_ZERO`** com mensagem "Saque seu saldo antes de excluir a conta." (o app mostra o valor e um atalho pro Enviar).
+3. Saldo zero → `users.status='suspended'`, `email` → `deleted+<userId>@laranja.site`, `fullName` → 'Conta excluída', revogar todos os `mobile_refresh_tokens`, desconectar sessão WhatsApp própria (Plano 1) se houver. **NUNCA apagar `transacoes`/`ledger_entries`/`cobrancas`** (retenção contábil/LGPD art. 16).
+4. Página web `/privacidade` documenta esse processo (Task 0.7).
+
+- [ ] Testes (com saldo → 409; sem saldo → anonimiza + revoga), implementação, suite, deploy.
+
+### Task 0.3: PIN pela API (sem isso, usuário criado no app não consegue enviar dinheiro)
+
+**Files:** Create `src/routes/api/v2/security/pin-status.ts`, `pin.ts`. Reutilizar `src/services/security-key.ts` (`setSecurityKey`/`verifySecurityKey` — já existem; ler antes).
 
 ```
-laranjapay-app/
-├── app/                          # Expo Router (file-based)
-│   ├── _layout.tsx               # root: providers (QueryClient, tema), gate de auth
-│   ├── (auth)/
-│   │   ├── login.tsx
-│   │   ├── criar-conta.tsx
-│   │   ├── verificar-email.tsx   # código de verificação (fluxo igual ao web)
-│   │   └── esqueci-senha.tsx
-│   └── (app)/                    # protegido — só com sessão
-│       ├── _layout.tsx           # tab bar: Início | Extrato | Receber(FAB) | Cobrar | Perfil
-│       ├── index.tsx             # Home: saldo total + por carteira, ações rápidas, últimas transações
-│       ├── receber.tsx           # valor → gera QR (cashin API) + copia-e-cola + status polling
-│       ├── enviar/
-│       │   ├── index.tsx         # chave PIX + valor + carteira de origem
-│       │   └── confirmar.tsx     # resumo + PIN (6 dígitos) → cashout API
-│       ├── cobrar/
-│       │   ├── index.tsx         # escolher canal (email/whatsapp)
-│       │   ├── email.tsx
-│       │   └── whatsapp.tsx
-│       ├── extrato/
-│       │   ├── index.tsx         # lista paginada (transactions/list API) + filtros
-│       │   └── [id].tsx          # detalhe
-│       ├── scanner.tsx           # ler QR PIX de terceiro p/ pagar (expo-camera)
-│       └── perfil/
-│           ├── index.tsx         # dados, biometria on/off, sair
-│           ├── seguranca.tsx     # trocar senha, 2FA info
-│           └── excluir-conta.tsx # obrigatório Play Store
-├── src/
-│   ├── api/
-│   │   ├── client.ts             # fetch wrapper: baseURL, bearer, auto-refresh, erros tipados
-│   │   ├── auth.ts               # login/refresh/logout/registro/deleção
-│   │   ├── balance.ts            # GET /v2/balance
-│   │   ├── cashin.ts             # POST /v2/transactions/cashin
-│   │   ├── cashout.ts            # POST /v2/transactions/cashout
-│   │   ├── transactions.ts       # POST /v2/account/transactions/list
-│   │   ├── cobranca.ts           # cobrar por email/whatsapp (endpoints v2 novos — ver Task 0)
-│   │   └── types.ts              # tipos espelhando contratos da API (fonte: /docs)
-│   ├── auth/
-│   │   ├── session.ts            # Zustand: user, status; hidrata do secure-store no boot
-│   │   ├── secure-tokens.ts      # get/set/clear no expo-secure-store
-│   │   └── biometrics.ts         # gate opcional expo-local-authentication
-│   ├── ui/                       # design system próprio
-│   │   ├── theme.ts              # cores/spacing/typography LaranjaPay
-│   │   ├── Button.tsx, Input.tsx, Card.tsx, AmountInput.tsx (máscara R$),
-│   │   ├── PinPad.tsx            # teclado 6 dígitos embaralhado (igual web)
-│   │   ├── QrView.tsx            # QR com logo central (mesma identidade do web)
-│   │   ├── StatusBadge.tsx, TransactionRow.tsx, WalletPicker.tsx, EmptyState.tsx
-│   └── lib/
-│       ├── money.ts              # cents<->reais, formatBRL (portar de src/adapters/money.ts do web)
-│       ├── pix.ts                # detectar tipo de chave (portar detectPixKeyType de src/domain/pix.ts)
-│       └── validation.ts         # email/cpf/telefone
-├── assets/                       # ícone 512px, splash, adaptive-icon (gerar da logo laranja)
-├── app.json                      # config Expo (name, slug, package com.laranjapay.app, permissions)
-├── eas.json                      # perfis build: development / preview / production
-└── e2e/                          # Maestro flows (login, receber, enviar)
+GET  /v2/security/pin-status → { success, pin_set: boolean }
+POST /v2/security/pin        { pin: "6 dígitos", currentPin?: string }
+  → cria se não existe; se existe, exige currentPin correto pra trocar
+  → 422 INVALID_PIN_FORMAT | 401 INVALID_SECURITY_KEY
 ```
 
-## Fase 0 — Pré-requisitos de API (executar ANTES de codar o app)
+- [ ] Testes, implementação, suite, deploy.
 
-### Task 0.1: Endpoints v2 que faltam (executar no repo web)
+### Task 0.4: Status de transação, preview de taxa, decode de QR
 
-**Files (repo `ultrapay`):**
-- Create: `src/routes/api/v2/auth/register.ts` — `POST { email, password, fullName, cpf }` → cria conta reutilizando EXATAMENTE o serviço de registro do web (localizar em `src/lib/api/auth.functions.ts`/serviço equivalente; mesmo hash de senha, mesma criação de `contas`, mesmo fluxo de código de verificação por email). Resposta `{ success, user_id, verification_required: true }`.
-- Create: `src/routes/api/v2/auth/verify-email.ts` — `POST { email, code }` → mesmo serviço de verificação do web.
-- Create: `src/routes/api/v2/auth/delete-account.ts` — `POST` autenticado (JWT mobile) `{ password }` → verificação de senha + o que o produto define como deleção (mínimo viável compatível com LGPD/Play: `users.status='suspended'` + anonimizar email/nome + revogar tokens; NUNCA apagar linhas de `transacoes`/ledger — obrigação contábil). Documentar comportamento na resposta.
-- Create: `src/routes/api/v2/cobranca/email.ts` e `src/routes/api/v2/cobranca/whatsapp.ts` — expõem `criarCobranca`+envio (mesma lógica de `criarCobrancaEmailFn`/`criarCobrancaWhatsappFn`, incluindo rate-limit 5min e wallet) para o JWT mobile.
-- Create: `src/routes/api/v2/cobranca/list.ts` — lista as cobranças email/whatsapp do usuário (paridade com as tabelas das páginas web).
-- Create: `src/routes/api/v2/pix/decode.ts` — `POST { emv }` → decodifica QR de terceiro pra tela de pagar (usar `pix.decode` do provider — `DecodeResult` já existe em `src/lib/payments/types.ts`).
-- Modify: docs (`src/lib/api-docs/endpoints.ts`) com todos os novos.
+**Files:** Create `src/routes/api/v2/transactions/$id.status.ts`, `src/routes/api/v2/fees/preview.ts`, `src/routes/api/v2/pix/decode.ts`.
 
-- [ ] Testes de cada rota (auth mobile aceita, shapes correitos), suite, deploy. **Gate:** app não começa sem isso em prod.
+```
+GET /v2/transactions/:id/status   (dono apenas — cruza userId do token)
+  → { success, status: 'pending'|'paid'|'expired'|'processing'|'completed'|'failed', paid_at? }
+  -- cobre tanto cobrança (tabela cobrancas, criada no cashin) quanto envio (transacoes)
+POST /v2/fees/preview   { amount, wallet, direction: 'cashin'|'cashout', fee_mode? }
+  → { success, fee, net, payer_pays }   -- reutiliza resolveFeeConfig + fee-engine (cashInFace/cashInNet/cashOut)
+POST /v2/pix/decode     { emv }
+  → { success, key?, name?, amount?, description? }   -- via pix.decode do provider (DecodeResult de src/lib/payments/types.ts)
+```
 
-### Task 0.2: Página web de privacidade + termos
+- [ ] Testes por rota, implementação, suite, deploy.
 
-**Files (repo `ultrapay`):** Create `src/routes/privacidade.tsx`, `src/routes/termos.tsx` (conteúdo jurídico: dados coletados — email, nome, CPF, telefone, transações; finalidade; compartilhamento com provedores de pagamento OnlyUp/GGPix; direitos LGPD; contato `suporte@laranja.site`; instruções de deleção de conta apontando pro app e pro suporte). Deploy. URLs entram no Play Console.
+### Task 0.5: Cobrança por email/WhatsApp na v2
 
-## Fase 1 — Fundação do app
+**Files:** Create `src/routes/api/v2/cobranca/email.ts`, `whatsapp.ts`, `list.ts`. Extrair a lógica de `criarCobrancaEmailFn`/`criarCobrancaWhatsappFn` para funções puras compartilháveis em `src/services/cobranca-envio.ts` (server fn web e rota v2 chamam a MESMA função — zero duplicação; manter rate limit 5min e `wallet`).
 
-### Task 1: Scaffold + tema + navegação
+- [ ] Testes da extração (server fns web continuam idênticas — testes existentes não podem quebrar), rotas novas, suite, deploy.
 
-- [ ] **Step 1:** `npx create-expo-app@latest laranjapay-app --template tabs` (TypeScript). Repo git próprio, primeiro commit.
-- [ ] **Step 2:** Limpar template, montar árvore `app/(auth)` + `app/(app)` conforme estrutura acima com telas placeholder. Instalar deps: `@tanstack/react-query zustand expo-secure-store expo-local-authentication expo-clipboard react-native-qrcode-svg expo-camera`.
-- [ ] **Step 3:** `src/ui/theme.ts`:
+### Task 0.6: Push tokens + disparo no pagamento
+
+**Files:**
+- Create: `migrations/0053_user_push_tokens.sql`, `src/db/schema/push-tokens.ts`, `src/services/push.ts` + `.test.ts`, `src/routes/api/v2/devices/index.ts`, `src/routes/api/v2/devices/$token.ts`
+- Modify: o ponto de confirmação de pagamento (`processCobrancaWebhook` em `src/services/cobranca.ts` — onde `sendThankYouMessage` já é chamado) e a confirmação de cash-out (`completeCashOut` callers em webhook) para disparar push.
+
+```sql
+CREATE TABLE IF NOT EXISTS "user_push_tokens" (
+  "id" uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  "user_id" uuid NOT NULL REFERENCES "users"("id"),
+  "expo_token" text NOT NULL UNIQUE,
+  "device_info" text,
+  "created_at" timestamp with time zone NOT NULL DEFAULT now()
+);
+```
+
+`src/services/push.ts`:
+```ts
+export async function registerPushToken(db: DB, userId: string, expoToken: string, deviceInfo?: string): Promise<void>; // upsert por expo_token
+export async function removePushToken(db: DB, userId: string, expoToken: string): Promise<void>;
+export async function sendPushToUser(db: DB, userId: string, title: string, body: string, data?: Record<string, string>): Promise<void>;
+// POST https://exp.host/--/api/v2/push/send  body [{ to, title, body, data, sound: 'default' }]
+// fire-and-forget com try/catch — push falho NUNCA quebra o fluxo de pagamento
+// token com receipt DeviceNotRegistered → deletar da tabela
+```
+Disparos: PIX recebido → "Você recebeu R$ X,XX de <contraparte>"; envio confirmado → "Seu PIX de R$ X,XX foi concluído"; envio falhou → "Seu PIX falhou — valor devolvido ao saldo".
+
+- [ ] Testes (fetch do exp.host mockado), implementação, hook nos 2 pontos de confirmação, migration prod, suite, deploy.
+
+### Task 0.7: Páginas públicas /privacidade e /termos
+
+**Files:** Create `src/routes/privacidade.tsx`, `src/routes/termos.tsx`. Conteúdo: dados coletados (email, nome, CPF, telefone, transações), finalidades, compartilhamento com provedores (OnlyUp/GGPix), direitos LGPD, retenção contábil de transações, processo de deleção (referenciando o app e `suporte@laranja.site`), foro. Rodapé do site linka.
+
+- [ ] Implementar, deploy, conferir URLs públicas respondendo 200.
+
+**GATE DE SAÍDA DA FASE 0:** todos os endpoints acima respondendo em prod via `curl` documentado em `docs/superpowers/fase0-smoke.md` (um comando por endpoint com output real colado).
+
+---
+
+# FASE 1 — Fundação do app (repo novo `laranjapay-app`)
+
+### Task 1: Scaffold + tema + navegação + CI
+
+- [ ] **Step 1:** `npx create-expo-app@latest laranjapay-app` (template default com Expo Router + TS). `cd laranjapay-app && git init && git add -A && git commit -m "chore: scaffold expo"`. Anotar SDK exato no `README.md`.
+- [ ] **Step 2:** Instalar: `npx expo install expo-secure-store expo-local-authentication expo-camera expo-clipboard expo-notifications expo-screen-capture` e `npm i @tanstack/react-query zustand react-native-qrcode-svg`.
+- [ ] **Step 3:** Árvore de rotas (telas placeholder com o nome no centro):
+
+```
+app/_layout.tsx                 # QueryClientProvider + tema + gate de auth
+app/(auth)/login.tsx
+app/(auth)/criar-conta.tsx
+app/(auth)/verificar-email.tsx
+app/(auth)/esqueci-senha.tsx
+app/(app)/_layout.tsx           # Tabs: Início | Extrato | (FAB Receber) | Cobrar | Perfil
+app/(app)/index.tsx
+app/(app)/receber.tsx
+app/(app)/enviar/index.tsx
+app/(app)/enviar/confirmar.tsx
+app/(app)/cobrar/index.tsx      # escolhe canal
+app/(app)/cobrar/email.tsx
+app/(app)/cobrar/whatsapp.tsx
+app/(app)/extrato/index.tsx
+app/(app)/extrato/[id].tsx
+app/(app)/scanner.tsx
+app/(app)/criar-pin.tsx         # onboarding do PIN (novo — Task 0.3)
+app/(app)/perfil/index.tsx
+app/(app)/perfil/seguranca.tsx
+app/(app)/perfil/excluir-conta.tsx
+```
+
+- [ ] **Step 4:** `src/ui/theme.ts` (exato):
 
 ```ts
 export const colors = {
@@ -116,95 +223,252 @@ export const colors = {
   muted: '#6B7280', line: '#ECECEE', bg: '#F7F7F8', card: '#FFFFFF',
   success: '#16A34A', danger: '#DC2626', warning: '#D97706',
 };
-export const spacing = { xs: 4, sm: 8, md: 16, lg: 24, xl: 32 };
-export const radius = { md: 12, lg: 18, xl: 24 };
+export const spacing = { xs: 4, sm: 8, md: 16, lg: 24, xl: 32 } as const;
+export const radius = { md: 12, lg: 18, xl: 24 } as const;
+export const font = { title: 24, subtitle: 17, body: 15, caption: 12 } as const;
 ```
 
-- [ ] **Step 4:** `app.json`: `"name": "LaranjaPay"`, `"slug": "laranjapay"`, `"android": { "package": "com.laranjapay.app", "adaptiveIcon": {...}, "permissions": ["CAMERA"] }`, splash laranja com logo. Assets: exportar ícone 1024px da logo (`laranajapay-icon.png` do repo web, upscale limpo).
-- [ ] **Step 5:** Rodar no Expo Go (`npx expo start`), navegar todas as telas placeholder. Commit.
+- [ ] **Step 5:** `app.json`:
 
-### Task 2: Client HTTP + auth completa
+```json
+{
+  "expo": {
+    "name": "LaranjaPay",
+    "slug": "laranjapay",
+    "scheme": "laranjapay",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "automatic",
+    "icon": "./assets/icon.png",
+    "splash": { "image": "./assets/splash.png", "backgroundColor": "#E25A12" },
+    "android": {
+      "package": "com.laranjapay.app",
+      "adaptiveIcon": { "foregroundImage": "./assets/adaptive-icon.png", "backgroundColor": "#E25A12" },
+      "permissions": ["CAMERA"],
+      "blockedPermissions": ["android.permission.RECORD_AUDIO"]
+    },
+    "plugins": ["expo-router", "expo-secure-store", ["expo-camera", { "cameraPermission": "Usamos a câmera apenas para ler QR codes PIX." }], "expo-notifications"]
+  }
+}
+```
 
-**Interfaces (Produces):**
+- [ ] **Step 6:** Assets: exportar da logo do repo web (`src/assets/laranajapay-icon.png`, 1000×1000) → `icon.png` 1024×1024, `adaptive-icon.png` (foreground com margem de segurança 25%), `splash.png` (logo centrada em fundo laranja).
+- [ ] **Step 7:** CI — `.github/workflows/ci.yml`:
+
+```yaml
+name: ci
+on: [push]
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npx tsc --noEmit
+      - run: npx jest --ci
+```
+
+- [ ] **Step 8:** `npx expo start` → navegar todas as placeholders no Expo Go. Commit `feat: navegação, tema, ci`.
+
+### Task 2: Camada de API — client, tokens, tipos
+
+**Files:** `src/api/client.ts`, `src/api/types.ts`, `src/auth/secure-tokens.ts` + testes jest (`src/api/__tests__/client.test.ts`).
+
+**`src/auth/secure-tokens.ts` (exato):**
 ```ts
-// src/api/client.ts
-export class ApiError extends Error { code: string; status: number; }
-export async function api<T>(path: string, init?: { method?; body?; auth?: boolean }): Promise<T>;
-// - baseURL de process.env.EXPO_PUBLIC_API_URL (default https://api.laranja.site)
-// - auth:true (default) injeta Bearer access; em 401 tenta refresh 1x (mutex — nunca 2 refresh paralelos) e repete; refresh falhou → limpa sessão → redirect login
-// - erros da API ({success:false,error,message}) viram ApiError(code=error)
-
-// src/auth/session.ts (Zustand)
-type SessionState = { status: 'loading'|'signed_out'|'signed_in'; user: User|null;
-  signIn(email,password,twoFactorCode?): Promise<void>; signOut(): Promise<void>; hydrate(): Promise<void>; };
+import * as SecureStore from 'expo-secure-store';
+const ACCESS = 'lp_access'; const REFRESH = 'lp_refresh';
+export async function getTokens() {
+  const [access, refresh] = await Promise.all([SecureStore.getItemAsync(ACCESS), SecureStore.getItemAsync(REFRESH)]);
+  return { access, refresh };
+}
+export async function setTokens(t: { access: string; refresh: string }) {
+  await Promise.all([SecureStore.setItemAsync(ACCESS, t.access), SecureStore.setItemAsync(REFRESH, t.refresh)]);
+}
+export async function clearTokens() {
+  await Promise.all([SecureStore.deleteItemAsync(ACCESS), SecureStore.deleteItemAsync(REFRESH)]);
+}
 ```
 
-- [ ] **Step 1:** `secure-tokens.ts` (SecureStore keys `lp_access`, `lp_refresh`). Testes unit com mock do SecureStore (jest-expo).
-- [ ] **Step 2:** `client.ts` com auto-refresh + mutex. Teste: 401→refresh→retry ok; refresh 401→signed_out.
-- [ ] **Step 3:** Telas login (email+senha+2FA condicional — quando API retorna `TWO_FACTOR_REQUIRED`, revela campo), criar-conta (nome, email, CPF com máscara, senha com barra de força), verificar-email (6 dígitos auto-advance), esqueci-senha (se a API web tiver reset por código — conferir; senão link pra web).
-- [ ] **Step 4:** Gate no root `_layout.tsx`: `hydrate()` no boot; `signed_in` → `(app)`, senão `(auth)`. Biometria: se habilitada no perfil, `LocalAuthentication.authenticateAsync()` antes de liberar `(app)` num cold start com sessão válida.
-- [ ] **Step 5:** E2E manual contra prod: criar conta real de teste, verificar email, logar, matar app, reabrir (sessão persiste), logout. Commit.
+**`src/api/client.ts` (exato — coração do app):**
+```ts
+import { getTokens, setTokens, clearTokens } from '@/auth/secure-tokens';
+import { mensagemDoErro } from './erros';           // a tabela erro→mensagem deste plano, como Record
+import { onSessionExpired } from '@/auth/session-events'; // callback registrado pelo store
 
-## Fase 2 — Dinheiro
+const BASE_URL = process.env.EXPO_PUBLIC_API_URL ?? 'https://api.laranja.site';
 
-### Task 3: Home (saldo + últimas transações)
+export class ApiError extends Error {
+  constructor(public code: string, public status: number, message: string) { super(message); }
+}
 
-- [ ] Saldo: `GET /v2/balance` via React Query (staleTime 15s, pull-to-refresh). Card grande com total + olhinho de ocultar (persistir preferência) + dois chips PIX Principal/PIX Plus com os saldos de `wallets`. Ações rápidas (Receber/Enviar/Cobrar/Extrato). Últimas 5 transações (`transactions/list` page 1) com `TransactionRow` (ícone direção, contraparte, valor colorido ±, status). Skeletons de loading, `EmptyState` sem transações. Commit.
+let refreshInFlight: Promise<boolean> | null = null;   // mutex: nunca 2 refresh paralelos
+async function tryRefresh(): Promise<boolean> {
+  refreshInFlight ??= (async () => {
+    try {
+      const { refresh } = await getTokens();
+      if (!refresh) return false;
+      const res = await fetch(`${BASE_URL}/v2/auth/refresh`, {
+        method: 'POST', headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ refresh_token: refresh }),
+      });
+      if (!res.ok) return false;
+      const j = await res.json();
+      await setTokens({ access: j.access_token, refresh: j.refresh_token });
+      return true;
+    } catch { return false; }
+  })();
+  const ok = await refreshInFlight;
+  refreshInFlight = null;
+  return ok;
+}
 
-### Task 4: Receber (gerar QR)
+export async function api<T>(path: string, init: { method?: string; body?: unknown; auth?: boolean } = {}): Promise<T> {
+  const doFetch = async () => {
+    const headers: Record<string, string> = { 'content-type': 'application/json' };
+    if (init.auth !== false) {
+      const { access } = await getTokens();
+      if (access) headers.authorization = `Bearer ${access}`;
+    }
+    return fetch(`${BASE_URL}${path}`, {
+      method: init.method ?? 'GET', headers,
+      body: init.body !== undefined ? JSON.stringify(init.body) : undefined,
+    });
+  };
+  let res = await doFetch();
+  if (res.status === 401 && init.auth !== false) {
+    if (await tryRefresh()) res = await doFetch();
+    else { await clearTokens(); onSessionExpired(); throw new ApiError('SESSION_EXPIRED', 401, mensagemDoErro('SESSION_EXPIRED')); }
+  }
+  const json = await res.json().catch(() => null);
+  if (!res.ok || json?.success === false) {
+    const code: string = json?.error ?? 'UNKNOWN';
+    throw new ApiError(code, res.status, mensagemDoErro(code, json?.message));
+  }
+  return json as T;
+}
+```
 
-- [ ] `AmountInput` centavos-first (digita 1→R$0,01 — mesma UX do web), `WalletPicker` (Principal default), descrição opcional → `POST /v2/transactions/cashin { amount, wallet, description }` → tela de QR: `QrView` (qrcode-svg com logo central ~22% + error correction H — paridade visual com o web), botão copiar copia-e-cola (expo-clipboard + toast), preview de taxa (campo `fee` da resposta), polling do status a cada 4s (endpoint de status da cobrança — usar o público `getCobranca...StatusPublicFn`? NÃO: criar/usar rota v2 de status por transaction_id; se faltar, task no 0.1) até `paid` → tela de sucesso com confete/haptics. Commit.
+**`src/api/types.ts`:** interfaces espelhando cada contrato deste plano (Balance com `wallets`, Transaction, LoginResponse, etc.) — copiadas dos exemplos de `/docs`; comentário no topo: "fonte: https://api.laranja.site/docs — ao mudar a API, atualizar aqui".
 
-### Task 5: Enviar PIX (a tela mais crítica)
+- [ ] **Step 1:** Testes jest com `global.fetch` mockado: 200 ok; 401→refresh ok→retry; 401→refresh falha→SESSION_EXPIRED + clearTokens; erro da API vira ApiError com mensagem da tabela; 2 chamadas simultâneas com 401 disparam UM refresh só (mutex).
+- [ ] **Step 2:** Implementar até verde. Commit.
 
-- [ ] **Step 1:** Form: chave PIX (autodetect tipo via `pix.ts` portado: cpf/cnpj/email/telefone/aleatória — mostrar chip do tipo detectado), valor, `WalletPicker` origem (mostrando saldo disponível DE CADA carteira e bloqueando submit se valor > saldo da escolhida), nome do destinatário (obrigatório), documento quando a chave não for cpf/cnpj.
-- [ ] **Step 2:** Confirmar: resumo (destinatário, valor, taxa da carteira via preview — endpoint de preview de taxa; se faltar na v2, task 0.1), `PinPad` embaralhado 6 dígitos → `POST /v2/transactions/cashout { external_id: uuid gerado no client, amount, key, key_type, name, recipient_document?, wallet, security_key }`.
-- [ ] **Step 3:** Estados: 202 → "processando" com polling; recusado → erro claro com valor devolvido; `INSUFFICIENT_FUNDS` da carteira → mensagem citando a carteira e sugerindo a outra. Idempotência: reenvio com mesmo external_id não duplica (garantido pela API).
-- [ ] **Step 4:** Scanner: `app/(app)/scanner.tsx` com expo-camera lendo QR EMV → `POST /v2/pix/decode` → pré-preenche o form de envio. Permissão de câmera com rationale.
-- [ ] **Step 5:** Teste real com valor baixo (R$1) em conta de teste. Commit.
+### Task 3: Sessão + telas de auth completas
 
-### Task 6: Cobrar (email + WhatsApp)
+**Files:** `src/auth/session.ts` (Zustand), `src/auth/session-events.ts`, `src/auth/biometrics.ts`, telas `(auth)/*`, gate no `app/_layout.tsx`, `app/(app)/criar-pin.tsx`, `src/ui/` básicos (`Button`, `Input`, `AmountInput`, `PinPad`, `CodeInput`).
 
-- [ ] Duas telas espelhando o web: valor, destinatário (email ou telefone com máscara BR), descrição, `WalletPicker`, cores (color picker simples — 6 presets + hex) → endpoints v2 da Task 0.1. Resultado com aviso se `emailSent/whatsappSent === false`. Lista "cobranças enviadas" com status ao vivo (query refetch 10s enquanto houver pending). Respeitar erro de rate-limit (5min) com countdown na UI. Commit.
+**Fluxos (nível macaco):**
+1. **Login:** email+senha → `POST /v2/auth/login`. Se `TWO_FACTOR_REQUIRED`, o campo "Código do autenticador" aparece na MESMA tela e o botão vira "Confirmar". Sucesso → salvar tokens → `GET /v2/security/pin-status` → sem PIN? rota `criar-pin` obrigatória → home.
+2. **Criar conta:** nome, CPF (máscara 000.000.000-00 + validação de dígito), email, senha (mín 8, barra de força) → `register` → tela `verificar-email` (6 dígitos, auto-submit, reenviar com countdown 60s) → login automático → criar-pin → home.
+3. **Esqueci senha:** email → `forgot-password` → código+nova senha → `reset-password` → login.
+4. **Gate:** boot → `hydrate()` lê tokens; sem tokens → `(auth)`; com tokens → se biometria habilitada, `LocalAuthentication.authenticateAsync({ promptMessage: 'Desbloqueie o LaranjaPay' })` antes de `(app)`.
+5. **PinPad:** 6 dígitos, layout embaralhado a cada abertura (paridade com o web), feedback háptico por dígito.
 
-### Task 7: Extrato completo
+- [ ] Steps: testes unit (store, validação CPF), telas, teste E2E manual contra prod (conta real de teste criada de ponta a ponta), commit.
 
-- [ ] Lista infinita (`useInfiniteQuery`) sobre `transactions/list` com filtros (tipo: entrada/saída; status; período; carteira), agrupamento por dia, busca por contraparte. Detalhe `[id]`: todos os campos, ID copiável, comprovante compartilhável (`react-native-view-shot` + `expo-sharing` — imagem do comprovante com logo). Commit.
+### Task 4: FLAG_SECURE + higiene de segurança
 
-## Fase 3 — Perfil e polimento
+- [ ] `expo-screen-capture`: `usePreventScreenCapture()` nas telas receber (QR), enviar/confirmar (PIN), extrato/[id].
+- [ ] Grep no bundle: nenhum console.log de token; `EXPO_PUBLIC_*` só contém URL.
+- [ ] Commit.
 
-### Task 8: Perfil, segurança, exclusão
+# FASE 2 — Dinheiro
 
-- [ ] Perfil: dados do `GET /v2/profile`, toggle biometria, sair. Segurança: trocar senha (endpoint v2 — se faltar, task 0.1), status 2FA (gerenciar só no web nesta versão — link). **Excluir conta:** fluxo com fricção (explicação → digitar senha → confirmação final) chamando `delete-account`; obrigatório pra Play. Commit.
+### Task 5: Home
+- [ ] Saldo (`GET /v2/balance`, React Query staleTime 15s, pull-to-refresh), toggle olho persistido, chips das 2 carteiras, ações rápidas, últimas 5 transações (`transactions/list` página 1), skeletons + EmptyState. Commit.
 
-### Task 9: Qualidade de release
+### Task 6: Receber
+- [ ] AmountInput centavos-first → preview de taxa (`POST /v2/fees/preview` com debounce 400ms) → `POST /v2/transactions/cashin { amount, wallet, description }` → tela QR (`react-native-qrcode-svg` com `ecl="H"` + logo central 22% sobre fundo branco — paridade visual com o web), copiar copia-e-cola, polling `GET /v2/transactions/:id/status` 4s → `paid` → sucesso com haptics. Commit.
 
-- [ ] Tratamento global de erro (ErrorBoundary + toast padrão para ApiError), telas offline (NetInfo), loading states revisados em TODAS as telas, haptics nos sucessos/erros, acessibilidade básica (labels), `expo-updates` (OTA) configurado.
-- [ ] E2E Maestro: `e2e/login.yaml`, `e2e/receber.yaml`, `e2e/enviar.yaml` (contra ambiente de teste), rodando local.
-- [ ] Revisão de segurança: nenhum token em log; `EXPO_PUBLIC_*` só com URL pública; certificado pinning: NÃO nesta versão (documentar como melhoria).
+### Task 7: Enviar
+- [ ] Form: chave (autodetect tipo — portar `detectPixKeyType` de `src/domain/pix.ts` do web para `src/lib/pix.ts` com os mesmos testes), valor, WalletPicker mostrando saldo por carteira e bloqueando se insuficiente, nome, documento condicional.
+- [ ] Confirmar: resumo + taxa (preview) + PinPad → `POST /v2/transactions/cashout { external_id: <uuid gerado no client e mantido em state — retry reusa o MESMO>, amount, key, key_type, name, recipient_document?, wallet, security_key }`.
+- [ ] Estados: 202→processando com polling; INSUFFICIENT_FUNDS→sugere outra carteira; INVALID_SECURITY_KEY→PIN de novo (3 erros→volta ao form); KEY_NOT_SET→rota criar-pin.
+- [ ] Scanner (`expo-camera` + `POST /v2/pix/decode` → pré-preenche). Teste real R$1. Commit.
 
-## Fase 4 — Play Store
+### Task 8: Cobrar (email/WhatsApp)
+- [ ] Telas espelhando o web (valor, destinatário, descrição, wallet, cores preset), endpoints da Task 0.5, aviso se `emailSent/whatsappSent=false`, countdown do rate-limit 5min na UI, lista de enviadas com refetch 10s enquanto houver pending. Commit.
 
-### Task 10: Build de produção
+### Task 9: Extrato
+- [ ] `useInfiniteQuery` sobre `transactions/list`, filtros (direção/status/período/carteira), agrupado por dia, busca. Detalhe com comprovante compartilhável (`react-native-view-shot` + `expo-sharing`). Commit.
 
-- [ ] **Step 1:** Conta Google Play Console (taxa única US$25 — ação do dono). Criar app "LaranjaPay", categoria Finanças.
-- [ ] **Step 2:** `eas.json` production: `{"build":{"production":{"android":{"buildType":"app-bundle"}}}}`; `eas build --platform android --profile production` → `.aab`. Keystore gerenciada pelo EAS (padrão; anotar backup).
-- [ ] **Step 3:** Testar o build em device físico via `eas build --profile preview` (apk) antes do submit.
+# FASE 3 — Perfil, push, polimento
 
-### Task 11: Ficha da loja + compliance
+### Task 10: Push notifications
+- [ ] `expo-notifications`: pedir permissão pós-login (não no boot), `getExpoPushTokenAsync` → `POST /v2/devices`; logout → `DELETE /v2/devices/:token`. Tap na notificação → deep link `laranjapay://extrato/<id>` (configurar handler no root). Testar recebendo PIX real com app em background. Commit.
 
-- [ ] Listing: título "LaranjaPay — Conta PIX", descrição curta/longa (pt-BR, foco em receber/enviar/cobrar), screenshots reais de 6 telas (Home, Receber com QR, Enviar, Cobrar, Extrato, Perfil) em device frame, feature graphic 1024×500 com a identidade laranja.
-- [ ] Data Safety form: coleta email/nome/CPF/telefone/dados financeiros; criptografia em trânsito: sim; deleção solicitável: sim (URL da página de privacidade com instruções).
-- [ ] Financial features declaration + content rating questionnaire (Finance).
-- [ ] Privacy Policy URL: `https://www.laranja.site/privacidade`. Termos: `/termos`.
-- [ ] Público-alvo 18+.
+### Task 11: Perfil + segurança + exclusão
+- [ ] Perfil (`GET /v2/profile`), toggle biometria, trocar PIN (Task 0.3 com `currentPin`), sair (logout API + clear). Excluir conta: aviso → se `BALANCE_NOT_ZERO` mostra saldo e atalho pro Enviar → senha → confirmação final digitando "EXCLUIR" → sucesso → signed out. Commit.
 
-### Task 12: Lançamento faseado
+### Task 12: Qualidade de release
+- [ ] ErrorBoundary global, banner offline (NetInfo) + bloqueio de ações de dinheiro offline, revisão de loading/empty/erro em TODAS as telas, acessibilidade (labels nos touchables), OTA: `npx expo install expo-updates`, `runtimeVersion: { policy: 'appVersion' }`, canal por perfil de build; política: OTA só pra hotfix JS, mudança nativa = build novo.
+- [ ] Maestro — `e2e/login.yaml` (exemplo do formato; criar também receber.yaml e enviar.yaml):
 
-- [ ] Internal testing track primeiro (emails do time) → validar tudo em prod real → Closed testing (a Play frequentemente EXIGE 12+ testadores por 14 dias para contas pessoais novas — planejar isso no cronograma!) → Production com rollout 20% → 100%.
-- [ ] Monitorar Play Console (ANRs/crashes) + `vercel logs` dos endpoints v2 na primeira semana.
+```yaml
+appId: com.laranjapay.app
+---
+- launchApp
+- tapOn: "Email"
+- inputText: "teste-e2e@laranja.site"
+- tapOn: "Senha"
+- inputText: "${SENHA_TESTE}"
+- tapOn: "Entrar"
+- assertVisible: "Saldo disponível"
+```
+- [ ] Commit.
 
-## Riscos
-- **Prazo de review Google:** apps financeiros passam por revisão mais rigorosa; prever 1-2 semanas e possíveis exigências extras (comprovação de vínculo com a empresa/CNPJ — ter o MEI/CNPJ da LaranjaPay em mãos).
-- **Requisito de 12 testadores/14 dias** para contas novas de dev pessoal — se a conta Play for nova, esse é o caminho crítico do cronograma.
-- Refresh token de 30d + rotação: bugs aqui deslogam todo mundo — cobertura de teste do client.ts é prioridade máxima.
+# FASE 4 — Play Store (nível macaco, click-by-click)
+
+### Task 13: Contas e build
+
+- [ ] **Step 1 (dono, semana 1 — verificação demora):** play.google.com/console → "Criar conta de desenvolvedor" → pagar US$25 → verificação de identidade (RG/CNH) e, se conta empresarial, CNPJ. Anotar: conta PESSOAL nova = obrigação de closed testing com 12+ testadores por 14 dias antes de produção.
+- [ ] **Step 2:** `npm i -g eas-cli && eas login` (conta Expo) → `eas build:configure`. `eas.json`:
+
+```json
+{
+  "cli": { "appVersionSource": "remote" },
+  "build": {
+    "preview":   { "distribution": "internal", "android": { "buildType": "apk" },
+                   "env": { "EXPO_PUBLIC_API_URL": "https://api.laranja.site" } },
+    "production": { "autoIncrement": true, "android": { "buildType": "app-bundle" },
+                   "env": { "EXPO_PUBLIC_API_URL": "https://api.laranja.site" } }
+  },
+  "submit": { "production": { "android": { "track": "internal" } } }
+}
+```
+- [ ] **Step 3:** `eas build -p android --profile preview` → instalar o APK num aparelho físico → passar TODOS os fluxos com dinheiro real de teste.
+- [ ] **Step 4:** **Backup da keystore (inegociável):** `eas credentials -p android` → Download keystore → guardar em 2 lugares seguros fora do repo (gerenciador de senhas + drive). Perdeu = nunca mais atualiza o app.
+- [ ] **Step 5:** `eas build -p android --profile production` → `.aab`.
+
+### Task 14: Ficha da loja + formulários
+
+- [ ] Play Console → Criar app → "LaranjaPay" → App → Finanças → Gratuito.
+- [ ] **Ficha:** título "LaranjaPay — Conta PIX"; descrição curta (80 chars) "Receba, envie e cobre por PIX na hora."; descrição longa com bullets das funções; 6+ screenshots reais (Home, Receber com QR, Enviar, Cobrar, Extrato, Perfil) 1080×1920; feature graphic 1024×500 laranja com logo.
+- [ ] **Data Safety:** coleta: email, nome, CPF (info financeira), telefone, transações → finalidade "funcionalidade do app" → criptografia em trânsito: sim → deleção solicitável: sim, URL `https://www.laranja.site/privacidade`.
+- [ ] **Financial features declaration:** facilitador de pagamentos (não banco).
+- [ ] **Content rating:** questionário → Finance → sem conteúdo sensível → 18+ (definir em Público-alvo).
+- [ ] **Anúncios:** não contém. **Países:** somente Brasil.
+- [ ] Privacy Policy URL: `https://www.laranja.site/privacidade`.
+- [ ] Upload do `.aab` na track **Internal testing** → adicionar emails do time.
+
+### Task 15: Rollout
+
+- [ ] Internal: time valida tudo em prod (checklist: criar conta, PIN, receber R$1, enviar R$1, cobrar email+whats, push chegando, excluir conta de teste).
+- [ ] **Closed testing:** 12+ testadores, 14 dias corridos (requisito Play pra contas novas). Durante a espera → executar Plano 5 (redesign) conforme Plano 6.
+- [ ] Corrigir apontamentos do pre-launch report (Play roda o app em devices automáticos — ver crashes/ANRs no console).
+- [ ] Production com rollout 20% → monitorar 48h (Play Console vitals + `vercel logs` dos endpoints v2) → 100%.
+
+## Registro de riscos (com mitigação explícita)
+
+| Risco | Mitigação |
+|---|---|
+| Review Google rígida pra fintech (pedem comprovação de vínculo/CNPJ) | Ter MEI/CNPJ + site institucional prontos; responder em <48h |
+| 14 dias obrigatórios de closed testing | Já no cronograma (Plano 5 preenche a espera); recrutar 12 testadores na semana 3 |
+| Perda de keystore | Task 13 Step 4 (backup duplo) |
+| Bug no refresh/rotação desloga todo mundo | Testes do client.ts (Task 2) são gate; monitorar taxa de SESSION_EXPIRED nos logs |
+| Drift entre types.ts do app e API real | Comentário-contrato + smoke da Fase 0; qualquer mudança de API atualiza `/docs` E `types.ts` no mesmo PR |
+| Usuário deleta conta com saldo | 409 BALANCE_NOT_ZERO (Task 0.2) |
+| Push permission negada | App funciona 100% sem push; pedir permissão em contexto (após 1º recebimento, não no boot) |
