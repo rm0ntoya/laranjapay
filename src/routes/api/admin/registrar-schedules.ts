@@ -42,7 +42,8 @@ export const Route = createFileRoute('/api/admin/registrar-schedules')({
         }
 
         const token = process.env.QSTASH_TOKEN;
-        const appUrl = process.env.APP_URL;
+        const rawAppUrl = process.env.APP_URL;
+        const appUrl = rawAppUrl && !/^https?:\/\//.test(rawAppUrl) ? `https://${rawAppUrl}` : rawAppUrl;
         if (!token) {
           return new Response(JSON.stringify({ ok: false, error: 'QSTASH_TOKEN ausente' }), {
             status: 500,
