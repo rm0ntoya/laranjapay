@@ -16,6 +16,20 @@ function iniciais(nome: string | null, username: string): string {
   return base.split(/[\s_]+/).slice(0, 2).map((p) => p[0]?.toUpperCase() ?? '').join('') || 'U';
 }
 
+/** Nome do vendedor pra exibir em cobrança (email/WhatsApp/lembrete): fullName, senão
+ *  username, senão prefixo do email — email é sempre not-null, então isso praticamente
+ *  nunca cai no fallback genérico "Vendedor LaranjaPay". */
+export async function resolveMerchantDisplayName(db: DB, userId: string): Promise<string> {
+  const [row] = await db.select({
+    fullName: users.fullName, username: users.username, email: users.email,
+  }).from(users).where(eq(users.id, userId));
+  if (!row) return 'Vendedor LaranjaPay';
+  if (row.fullName?.trim()) return row.fullName.trim();
+  if (row.username?.trim()) return row.username.trim();
+  if (row.email) return row.email.split('@')[0];
+  return 'Vendedor LaranjaPay';
+}
+
 /** true se o username (normalizado) é válido E não está em uso. */
 export async function usernameDisponivel(db: DB, raw: string): Promise<boolean> {
   const u = normalizeUsername(raw);

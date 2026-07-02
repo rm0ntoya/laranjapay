@@ -18,12 +18,20 @@ export const criarCobrancaEmailFn = createServerFn({ method: 'POST' })
     const { criarCobranca } = await import('@/services/cobranca');
     const { reaisToCents, centsToReais } = await import('@/adapters/money');
     const { assertVerified } = await import('@/services/verification');
-    const { users, cobrancas } = await import('@/db/schema');
-    const { eq } = await import('drizzle-orm');
+    const { cobrancas } = await import('@/db/schema');
+    const { eq, and, isNotNull, desc } = await import('drizzle-orm');
     const { sendCobrancaEmail } = await import('@/lib/email/send');
 
     const db = getDb();
     await assertVerified(db, context.userId);
+
+    const [lastSent] = await db.select({ createdAt: cobrancas.createdAt }).from(cobrancas)
+      .where(and(eq(cobrancas.userId, context.userId), isNotNull(cobrancas.recipientEmail)))
+      .orderBy(desc(cobrancas.createdAt)).limit(1);
+    if (lastSent && Date.now() - lastSent.createdAt.getTime() < 5 * 60 * 1000) {
+      const waitSec = Math.ceil((5 * 60 * 1000 - (Date.now() - lastSent.createdAt.getTime())) / 1000);
+      throw new Error(`Aguarde ${Math.ceil(waitSec / 60)} min pra enviar outra cobrança por email.`);
+    }
 
     const wallet = data.wallet;
     const valorCents = reaisToCents(data.valorReais);
@@ -45,11 +53,8 @@ export const criarCobrancaEmailFn = createServerFn({ method: 'POST' })
       const appUrl = process.env.APP_URL ?? 'https://www.laranja.site';
       const qrCodeImageUrl = `${appUrl}/api/cobranca-email/${cob.id}/qrcode`;
       const statusUrl = `${appUrl}/cobranca-email/${cob.id}`;
-      const [user] = await db
-        .select({ fullName: users.fullName })
-        .from(users)
-        .where(eq(users.id, context.userId));
-      const merchantName = user?.fullName ?? 'Um vendedor LaranjaPay';
+      const { resolveMerchantDisplayName } = await import('@/services/username');
+      const merchantName = await resolveMerchantDisplayName(db, context.userId);
       const expiresAt = new Intl.DateTimeFormat('pt-BR', {
         dateStyle: 'short',
         timeStyle: 'short',
@@ -120,8 +125,6 @@ export const getCobrancaEmailStatusPublicFn = createServerFn({ method: 'GET' })
   .handler(async ({ data }) => {
     const { getDb } = await import('@/lib/server/db.server');
     const { getCobrancaById } = await import('@/services/cobranca');
-    const { users } = await import('@/db/schema');
-    const { eq } = await import('drizzle-orm');
     const { centsToReais } = await import('@/adapters/money');
 
     const db = getDb();
@@ -130,7 +133,8 @@ export const getCobrancaEmailStatusPublicFn = createServerFn({ method: 'GET' })
       return { status: 'not_found' as const };
     }
 
-    const [user] = await db.select({ fullName: users.fullName }).from(users).where(eq(users.id, cob.userId));
+    const { resolveMerchantDisplayName } = await import('@/services/username');
+    const merchantName = await resolveMerchantDisplayName(db, cob.userId);
     const expiresAt = new Intl.DateTimeFormat('pt-BR', {
       dateStyle: 'short',
       timeStyle: 'short',
@@ -142,7 +146,7 @@ export const getCobrancaEmailStatusPublicFn = createServerFn({ method: 'GET' })
       valorReais: centsToReais(cob.valorBaseCents),
       descricao: cob.descricao,
       qrCode: cob.qrCode,
-      merchantName: user?.fullName ?? 'Vendedor LaranjaPay',
+      merchantName,
       expiresAt,
     };
   });

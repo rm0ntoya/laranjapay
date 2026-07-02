@@ -7,7 +7,6 @@ import {
   chargeMessageConfigs,
   cobrancaRemindersSent,
   linkPayments,
-  users,
   paymentLinks,
   type Cobranca,
   type ChargeMessageConfig,
@@ -126,8 +125,8 @@ export async function deleteChargeMessageConfig(db: DB, id: string, userId: stri
 // ---------------------------------------------------------------------------
 
 export async function resolveReminderTarget(db: DB, cobranca: Cobranca): Promise<ReminderTarget | null> {
-  const [merchant] = await db.select({ fullName: users.fullName }).from(users).where(eq(users.id, cobranca.userId));
-  const merchantName = merchant?.fullName ?? 'Um vendedor LaranjaPay';
+  const { resolveMerchantDisplayName } = await import('@/services/username');
+  const merchantName = await resolveMerchantDisplayName(db, cobranca.userId);
 
   if (cobranca.recipientEmail || cobranca.recipientPhone) {
     return {
