@@ -24,6 +24,7 @@ const TARGETS = [
   { name: 'cobranca-reminders', path: '/api/cron/cobranca-reminders', cron: '*/5 * * * *' },
   { name: 'flow-jobs', path: '/api/cron/flow-jobs', cron: '*/5 * * * *' },
   { name: 'broadcast-whatsapp', path: '/api/cron/broadcast-whatsapp', cron: '*/5 * * * *' },
+  { name: 'broadcast-email', path: '/api/cron/broadcast-email', cron: '*/5 * * * *' },
 ] as const;
 
 export const Route = createFileRoute('/api/admin/registrar-schedules')({
