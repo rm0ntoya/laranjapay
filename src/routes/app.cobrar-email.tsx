@@ -45,6 +45,7 @@ function CobrarEmailPage() {
   const [primaryColor, setPrimaryColor] = useState(DEFAULT_PRIMARY);
   const [accentColor, setAccentColor] = useState(DEFAULT_ACCENT);
   const [wallet, setWallet] = useState<"onlyup" | "ggpix">("onlyup");
+  const [remindersEnabled, setRemindersEnabled] = useState(true);
   const [result, setResult] = useState<{ valor: number; recipientEmail: string; emailSent: boolean } | null>(null);
   const [error, setError] = useState("");
 
@@ -70,6 +71,7 @@ function CobrarEmailPage() {
           primaryColor,
           accentColor,
           wallet,
+          remindersEnabled,
         },
       }),
     onSuccess: (r) => {
@@ -209,6 +211,15 @@ function CobrarEmailPage() {
             </div>
           </div>
         </div>
+
+        <label className="mt-4 flex items-center gap-2 text-sm text-muted-foreground">
+          <input
+            type="checkbox"
+            checked={remindersEnabled}
+            onChange={(e) => setRemindersEnabled(e.target.checked)}
+          />
+          Enviar lembretes automáticos
+        </label>
 
         {error && <p className="mt-4 text-sm text-destructive">{error}</p>}
 

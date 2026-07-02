@@ -202,6 +202,18 @@ describe('findDueReminders', () => {
     expect(due).toHaveLength(1);
     expect(due[0].config.channel).toBe('email');
   });
+
+  it('cobrança com reminders_enabled=false (opt-out) nunca aparece, mesmo com delay vencido e config habilitada', async () => {
+    const { user } = await createUser({ saldo: 0 });
+    const cob = await createPendingCobranca(user.id, { recipientEmail: 'a@b.com' });
+    await testDb.update(cobrancas).set({ remindersEnabled: false }).where(eq(cobrancas.id, cob.id));
+    await upsertChargeMessageConfig(testDb, user.id, {
+      channel: 'email', kind: 'reminder', stepNumber: 1, delayMinutes: 10, messageTemplate: 'oi {{nome}}',
+    });
+
+    const due = await findDueReminders(testDb, new Date(Date.now() + 11 * 60000));
+    expect(due).toHaveLength(0);
+  });
 });
 
 describe('cadeia completa via findDueReminders + sendReminder (integração)', () => {

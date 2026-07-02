@@ -227,7 +227,12 @@ async function resolveLiveCobranca(
 }
 
 export async function findDueReminders(db: DB, now: Date): Promise<DueReminder[]> {
-  const pending = await db.select().from(cobrancas).where(eq(cobrancas.status, 'pending'));
+  // reminders_enabled = false é opt-out por cobrança (Task 4): nunca considerada aqui,
+  // mesmo com config de lembrete habilitada pro usuário dono da cobrança.
+  const pending = await db
+    .select()
+    .from(cobrancas)
+    .where(and(eq(cobrancas.status, 'pending'), eq(cobrancas.remindersEnabled, true)));
   if (pending.length === 0) return [];
 
   // Cobranças com desconto criadas por um step de lembrete (discount_cobranca_id) são

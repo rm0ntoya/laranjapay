@@ -344,6 +344,13 @@
 			"when": 1782901900000,
 			"tag": "0049_reminder_orderbump",
 			"breakpoints": true
+		},
+		{
+			"idx": 49,
+			"version": "7",
+			"when": 1782902000000,
+			"tag": "0050_cobranca_reminders_optout",
+			"breakpoints": true
 		}
 	]
 }

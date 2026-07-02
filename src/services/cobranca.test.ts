@@ -54,6 +54,27 @@ describe('criarCobranca', () => {
   });
 });
 
+describe('criarCobranca — remindersEnabled (opt-out por cobrança, Task 4)', () => {
+  beforeAll(async () => { await ensureMigrated(); });
+  beforeEach(async () => { await truncateAll(); });
+
+  it('default é true quando não informado', async () => {
+    const { user } = await createUser({ saldo: 0 });
+    const bspay = createMockGgpix();
+    const cob = await criarCobranca(testDb, bspay, { userId: user.id, valorCents: 10000, postbackUrl: POSTBACK });
+    expect(cob.remindersEnabled).toBe(true);
+  });
+
+  it('grava false quando explicitamente desabilitado', async () => {
+    const { user } = await createUser({ saldo: 0 });
+    const bspay = createMockGgpix();
+    const cob = await criarCobranca(testDb, bspay, {
+      userId: user.id, valorCents: 10000, postbackUrl: POSTBACK, remindersEnabled: false,
+    });
+    expect(cob.remindersEnabled).toBe(false);
+  });
+});
+
 describe('criarCobranca — "Cobrar por Email"', () => {
   beforeAll(async () => { await ensureMigrated(); });
   beforeEach(async () => { await truncateAll(); });

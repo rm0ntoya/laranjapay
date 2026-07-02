@@ -60,6 +60,9 @@ export interface CriarCobrancaInput {
    *  Somado a `taxaCents` e subtraído de `liquidoCents`; NÃO gera coluna nova,
    *  fica transparente pro resto do ledger. */
   extraFeeCents?: number;
+  /** Opt-out de lembretes automáticos por cobrança (default true = lembretes ligados).
+   *  Quando false, `findDueReminders` nunca considera esta cobrança. */
+  remindersEnabled?: boolean;
 }
 
 async function getPayerInfo(db: DB, userId: string): Promise<{ name: string; document: string }> {
@@ -145,6 +148,7 @@ export async function criarCobranca(
       primaryColor: input.primaryColor,
       accentColor: input.accentColor,
       recipientPhone,
+      remindersEnabled: input.remindersEnabled,
     })
     .returning();
 

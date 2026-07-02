@@ -29,6 +29,7 @@ export const criarCobrancaWhatsappFn = createServerFn({ method: 'POST' })
     primaryColor: z.string().optional(),
     accentColor: z.string().optional(),
     wallet: z.enum(['onlyup', 'ggpix']).optional().default('onlyup'),
+    remindersEnabled: z.boolean().optional().default(true),
   }))
   .handler(async ({ context, data }) => {
     const { getDb } = await import('@/lib/server/db.server');
@@ -74,6 +75,7 @@ export const criarCobrancaWhatsappFn = createServerFn({ method: 'POST' })
       accentColor: data.accentColor,
       postbackUrl: `${process.env.APP_URL}/api/webhook/ggpix`,
       extraFeeCents,
+      remindersEnabled: data.remindersEnabled,
     });
 
     let whatsappSent = false;
