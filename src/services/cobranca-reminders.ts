@@ -1,5 +1,5 @@
 // src/services/cobranca-reminders.ts
-import { and, desc, eq, inArray } from 'drizzle-orm';
+import { and, desc, eq, inArray, isNotNull } from 'drizzle-orm';
 import type { DB } from '@/db/client';
 import type { PixProvider } from '@/lib/payments/types';
 import {
@@ -203,7 +203,19 @@ export async function findDueReminders(db: DB, now: Date): Promise<DueReminder[]
   const pending = await db.select().from(cobrancas).where(eq(cobrancas.status, 'pending'));
   if (pending.length === 0) return [];
 
-  const notExpired = pending.filter((c) => c.expiresAt.getTime() > now.getTime());
+  // Cobranças com desconto criadas por um step de lembrete (discount_cobranca_id) são
+  // 'pending' na tabela cobrancas como qualquer outra — sem este filtro, o loop abaixo
+  // as trata como cobrança ORIGINAL e dispara pra elas uma cadeia própria de steps 1/2/3,
+  // que por sua vez gera MAIS filhas com desconto, cada uma iniciando sua própria cadeia.
+  // Isso causa fan-out recursivo: um único cliente inadimplente acaba recebendo QR codes
+  // repetidos indefinidamente (bug real observado em prod, não é só o retry de falha).
+  const discountChildren = await db
+    .select({ id: cobrancaRemindersSent.discountCobrancaId })
+    .from(cobrancaRemindersSent)
+    .where(isNotNull(cobrancaRemindersSent.discountCobrancaId));
+  const discountChildIds = new Set(discountChildren.map((r) => r.id as string));
+
+  const notExpired = pending.filter((c) => c.expiresAt.getTime() > now.getTime() && !discountChildIds.has(c.id));
   if (notExpired.length === 0) return [];
 
   const userIds = [...new Set(notExpired.map((c) => c.userId))];

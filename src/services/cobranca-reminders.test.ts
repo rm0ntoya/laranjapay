@@ -153,6 +153,32 @@ describe('findDueReminders', () => {
     expect(due[0].cobranca.id).toBe(discounted.id);
   });
 
+  it('cobrança-filha (discountCobrancaId de um step anterior) não vira uma cobrança ORIGINAL própria — não deve gerar sua própria cadeia de steps 1/2/3', async () => {
+    const { user } = await createUser({ saldo: 0 });
+    const cob = await createPendingCobranca(user.id, { recipientEmail: 'a@b.com' });
+    const discounted = await createPendingCobranca(user.id, { recipientEmail: 'a@b.com', valorCents: 8000 });
+
+    // step1 já foi enviado pra `cob`, gerando `discounted` como cobrança com desconto.
+    await upsertChargeMessageConfig(testDb, user.id, {
+      channel: 'email', kind: 'reminder', stepNumber: 1, delayMinutes: 10, messageTemplate: 'step1', discountPercent: 20,
+    });
+    // step2 é a continuação legítima da cadeia de `cob` (via `discounted` como "viva").
+    await upsertChargeMessageConfig(testDb, user.id, {
+      channel: 'email', kind: 'reminder', stepNumber: 2, delayMinutes: 5, messageTemplate: 'step2',
+    });
+    await testDb.insert(cobrancaRemindersSent).values({
+      cobrancaId: cob.id, channel: 'email', stepNumber: 1, discountCobrancaId: discounted.id,
+    });
+
+    // `discounted` está pending na tabela cobrancas como qualquer cobrança — sem o filtro,
+    // seria tratada como uma cobrança ORIGINAL nova e teria seu próprio step1 devido aqui
+    // (12min >= delayMinutes=10 do step1), além do step2 legítimo da cadeia de `cob`.
+    const due = await findDueReminders(testDb, new Date(discounted.createdAt.getTime() + 12 * 60000));
+    expect(due).toHaveLength(1);
+    expect(due[0].cobranca.id).toBe(discounted.id);
+    expect(due[0].config.stepNumber).toBe(2);
+  });
+
   it('pula WhatsApp para cobranças de origem payment-link (sem telefone)', async () => {
     const { user } = await createUser({ saldo: 0 });
     const cob = await createPendingCobranca(user.id);
