@@ -272,7 +272,9 @@ async function statusUrlFor(db: DB, channel: Channel, cob: Cobranca): Promise<st
   return `${base}/cobranca-email/${cob.id}`;
 }
 
-async function sendWhatsappMessage(phone: string, caption: string, cob: Cobranca): Promise<void> {
+async function sendWhatsappMessage(db: DB, phone: string, caption: string, cob: Cobranca): Promise<void> {
+  const { resolverSessaoEnvio } = await import('@/services/user-whatsapp');
+  const { sessionId } = await resolverSessaoEnvio(db, cob.userId);
   const qrCodeImageUrl = `${appUrl()}/api/cobranca-email/${cob.id}/qrcode`;
   const res = await fetch(`${process.env.WHATSAPP_SERVICE_URL}/send`, {
     method: 'POST',
@@ -280,7 +282,7 @@ async function sendWhatsappMessage(phone: string, caption: string, cob: Cobranca
       'content-type': 'application/json',
       'x-api-key': process.env.WHATSAPP_SERVICE_API_KEY ?? '',
     },
-    body: JSON.stringify({ phone, imageUrl: qrCodeImageUrl, caption }),
+    body: JSON.stringify({ sessionId, phone, imageUrl: qrCodeImageUrl, caption }),
     signal: AbortSignal.timeout(10000),
   });
   if (!res.ok) {
@@ -342,7 +344,7 @@ export async function sendReminder(
       });
     } else {
       if (!target.phone) return { sent: false };
-      await sendWhatsappMessage(target.phone, message, liveCob);
+      await sendWhatsappMessage(db, target.phone, message, liveCob);
     }
 
     await db.insert(cobrancaRemindersSent).values({
@@ -413,7 +415,7 @@ export async function sendThankYouMessage(db: DB, cobranca: Cobranca): Promise<v
           bodyText: message,
         });
       } else {
-        await sendWhatsappThankYou(target.phone as string, message, cobranca);
+        await sendWhatsappThankYou(db, target.phone as string, message, cobranca);
       }
 
       await db.insert(cobrancaRemindersSent).values({
@@ -427,14 +429,16 @@ export async function sendThankYouMessage(db: DB, cobranca: Cobranca): Promise<v
   }
 }
 
-async function sendWhatsappThankYou(phone: string, caption: string, cob: Cobranca): Promise<void> {
+async function sendWhatsappThankYou(db: DB, phone: string, caption: string, cob: Cobranca): Promise<void> {
+  const { resolverSessaoEnvio } = await import('@/services/user-whatsapp');
+  const { sessionId } = await resolverSessaoEnvio(db, cob.userId);
   const res = await fetch(`${process.env.WHATSAPP_SERVICE_URL}/send`, {
     method: 'POST',
     headers: {
       'content-type': 'application/json',
       'x-api-key': process.env.WHATSAPP_SERVICE_API_KEY ?? '',
     },
-    body: JSON.stringify({ phone, caption }),
+    body: JSON.stringify({ sessionId, phone, caption }),
     signal: AbortSignal.timeout(10000),
   });
   if (!res.ok) {

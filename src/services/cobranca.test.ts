@@ -165,6 +165,53 @@ describe('criarCobranca — "Cobrar por WhatsApp"', () => {
   });
 });
 
+describe('criarCobranca — extraFeeCents (fee diferenciado do WhatsApp)', () => {
+  beforeAll(async () => { await ensureMigrated(); });
+  beforeEach(async () => { await truncateAll(); });
+
+  it('sem extraFeeCents mantém taxaCents/liquidoCents normais', async () => {
+    const { user } = await createUser({ saldo: 0 });
+    const bspay = createMockGgpix();
+    const cob = await criarCobranca(testDb, bspay, { userId: user.id, valorCents: 10000, postbackUrl: POSTBACK });
+
+    expect(cob.taxaCents).toBe(250);
+    expect(cob.liquidoCents).toBe(9750);
+    expect(cob.valorBaseCents - cob.taxaCents).toBe(cob.liquidoCents);
+  });
+
+  it('com extraFeeCents (own-number) soma ao taxaCents e subtrai do liquidoCents', async () => {
+    const { user } = await createUser({ saldo: 0 });
+    const bspay = createMockGgpix();
+    const cob = await criarCobranca(testDb, bspay, {
+      userId: user.id,
+      valorCents: 10000,
+      postbackUrl: POSTBACK,
+      recipientPhone: '11952029464',
+      extraFeeCents: 30, // ex.: fee own-number
+    });
+
+    expect(cob.taxaCents).toBe(280); // 250 + 30
+    expect(cob.liquidoCents).toBe(9720); // 9750 - 30
+    expect(cob.valorBaseCents - cob.taxaCents).toBe(cob.liquidoCents);
+  });
+
+  it('com extraFeeCents diferente (platform) reflete o valor passado', async () => {
+    const { user } = await createUser({ saldo: 0 });
+    const bspay = createMockGgpix();
+    const cob = await criarCobranca(testDb, bspay, {
+      userId: user.id,
+      valorCents: 10000,
+      postbackUrl: POSTBACK,
+      recipientPhone: '11952029464',
+      extraFeeCents: 15, // ex.: fee platform
+    });
+
+    expect(cob.taxaCents).toBe(265); // 250 + 15
+    expect(cob.liquidoCents).toBe(9735); // 9750 - 15
+    expect(cob.valorBaseCents - cob.taxaCents).toBe(cob.liquidoCents);
+  });
+});
+
 describe('getCobrancaById', () => {
   beforeAll(async () => { await ensureMigrated(); });
   beforeEach(async () => { await truncateAll(); });

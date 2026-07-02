@@ -38,6 +38,8 @@ export const criarCobrancaWhatsappFn = createServerFn({ method: 'POST' })
     const { assertVerified } = await import('@/services/verification');
     const { cobrancas } = await import('@/db/schema');
     const { eq, and, isNotNull, desc } = await import('drizzle-orm');
+    const { resolverSessaoEnvio } = await import('@/services/user-whatsapp');
+    const { getWhatsappFeeConfig, aplicarFeeWhatsapp } = await import('@/services/whatsapp-fee');
 
     const db = getDb();
     await assertVerified(db, context.userId);
@@ -55,6 +57,13 @@ export const criarCobrancaWhatsappFn = createServerFn({ method: 'POST' })
     const phoneDigits = data.recipientPhone.replace(/\D/g, '');
     const pixProvider = getPixProvider(wallet);
 
+    // Resolve qual sessão vai enviar (número próprio do usuário vs. plataforma) e
+    // calcula o fee adicional correspondente ANTES de criar a cobrança, pra já
+    // gravar taxaCents/liquidoCents corretos (decisão do plano: sem coluna nova).
+    const { sessionId, ownNumber } = await resolverSessaoEnvio(db, context.userId);
+    const feeCfg = await getWhatsappFeeConfig(db);
+    const extraFeeCents = aplicarFeeWhatsapp(valorCents, feeCfg, ownNumber);
+
     const cob = await criarCobranca(db, pixProvider, {
       userId: context.userId,
       valorCents,
@@ -64,6 +73,7 @@ export const criarCobrancaWhatsappFn = createServerFn({ method: 'POST' })
       primaryColor: data.primaryColor,
       accentColor: data.accentColor,
       postbackUrl: `${process.env.APP_URL}/api/webhook/ggpix`,
+      extraFeeCents,
     });
 
     let whatsappSent = false;
@@ -83,19 +93,33 @@ export const criarCobrancaWhatsappFn = createServerFn({ method: 'POST' })
         statusUrl,
       });
 
-      const res = await fetch(`${process.env.WHATSAPP_SERVICE_URL}/send`, {
+      const sendViaSession = async (sid: string) => fetch(`${process.env.WHATSAPP_SERVICE_URL}/send`, {
         method: 'POST',
         headers: {
           'content-type': 'application/json',
           'x-api-key': process.env.WHATSAPP_SERVICE_API_KEY ?? '',
         },
         body: JSON.stringify({
+          sessionId: sid,
           phone: cob.recipientPhone ?? phoneDigits,
           imageUrl: qrCodeImageUrl,
           caption,
         }),
         signal: AbortSignal.timeout(10000),
       });
+
+      let res = await sendViaSession(sessionId);
+
+      // Fallback: se a sessão própria caiu no meio (503/not_found), tenta 1x pela
+      // sessão da plataforma. A cobrança já foi criada com o fee do número próprio —
+      // não recalculamos, só logamos a divergência pra auditoria manual.
+      if (!res.ok && ownNumber && (res.status === 503 || res.status === 404)) {
+        console.warn('[cobranca-whatsapp] sessão própria falhou, tentando fallback pela plataforma', cob.id, res.status);
+        res = await sendViaSession('platform');
+        if (res.ok) {
+          console.warn('[cobranca-whatsapp] enviado via fallback platform, mas fee cobrado foi de own-number', cob.id, extraFeeCents);
+        }
+      }
 
       if (!res.ok) {
         const body = await res.text().catch(() => '');

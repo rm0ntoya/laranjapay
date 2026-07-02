@@ -55,6 +55,11 @@ export interface CriarCobrancaInput {
    *  persistido do mesmo jeito que recipientEmail. Envio real acontece na camada
    *  de server function, depois que criarCobranca retorna (serviço fica puro). */
   recipientPhone?: string;
+  /** Fee adicional (em cents) cobrado por cima do fee normal de cash-in — usado no
+   *  "Cobrar por WhatsApp" com número próprio/plataforma (ver `whatsapp-fee.ts`).
+   *  Somado a `taxaCents` e subtraído de `liquidoCents`; NÃO gera coluna nova,
+   *  fica transparente pro resto do ledger. */
+  extraFeeCents?: number;
 }
 
 async function getPayerInfo(db: DB, userId: string): Promise<{ name: string; document: string }> {
@@ -120,14 +125,17 @@ export async function criarCobranca(
   const qrAmountCents = feeMode === 'pass' ? payerPaysCents : input.valorCents;
   const custoGatewayCents = fee(qrAmountCents, feeCfg.supplierCashIn);
   const payer = await resolvePayer(db, input);
+  const extraFeeCents = input.extraFeeCents ?? 0;
+  const taxaCents = feeCents + extraFeeCents;
+  const liquidoCents = netCreditCents - extraFeeCents;
 
   const [cob] = await db
     .insert(cobrancas)
     .values({
       userId: input.userId,
       valorBaseCents: qrAmountCents,
-      taxaCents: feeCents,
-      liquidoCents: netCreditCents,
+      taxaCents,
+      liquidoCents,
       custoGatewayCents,
       descricao: input.descricao,
       status: "pending",
