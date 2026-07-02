@@ -226,7 +226,7 @@ describe('sendReminder', () => {
     expect(row.discountCobrancaId).toBe(result.newCobranca!.id);
   });
 
-  it('não lança e não grava linha quando o envio falha (pra permitir retry no próximo cron)', async () => {
+  it('não lança e claima a linha quando o envio falha (não reprocessa no próximo cron)', async () => {
     const { user } = await createUser({ saldo: 0 });
     const cob = await createPendingCobranca(user.id, { recipientEmail: 'a@b.com' });
     const config = await upsertChargeMessageConfig(testDb, user.id, {
@@ -241,8 +241,11 @@ describe('sendReminder', () => {
     const result = await sendReminder(testDb, bspay, cob, config, target!);
     expect(result.sent).toBe(false);
 
+    // Claim acontece ANTES do envio: falha não deve gerar retry infinito no
+    // próximo tick do cron (era a causa do loop de QR codes duplicados).
     const rows = await testDb.select().from(cobrancaRemindersSent).where(eq(cobrancaRemindersSent.cobrancaId, cob.id));
-    expect(rows).toHaveLength(0);
+    expect(rows).toHaveLength(1);
+    expect(rows[0].discountCobrancaId).toBeNull();
   });
 
   it('com desconto via WhatsApp número próprio (BYON): aplica extraFeeCents de own_number na nova cobrança', async () => {
@@ -372,9 +375,9 @@ describe('reminder_send_log (observabilidade)', () => {
     expect(logs[0].channel).toBe('whatsapp');
     expect(logs[0].error).toContain('500');
 
-    // idempotência intacta: falha não grava cobranca_reminders_sent (permite retry).
+    // claim já existe (feito antes do envio) mesmo com falha — evita retry infinito.
     const sentRows = await testDb.select().from(cobrancaRemindersSent).where(eq(cobrancaRemindersSent.cobrancaId, cob.id));
-    expect(sentRows).toHaveLength(0);
+    expect(sentRows).toHaveLength(1);
   });
 
   it('grava log de sucesso e de falha no agradecimento (sendThankYouMessage)', async () => {

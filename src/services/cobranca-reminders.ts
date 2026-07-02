@@ -338,6 +338,22 @@ export async function sendReminder(
   config: ChargeMessageConfig,
   target: ReminderTarget,
 ): Promise<{ sent: boolean; newCobranca?: Cobranca }> {
+  // Claim atômico ANTES de enviar: sem isso, qualquer falha entre o envio (que já
+  // pode ter criado uma cobrança nova com desconto) e este insert fazia o próximo
+  // tick do cron (5min) tratar o step como "não enviado" de novo — reenviando o
+  // WhatsApp e criando OUTRA cobrança com desconto a cada retry, em loop, até a
+  // cobrança original expirar. onConflictDoNothing garante que só uma execução
+  // (desta ou de um tick concorrente) processa este step; falha após o claim não
+  // é reprocessada — mesma decisão de "desiste após 1 tentativa" do flow-jobs.ts.
+  const [claim] = await db.insert(cobrancaRemindersSent).values({
+    cobrancaId: cobranca.id,
+    channel: config.channel as Channel,
+    stepNumber: config.stepNumber,
+  }).onConflictDoNothing({
+    target: [cobrancaRemindersSent.cobrancaId, cobrancaRemindersSent.channel, cobrancaRemindersSent.stepNumber],
+  }).returning();
+  if (!claim) return { sent: false };
+
   try {
     let liveCob = cobranca;
     let discountText = '';
@@ -400,12 +416,11 @@ export async function sendReminder(
       await sendWhatsappMessage(db, target.phone, message, liveCob);
     }
 
-    await db.insert(cobrancaRemindersSent).values({
-      cobrancaId: cobranca.id,
-      channel: config.channel as Channel,
-      stepNumber: config.stepNumber,
-      discountCobrancaId: liveCob.id !== cobranca.id ? liveCob.id : null,
-    });
+    if (liveCob.id !== cobranca.id) {
+      await db.update(cobrancaRemindersSent)
+        .set({ discountCobrancaId: liveCob.id })
+        .where(eq(cobrancaRemindersSent.id, claim.id));
+    }
 
     await logReminderSend(db, {
       userId: cobranca.userId,
@@ -455,16 +470,16 @@ export async function sendThankYouMessage(db: DB, cobranca: Cobranca): Promise<v
     if (config.channel === 'email' && !target.email) continue;
     if (config.channel === 'whatsapp' && !target.phone) continue;
 
-    // idempotência: não manda agradecimento duas vezes pro mesmo canal/cobrança.
-    const [already] = await db
-      .select()
-      .from(cobrancaRemindersSent)
-      .where(and(
-        eq(cobrancaRemindersSent.cobrancaId, cobranca.id),
-        eq(cobrancaRemindersSent.channel, config.channel),
-        eq(cobrancaRemindersSent.stepNumber, 0),
-      ));
-    if (already) continue;
+    // Claim atômico ANTES de enviar (mesmo motivo do sendReminder acima): evita
+    // reenviar agradecimento se o processo falhar entre o envio e o registro.
+    const [claim] = await db.insert(cobrancaRemindersSent).values({
+      cobrancaId: cobranca.id,
+      channel: config.channel as Channel,
+      stepNumber: 0,
+    }).onConflictDoNothing({
+      target: [cobrancaRemindersSent.cobrancaId, cobrancaRemindersSent.channel, cobrancaRemindersSent.stepNumber],
+    }).returning();
+    if (!claim) continue;
 
     try {
       const link = await statusUrlFor(db, config.channel as Channel, cobranca);
@@ -488,12 +503,6 @@ export async function sendThankYouMessage(db: DB, cobranca: Cobranca): Promise<v
       } else {
         await sendWhatsappThankYou(db, target.phone as string, message, cobranca);
       }
-
-      await db.insert(cobrancaRemindersSent).values({
-        cobrancaId: cobranca.id,
-        channel: config.channel as Channel,
-        stepNumber: 0,
-      });
 
       await logReminderSend(db, {
         userId: cobranca.userId,
