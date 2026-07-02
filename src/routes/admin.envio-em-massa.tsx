@@ -2,7 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { Loader2, Smartphone, Unplug, ImagePlus, Send } from "lucide-react";
+import { Loader2, Smartphone, Unplug, ImagePlus, Send, Mail } from "lucide-react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   iniciarSessaoBroadcastFn,
@@ -11,6 +11,10 @@ import {
   contarDestinatariosBroadcastWhatsappFn,
   criarBroadcastWhatsappFn,
   listarBroadcastsWhatsappFn,
+  contarDestinatariosBroadcastEmailFn,
+  previewBroadcastEmailFn,
+  criarBroadcastEmailFn,
+  listarBroadcastsEmailFn,
 } from "@/lib/api/admin-broadcast.functions";
 import { uploadAssetFn } from "@/lib/api/link-asset.functions";
 
@@ -330,31 +334,218 @@ function WhatsappBroadcastPanel() {
   );
 }
 
+const PREVIEW_DEBOUNCE_MS = 500;
+
+function NovoDisparoEmail() {
+  const queryClient = useQueryClient();
+  const [subject, setSubject] = useState("");
+  const [htmlBody, setHtmlBody] = useState("");
+  const [previewHtml, setPreviewHtml] = useState("");
+  const previewTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const { data: eligible } = useQuery({
+    queryKey: ["broadcast-email-eligible-count"],
+    queryFn: () => contarDestinatariosBroadcastEmailFn(),
+  });
+
+  const { data: broadcasts, refetch: refetchBroadcasts } = useQuery({
+    queryKey: ["broadcast-email-list"],
+    queryFn: () => listarBroadcastsEmailFn(),
+    refetchInterval: (query) => {
+      const latest = query.state.data?.[0];
+      return latest && latest.status !== "done" && latest.status !== "cancelled" ? BROADCAST_POLL_MS : false;
+    },
+  });
+  const latestBroadcast = broadcasts?.[0];
+
+  const preview = useMutation({
+    mutationFn: (html: string) => previewBroadcastEmailFn({ data: { htmlBody: html } }),
+    onSuccess: (result) => setPreviewHtml(result.html),
+  });
+
+  // Debounce: renderiza o preview (com rodapé de descadastro injetado) só depois
+  // que o admin para de digitar por um instante — evita bater no server function a
+  // cada tecla.
+  useEffect(() => {
+    if (previewTimeoutRef.current) clearTimeout(previewTimeoutRef.current);
+    if (!htmlBody.trim()) {
+      setPreviewHtml("");
+      return;
+    }
+    previewTimeoutRef.current = setTimeout(() => {
+      preview.mutate(htmlBody);
+    }, PREVIEW_DEBOUNCE_MS);
+    return () => {
+      if (previewTimeoutRef.current) clearTimeout(previewTimeoutRef.current);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [htmlBody]);
+
+  const criar = useMutation({
+    mutationFn: () => criarBroadcastEmailFn({ data: { subject: subject.trim(), htmlBody: htmlBody.trim() } }),
+    onSuccess: () => {
+      toast.success("Disparo criado! O envio acontece em lotes ao longo dos próximos minutos.");
+      setSubject("");
+      setHtmlBody("");
+      setPreviewHtml("");
+      queryClient.invalidateQueries({ queryKey: ["broadcast-email-list"] });
+      refetchBroadcasts();
+    },
+    onError: (e: unknown) => toast.error(e instanceof Error ? e.message : "Erro ao criar disparo"),
+  });
+
+  const canSend = subject.trim().length > 0 && htmlBody.trim().length > 0 && !criar.isPending;
+  const total = eligible?.total ?? 0;
+
+  const handleSend = () => {
+    if (!canSend) return;
+    if (
+      window.confirm(
+        `Disparar este email pra ${total} usuário${total === 1 ? "" : "s"} cadastrado${total === 1 ? "" : "s"}? O envio é feito aos poucos, em lotes — não dá pra desfazer.`,
+      )
+    ) {
+      criar.mutate();
+    }
+  };
+
+  return (
+    <div className="mt-6 space-y-6">
+      <div className="rounded-xl border border-border p-6">
+        <h2 className="text-sm font-semibold text-foreground">Novo disparo</h2>
+        <p className="mt-1 text-xs text-muted-foreground">
+          Assunto + HTML/CSS customizado, enviados aos poucos (em lotes) pra todo usuário cadastrado. O
+          rodapé com o link de descadastro é injetado automaticamente — não precisa colocar no HTML.
+        </p>
+
+        <div className="mt-4 space-y-3">
+          <input
+            type="text"
+            value={subject}
+            onChange={(e) => setSubject(e.target.value)}
+            placeholder="Assunto do email..."
+            maxLength={500}
+            className="w-full rounded-lg border border-border bg-background p-3 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-lp-orange"
+          />
+
+          <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
+            <div>
+              <p className="mb-1 text-xs font-medium text-muted-foreground">HTML/CSS</p>
+              <textarea
+                value={htmlBody}
+                onChange={(e) => setHtmlBody(e.target.value)}
+                placeholder="Cole aqui o HTML/CSS do email..."
+                rows={16}
+                className="w-full resize-none rounded-lg border border-border bg-background p-3 font-mono text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-lp-orange"
+              />
+            </div>
+            <div>
+              <p className="mb-1 text-xs font-medium text-muted-foreground">Preview</p>
+              <div className="h-[calc(16*1.5rem+1.5rem)] overflow-hidden rounded-lg border border-border bg-white">
+                {previewHtml ? (
+                  <iframe
+                    key={previewHtml.length}
+                    title="Preview do email"
+                    sandbox=""
+                    srcDoc={previewHtml}
+                    className="h-full w-full"
+                  />
+                ) : (
+                  <div className="flex h-full items-center justify-center text-xs text-muted-foreground">
+                    {htmlBody.trim() ? "Renderizando..." : "Cole um HTML pra ver a prévia"}
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={handleSend}
+            disabled={!canSend}
+            className="flex h-10 items-center gap-2 rounded-lg bg-gradient-brand px-4 text-sm font-semibold text-primary-foreground disabled:opacity-60"
+          >
+            {criar.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
+            Disparar pra {total} usuário{total === 1 ? "" : "s"}
+          </button>
+        </div>
+      </div>
+
+      {latestBroadcast && (
+        <div className="rounded-xl border border-border p-6">
+          <div className="flex items-center justify-between">
+            <h2 className="text-sm font-semibold text-foreground">Último disparo</h2>
+            <span className="text-xs font-medium text-muted-foreground">{statusLabel(latestBroadcast.status)}</span>
+          </div>
+          <p className="mt-2 truncate text-sm text-muted-foreground">{latestBroadcast.subject}</p>
+          <div className="mt-3 flex items-center gap-4 text-sm">
+            <span className="text-foreground">
+              {latestBroadcast.sentCount + latestBroadcast.failedCount}/{latestBroadcast.totalTargets} processados
+            </span>
+            <span className="text-emerald-600">{latestBroadcast.sentCount} enviados</span>
+            {latestBroadcast.failedCount > 0 && (
+              <span className="text-red-600">{latestBroadcast.failedCount} falharam</span>
+            )}
+          </div>
+          <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-muted">
+            <div
+              className="h-full rounded-full bg-gradient-brand transition-all"
+              style={{
+                width: `${
+                  latestBroadcast.totalTargets > 0
+                    ? Math.round(
+                        ((latestBroadcast.sentCount + latestBroadcast.failedCount) / latestBroadcast.totalTargets) * 100,
+                      )
+                    : 0
+                }%`,
+              }}
+            />
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function EmailBroadcastPanel() {
+  return (
+    <div>
+      <div className="rounded-xl border border-border p-6">
+        <div className="flex items-center gap-3">
+          <div className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-lp-orange-light/20 text-lp-orange">
+            <Mail className="h-5 w-5" />
+          </div>
+          <p className="text-sm text-muted-foreground">
+            O envio usa o SMTP já configurado da plataforma — não precisa conectar nada aqui, diferente do
+            WhatsApp.
+          </p>
+        </div>
+      </div>
+      <NovoDisparoEmail />
+    </div>
+  );
+}
+
 function EnvioEmMassa() {
   return (
     <div className="mx-auto max-w-3xl space-y-6">
       <div>
         <h1 className="text-xl font-bold text-foreground">Envio em Massa</h1>
         <p className="mt-1 text-sm text-muted-foreground">
-          Conecte o número de WhatsApp dedicado a disparos em massa. Esse número é independente do
-          número compartilhado da plataforma e dos números próprios (BYON) dos usuários.
+          Disparos em massa pra todos os usuários da plataforma, por WhatsApp ou Email. O WhatsApp usa um
+          número dedicado (independente do compartilhado e dos BYON) — o Email usa o SMTP já configurado.
         </p>
       </div>
 
       <Tabs defaultValue="whatsapp">
         <TabsList>
           <TabsTrigger value="whatsapp">WhatsApp</TabsTrigger>
-          <TabsTrigger value="email" disabled>
-            Email
-          </TabsTrigger>
+          <TabsTrigger value="email">Email</TabsTrigger>
         </TabsList>
         <TabsContent value="whatsapp">
           <WhatsappBroadcastPanel />
         </TabsContent>
         <TabsContent value="email">
-          <div className="rounded-xl border border-dashed border-border p-6 text-center text-sm text-muted-foreground">
-            Em breve.
-          </div>
+          <EmailBroadcastPanel />
         </TabsContent>
       </Tabs>
     </div>

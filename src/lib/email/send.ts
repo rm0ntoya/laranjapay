@@ -55,6 +55,15 @@ export async function sendCobrancaThankYouEmail(
   await deliver(to, cobrancaThankYouEmail(args));
 }
 
+/** Envia um email de disparo em massa (Plano 2b, Task 4) com assunto e HTML crus
+ *  fornecidos pelo admin — usa o mesmo `deliver()`/transporter/from-address de todo
+ *  o resto deste arquivo, sem duplicar a configuração SMTP. `html` já deve vir com o
+ *  rodapé de descadastro injetado (ver `injectUnsubscribeFooter` em
+ *  `services/broadcast-email.ts`) — esta função só entrega, não injeta nada. */
+export async function sendBroadcastEmail(to: string, subject: string, html: string): Promise<void> {
+  await deliver(to, { subject, html, text: html.replace(/<[^>]+>/g, '') });
+}
+
 export async function sendDeliveryEmail(to: string, args: {
   productName: string;
   buyerName: string | null;

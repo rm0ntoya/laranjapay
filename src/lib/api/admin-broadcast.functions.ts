@@ -102,3 +102,71 @@ export const obterBroadcastWhatsappFn = createServerFn({ method: 'GET' })
     const { getBroadcastWhatsapp } = await import('@/services/broadcast-whatsapp');
     return getBroadcastWhatsapp(getDb(), data.id);
   });
+
+// ---------------------------------------------------------------------------
+// Disparo em massa por Email (Task 4): criação de campanha (não envia nada — o
+// envio é feito só pelo cron /api/cron/broadcast-email, em lotes) + preview.
+// ---------------------------------------------------------------------------
+
+export const contarDestinatariosBroadcastEmailFn = createServerFn({ method: 'GET' })
+  .middleware([adminMiddleware])
+  .handler(async () => {
+    const { getDb } = await import('@/lib/server/db.server');
+    const { countEligibleEmailUsers } = await import('@/services/broadcast-email');
+    const total = await countEligibleEmailUsers(getDb());
+    return { total };
+  });
+
+/** Renderiza o HTML do disparo (com rodapé de descadastro injetado) SEM mandar
+ *  nada e SEM tocar no banco — alimenta o `<iframe sandbox>` de preview da UI. */
+export const previewBroadcastEmailFn = createServerFn({ method: 'POST' })
+  .middleware([adminMiddleware])
+  .inputValidator(z.object({ htmlBody: z.string() }))
+  .handler(async ({ data }) => {
+    const { previewBroadcastEmail } = await import('@/services/broadcast-email');
+    return { html: previewBroadcastEmail(data.htmlBody) };
+  });
+
+export const criarBroadcastEmailFn = createServerFn({ method: 'POST' })
+  .middleware([adminMiddleware])
+  .inputValidator(z.object({
+    subject: z.string().min(1).max(500),
+    htmlBody: z.string().min(1).max(200000),
+  }))
+  .handler(async ({ context, data }) => {
+    const { getDb } = await import('@/lib/server/db.server');
+    const { criarBroadcastEmail } = await import('@/services/broadcast-email');
+    const { adminAudit } = await import('@/services/admin/access');
+    const db = getDb();
+    const broadcast = await criarBroadcastEmail(db, {
+      adminId: context.adminUserId,
+      subject: data.subject,
+      htmlBody: data.htmlBody,
+    });
+    await adminAudit(db, {
+      actorUserId: context.adminUserId,
+      action: 'admin.broadcast_email.create',
+      resource: broadcast.id,
+      ip: context.ip,
+      userAgent: context.userAgent,
+      result: 'success',
+    });
+    return broadcast;
+  });
+
+export const listarBroadcastsEmailFn = createServerFn({ method: 'GET' })
+  .middleware([adminMiddleware])
+  .handler(async () => {
+    const { getDb } = await import('@/lib/server/db.server');
+    const { listBroadcastsEmail } = await import('@/services/broadcast-email');
+    return listBroadcastsEmail(getDb());
+  });
+
+export const obterBroadcastEmailFn = createServerFn({ method: 'GET' })
+  .middleware([adminMiddleware])
+  .inputValidator(z.object({ id: z.string().uuid() }))
+  .handler(async ({ data }) => {
+    const { getDb } = await import('@/lib/server/db.server');
+    const { getBroadcastEmail } = await import('@/services/broadcast-email');
+    return getBroadcastEmail(getDb(), data.id);
+  });
