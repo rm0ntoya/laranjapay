@@ -59,6 +59,7 @@ import { Route as AppFluxosIndexRouteImport } from './routes/app.fluxos.index'
 import { Route as AppBotsIndexRouteImport } from './routes/app.bots.index'
 import { Route as AdminUsuariosIndexRouteImport } from './routes/admin.usuarios.index'
 import { Route as AdminAfiliadosIndexRouteImport } from './routes/admin.afiliados.index'
+import { Route as CobrancaBumpCobrancaIdConfigIdRouteImport } from './routes/cobranca-bump.$cobrancaId.$configId'
 import { Route as AppProdutosIdRouteImport } from './routes/app.produtos.$id'
 import { Route as AppMeusFluxosFunnelIdRouteImport } from './routes/app.meus-fluxos.$funnelId'
 import { Route as AppLinksNovoRouteImport } from './routes/app.links.novo'
@@ -342,6 +343,12 @@ const AdminAfiliadosIndexRoute = AdminAfiliadosIndexRouteImport.update({
   path: '/',
   getParentRoute: () => AdminAfiliadosRoute,
 } as any)
+const CobrancaBumpCobrancaIdConfigIdRoute =
+  CobrancaBumpCobrancaIdConfigIdRouteImport.update({
+    id: '/cobranca-bump/$cobrancaId/$configId',
+    path: '/cobranca-bump/$cobrancaId/$configId',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const AppProdutosIdRoute = AppProdutosIdRouteImport.update({
   id: '/$id',
   path: '/$id',
@@ -576,6 +583,7 @@ export interface FileRoutesByFullPath {
   '/app/links/novo': typeof AppLinksNovoRoute
   '/app/meus-fluxos/$funnelId': typeof AppMeusFluxosFunnelIdRoute
   '/app/produtos/$id': typeof AppProdutosIdRoute
+  '/cobranca-bump/$cobrancaId/$configId': typeof CobrancaBumpCobrancaIdConfigIdRoute
   '/admin/afiliados/': typeof AdminAfiliadosIndexRoute
   '/admin/usuarios/': typeof AdminUsuariosIndexRoute
   '/app/bots/': typeof AppBotsIndexRoute
@@ -651,6 +659,7 @@ export interface FileRoutesByTo {
   '/app/links/novo': typeof AppLinksNovoRoute
   '/app/meus-fluxos/$funnelId': typeof AppMeusFluxosFunnelIdRoute
   '/app/produtos/$id': typeof AppProdutosIdRoute
+  '/cobranca-bump/$cobrancaId/$configId': typeof CobrancaBumpCobrancaIdConfigIdRoute
   '/admin/afiliados': typeof AdminAfiliadosIndexRoute
   '/admin/usuarios': typeof AdminUsuariosIndexRoute
   '/app/bots': typeof AppBotsIndexRoute
@@ -736,6 +745,7 @@ export interface FileRoutesById {
   '/app/links/novo': typeof AppLinksNovoRoute
   '/app/meus-fluxos/$funnelId': typeof AppMeusFluxosFunnelIdRoute
   '/app/produtos/$id': typeof AppProdutosIdRoute
+  '/cobranca-bump/$cobrancaId/$configId': typeof CobrancaBumpCobrancaIdConfigIdRoute
   '/admin/afiliados/': typeof AdminAfiliadosIndexRoute
   '/admin/usuarios/': typeof AdminUsuariosIndexRoute
   '/app/bots/': typeof AppBotsIndexRoute
@@ -822,6 +832,7 @@ export interface FileRouteTypes {
     | '/app/links/novo'
     | '/app/meus-fluxos/$funnelId'
     | '/app/produtos/$id'
+    | '/cobranca-bump/$cobrancaId/$configId'
     | '/admin/afiliados/'
     | '/admin/usuarios/'
     | '/app/bots/'
@@ -897,6 +908,7 @@ export interface FileRouteTypes {
     | '/app/links/novo'
     | '/app/meus-fluxos/$funnelId'
     | '/app/produtos/$id'
+    | '/cobranca-bump/$cobrancaId/$configId'
     | '/admin/afiliados'
     | '/admin/usuarios'
     | '/app/bots'
@@ -981,6 +993,7 @@ export interface FileRouteTypes {
     | '/app/links/novo'
     | '/app/meus-fluxos/$funnelId'
     | '/app/produtos/$id'
+    | '/cobranca-bump/$cobrancaId/$configId'
     | '/admin/afiliados/'
     | '/admin/usuarios/'
     | '/app/bots/'
@@ -1026,6 +1039,7 @@ export interface RootRouteChildren {
   ApiV2BalanceRoute: typeof ApiV2BalanceRoute
   ApiV2ProfileRoute: typeof ApiV2ProfileRoute
   ApiWebhookDiditRoute: typeof ApiWebhookDiditRoute
+  CobrancaBumpCobrancaIdConfigIdRoute: typeof CobrancaBumpCobrancaIdConfigIdRoute
   ApiCobrancaEmailIdQrcodeRoute: typeof ApiCobrancaEmailIdQrcodeRoute
   ApiV2OauthTokenRoute: typeof ApiV2OauthTokenRoute
   ApiV2TransactionsCashinRoute: typeof ApiV2TransactionsCashinRoute
@@ -1387,6 +1401,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/admin/afiliados/'
       preLoaderRoute: typeof AdminAfiliadosIndexRouteImport
       parentRoute: typeof AdminAfiliadosRoute
+    }
+    '/cobranca-bump/$cobrancaId/$configId': {
+      id: '/cobranca-bump/$cobrancaId/$configId'
+      path: '/cobranca-bump/$cobrancaId/$configId'
+      fullPath: '/cobranca-bump/$cobrancaId/$configId'
+      preLoaderRoute: typeof CobrancaBumpCobrancaIdConfigIdRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/app/produtos/$id': {
       id: '/app/produtos/$id'
@@ -1842,6 +1863,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiV2BalanceRoute: ApiV2BalanceRoute,
   ApiV2ProfileRoute: ApiV2ProfileRoute,
   ApiWebhookDiditRoute: ApiWebhookDiditRoute,
+  CobrancaBumpCobrancaIdConfigIdRoute: CobrancaBumpCobrancaIdConfigIdRoute,
   ApiCobrancaEmailIdQrcodeRoute: ApiCobrancaEmailIdQrcodeRoute,
   ApiV2OauthTokenRoute: ApiV2OauthTokenRoute,
   ApiV2TransactionsCashinRoute: ApiV2TransactionsCashinRoute,

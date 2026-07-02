@@ -21,6 +21,9 @@ interface ConfigRow {
   messageTemplate: string;
   discountPercent: number | null;
   enabled: boolean;
+  bumpTitle: string | null;
+  bumpDescription: string | null;
+  bumpAmountCents: number | null;
 }
 
 const VARS_LEGEND = [
@@ -30,6 +33,9 @@ const VARS_LEGEND = [
   ["{{link}}", "link da página de status do pagamento"],
   ["{{desconto}}", "texto do desconto, se houver (ex: 10% de desconto)"],
   ["{{codigo_pix}}", "código copia-e-cola do PIX"],
+  ["{{bump_titulo}}", "título do order bump, se houver"],
+  ["{{bump_valor}}", "valor adicional do order bump formatado"],
+  ["{{bump_link}}", "link pra aceitar o order bump"],
 ] as const;
 
 function VariablesLegend() {
@@ -62,10 +68,20 @@ function StepEditor({
   );
   const [discountPercent, setDiscountPercent] = useState(row?.discountPercent?.toString() ?? "");
   const [enabled, setEnabled] = useState(row?.enabled ?? false);
+  const [bumpTitle, setBumpTitle] = useState(row?.bumpTitle ?? "");
+  const [bumpDescription, setBumpDescription] = useState(row?.bumpDescription ?? "");
+  const [bumpValorReais, setBumpValorReais] = useState(
+    row?.bumpAmountCents != null ? (row.bumpAmountCents / 100).toFixed(2).replace(".", ",") : "",
+  );
 
   const mut = useMutation({
-    mutationFn: () =>
-      upsertChargeMessageConfigFn({
+    mutationFn: () => {
+      const bumpTitleTrimmed = bumpTitle.trim();
+      const bumpValorTrimmed = bumpValorReais.trim();
+      const bumpAmountCents = bumpValorTrimmed
+        ? Math.round(Number(bumpValorTrimmed.replace(",", ".")) * 100)
+        : null;
+      return upsertChargeMessageConfigFn({
         data: {
           channel,
           kind: "reminder",
@@ -74,8 +90,12 @@ function StepEditor({
           messageTemplate,
           discountPercent: discountPercent.trim() ? Number(discountPercent) : null,
           enabled,
+          bumpTitle: bumpTitleTrimmed || null,
+          bumpDescription: bumpDescription.trim() || null,
+          bumpAmountCents,
         },
-      }),
+      });
+    },
     onSuccess: () => {
       toast.success(`Lembrete ${step} salvo.`);
       onSaved();
@@ -136,6 +156,49 @@ function StepEditor({
         />
         <VariablesLegend />
       </div>
+
+      <div className="mt-4 rounded-lg border border-dashed border-border p-3">
+        <p className="mb-2 text-xs font-semibold text-foreground">Order bump (oferta adicional) — opcional</p>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <div>
+            <label className="mb-1 block text-xs font-medium text-muted-foreground">Título</label>
+            <input
+              type="text"
+              value={bumpTitle}
+              onChange={(e) => setBumpTitle(e.target.value)}
+              placeholder="ex: Suporte prioritário"
+              className="h-10 w-full rounded-lg border border-border bg-background px-3 text-sm text-foreground outline-none focus:border-lp-orange-light"
+            />
+          </div>
+          <div>
+            <label className="mb-1 block text-xs font-medium text-muted-foreground">Valor adicional (R$)</label>
+            <input
+              type="text"
+              inputMode="decimal"
+              value={bumpValorReais}
+              onChange={(e) => setBumpValorReais(e.target.value)}
+              placeholder="ex: 19,90"
+              className="h-10 w-full rounded-lg border border-border bg-background px-3 text-sm text-foreground outline-none focus:border-lp-orange-light"
+            />
+          </div>
+        </div>
+        <div className="mt-3">
+          <label className="mb-1 block text-xs font-medium text-muted-foreground">Descrição — opcional</label>
+          <textarea
+            value={bumpDescription}
+            onChange={(e) => setBumpDescription(e.target.value)}
+            rows={2}
+            placeholder="Detalhe rápido do que o pagador está adicionando"
+            className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm text-foreground outline-none focus:border-lp-orange-light"
+          />
+        </div>
+        <p className="mt-2 text-xs text-muted-foreground">
+          Se preenchido, um link de aceite é acrescentado automaticamente na mensagem (WhatsApp) e num bloco
+          visual no email — use <code className="rounded bg-muted px-1 py-0.5 text-foreground">{"{{bump_link}}"}</code> na
+          mensagem pra escolher onde ele aparece.
+        </p>
+      </div>
+
       <div className="mt-3 flex gap-2">
         <button
           onClick={() => mut.mutate()}

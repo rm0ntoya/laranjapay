@@ -408,6 +408,9 @@ interface CobrancaEmailLayoutOpts {
   expiresAt: string;
   primaryColor: string;
   accentColor: string;
+  /** Bloco HTML extra (linhas de <table>), inserido dentro do card, depois do
+   *  CTA e antes da linha de expiração. Usado pelo bloco visual de order bump. */
+  extraBlockHtml?: string;
 }
 
 /** Layout específico de cobrança PIX enviada por email — QR + copia-e-cola + status.
@@ -485,6 +488,8 @@ function cobrancaEmailShell(o: CobrancaEmailLayoutOpts): string {
               </td>
             </tr></table>
           </td></tr>
+
+          ${o.extraBlockHtml ?? ''}
 
           <!-- expiração -->
           <tr><td style="padding:8px 40px 32px;">
@@ -564,10 +569,35 @@ export function cobrancaReminderEmail(args: {
   bodyText: string;
   primaryColor?: string;
   accentColor?: string;
+  /** Order bump opcional deste step — bloco visual (borda destacada + CTA)
+   *  renderizado logo depois do corpo da mensagem, quando presente. */
+  bumpTitle?: string;
+  bumpDescription?: string | null;
+  bumpValorReais?: string;
+  bumpLink?: string;
 }): EmailContent {
   const primaryColor = args.primaryColor?.trim() || ORANGE;
   const accentColor = args.accentColor?.trim() || ORANGE_DARK;
   const subject = `Você ainda não pagou — ${args.merchantName} — LaranjaPay`;
+  const font = "'Segoe UI',Roboto,Helvetica,Arial,sans-serif";
+  const hasBump = !!(args.bumpTitle && args.bumpValorReais && args.bumpLink);
+  const bumpBlockHtml = hasBump
+    ? `<tr><td style="padding:24px 40px 4px;">
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#FFF7F2;border:2px dashed ${ORANGE};border-radius:14px;">
+          <tr><td style="padding:20px 22px;">
+            <p style="margin:0 0 6px;font-family:${font};font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:1.2px;color:${ORANGE_DARK};">🎁 Oferta especial pra você</p>
+            <p style="margin:0 0 4px;font-family:${font};font-size:16px;font-weight:700;color:${INK};">${args.bumpTitle}</p>
+            ${args.bumpDescription ? `<p style="margin:0 0 12px;font-family:${font};font-size:13.5px;line-height:1.6;color:${MUTED};">${args.bumpDescription}</p>` : ''}
+            <p style="margin:0 0 14px;font-family:${font};font-size:14px;color:${INK};">Adicione por apenas <strong style="color:${ORANGE_DARK};">${args.bumpValorReais}</strong> a mais.</p>
+            <table role="presentation" cellpadding="0" cellspacing="0"><tr>
+              <td align="center" style="border-radius:10px;background:linear-gradient(90deg,${ORANGE},${ORANGE_DARK});">
+                <a href="${args.bumpLink}" style="display:block;padding:12px 22px;font-family:${font};font-size:14px;font-weight:700;color:#fff;text-decoration:none;">Quero adicionar →</a>
+              </td>
+            </tr></table>
+          </td></tr>
+        </table>
+      </td></tr>`
+    : '';
   const html = cobrancaEmailShell({
     preheader: args.bodyText.slice(0, 140),
     title: `Ainda não recebemos seu pagamento de R$ ${args.valorReais}`,
@@ -580,8 +610,12 @@ export function cobrancaReminderEmail(args: {
     expiresAt: 'em breve',
     primaryColor,
     accentColor,
+    extraBlockHtml: bumpBlockHtml,
   });
-  const text = `${args.bodyText}\n\nCopie o código PIX abaixo e pague pelo app do seu banco:\n${args.copyPasteCode}\n\nAcompanhe o status do pagamento em: ${args.statusUrl}\n\n— LaranjaPay`;
+  const bumpText = hasBump
+    ? `\n\n🎁 Oferta especial: ${args.bumpTitle}${args.bumpDescription ? ` — ${args.bumpDescription}` : ''} por apenas ${args.bumpValorReais} a mais. Adicione em: ${args.bumpLink}`
+    : '';
+  const text = `${args.bodyText}\n\nCopie o código PIX abaixo e pague pelo app do seu banco:\n${args.copyPasteCode}\n\nAcompanhe o status do pagamento em: ${args.statusUrl}${bumpText}\n\n— LaranjaPay`;
   return { subject, html, text };
 }
 

@@ -42,6 +42,11 @@ export interface UpsertChargeMessageConfigInput {
   messageTemplate: string;
   discountPercent?: number | null;
   enabled?: boolean;
+  /** Order bump opcional (só pra kind='reminder'): título + valor obrigatórios juntos
+   *  (ou ambos ausentes), descrição sempre opcional. Ver validação abaixo. */
+  bumpTitle?: string | null;
+  bumpDescription?: string | null;
+  bumpAmountCents?: number | null;
 }
 
 export async function upsertChargeMessageConfig(
@@ -72,6 +77,15 @@ export async function upsertChargeMessageConfig(
     }
   }
 
+  const hasBumpTitle = !!(input.bumpTitle && input.bumpTitle.trim());
+  const hasBumpAmount = input.bumpAmountCents != null;
+  if (hasBumpTitle !== hasBumpAmount) {
+    throw new DomainError('bump requer título e valor juntos (ou nenhum dos dois)', 'INVALID_BUMP');
+  }
+  if (hasBumpAmount && (!Number.isInteger(input.bumpAmountCents) || (input.bumpAmountCents as number) <= 0)) {
+    throw new DomainError('bumpAmountCents deve ser um inteiro positivo', 'INVALID_BUMP_AMOUNT');
+  }
+
   const [existing] = await db
     .select()
     .from(chargeMessageConfigs)
@@ -87,6 +101,9 @@ export async function upsertChargeMessageConfig(
     messageTemplate: input.messageTemplate,
     discountPercent: input.kind === 'thank_you' ? null : input.discountPercent ?? null,
     enabled: input.enabled ?? true,
+    bumpTitle: input.kind === 'thank_you' ? null : (hasBumpTitle ? (input.bumpTitle as string).trim() : null),
+    bumpDescription: input.kind === 'thank_you' ? null : (input.bumpDescription?.trim() || null),
+    bumpAmountCents: input.kind === 'thank_you' ? null : (hasBumpAmount ? input.bumpAmountCents : null),
     updatedAt: new Date(),
   };
 
@@ -158,6 +175,10 @@ export function interpolateTemplate(template: string, vars: {
   link: string;
   desconto?: string;
   codigo_pix: string;
+  /** Vazias quando o step não tem order bump configurado. */
+  bump_titulo?: string;
+  bump_valor?: string;
+  bump_link?: string;
 }): string {
   return template
     .replace(/\{\{nome\}\}/g, vars.nome)
@@ -165,7 +186,10 @@ export function interpolateTemplate(template: string, vars: {
     .replace(/\{\{descricao\}\}/g, vars.descricao ?? '')
     .replace(/\{\{link\}\}/g, vars.link)
     .replace(/\{\{desconto\}\}/g, vars.desconto ?? '')
-    .replace(/\{\{codigo_pix\}\}/g, vars.codigo_pix);
+    .replace(/\{\{codigo_pix\}\}/g, vars.codigo_pix)
+    .replace(/\{\{bump_titulo\}\}/g, vars.bump_titulo ?? '')
+    .replace(/\{\{bump_valor\}\}/g, vars.bump_valor ?? '')
+    .replace(/\{\{bump_link\}\}/g, vars.bump_link ?? '');
 }
 
 // ---------------------------------------------------------------------------
@@ -316,7 +340,10 @@ function appUrl(): string {
   return process.env.APP_URL ?? 'https://www.laranja.site';
 }
 
-async function statusUrlFor(db: DB, channel: Channel, cob: Cobranca): Promise<string> {
+/** URL pública (absoluta) da página de status de uma cobrança, por canal. Exportada
+ *  pra ser reaproveitada pelo aceite de order bump (route pública redireciona pra cá
+ *  depois de criar/resolver a cobrança-bump). */
+export async function statusUrlFor(db: DB, channel: Channel, cob: Cobranca): Promise<string> {
   const base = appUrl();
   if (channel === 'whatsapp') return `${base}/cobranca-whatsapp/${cob.id}`;
   if (cob.recipientEmail) return `${base}/cobranca-email/${cob.id}`;
@@ -414,13 +441,26 @@ export async function sendReminder(
 
     const valorFormatado = `R$ ${centsToReais(liveCob.valorBaseCents).toFixed(2).replace('.', ',')}`;
     const link = await statusUrlFor(db, config.channel as Channel, liveCob);
-    const message = interpolateTemplate(config.messageTemplate, {
+
+    // Order bump deste step (opcional): título+valor sempre andam juntos (ver
+    // validação em upsertChargeMessageConfig). Link usa SEMPRE originalCobrancaId
+    // (não liveCob.id) — mesma identidade canônica usada em cobrancaRemindersSent,
+    // pro aceite (acceptOrderBump) resolver a cobrança "viva" do jeito certo.
+    const hasBump = !!(config.bumpTitle && config.bumpAmountCents && config.bumpAmountCents > 0);
+    const bumpTitulo = hasBump ? (config.bumpTitle as string) : '';
+    const bumpValorText = hasBump ? `R$ ${centsToReais(config.bumpAmountCents as number).toFixed(2).replace('.', ',')}` : '';
+    const bumpLink = hasBump ? `${appUrl()}/cobranca-bump/${originalCobrancaId}/${config.id}` : '';
+
+    let message = interpolateTemplate(config.messageTemplate, {
       nome: target.merchantName,
       valor: valorFormatado,
       descricao: liveCob.descricao,
       link,
       desconto: discountText,
       codigo_pix: liveCob.qrCode ?? '',
+      bump_titulo: bumpTitulo,
+      bump_valor: bumpValorText,
+      bump_link: bumpLink,
     });
 
     if (config.channel === 'email') {
@@ -434,9 +474,19 @@ export async function sendReminder(
         copyPasteCode: liveCob.qrCode ?? '',
         statusUrl: link,
         bodyText: message,
+        bumpTitle: hasBump ? bumpTitulo : undefined,
+        bumpDescription: hasBump ? (config.bumpDescription ?? undefined) : undefined,
+        bumpValorReais: hasBump ? bumpValorText : undefined,
+        bumpLink: hasBump ? bumpLink : undefined,
       });
     } else {
       if (!target.phone) return { sent: false };
+      // Caption de WhatsApp ganha uma linha extra do bump automaticamente, mesmo se
+      // o template do merchant não usar {{bump_link}} explicitamente — senão a
+      // oferta se perde silenciosamente em templates antigos/sem edição.
+      if (hasBump) {
+        message = `${message}\n\n💡 *${bumpTitulo}* por apenas ${bumpValorText}!\n${bumpLink}`;
+      }
       await sendWhatsappMessage(db, target.phone, message, liveCob);
     }
 
@@ -567,4 +617,87 @@ async function sendWhatsappThankYou(db: DB, phone: string, caption: string, cob:
     const body = await res.text().catch(() => '');
     throw new Error(`whatsapp service respondeu ${res.status}: ${body}`);
   }
+}
+
+// ---------------------------------------------------------------------------
+// acceptOrderBump
+// ---------------------------------------------------------------------------
+
+export type AcceptBumpResult =
+  | { ok: true; cobranca: Cobranca; channel: Channel; alreadyAccepted: boolean }
+  | { ok: false; reason: 'not_found' }
+  | { ok: false; reason: 'not_pending'; cobranca: Cobranca; channel: Channel };
+
+/** Aceite de order bump (GET público /cobranca-bump/<originalCobrancaId>/<configId>).
+ *
+ *  `originalCobrancaId` é SEMPRE a cobrança ORIGINAL da cadeia (mesma identidade
+ *  canônica usada em `cobrancaRemindersSent`/`findDueReminders`), nunca a "viva" —
+ *  a cobrança viva é resolvida aqui dentro via `resolveLiveCobranca`, igual
+ *  `findDueReminders` faz. Usar a viva diretamente na URL seria ambíguo pra achar de
+ *  volta a linha certa de `cobrancaRemindersSent` em cadeias de 2+ steps sem desconto
+ *  em todo step (mesma classe de bug do marcador errado corrigida hoje em sendReminder).
+ *
+ *  Idempotente: a linha de `cobrancaRemindersSent` já claimada pro envio deste step
+ *  (mesmo padrão de `sendReminder`) ganha `bumpCobrancaId` quando o bump é aceito;
+ *  uma segunda visita ao link acha essa linha e devolve a MESMA cobrança-bump, sem
+ *  criar outra. O UPDATE usa sempre o `id` próprio da linha claimada (nunca re-deriva
+ *  de cobrancaId), mesmo cuidado documentado em sendReminder pro discountCobrancaId. */
+export async function acceptOrderBump(
+  db: DB,
+  resolvePix: (wallet: 'onlyup' | 'ggpix') => PixProvider,
+  originalCobrancaId: string,
+  configId: string,
+): Promise<AcceptBumpResult> {
+  const [config] = await db.select().from(chargeMessageConfigs).where(eq(chargeMessageConfigs.id, configId));
+  if (!config || config.kind !== 'reminder' || !config.bumpTitle || !config.bumpAmountCents || config.bumpAmountCents <= 0) {
+    return { ok: false, reason: 'not_found' };
+  }
+
+  const [original] = await db.select().from(cobrancas).where(eq(cobrancas.id, originalCobrancaId));
+  if (!original) return { ok: false, reason: 'not_found' };
+
+  const channel = config.channel as Channel;
+  const sentRows = await db
+    .select()
+    .from(cobrancaRemindersSent)
+    .where(and(eq(cobrancaRemindersSent.cobrancaId, originalCobrancaId), eq(cobrancaRemindersSent.channel, channel)));
+
+  const sentRow = sentRows.find((r) => r.stepNumber === config.stepNumber);
+  if (!sentRow) return { ok: false, reason: 'not_found' };
+
+  // Aceite idempotente: já existe cobrança-bump pra esta linha — devolve ela direto,
+  // sem criar outra nem tocar no banco de novo.
+  if (sentRow.bumpCobrancaId) {
+    const [existing] = await db.select().from(cobrancas).where(eq(cobrancas.id, sentRow.bumpCobrancaId));
+    if (existing) return { ok: true, cobranca: existing, channel, alreadyAccepted: true };
+  }
+
+  const live = await resolveLiveCobranca(db, channel, original, sentRows);
+  const isPending = live.status === 'pending' && live.expiresAt.getTime() > Date.now();
+  if (!isPending) {
+    return { ok: false, reason: 'not_pending', cobranca: live, channel };
+  }
+
+  const combinedCents = live.valorBaseCents + (config.bumpAmountCents as number);
+  const descricaoParts = [live.descricao, config.bumpTitle].filter((v): v is string => !!v && v.trim().length > 0);
+  const wallet: 'onlyup' | 'ggpix' = live.provider === 'ggpix' ? 'ggpix' : 'onlyup';
+  const pix = resolvePix(wallet);
+
+  const newCob = await criarCobranca(db, pix, {
+    userId: live.userId,
+    valorCents: combinedCents,
+    descricao: descricaoParts.length > 0 ? descricaoParts.join(' + ') : undefined,
+    wallet,
+    recipientEmail: live.recipientEmail ?? undefined,
+    recipientPhone: live.recipientPhone ?? undefined,
+    primaryColor: live.primaryColor ?? undefined,
+    accentColor: live.accentColor ?? undefined,
+    postbackUrl: `${process.env.APP_URL}/api/webhook/ggpix`,
+  });
+
+  await db.update(cobrancaRemindersSent)
+    .set({ bumpCobrancaId: newCob.id })
+    .where(eq(cobrancaRemindersSent.id, sentRow.id));
+
+  return { ok: true, cobranca: newCob, channel, alreadyAccepted: false };
 }

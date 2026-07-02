@@ -12,6 +12,7 @@ import {
   resolveReminderTarget,
   findDueReminders,
   sendReminder,
+  acceptOrderBump,
 } from './cobranca-reminders';
 
 vi.mock('@/lib/email/send', () => ({
@@ -399,7 +400,204 @@ describe('sendReminder', () => {
     expect(result.newCobranca!.taxaCents).toBe(baseFeeCob.taxaCents);
   });
 
+  it('com bump configurado: interpola {{bump_titulo}}/{{bump_valor}}/{{bump_link}} usando originalCobrancaId no link', async () => {
+    const { user } = await createUser({ saldo: 0 });
+    const cob = await createPendingCobranca(user.id, { recipientEmail: 'a@b.com' });
+    const config = await upsertChargeMessageConfig(testDb, user.id, {
+      channel: 'email', kind: 'reminder', stepNumber: 1, delayMinutes: 10,
+      messageTemplate: 'oi {{nome}}: {{bump_titulo}} por {{bump_valor}} em {{bump_link}}',
+      bumpTitle: 'Suporte prioritário', bumpDescription: 'Atendimento em até 1h', bumpAmountCents: 1990,
+    });
+    const target = await resolveReminderTarget(testDb, cob);
+    const bspay = createMockGgpix();
+
+    await sendReminder(testDb, bspay, cob, config, target!, cob.id);
+
+    const { sendCobrancaReminderEmail } = await import('@/lib/email/send');
+    const call = (sendCobrancaReminderEmail as ReturnType<typeof vi.fn>).mock.calls[0][1];
+    expect(call.bodyText).toContain('Suporte prioritário por R$ 19,90 em');
+    expect(call.bodyText).toContain(`/cobranca-bump/${cob.id}/${config.id}`);
+    expect(call.bumpTitle).toBe('Suporte prioritário');
+    expect(call.bumpValorReais).toBe('R$ 19,90');
+    expect(call.bumpLink).toContain(`/cobranca-bump/${cob.id}/${config.id}`);
+  });
+
+  it('sem bump configurado: variáveis de bump interpolam vazias', async () => {
+    const { user } = await createUser({ saldo: 0 });
+    const cob = await createPendingCobranca(user.id, { recipientEmail: 'a@b.com' });
+    const config = await upsertChargeMessageConfig(testDb, user.id, {
+      channel: 'email', kind: 'reminder', stepNumber: 1, delayMinutes: 10,
+      messageTemplate: 'oi {{nome}}: [{{bump_titulo}}][{{bump_valor}}][{{bump_link}}]',
+    });
+    const target = await resolveReminderTarget(testDb, cob);
+    const bspay = createMockGgpix();
+
+    await sendReminder(testDb, bspay, cob, config, target!, cob.id);
+
+    const { sendCobrancaReminderEmail } = await import('@/lib/email/send');
+    const call = (sendCobrancaReminderEmail as ReturnType<typeof vi.fn>).mock.calls[0][1];
+    expect(call.bodyText).toContain('oi ');
+    expect(call.bodyText).toContain('[][][]');
+    expect(call.bumpTitle).toBeUndefined();
+  });
+
+  it('com bump via WhatsApp: caption ganha linha extra do bump mesmo sem {{bump_link}} no template do merchant', async () => {
+    const { user } = await createUser({ saldo: 0 });
+    const cob = await createPendingCobranca(user.id, { recipientPhone: '11988887777' });
+    const config = await upsertChargeMessageConfig(testDb, user.id, {
+      channel: 'whatsapp', kind: 'reminder', stepNumber: 1, delayMinutes: 10,
+      messageTemplate: 'oi {{nome}}, pague {{valor}}',
+      bumpTitle: 'Frete expresso', bumpAmountCents: 500,
+    });
+    const target = await resolveReminderTarget(testDb, cob);
+    const bspay = createMockGgpix();
+
+    await sendReminder(testDb, bspay, cob, config, target!, cob.id);
+
+    const fetchMock = global.fetch as ReturnType<typeof vi.fn>;
+    const sendCall = fetchMock.mock.calls.find((c) => String(c[0]).includes('/send'));
+    const body = JSON.parse(sendCall![1].body as string);
+    expect(body.caption).toContain('Frete expresso');
+    expect(body.caption).toContain('R$ 5,00');
+    expect(body.caption).toContain(`/cobranca-bump/${cob.id}/${config.id}`);
+  });
+
   afterAll(() => { global.fetch = originalFetch; });
+});
+
+describe('acceptOrderBump', () => {
+  const originalFetch = global.fetch;
+  beforeAll(async () => { await ensureMigrated(); });
+  beforeEach(async () => {
+    await truncateAll();
+    vi.clearAllMocks();
+    global.fetch = vi.fn().mockResolvedValue(new Response('{}', { status: 200 })) as unknown as typeof fetch;
+  });
+  afterAll(() => { global.fetch = originalFetch; });
+
+  const resolvePix = () => createMockGgpix();
+
+  async function setupSentReminderWithBump(overrides: { valorCents?: number; bumpAmountCents?: number } = {}) {
+    const { user } = await createUser({ saldo: 0 });
+    const cob = await createPendingCobranca(user.id, { recipientEmail: 'a@b.com', valorCents: overrides.valorCents ?? 10000 });
+    const config = await upsertChargeMessageConfig(testDb, user.id, {
+      channel: 'email', kind: 'reminder', stepNumber: 1, delayMinutes: 10,
+      messageTemplate: 'oi {{nome}}: {{bump_link}}',
+      bumpTitle: 'Garantia estendida', bumpDescription: '+1 ano de garantia', bumpAmountCents: overrides.bumpAmountCents ?? 2500,
+    });
+    const target = await resolveReminderTarget(testDb, cob);
+    await sendReminder(testDb, createMockGgpix(), cob, config, target!, cob.id);
+    return { user, cob, config };
+  }
+
+  it('cria cobrança-bump com valor = cobrança-base + bumpAmountCents', async () => {
+    const { cob, config } = await setupSentReminderWithBump({ valorCents: 10000, bumpAmountCents: 2500 });
+
+    const result = await acceptOrderBump(testDb, resolvePix, cob.id, config.id);
+    expect(result.ok).toBe(true);
+    if (!result.ok) throw new Error('esperava ok:true');
+    expect(result.cobranca.valorBaseCents).toBe(12500);
+    expect(result.cobranca.id).not.toBe(cob.id);
+    expect(result.alreadyAccepted).toBe(false);
+  });
+
+  it('aceite repetido (segunda visita) não duplica — devolve a MESMA cobrança-bump já criada', async () => {
+    const { cob, config } = await setupSentReminderWithBump();
+
+    const first = await acceptOrderBump(testDb, resolvePix, cob.id, config.id);
+    expect(first.ok).toBe(true);
+    if (!first.ok) throw new Error('esperava ok:true');
+
+    const second = await acceptOrderBump(testDb, resolvePix, cob.id, config.id);
+    expect(second.ok).toBe(true);
+    if (!second.ok) throw new Error('esperava ok:true');
+    expect(second.cobranca.id).toBe(first.cobranca.id);
+    expect(second.alreadyAccepted).toBe(true);
+
+    // confere que só existe UMA cobranca-bump gravada na linha de tracking.
+    const [row] = await testDb.select().from(cobrancaRemindersSent).where(eq(cobrancaRemindersSent.cobrancaId, cob.id));
+    expect(row.bumpCobrancaId).toBe(first.cobranca.id);
+  });
+
+  it('aceite de cobrança-base já paga: não cria bump, devolve not_pending com a cobrança viva', async () => {
+    const { cob, config } = await setupSentReminderWithBump();
+    await testDb.update(cobrancas).set({ status: 'paid', paidAt: new Date() }).where(eq(cobrancas.id, cob.id));
+
+    const result = await acceptOrderBump(testDb, resolvePix, cob.id, config.id);
+    expect(result.ok).toBe(false);
+    if (result.ok) throw new Error('esperava ok:false');
+    expect(result.reason).toBe('not_pending');
+    if (result.reason !== 'not_pending') throw new Error('esperava reason not_pending');
+    expect(result.cobranca.id).toBe(cob.id);
+    expect(result.cobranca.status).toBe('paid');
+
+    // nenhuma cobranca-bump deve ter sido criada.
+    const [row] = await testDb.select().from(cobrancaRemindersSent).where(eq(cobrancaRemindersSent.cobrancaId, cob.id));
+    expect(row.bumpCobrancaId).toBeNull();
+  });
+
+  it('aceite de cobrança-base expirada (por tempo, mesmo status pending no banco): not_pending', async () => {
+    const { cob, config } = await setupSentReminderWithBump();
+    await testDb.update(cobrancas).set({ expiresAt: new Date(Date.now() - 60000) }).where(eq(cobrancas.id, cob.id));
+
+    const result = await acceptOrderBump(testDb, resolvePix, cob.id, config.id);
+    expect(result.ok).toBe(false);
+    if (result.ok) throw new Error('esperava ok:false');
+    expect(result.reason).toBe('not_pending');
+  });
+
+  it('configId sem bump configurado (ou inexistente): not_found', async () => {
+    const { user } = await createUser({ saldo: 0 });
+    const cob = await createPendingCobranca(user.id, { recipientEmail: 'a@b.com' });
+    const configSemBump = await upsertChargeMessageConfig(testDb, user.id, {
+      channel: 'email', kind: 'reminder', stepNumber: 1, delayMinutes: 10, messageTemplate: 'oi',
+    });
+
+    const result = await acceptOrderBump(testDb, resolvePix, cob.id, configSemBump.id);
+    expect(result.ok).toBe(false);
+    if (result.ok) throw new Error('esperava ok:false');
+    expect(result.reason).toBe('not_found');
+
+    const result2 = await acceptOrderBump(testDb, resolvePix, cob.id, '00000000-0000-0000-0000-000000000000');
+    expect(result2.ok).toBe(false);
+  });
+
+  it('cobrancaId inexistente: not_found', async () => {
+    const { user } = await createUser({ saldo: 0 });
+    const config = await upsertChargeMessageConfig(testDb, user.id, {
+      channel: 'email', kind: 'reminder', stepNumber: 1, delayMinutes: 10, messageTemplate: 'oi',
+      bumpTitle: 'X', bumpAmountCents: 100,
+    });
+
+    const result = await acceptOrderBump(testDb, resolvePix, '00000000-0000-0000-0000-000000000000', config.id);
+    expect(result.ok).toBe(false);
+    if (result.ok) throw new Error('esperava ok:false');
+    expect(result.reason).toBe('not_found');
+  });
+
+  it('resolve a cobrança VIVA (não a original) quando um step anterior com desconto já criou uma cobrança-filha', async () => {
+    const { user } = await createUser({ saldo: 0 });
+    const cob = await createPendingCobranca(user.id, { recipientEmail: 'a@b.com', valorCents: 10000 });
+    const discounted = await createPendingCobranca(user.id, { recipientEmail: 'a@b.com', valorCents: 8000 });
+
+    await upsertChargeMessageConfig(testDb, user.id, {
+      channel: 'email', kind: 'reminder', stepNumber: 1, delayMinutes: 10, messageTemplate: 'step1', discountPercent: 20,
+    });
+    await testDb.insert(cobrancaRemindersSent).values({
+      cobrancaId: cob.id, channel: 'email', stepNumber: 1, discountCobrancaId: discounted.id,
+    });
+    const config2 = await upsertChargeMessageConfig(testDb, user.id, {
+      channel: 'email', kind: 'reminder', stepNumber: 2, delayMinutes: 5,
+      messageTemplate: 'step2 {{bump_link}}', bumpTitle: 'Brinde', bumpAmountCents: 1000,
+    });
+    await testDb.insert(cobrancaRemindersSent).values({ cobrancaId: cob.id, channel: 'email', stepNumber: 2 });
+
+    const result = await acceptOrderBump(testDb, resolvePix, cob.id, config2.id);
+    expect(result.ok).toBe(true);
+    if (!result.ok) throw new Error('esperava ok:true');
+    // base é a cobrança viva (8000, com desconto do step1), não a original (10000).
+    expect(result.cobranca.valorBaseCents).toBe(9000);
+  });
 });
 
 describe('reminder_send_log (observabilidade)', () => {

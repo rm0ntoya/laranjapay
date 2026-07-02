@@ -10,6 +10,9 @@ const upsertSchema = z.object({
   messageTemplate: z.string().min(1).max(2000),
   discountPercent: z.number().int().min(0).max(100).nullable().optional(),
   enabled: z.boolean().optional(),
+  bumpTitle: z.string().max(140).nullable().optional(),
+  bumpDescription: z.string().max(500).nullable().optional(),
+  bumpAmountCents: z.number().int().positive().nullable().optional(),
 });
 
 export const listChargeMessageConfigsFn = createServerFn({ method: 'GET' })

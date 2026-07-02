@@ -1,5 +1,5 @@
 // src/db/schema/cobranca-reminders.ts
-import { pgTable, uuid, text, integer, boolean, timestamp, pgEnum, unique, index } from 'drizzle-orm/pg-core';
+import { pgTable, uuid, text, integer, bigint, boolean, timestamp, pgEnum, unique, index } from 'drizzle-orm/pg-core';
 import { users } from './users';
 import { cobrancas } from './cobrancas';
 
@@ -22,6 +22,14 @@ export const chargeMessageConfigs = pgTable('charge_message_configs', {
   messageTemplate: text('message_template').notNull(),
   discountPercent: integer('discount_percent'),
   enabled: boolean('enabled').notNull().default(true),
+  // Order bump opcional por step (só faz sentido pra kind='reminder'): título +
+  // descrição + valor adicional. Se o pagador aceitar (link público /cobranca-bump/
+  // <originalCobrancaId>/<configId>), gera-se nova cobrança = valor da cobrança viva
+  // + bumpAmountCents. bumpTitle/bumpAmountCents andam juntos (ver validação em
+  // upsertChargeMessageConfig) — bumpDescription é sempre opcional.
+  bumpTitle: text('bump_title'),
+  bumpDescription: text('bump_description'),
+  bumpAmountCents: bigint('bump_amount_cents', { mode: 'number' }),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 }, (t) => ({
@@ -42,6 +50,10 @@ export const cobrancaRemindersSent = pgTable('cobranca_reminders_sent', {
   stepNumber: integer('step_number').notNull(),
   sentAt: timestamp('sent_at', { withTimezone: true }).notNull().defaultNow(),
   discountCobrancaId: uuid('discount_cobranca_id').references(() => cobrancas.id),
+  // Cobrança-bump gerada quando o pagador aceita o order bump deste step (link
+  // público). NULL até o aceite; setado uma única vez (via claim.id desta própria
+  // linha, nunca re-derivado de cobrancaId) — é a chave de idempotência do aceite.
+  bumpCobrancaId: uuid('bump_cobranca_id').references(() => cobrancas.id),
 }, (t) => ({
   uniqSend: unique('cobranca_reminders_sent_cobranca_channel_step_unique').on(
     t.cobrancaId, t.channel, t.stepNumber,
