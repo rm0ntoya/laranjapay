@@ -1,0 +1,19 @@
+{
+  "name": "whatsapp-service",
+  "version": "2.0.0",
+  "private": true,
+  "description": "Serviço multi-sessão WhatsApp (Baileys) para LaranjaPay — roda no EC2, systemd unit whatsapp-cobranca",
+  "main": "index.js",
+  "scripts": {
+    "start": "node index.js"
+  },
+  "dependencies": {
+    "baileys": "^7.0.0-rc13",
+    "express": "^4.19.2",
+    "pino": "^9.3.2",
+    "qrcode": "^1.5.3"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}
