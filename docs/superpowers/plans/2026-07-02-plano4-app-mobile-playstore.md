@@ -186,9 +186,11 @@ Disparos: PIX recebido → "Você recebeu R$ X,XX de <contraparte>"; envio confi
 
 # FASE 1 — Fundação do app (repo novo `laranjapay-app`)
 
+> **⚠️ LOCALIZAÇÃO DA PASTA (obrigatório):** o app vive FORA da pasta do projeto web. NUNCA criar dentro de `/Users/r.montoya/projetos/ultrapay/` (nem como subpasta, nem como workspace do monorepo). Local correto: `/Users/r.montoya/projetos/laranjapay-app/` — pasta irmã, isolada, com git próprio. Motivos: toolchains conflitam (Vite/TanStack vs Metro/Expo), o tsconfig/eslint/node_modules do web não podem vazar pro app, e o deploy da Vercel não pode enxergar/buildar arquivos do app. Qualquer task deste plano que mexa em backend roda no repo `ultrapay`; qualquer task de app roda no repo `laranjapay-app` — nunca os dois no mesmo diff.
+
 ### Task 1: Scaffold + tema + navegação + CI
 
-- [ ] **Step 1:** `npx create-expo-app@latest laranjapay-app` (template default com Expo Router + TS). `cd laranjapay-app && git init && git add -A && git commit -m "chore: scaffold expo"`. Anotar SDK exato no `README.md`.
+- [ ] **Step 1:** `cd /Users/r.montoya/projetos && npx create-expo-app@latest laranjapay-app` (template default com Expo Router + TS — repare: rodando a partir de `~/projetos`, NÃO de dentro de `ultrapay/`). `cd laranjapay-app && git init && git add -A && git commit -m "chore: scaffold expo"`. Anotar SDK exato no `README.md`. Conferir isolamento: `ls /Users/r.montoya/projetos/ultrapay/laranjapay-app` deve dar "No such file or directory".
 - [ ] **Step 2:** Instalar: `npx expo install expo-secure-store expo-local-authentication expo-camera expo-clipboard expo-notifications expo-screen-capture` e `npm i @tanstack/react-query zustand react-native-qrcode-svg`.
 - [ ] **Step 3:** Árvore de rotas (telas placeholder com o nome no centro):
 
