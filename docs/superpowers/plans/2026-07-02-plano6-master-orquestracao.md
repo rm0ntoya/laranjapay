@@ -1,0 +1,62 @@
+# Plano 6 — Orquestração Master (Entrega Contínua dos Planos 1→5) Implementation Plan
+
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans para executar os planos filhos task-a-task, nesta ordem, com deploy contínuo.
+
+**Goal:** Executar os Planos 1-5 em sequência, com entregas pequenas e constantes: cada task que fica verde vai pra produção imediatamente — nunca esperar um plano inteiro terminar pra deployar.
+
+**Architecture:** Pipeline sequencial entre planos, incremental dentro de cada plano. Uma exceção de paralelismo controlado: Plano 4 Fase 0 (endpoints de API pro app) é executada JUNTO do Plano 3 (mesmos arquivos/domínio), pra que o Plano 4 (app, repo separado) comece sem bloqueio.
+
+## Planos filhos (ordem de execução)
+
+| # | Plano | Arquivo | Gate de início |
+|---|-------|---------|----------------|
+| 1 | WhatsApp número próprio | `2026-07-02-plano1-whatsapp-numero-proprio.md` | imediato |
+| 2 | Lembretes/OrderBump | `2026-07-02-plano2-lembretes-orderbump-corrigido.md` | Plano 1 concluído |
+| 3 | API + MCP + login | `2026-07-02-plano3-api-mcp-carteiras-login.md` | Plano 2 concluído |
+| 3.5 | Plano 4 Fase 0 (endpoints do app) | Tasks 0.1/0.2 do plano 4 | junto com Plano 3 (mesma frente) |
+| 4 | App mobile Play Store | `2026-07-02-plano4-app-mobile-playstore.md` | Plano 3 + Fase 0 em prod |
+| 5 | Redesign dashboard | `2026-07-02-plano5-redesign-dashboard.md` | Plano 4 Fase 2 concluída (app com dinheiro funcionando)* |
+
+*Justificativa da posição do 5: redesign é o único plano sem dependência técnica de nada — pode ser antecipado a qualquer momento como "trabalho de espera" (ex.: durante os 14 dias de closed testing obrigatório da Play Store no Plano 4, executar o Plano 5 inteiro — encaixe perfeito de cronograma).
+
+## Regras de entrega contínua (valem pra TODOS os planos)
+
+1. **Unidade de deploy = task verde.** Critério de verde: typecheck limpo + suite completa passando (única exceção permitida: a falha pré-existente `getOnlyUpToken lança em resposta não-2xx`) + teste manual do fluxo da task quando envolver integração externa (WhatsApp/EC2, QStash, provedores PIX).
+2. **Ordem fixa dentro do deploy:** (a) migration na prod PRIMEIRO quando a mudança é aditiva (colunas nullable, tabelas novas) — o código antigo convive; (b) `vercel --prod`; (c) constraint/alteração destrutiva só DEPOIS do código novo estar servindo (lição da migration 0042/0043 do saldo por carteira). Migrations via script `scripts/run-migration-NNNN.mjs` temporário (padrão já usado; deletar após rodar). NUNCA `npx drizzle-kit` (journal drift conhecido).
+3. **Smoke pós-deploy obrigatório:** `curl` da rota principal alterada + `vercel logs --since 5m` sem erro novo, antes de considerar a task entregue.
+4. **Rollback:** deploy quebrou → `vercel rollback` imediato (ou promote do deployment anterior), investigar em dev. Migration aditiva não precisa reverter.
+5. **Commits:** um por task, mensagem convencional pt-BR (padrão dos commits recentes do repo), nunca acumular tasks num commit só.
+6. **Sem branch longa:** trabalho direto na main com tasks pequenas (padrão atual do projeto — sem remoto configurado; se um remoto for adicionado, migrar pra PRs curtos).
+7. **Interrupções de produção têm prioridade absoluta:** bug em prod → pausar plano, corrigir, deployar, voltar. Nunca deixar bug conhecido em prod pra "terminar a task".
+8. **Fim de cada plano:** rodar a task de verificação final do próprio plano + atualizar este arquivo marcando o plano como ✅ com data + resumo de 3 linhas do que foi entregue.
+
+## Sequência detalhada com marcos
+
+```
+Semana(s) 1:   Plano 1 (7 tasks)   — marco: cobrança saindo do número próprio de um usuário real
+Semana(s) 2:   Plano 2 (6 tasks)   — marco: lembrete real disparado por QStash + bump aceito em prod
+Semana(s) 3:   Plano 3 (7 tasks) + Plano 4 Fase 0 — marco: login mobile via curl + docs completas + MCP
+Semanas 4-6:   Plano 4 Fases 1-3   — marco: apk preview funcionando com dinheiro real
+Semana  6+:    Plano 4 Fase 4 (submit) → durante o closed testing de 14 dias da Play:
+               Plano 5 completo    — marco: audit final ≥8/10 em todas as páginas
+Fim:           Plano 4 Production rollout 20%→100%
+```
+
+## Dependências externas que podem travar (resolver com o dono ANTES do gate)
+
+| Item | Necessário em | Ação do dono |
+|------|--------------|--------------|
+| Conta Google Play (US$25) + verificação de identidade/empresa | Plano 4 Fase 4 | criar já na semana 1 (verificação demora) |
+| 12+ testadores por 14 dias (conta Play pessoal nova) | Plano 4 Fase 4 | recrutar amigos/clientes na semana 3 |
+| CNPJ/MEI e documentos pra declaração financeira da Play | Plano 4 Task 11 | ter em mãos |
+| Textos jurídicos finais (privacidade/termos) | Plano 4 Task 0.2 | revisar os drafts gerados |
+| Decisão de custo: proxy residencial p/ pareamento se EC2 voltar a dar 405 | Plano 1 Task 1 | só se ocorrer |
+
+## Estado de execução (atualizar aqui)
+
+- [ ] Plano 1 — WhatsApp número próprio
+- [ ] Plano 2 — Lembretes/OrderBump
+- [ ] Plano 3 — API + MCP + login
+- [ ] Plano 4 Fase 0 — endpoints do app
+- [ ] Plano 4 — App mobile (Fases 1-4)
+- [ ] Plano 5 — Redesign dashboard

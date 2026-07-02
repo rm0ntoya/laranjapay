@@ -1,0 +1,81 @@
+# Plano 5 — Redesign Profissional da Dashboard Implementation Plan
+
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+
+**Goal:** Elevar as páginas mais amadoras/simples do painel `/app/*` a nível profissional de fintech (referências: Nubank, InfinitePay, Stripe Dashboard), sem cara de template genérico de IA.
+
+**Architecture:** Redesign incremental página a página (nunca big-bang), reutilizando o design system Tailwind existente (tokens `lp-orange`, `bg-gradient-brand`, cards `rounded-3xl border-border bg-card` — já usados nas páginas novas de cobrança). Cada task = 1 página redesenhada + screenshot antes/depois + deploy. A Fase 0 cria os componentes compartilhados que eliminam a "cara de simples": densidade de informação, hierarquia tipográfica, microinterações e estados vazios ilustrados.
+
+**Tech Stack:** Os já existentes: Tailwind, lucide-react, sonner (toasts), TanStack Query. Adicionar APENAS: `recharts` (gráficos — verificar se já não existe em `app.relatorios.tsx` antes; se já houver lib de gráfico, usar a mesma) e `framer-motion` SOMENTE se já estiver no package.json (senão, animações via CSS transitions — não inchar bundle).
+
+## Global Constraints
+
+- Zero mudança de comportamento/funcionalidade nas tasks de redesign — só apresentação. Qualquer bug funcional achado vira issue separada, não entra no diff.
+- Mobile-first: todas as páginas do app são usadas majoritariamente em celular — validar cada redesign em viewport 390px ANTES de desktop.
+- Tema: respeitar dark mode existente (o AppShell alterna logo dark/light — há tema dark; todo componente novo usa tokens semânticos `bg-card`/`text-foreground`/`border-border`, nunca cor fixa).
+- Screenshots antes/depois (Playwright, viewport mobile + desktop) anexados em cada PR — critério de aceite visual.
+- Deploy por página concluída.
+
+## Fase 0 — Auditoria + Design System
+
+### Task 1: Auditoria visual completa (produz o backlog priorizado real)
+
+- [ ] **Step 1:** Com Playwright, navegar LOGADO em todas as rotas `/app/*` (lista real: index, receber, enviar, transferir, saque-automatico, links + links.novo + links.$id, produtos, meus-fluxos, extrato + extrato.$id, relatorios, inscritos, contatos, conquistas, afiliados, api + api.$appId, cobrar-email, cobrar-whatsapp, config/seguranca, config/lembretes, config/whatsapp [se Plano 1 já entregue], ajuda, bots) e capturar screenshot mobile+desktop de cada.
+- [ ] **Step 2:** Avaliar cada uma em 5 eixos (0-2): hierarquia visual, densidade de informação útil, estados (loading/vazio/erro), consistência com o design system, microinterações. Gerar `docs/superpowers/design-audit-2026-07.md` com tabela de notas + o problema nº1 de cada página.
+- [ ] **Step 3:** Priorizar as 8 piores por (nota baixa × tráfego provável): expectativa a validar — `app.index` (home), `app.extrato`, `app.enviar`, `app.transferir`, `app.relatorios`, `app.ajuda`, `app.conquistas`, `app.contatos`. O usuário aprova a lista final antes da Fase 2.
+
+### Task 2: Kit de componentes profissionais
+
+**Files:** Create `src/components/ui-pro/` — `StatCard.tsx`, `PageHeader.tsx`, `DataTable.tsx`, `EmptyState.tsx`, `TrendChart.tsx`, `SegmentedControl.tsx`, `SkeletonBlock.tsx`.
+
+Especificações:
+- `StatCard`: valor grande (tabular-nums), label, delta % com seta colorida, sparkline opcional, ícone em container `bg-lp-orange/10`.
+- `PageHeader`: título + subtítulo + ações à direita + breadcrumb opcional — padroniza o topo de TODAS as páginas (hoje cada uma faz um h1 diferente).
+- `DataTable`: header sticky, linhas com hover, célula de valor monetário alinhada à direita tabular, paginação, ordenação por coluna, densidade compacta, versão mobile = cards empilhados (breakpoint sm).
+- `EmptyState`: ilustração SVG própria (desenhar 3 variações com a laranja da marca — não usar undraw genérico), título, texto, CTA.
+- `TrendChart`: área com gradiente laranja, tooltip customizado pt-BR, eixos limpos.
+- `SkeletonBlock`: shimmer consistente pra todos os loadings.
+
+- [ ] Testes visuais manuais no dev + typecheck + commit (sem deploy — ainda sem consumidor).
+
+## Fase 2 — Páginas (1 task = 1 página; repetir o mesmo protocolo)
+
+**Protocolo padrão de cada task de página:**
+1. Screenshot ANTES (mobile+desktop).
+2. Redesign usando o kit da Task 2 (sem mudar dados/fluxos).
+3. Estados: skeleton no loading, EmptyState no vazio, erro com retry.
+4. Screenshot DEPOIS. Typecheck + suite. Commit + deploy.
+
+### Task 3: Home (`app.index.tsx`) — a mais importante
+- [ ] Hero de saldo: valor total grande com toggle olho, chips das duas carteiras (PIX Principal/Plus com saldos individuais — dados de `getSaldoPorCarteira` via server fn existente do dashboard), variação do dia.
+- [ ] Linha de `StatCard`s: recebido hoje, enviado hoje, cobranças pendentes, taxa média — dados do serviço de dashboard existente (`src/services/dashboard.ts`; se faltar agregado, criar server fn agregando de `transacoes`).
+- [ ] `TrendChart` de recebimentos 7/30 dias (SegmentedControl).
+- [ ] Ações rápidas em grid com ícones (Receber, Enviar, Cobrar, Link) e últimas 5 transações com `TransactionRow` denso.
+
+### Task 4: Extrato (`app.extrato.tsx` + `$id`)
+- [ ] `DataTable` com agrupamento por dia, filtros persistentes na URL (search params TanStack Router), chips de filtro ativo, busca com debounce, export CSV client-side. Detalhe: layout de comprovante (hierarquia clara, ID copiável, botão compartilhar).
+
+### Task 5: Enviar (`app.enviar.tsx`)
+- [ ] Fluxo em steps visuais (chave → valor → revisão) com stepper, autodetect do tipo de chave com chip, saldo da carteira selecionada visível o tempo todo, resumo de taxa antes do PIN. (UI apenas — lógica de envio intocada.)
+
+### Task 6: Transferir (`app.transferir.tsx`)
+- [ ] Mesmo tratamento do Enviar (é P2P interno): busca de @username com avatar/iniciais, recentes, revisão clara.
+
+### Task 7: Relatórios (`app.relatorios.tsx`)
+- [ ] Substituir listas/números crus por dashboard analítico: período selecionável, `TrendChart` receita, breakdown por carteira (donut), por origem (link/cobrança/API), tabela top contrapartes. Dados: agregações já existentes; faltantes → server fn nova agregando `transacoes` (permitido: é leitura).
+
+### Task 8: Ajuda (`app.ajuda.tsx`)
+- [ ] FAQ em acordeões organizados por tema, busca, cards de contato (email/WhatsApp do suporte), visual acolhedor com as ilustrações próprias.
+
+### Task 9: Conquistas (`app.conquistas.tsx`)
+- [ ] Cards de badge com estados travado/destravado (grayscale → colorido), barra de progresso por conquista, animação de shine no hover — gamificação com identidade própria.
+
+### Task 10: Contatos + Inscritos (`app.contatos.tsx`, `app.inscritos.tsx`)
+- [ ] `DataTable` padronizada, avatares com iniciais coloridas determinísticas (hash do nome → hue), ações por linha em menu kebab.
+
+## Fase 3 — Consistência final
+
+### Task 11: Varredura de consistência
+- [ ] Re-screenshot de TODAS as páginas; conferir: todo topo usa `PageHeader`, toda tabela usa `DataTable`, todo vazio usa `EmptyState`, tipografia de valores monetários sempre tabular-nums, dark mode íntegro em tudo.
+- [ ] Atualizar `docs/superpowers/design-audit-2026-07.md` com notas DEPOIS — meta: nenhuma página abaixo de 8/10.
+- [ ] Lighthouse mobile nas 3 páginas principais: performance não regrediu >5 pontos vs. baseline da auditoria.
