@@ -1,0 +1,12 @@
+- generic [ref=e5]:
+  - generic [ref=e8]:
+    - heading "Mentoria 1:1" [level=1] [ref=e9]
+    - paragraph [ref=e10]: Sessão individual de 1 hora
+  - generic [ref=e11]:
+    - generic [ref=e12]:
+      - img [ref=e54]
+      - paragraph [ref=e42]: Pagamento confirmado!
+      - paragraph [ref=e57]: Obrigado. Você já pode fechar esta página.
+    - paragraph [ref=e38]:
+      - img [ref=e39]
+      - text: Pagamento 100% seguro e criptografado via LaranjaPay

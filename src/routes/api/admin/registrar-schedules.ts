@@ -96,7 +96,7 @@ export const Route = createFileRoute('/api/admin/registrar-schedules')({
               return new Response(
                 JSON.stringify({
                   ok: false,
-                  error: `falha ao criar schedule ${target.name}: ${createRes.status} ${text}`,
+                  error: `falha ao criar schedule ${target.name}: ${createRes.status} ${text} | destination=${destination} appUrl=${appUrl} rawAppUrl=${rawAppUrl}`,
                   created,
                   existing,
                 }),

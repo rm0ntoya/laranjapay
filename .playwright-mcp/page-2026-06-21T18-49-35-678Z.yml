@@ -1,0 +1,46 @@
+- main [ref=e2]:
+  - generic [ref=e4]:
+    - link "LaranjaPay" [ref=e5] [cursor=pointer]:
+      - /url: /
+      - img "LaranjaPay" [ref=e6]
+    - generic [ref=e7]:
+      - button "Entrar" [ref=e8]
+      - button "Criar conta" [ref=e10]: Criar conta
+    - generic [ref=e11]:
+      - heading "Crie sua conta" [level=1] [ref=e42]
+      - paragraph [ref=e13]: Preencha seus dados para começar a usar a LaranjaPay
+    - generic [ref=e14]:
+      - generic [ref=e43]:
+        - generic [ref=e44]:
+          - img [ref=e46]
+          - textbox "Nome completo" [ref=e49]
+        - generic [ref=e50]:
+          - img [ref=e52]
+          - textbox "CPF (000.000.000-00)" [ref=e58]
+        - generic [ref=e59]:
+          - img [ref=e61]
+          - textbox "E-mail" [ref=e64]
+      - generic [ref=e15]:
+        - img [ref=e17]
+        - textbox "Usuário" [ref=e65]
+      - generic [ref=e21]:
+        - img [ref=e23]
+        - textbox "Senha" [ref=e26]
+        - button "Mostrar senha" [ref=e28]:
+          - img [ref=e29]
+      - generic [ref=e66] [cursor=pointer]:
+        - checkbox "Li e aceito os Termos e Condições Gerais de Uso e a Política de Privacidade da LaranjaPay." [ref=e67]
+        - generic [ref=e68]:
+          - text: Li e aceito os
+          - link "Termos e Condições Gerais de Uso" [ref=e69]:
+            - /url: /termos
+          - text: e a
+          - link "Política de Privacidade" [ref=e70]:
+            - /url: /privacidade
+          - text: da LaranjaPay.
+      - button "Criar conta" [disabled] [ref=e71]:
+        - text: Criar conta
+        - img [ref=e37]
+    - paragraph [ref=e39]:
+      - text: Já tem uma conta?
+      - button "Entrar" [active] [ref=e73]

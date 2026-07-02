@@ -1,0 +1,13 @@
+- generic [ref=e7]:
+  - heading "Teste Task 6" [level=1] [ref=e9]
+  - generic [ref=e10]:
+    - paragraph [ref=e11]: R$ 50,00
+    - textbox "Seu nome *" [ref=e12]: Maria Teste
+    - textbox "Seu email *" [ref=e13]: maria@example.com
+    - textbox "Seu CPF *" [ref=e14]: "52998224725"
+    - textbox "Cupom de desconto (opcional)" [ref=e15]
+    - paragraph [ref=e21]: "Failed query: insert into \"cobrancas\" (\"id\", \"user_id\", \"valor_base_cents\", \"taxa_cents\", \"liquido_cents\", \"custo_bspay_cents\", \"descricao\", \"bspay_ref\", \"qr_code\", \"status\", \"expires_at\", \"transacao_id\", \"payment_link_id\", \"paid_at\", \"external_id\", \"api_app_id\", \"created_at\") values (default, $1, $2, $3, $4, default, $5, default, default, $6, $7, default, $8, default, default, default, default) returning \"id\", \"user_id\", \"valor_base_cents\", \"taxa_cents\", \"liquido_cents\", \"custo_bspay_cents\", \"descricao\", \"bspay_ref\", \"qr_code\", \"status\", \"expires_at\", \"transacao_id\", \"payment_link_id\", \"paid_at\", \"external_id\", \"api_app_id\", \"created_at\" params: 58cd6de6-9b7e-4ea1-bb13-0a7441a5ca52,5000,150,4850,Teste Task 6,pending,2026-06-21T05:15:11.332Z,31924c36-3487-4a66-94b9-06a051b88f8d"
+    - button "Pagar com PIX" [ref=e16]
+  - paragraph [ref=e17]:
+    - img [ref=e18]
+    - text: Pagamento seguro via LaranjaPay
