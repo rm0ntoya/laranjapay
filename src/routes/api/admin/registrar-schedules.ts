@@ -85,7 +85,9 @@ export const Route = createFileRoute('/api/admin/registrar-schedules')({
             // API real do QStash v2: destination vai na URL do POST
             // (/v2/schedules/{destination}) e cron/method vão em headers
             // Upstash-* — não em body JSON (isso causava 400 invalid destination).
-            const createRes = await fetch(`${QSTASH_API}/${encodeURIComponent(destination)}`, {
+            // destination vai literal na URL (sem encodeURIComponent — o QStash
+            // não decodifica e rejeitaria o scheme https%3A%2F%2F como inválido)
+            const createRes = await fetch(`${QSTASH_API}/${destination}`, {
               method: 'POST',
               headers: {
                 Authorization: `Bearer ${token}`,
