@@ -1,11 +1,12 @@
 // src/services/cobranca-reminders.ts
-import { and, eq, inArray } from 'drizzle-orm';
+import { and, desc, eq, inArray } from 'drizzle-orm';
 import type { DB } from '@/db/client';
 import type { PixProvider } from '@/lib/payments/types';
 import {
   cobrancas,
   chargeMessageConfigs,
   cobrancaRemindersSent,
+  reminderSendLog,
   linkPayments,
   paymentLinks,
   type Cobranca,
@@ -254,6 +255,45 @@ export async function findDueReminders(db: DB, now: Date): Promise<DueReminder[]
 }
 
 // ---------------------------------------------------------------------------
+// Log de disparos (observabilidade)
+// ---------------------------------------------------------------------------
+
+/** Grava uma linha em reminder_send_log. NUNCA lança: falha de log é só
+ *  console.error — o fluxo de envio não pode quebrar por causa de observabilidade. */
+async function logReminderSend(db: DB, entry: {
+  userId: string;
+  cobrancaId: string;
+  channel: Channel;
+  kind: Kind;
+  stepNumber: number;
+  success: boolean;
+  error?: string | null;
+}): Promise<void> {
+  try {
+    await db.insert(reminderSendLog).values({
+      userId: entry.userId,
+      cobrancaId: entry.cobrancaId,
+      channel: entry.channel,
+      kind: entry.kind,
+      stepNumber: entry.stepNumber,
+      success: entry.success,
+      error: entry.error ?? null,
+    });
+  } catch (err) {
+    console.error('[cobranca-reminders] falha ao gravar reminder_send_log', entry.cobrancaId, err);
+  }
+}
+
+export async function listReminderSendLogs(db: DB, userId: string, limit = 20) {
+  return db
+    .select()
+    .from(reminderSendLog)
+    .where(eq(reminderSendLog.userId, userId))
+    .orderBy(desc(reminderSendLog.createdAt))
+    .limit(limit);
+}
+
+// ---------------------------------------------------------------------------
 // sendReminder
 // ---------------------------------------------------------------------------
 
@@ -367,9 +407,27 @@ export async function sendReminder(
       discountCobrancaId: liveCob.id !== cobranca.id ? liveCob.id : null,
     });
 
+    await logReminderSend(db, {
+      userId: cobranca.userId,
+      cobrancaId: cobranca.id,
+      channel: config.channel as Channel,
+      kind: 'reminder',
+      stepNumber: config.stepNumber,
+      success: true,
+    });
+
     return { sent: true, newCobranca: liveCob.id !== cobranca.id ? liveCob : undefined };
   } catch (err) {
     console.error('[cobranca-reminders] falha ao enviar lembrete', cobranca.id, config.channel, config.stepNumber, err);
+    await logReminderSend(db, {
+      userId: cobranca.userId,
+      cobrancaId: cobranca.id,
+      channel: config.channel as Channel,
+      kind: 'reminder',
+      stepNumber: config.stepNumber,
+      success: false,
+      error: err instanceof Error ? err.message : String(err),
+    });
     return { sent: false };
   }
 }
@@ -436,8 +494,26 @@ export async function sendThankYouMessage(db: DB, cobranca: Cobranca): Promise<v
         channel: config.channel as Channel,
         stepNumber: 0,
       });
+
+      await logReminderSend(db, {
+        userId: cobranca.userId,
+        cobrancaId: cobranca.id,
+        channel: config.channel as Channel,
+        kind: 'thank_you',
+        stepNumber: 0,
+        success: true,
+      });
     } catch (err) {
       console.error('[cobranca-reminders] falha ao enviar agradecimento', cobranca.id, config.channel, err);
+      await logReminderSend(db, {
+        userId: cobranca.userId,
+        cobrancaId: cobranca.id,
+        channel: config.channel as Channel,
+        kind: 'thank_you',
+        stepNumber: 0,
+        success: false,
+        error: err instanceof Error ? err.message : String(err),
+      });
     }
   }
 }

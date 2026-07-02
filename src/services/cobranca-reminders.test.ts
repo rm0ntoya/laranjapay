@@ -3,7 +3,7 @@ import { describe, it, expect, beforeAll, beforeEach, afterAll, vi } from 'vites
 import { eq } from 'drizzle-orm';
 import { ensureMigrated, truncateAll, testDb } from '@/test/db';
 import { createUser } from '@/test/factories';
-import { cobrancas, paymentLinks, linkPayments, cobrancaRemindersSent, userWhatsappNumbers } from '@/db/schema';
+import { cobrancas, paymentLinks, linkPayments, cobrancaRemindersSent, reminderSendLog, userWhatsappNumbers } from '@/db/schema';
 import { criarCobranca } from '@/services/cobranca';
 import { createMockGgpix } from '@/lib/payments/ggpix/mock';
 import { setWhatsappFeeConfig } from '@/services/whatsapp-fee';
@@ -321,4 +321,111 @@ describe('sendReminder', () => {
   });
 
   afterAll(() => { global.fetch = originalFetch; });
+});
+
+describe('reminder_send_log (observabilidade)', () => {
+  const originalFetch = global.fetch;
+  beforeAll(async () => { await ensureMigrated(); });
+  beforeEach(async () => {
+    await truncateAll();
+    vi.clearAllMocks();
+    global.fetch = vi.fn().mockResolvedValue(new Response('{}', { status: 200 })) as unknown as typeof fetch;
+  });
+  afterAll(() => { global.fetch = originalFetch; });
+
+  it('grava log de sucesso quando o lembrete por email é enviado', async () => {
+    const { user } = await createUser({ saldo: 0 });
+    const cob = await createPendingCobranca(user.id, { recipientEmail: 'a@b.com' });
+    const config = await upsertChargeMessageConfig(testDb, user.id, {
+      channel: 'email', kind: 'reminder', stepNumber: 1, delayMinutes: 10, messageTemplate: 'oi {{nome}}',
+    });
+    const target = await resolveReminderTarget(testDb, cob);
+    const result = await sendReminder(testDb, createMockGgpix(), cob, config, target!);
+    expect(result.sent).toBe(true);
+
+    const logs = await testDb.select().from(reminderSendLog).where(eq(reminderSendLog.cobrancaId, cob.id));
+    expect(logs).toHaveLength(1);
+    expect(logs[0].userId).toBe(user.id);
+    expect(logs[0].channel).toBe('email');
+    expect(logs[0].kind).toBe('reminder');
+    expect(logs[0].stepNumber).toBe(1);
+    expect(logs[0].success).toBe(true);
+    expect(logs[0].error).toBeNull();
+  });
+
+  it('grava log de falha (com mensagem de erro) quando o envio de whatsapp falha via fetch', async () => {
+    const { user } = await createUser({ saldo: 0 });
+    const cob = await createPendingCobranca(user.id, { recipientPhone: '11988887777' });
+    const config = await upsertChargeMessageConfig(testDb, user.id, {
+      channel: 'whatsapp', kind: 'reminder', stepNumber: 1, delayMinutes: 10, messageTemplate: 'oi',
+    });
+    const target = await resolveReminderTarget(testDb, cob);
+
+    global.fetch = vi.fn().mockResolvedValue(new Response('boom', { status: 500 })) as unknown as typeof fetch;
+
+    const result = await sendReminder(testDb, createMockGgpix(), cob, config, target!);
+    expect(result.sent).toBe(false);
+
+    const logs = await testDb.select().from(reminderSendLog).where(eq(reminderSendLog.cobrancaId, cob.id));
+    expect(logs).toHaveLength(1);
+    expect(logs[0].success).toBe(false);
+    expect(logs[0].channel).toBe('whatsapp');
+    expect(logs[0].error).toContain('500');
+
+    // idempotência intacta: falha não grava cobranca_reminders_sent (permite retry).
+    const sentRows = await testDb.select().from(cobrancaRemindersSent).where(eq(cobrancaRemindersSent.cobrancaId, cob.id));
+    expect(sentRows).toHaveLength(0);
+  });
+
+  it('grava log de sucesso e de falha no agradecimento (sendThankYouMessage)', async () => {
+    const { sendThankYouMessage } = await import('./cobranca-reminders');
+    const { user } = await createUser({ saldo: 0 });
+    const cob = await createPendingCobranca(user.id, { recipientEmail: 'a@b.com' });
+    await upsertChargeMessageConfig(testDb, user.id, {
+      channel: 'email', kind: 'thank_you', messageTemplate: 'obrigado {{nome}}',
+    });
+
+    await sendThankYouMessage(testDb, cob);
+    let logs = await testDb.select().from(reminderSendLog).where(eq(reminderSendLog.cobrancaId, cob.id));
+    expect(logs).toHaveLength(1);
+    expect(logs[0].kind).toBe('thank_you');
+    expect(logs[0].stepNumber).toBe(0);
+    expect(logs[0].success).toBe(true);
+
+    // segunda cobrança, agora com falha de email
+    const cob2 = await createPendingCobranca(user.id, { recipientEmail: 'a@b.com' });
+    const { sendCobrancaThankYouEmail } = await import('@/lib/email/send');
+    (sendCobrancaThankYouEmail as ReturnType<typeof vi.fn>).mockRejectedValueOnce(new Error('smtp down'));
+
+    await sendThankYouMessage(testDb, cob2);
+    logs = await testDb.select().from(reminderSendLog).where(eq(reminderSendLog.cobrancaId, cob2.id));
+    expect(logs).toHaveLength(1);
+    expect(logs[0].success).toBe(false);
+    expect(logs[0].error).toContain('smtp down');
+  });
+
+  it('listReminderSendLogs retorna só os logs do usuário, mais recentes primeiro, limitado a 20', async () => {
+    const { listReminderSendLogs } = await import('./cobranca-reminders');
+    const { user } = await createUser({ saldo: 0 });
+    const { user: other } = await createUser({ saldo: 0 });
+    const cob = await createPendingCobranca(user.id, { recipientEmail: 'a@b.com' });
+    const cobOther = await createPendingCobranca(other.id, { recipientEmail: 'x@y.com' });
+
+    for (let i = 0; i < 25; i++) {
+      await testDb.insert(reminderSendLog).values({
+        userId: user.id, cobrancaId: cob.id, channel: 'email', kind: 'reminder',
+        stepNumber: 1, success: true, createdAt: new Date(Date.now() - i * 60000),
+      });
+    }
+    await testDb.insert(reminderSendLog).values({
+      userId: other.id, cobrancaId: cobOther.id, channel: 'email', kind: 'reminder', stepNumber: 1, success: false,
+    });
+
+    const logs = await listReminderSendLogs(testDb, user.id, 20);
+    expect(logs).toHaveLength(20);
+    expect(logs.every((l) => l.userId === user.id)).toBe(true);
+    for (let i = 1; i < logs.length; i++) {
+      expect(logs[i - 1].createdAt.getTime()).toBeGreaterThanOrEqual(logs[i].createdAt.getTime());
+    }
+  });
 });

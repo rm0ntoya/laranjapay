@@ -34,7 +34,8 @@ export async function truncateAll() {
       api_nonces, api_tokens, api_apps,
       affiliate_commissions, affiliate_conversions, affiliate_clicks, affiliates,
       platform_settings,
-      user_whatsapp_numbers, whatsapp_fee_config
+      user_whatsapp_numbers, whatsapp_fee_config,
+      reminder_send_log
     RESTART IDENTITY CASCADE;
   `);
 }

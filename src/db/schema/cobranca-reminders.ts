@@ -1,5 +1,5 @@
 // src/db/schema/cobranca-reminders.ts
-import { pgTable, uuid, text, integer, boolean, timestamp, pgEnum, unique } from 'drizzle-orm/pg-core';
+import { pgTable, uuid, text, integer, boolean, timestamp, pgEnum, unique, index } from 'drizzle-orm/pg-core';
 import { users } from './users';
 import { cobrancas } from './cobrancas';
 
@@ -48,5 +48,23 @@ export const cobrancaRemindersSent = pgTable('cobranca_reminders_sent', {
   ),
 }));
 
+/** Log de disparos (observabilidade): registra cada tentativa de envio de
+ *  lembrete/agradecimento, com sucesso ou falha + mensagem de erro. Diferente de
+ *  `cobrancaRemindersSent` (idempotência, só sucesso), aqui entra tudo. */
+export const reminderSendLog = pgTable('reminder_send_log', {
+  id: uuid('id').defaultRandom().primaryKey(),
+  userId: uuid('user_id').notNull().references(() => users.id),
+  cobrancaId: uuid('cobranca_id').notNull().references(() => cobrancas.id),
+  channel: chargeMessageChannel('channel').notNull(),
+  kind: chargeMessageKind('kind').notNull(),
+  stepNumber: integer('step_number').notNull(),
+  success: boolean('success').notNull(),
+  error: text('error'),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+}, (t) => ({
+  userIdx: index('reminder_send_log_user_idx').on(t.userId, t.createdAt),
+}));
+
 export type ChargeMessageConfig = typeof chargeMessageConfigs.$inferSelect;
 export type CobrancaReminderSent = typeof cobrancaRemindersSent.$inferSelect;
+export type ReminderSendLog = typeof reminderSendLog.$inferSelect;

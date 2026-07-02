@@ -7,6 +7,7 @@ import {
   listChargeMessageConfigsFn,
   upsertChargeMessageConfigFn,
   deleteChargeMessageConfigFn,
+  listarReminderLogsFn,
 } from "@/lib/api/cobranca-reminders.functions";
 
 type Channel = "email" | "whatsapp";
@@ -222,6 +223,67 @@ function ChannelPanel({ channel, configs, onSaved }: { channel: Channel; configs
   );
 }
 
+interface LogRow {
+  id: string;
+  channel: Channel;
+  kind: "reminder" | "thank_you";
+  stepNumber: number;
+  success: boolean;
+  error: string | null;
+  createdAt: string | Date;
+}
+
+function RecentDispatches() {
+  const { data: logs = [], isLoading } = useQuery({
+    queryKey: ["reminder-send-logs"],
+    queryFn: () => listarReminderLogsFn() as Promise<LogRow[]>,
+  });
+
+  return (
+    <div className="rounded-xl border border-border p-4">
+      <h2 className="mb-3 text-sm font-semibold text-foreground">Últimos disparos</h2>
+      {isLoading ? (
+        <div className="flex justify-center py-6">
+          <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
+        </div>
+      ) : logs.length === 0 ? (
+        <p className="text-sm text-muted-foreground">Nenhum disparo registrado ainda.</p>
+      ) : (
+        <ul className="divide-y divide-border">
+          {logs.map((log) => (
+            <li key={log.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2 text-sm">
+              <span className="text-xs text-muted-foreground">
+                {new Date(log.createdAt).toLocaleString("pt-BR")}
+              </span>
+              <span className="flex items-center gap-1 text-foreground">
+                {log.channel === "email" ? <Mail className="h-3.5 w-3.5" /> : <MessageCircle className="h-3.5 w-3.5" />}
+                {log.channel === "email" ? "Email" : "WhatsApp"}
+              </span>
+              <span className="text-muted-foreground">
+                {log.kind === "thank_you" ? "Agradecimento" : `Lembrete ${log.stepNumber}`}
+              </span>
+              <span
+                className={`rounded-full px-2 py-0.5 text-xs font-semibold ${
+                  log.success
+                    ? "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400"
+                    : "bg-red-500/15 text-red-600 dark:text-red-400"
+                }`}
+              >
+                {log.success ? "Enviado" : "Falhou"}
+              </span>
+              {!log.success && log.error && (
+                <span className="w-full truncate text-xs text-red-600/80 dark:text-red-400/80" title={log.error}>
+                  {log.error}
+                </span>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
 function LembretesPage() {
   const [tab, setTab] = useState<Channel>("email");
   const queryClient = useQueryClient();
@@ -265,6 +327,8 @@ function LembretesPage() {
       ) : (
         <ChannelPanel channel={tab} configs={configs} onSaved={onSaved} />
       )}
+
+      <RecentDispatches />
     </div>
   );
 }

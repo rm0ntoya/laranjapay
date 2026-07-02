@@ -29,6 +29,14 @@ export const upsertChargeMessageConfigFn = createServerFn({ method: 'POST' })
     return upsertChargeMessageConfig(getDb(), context.userId, data);
   });
 
+export const listarReminderLogsFn = createServerFn({ method: 'GET' })
+  .middleware([authMiddleware])
+  .handler(async ({ context }) => {
+    const { getDb } = await import('@/lib/server/db.server');
+    const { listReminderSendLogs } = await import('@/services/cobranca-reminders');
+    return listReminderSendLogs(getDb(), context.userId, 20);
+  });
+
 export const deleteChargeMessageConfigFn = createServerFn({ method: 'POST' })
   .middleware([authMiddleware])
   .inputValidator(z.object({ id: z.string() }))
