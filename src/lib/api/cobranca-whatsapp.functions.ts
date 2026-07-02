@@ -110,10 +110,12 @@ export const criarCobrancaWhatsappFn = createServerFn({ method: 'POST' })
 
       let res = await sendViaSession(sessionId);
 
-      // Fallback: se a sessão própria caiu no meio (503/not_found), tenta 1x pela
-      // sessão da plataforma. A cobrança já foi criada com o fee do número próprio —
-      // não recalculamos, só logamos a divergência pra auditoria manual.
-      if (!res.ok && ownNumber && (res.status === 503 || res.status === 404)) {
+      // Fallback: se a sessão própria caiu no meio, tenta 1x pela sessão da
+      // plataforma. O serviço EC2 real responde 409 (sessão não conectada) no
+      // POST /send — 503/404 mantidos por robustez a versões futuras do serviço.
+      // A cobrança já foi criada com o fee do número próprio — não recalculamos,
+      // só logamos a divergência pra auditoria manual.
+      if (!res.ok && ownNumber && (res.status === 409 || res.status === 503 || res.status === 404)) {
         console.warn('[cobranca-whatsapp] sessão própria falhou, tentando fallback pela plataforma', cob.id, res.status);
         res = await sendViaSession('platform');
         if (res.ok) {
