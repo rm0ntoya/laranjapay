@@ -48,6 +48,7 @@ import { Route as AppAfiliadosRouteImport } from './routes/app.afiliados'
 import { Route as AdminUsuariosRouteImport } from './routes/admin.usuarios'
 import { Route as AdminTransacoesRouteImport } from './routes/admin.transacoes'
 import { Route as AdminTesourariaRouteImport } from './routes/admin.tesouraria'
+import { Route as AdminTaxasWhatsappRouteImport } from './routes/admin.taxas-whatsapp'
 import { Route as AdminTaxasRouteImport } from './routes/admin.taxas'
 import { Route as AdminConfiguracoesRouteImport } from './routes/admin.configuracoes'
 import { Route as AdminAfiliadosRouteImport } from './routes/admin.afiliados'
@@ -285,6 +286,11 @@ const AdminTesourariaRoute = AdminTesourariaRouteImport.update({
   path: '/tesouraria',
   getParentRoute: () => AdminRoute,
 } as any)
+const AdminTaxasWhatsappRoute = AdminTaxasWhatsappRouteImport.update({
+  id: '/taxas-whatsapp',
+  path: '/taxas-whatsapp',
+  getParentRoute: () => AdminRoute,
+} as any)
 const AdminTaxasRoute = AdminTaxasRouteImport.update({
   id: '/taxas',
   path: '/taxas',
@@ -509,6 +515,7 @@ export interface FileRoutesByFullPath {
   '/admin/afiliados': typeof AdminAfiliadosRouteWithChildren
   '/admin/configuracoes': typeof AdminConfiguracoesRoute
   '/admin/taxas': typeof AdminTaxasRoute
+  '/admin/taxas-whatsapp': typeof AdminTaxasWhatsappRoute
   '/admin/tesouraria': typeof AdminTesourariaRoute
   '/admin/transacoes': typeof AdminTransacoesRoute
   '/admin/usuarios': typeof AdminUsuariosRouteWithChildren
@@ -588,6 +595,7 @@ export interface FileRoutesByTo {
   '/termos': typeof TermosRoute
   '/admin/configuracoes': typeof AdminConfiguracoesRoute
   '/admin/taxas': typeof AdminTaxasRoute
+  '/admin/taxas-whatsapp': typeof AdminTaxasWhatsappRoute
   '/admin/tesouraria': typeof AdminTesourariaRoute
   '/admin/transacoes': typeof AdminTransacoesRoute
   '/app/afiliados': typeof AppAfiliadosRoute
@@ -665,6 +673,7 @@ export interface FileRoutesById {
   '/admin/afiliados': typeof AdminAfiliadosRouteWithChildren
   '/admin/configuracoes': typeof AdminConfiguracoesRoute
   '/admin/taxas': typeof AdminTaxasRoute
+  '/admin/taxas-whatsapp': typeof AdminTaxasWhatsappRoute
   '/admin/tesouraria': typeof AdminTesourariaRoute
   '/admin/transacoes': typeof AdminTransacoesRoute
   '/admin/usuarios': typeof AdminUsuariosRouteWithChildren
@@ -749,6 +758,7 @@ export interface FileRouteTypes {
     | '/admin/afiliados'
     | '/admin/configuracoes'
     | '/admin/taxas'
+    | '/admin/taxas-whatsapp'
     | '/admin/tesouraria'
     | '/admin/transacoes'
     | '/admin/usuarios'
@@ -828,6 +838,7 @@ export interface FileRouteTypes {
     | '/termos'
     | '/admin/configuracoes'
     | '/admin/taxas'
+    | '/admin/taxas-whatsapp'
     | '/admin/tesouraria'
     | '/admin/transacoes'
     | '/app/afiliados'
@@ -904,6 +915,7 @@ export interface FileRouteTypes {
     | '/admin/afiliados'
     | '/admin/configuracoes'
     | '/admin/taxas'
+    | '/admin/taxas-whatsapp'
     | '/admin/tesouraria'
     | '/admin/transacoes'
     | '/admin/usuarios'
@@ -1285,6 +1297,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminTesourariaRouteImport
       parentRoute: typeof AdminRoute
     }
+    '/admin/taxas-whatsapp': {
+      id: '/admin/taxas-whatsapp'
+      path: '/taxas-whatsapp'
+      fullPath: '/admin/taxas-whatsapp'
+      preLoaderRoute: typeof AdminTaxasWhatsappRouteImport
+      parentRoute: typeof AdminRoute
+    }
     '/admin/taxas': {
       id: '/admin/taxas'
       path: '/taxas'
@@ -1607,6 +1626,7 @@ interface AdminRouteChildren {
   AdminAfiliadosRoute: typeof AdminAfiliadosRouteWithChildren
   AdminConfiguracoesRoute: typeof AdminConfiguracoesRoute
   AdminTaxasRoute: typeof AdminTaxasRoute
+  AdminTaxasWhatsappRoute: typeof AdminTaxasWhatsappRoute
   AdminTesourariaRoute: typeof AdminTesourariaRoute
   AdminTransacoesRoute: typeof AdminTransacoesRoute
   AdminUsuariosRoute: typeof AdminUsuariosRouteWithChildren
@@ -1617,6 +1637,7 @@ const AdminRouteChildren: AdminRouteChildren = {
   AdminAfiliadosRoute: AdminAfiliadosRouteWithChildren,
   AdminConfiguracoesRoute: AdminConfiguracoesRoute,
   AdminTaxasRoute: AdminTaxasRoute,
+  AdminTaxasWhatsappRoute: AdminTaxasWhatsappRoute,
   AdminTesourariaRoute: AdminTesourariaRoute,
   AdminTransacoesRoute: AdminTransacoesRoute,
   AdminUsuariosRoute: AdminUsuariosRouteWithChildren,

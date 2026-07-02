@@ -1,6 +1,6 @@
 import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
-import { LayoutDashboard, Users, Percent, Bell, ShieldCheck, Gift, Coins, Settings, ArrowLeftRight } from 'lucide-react';
+import { LayoutDashboard, Users, Percent, Bell, ShieldCheck, Gift, Coins, Settings, ArrowLeftRight, MessageCircle } from 'lucide-react';
 
 const NAV = [
   { to: '/admin', label: 'Visão geral', icon: LayoutDashboard, enabled: true },
@@ -8,6 +8,7 @@ const NAV = [
   { to: '/admin/transacoes', label: 'Transações', icon: ArrowLeftRight, enabled: true },
   { to: '/admin/afiliados', label: 'Afiliados', icon: Gift, enabled: true },
   { to: '/admin/taxas', label: 'Taxas', icon: Percent, enabled: true },
+  { to: '/admin/taxas-whatsapp', label: 'Taxas WhatsApp', icon: MessageCircle, enabled: true },
   { to: '/admin/tesouraria', label: 'Tesouraria', icon: Coins, enabled: true },
   { to: '/admin/configuracoes', label: 'Configurações', icon: Settings, enabled: true },
   { to: '#', label: 'Notificações', icon: Bell, enabled: false },
