@@ -82,13 +82,16 @@ export const Route = createFileRoute('/api/admin/registrar-schedules')({
               continue;
             }
 
-            const createRes = await fetch(QSTASH_API, {
+            // API real do QStash v2: destination vai na URL do POST
+            // (/v2/schedules/{destination}) e cron/method vão em headers
+            // Upstash-* — não em body JSON (isso causava 400 invalid destination).
+            const createRes = await fetch(`${QSTASH_API}/${encodeURIComponent(destination)}`, {
               method: 'POST',
               headers: {
                 Authorization: `Bearer ${token}`,
-                'Content-Type': 'application/json',
+                'Upstash-Cron': target.cron,
+                'Upstash-Method': 'POST',
               },
-              body: JSON.stringify({ destination, cron: target.cron, method: 'POST' }),
             });
 
             if (!createRes.ok) {
@@ -96,7 +99,7 @@ export const Route = createFileRoute('/api/admin/registrar-schedules')({
               return new Response(
                 JSON.stringify({
                   ok: false,
-                  error: `falha ao criar schedule ${target.name}: ${createRes.status} ${text} | destination=${destination} appUrl=${appUrl} rawAppUrl=${rawAppUrl}`,
+                  error: `falha ao criar schedule ${target.name}: ${createRes.status} ${text}`,
                   created,
                   existing,
                 }),
