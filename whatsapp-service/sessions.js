@@ -9,12 +9,22 @@ const sessions = new Map();
 const logger = pino({ level: 'warn' });
 
 async function startSession(sessionId) {
+  // Registra um placeholder síncrono ANTES de qualquer `await`, pra que
+  // chamadas concorrentes com o mesmo sessionId vejam a sessão já "em
+  // criação" (via getSession) e não disparem outro startSession, evitando
+  // dois sockets Baileys apontando pra mesma pasta de credenciais.
+  let entry = sessions.get(sessionId);
+  if (!entry) {
+    entry = { sock: null, status: 'starting', latestQr: null };
+    sessions.set(sessionId, entry);
+  }
+
   const dir = path.join(AUTH_ROOT, sessionId);
   fs.mkdirSync(dir, { recursive: true });
   const { state, saveCreds } = await useMultiFileAuthState(dir);
   const sock = makeWASocket({ auth: state, logger, printQRInTerminal: false });
-  const entry = { sock, status: 'connecting', latestQr: null };
-  sessions.set(sessionId, entry);
+  entry.sock = sock;
+  entry.status = 'connecting';
   sock.ev.on('creds.update', saveCreds);
   sock.ev.on('connection.update', (u) => {
     if (u.qr) { entry.latestQr = u.qr; entry.status = 'qr_pending'; }
