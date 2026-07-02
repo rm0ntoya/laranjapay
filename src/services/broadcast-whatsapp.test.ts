@@ -17,6 +17,10 @@ async function setWhatsapp(userId: string, whatsapp: string | null) {
   await testDb.update(users).set({ whatsapp }).where(eq(users.id, userId));
 }
 
+async function setFullName(userId: string, fullName: string | null) {
+  await testDb.update(users).set({ fullName }).where(eq(users.id, userId));
+}
+
 async function createImageAsset(ownerId: string) {
   const [row] = await testDb.insert(linkAssets).values({
     userId: ownerId, mime: 'image/png', sizeBytes: 3, data: Buffer.from([1, 2, 3]),
@@ -140,6 +144,40 @@ describe('broadcast-whatsapp', () => {
       const recipients = await testDb.select().from(whatsappBroadcastRecipients)
         .where(eq(whatsappBroadcastRecipients.broadcastId, broadcast.id));
       expect(recipients.every((r) => r.status === 'sent' && r.sentAt !== null)).toBe(true);
+    });
+
+    it('interpola {nome} com o nome do destinatário e {aleatorio} com um hash diferente por mensagem', async () => {
+      const { user: admin } = await createUser({ role: 'admin' });
+      const asset = await createImageAsset(admin.id);
+      const { user: joao } = await createUser();
+      await setWhatsapp(joao.id, '11988870000');
+      await setFullName(joao.id, 'João Silva');
+      const { user: semNome } = await createUser();
+      await setWhatsapp(semNome.id, '11988870001');
+
+      const broadcast = await criarBroadcastWhatsapp(testDb, {
+        adminId: admin.id, imageAssetId: asset.id, caption: 'Oi {nome}! Código: {aleatorio}',
+      });
+
+      const mockFetch = vi.fn().mockResolvedValue({ ok: true, text: async () => '' });
+      vi.stubGlobal('fetch', mockFetch);
+
+      await processarLoteBroadcastWhatsapp(testDb, broadcast.id, { sleepMs: 0 });
+
+      expect(mockFetch).toHaveBeenCalledTimes(2);
+      const captions = mockFetch.mock.calls.map(([, opts]) => JSON.parse(opts.body).caption as string);
+
+      const joaoCaption = captions.find((c) => c.startsWith('Oi João!'));
+      expect(joaoCaption).toBeDefined();
+      const semNomeCaption = captions.find((c) => c.startsWith('Oi cliente!'));
+      expect(semNomeCaption).toBeDefined();
+
+      // {aleatorio} vira um hash não-vazio, e diferente em cada mensagem (evita
+      // padrão idêntico de texto repetido, que provedores tratam como spam).
+      const hashes = captions.map((c) => c.replace(/^Oi (João|cliente)! Código: /, ''));
+      expect(hashes[0]).not.toBe('');
+      expect(hashes[0]).not.toBe(hashes[1]);
+      expect(captions.some((c) => c.includes('{nome}') || c.includes('{aleatorio}'))).toBe(false);
     });
 
     it('marca failed com o erro quando o serviço EC2 responde não-2xx, sem travar os outros do lote', async () => {

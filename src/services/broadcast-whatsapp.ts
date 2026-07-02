@@ -29,6 +29,16 @@ function normalizePhone(raw: string): string {
   return digits.startsWith('55') ? digits : `55${digits}`;
 }
 
+/** Substitui `{nome}` pelo primeiro nome do destinatário (ou "cliente" se não
+ *  cadastrado) e `{aleatorio}` por um hash curto gerado a cada chamada — evita que
+ *  todos os destinatários recebam o texto byte-a-byte idêntico, padrão que
+ *  provedores de mensageria tratam como spam/broadcast em massa suspeito. */
+function interpolateCaption(template: string, fullName: string | null): string {
+  const firstName = fullName?.trim().split(/\s+/)[0] || 'cliente';
+  const randomHash = Math.random().toString(36).slice(2, 8);
+  return template.replaceAll('{nome}', firstName).replaceAll('{aleatorio}', randomHash);
+}
+
 async function sendBroadcastMessage(phone: string, imageUrl: string, caption: string): Promise<void> {
   const res = await fetch(`${process.env.WHATSAPP_SERVICE_URL}/send`, {
     method: 'POST',
@@ -140,7 +150,7 @@ export async function processarLoteBroadcastWhatsapp(
   }
 
   const batch = await db
-    .select({ id: whatsappBroadcastRecipients.id, whatsapp: users.whatsapp })
+    .select({ id: whatsappBroadcastRecipients.id, whatsapp: users.whatsapp, fullName: users.fullName })
     .from(whatsappBroadcastRecipients)
     .innerJoin(users, eq(users.id, whatsappBroadcastRecipients.userId))
     .where(and(
@@ -157,7 +167,8 @@ export async function processarLoteBroadcastWhatsapp(
     const recipient = batch[i];
     try {
       if (!recipient.whatsapp) throw new Error('usuário sem whatsapp cadastrado');
-      await sendBroadcastMessage(normalizePhone(recipient.whatsapp), imageUrl, broadcast.caption);
+      const caption = interpolateCaption(broadcast.caption, recipient.fullName);
+      await sendBroadcastMessage(normalizePhone(recipient.whatsapp), imageUrl, caption);
       await db.update(whatsappBroadcastRecipients)
         .set({ status: 'sent', sentAt: new Date(), error: null })
         .where(eq(whatsappBroadcastRecipients.id, recipient.id));

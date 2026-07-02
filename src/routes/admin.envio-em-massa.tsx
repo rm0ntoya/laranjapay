@@ -35,6 +35,35 @@ function statusLabel(status: string): string {
   return status;
 }
 
+/** Limite real do backend (`src/services/link-asset.ts` MAX_BYTES) é 1 MB — fotos de
+ *  celular corriqueiramente passam disso, e o upload falhava sem indicar o motivo.
+ *  Redimensiona/comprime no navegador antes de enviar, com folga (900 KB) pro
+ *  overhead do base64/JSON. */
+const MAX_UPLOAD_BYTES = 900_000;
+const MAX_DIMENSION_PX = 1600;
+
+async function compressImageForUpload(file: File): Promise<{ mime: "image/jpeg"; dataUrl: string; bytes: number }> {
+  const bitmap = await createImageBitmap(file);
+  const scale = Math.min(1, MAX_DIMENSION_PX / Math.max(bitmap.width, bitmap.height));
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.round(bitmap.width * scale);
+  canvas.height = Math.round(bitmap.height * scale);
+  const ctx = canvas.getContext("2d");
+  if (!ctx) throw new Error("canvas indisponível");
+  ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+
+  let quality = 0.85;
+  let dataUrl = canvas.toDataURL("image/jpeg", quality);
+  let bytes = Math.round((dataUrl.length - dataUrl.indexOf(",") - 1) * 0.75);
+  while (bytes > MAX_UPLOAD_BYTES && quality > 0.4) {
+    quality -= 0.15;
+    dataUrl = canvas.toDataURL("image/jpeg", quality);
+    bytes = Math.round((dataUrl.length - dataUrl.indexOf(",") - 1) * 0.75);
+  }
+  if (bytes > MAX_UPLOAD_BYTES) throw new Error("imagem muito grande mesmo após compressão — tente uma foto menor");
+  return { mime: "image/jpeg", dataUrl, bytes };
+}
+
 function NovoDisparoWhatsapp() {
   const queryClient = useQueryClient();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -58,24 +87,21 @@ function NovoDisparoWhatsapp() {
   });
   const latestBroadcast = broadcasts?.[0];
 
-  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
     setUploading(true);
-    const reader = new FileReader();
-    reader.onload = async (ev) => {
-      try {
-        const dataBase64 = (ev.target?.result as string).split(",")[1];
-        const { id } = await uploadAssetFn({ data: { mime: file.type as "image/png", dataBase64 } });
-        setImageAssetId(id);
-        setPreviewUrl(ev.target?.result as string);
-      } catch {
-        toast.error("Não foi possível enviar a imagem.");
-      } finally {
-        setUploading(false);
-      }
-    };
-    reader.readAsDataURL(file);
+    try {
+      const { mime, dataUrl } = await compressImageForUpload(file);
+      const dataBase64 = dataUrl.split(",")[1];
+      const { id } = await uploadAssetFn({ data: { mime, dataBase64 } });
+      setImageAssetId(id);
+      setPreviewUrl(dataUrl);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Não foi possível enviar a imagem.");
+    } finally {
+      setUploading(false);
+    }
   };
 
   const criar = useMutation({
@@ -151,6 +177,11 @@ function NovoDisparoWhatsapp() {
               maxLength={2000}
               className="w-full resize-none rounded-lg border border-border bg-background p-3 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-lp-orange"
             />
+            <p className="text-xs text-muted-foreground">
+              Use <code className="rounded bg-muted px-1">{"{nome}"}</code> pro primeiro nome do destinatário e{" "}
+              <code className="rounded bg-muted px-1">{"{aleatorio}"}</code> pra variar cada mensagem (evita que o
+              WhatsApp trate como spam por texto idêntico repetido).
+            </p>
             <button
               type="button"
               onClick={handleSend}
