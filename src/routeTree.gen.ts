@@ -64,12 +64,14 @@ import { Route as AppLinksNovoRouteImport } from './routes/app.links.novo'
 import { Route as AppLinksLinkIdRouteImport } from './routes/app.links.$linkId'
 import { Route as AppFluxosFlowIdRouteImport } from './routes/app.fluxos.$flowId'
 import { Route as AppExtratoIdRouteImport } from './routes/app.extrato.$id'
+import { Route as AppConfigWhatsappRouteImport } from './routes/app.config.whatsapp'
 import { Route as AppConfigSegurancaRouteImport } from './routes/app.config.seguranca'
 import { Route as AppConfigLembretesRouteImport } from './routes/app.config.lembretes'
 import { Route as AppApiAppIdRouteImport } from './routes/app.api.$appId'
 import { Route as ApiWebhookDiditRouteImport } from './routes/api/webhook/didit'
 import { Route as ApiV2ProfileRouteImport } from './routes/api/v2/profile'
 import { Route as ApiV2BalanceRouteImport } from './routes/api/v2/balance'
+import { Route as ApiUserWhatsappQrRouteImport } from './routes/api/user-whatsapp.qr'
 import { Route as ApiLinkAssetIdRouteImport } from './routes/api/link-asset.$id'
 import { Route as ApiCronLiberarComissoesRouteImport } from './routes/api/cron/liberar-comissoes'
 import { Route as ApiCronFunnelJobsRouteImport } from './routes/api/cron/funnel-jobs'
@@ -363,6 +365,11 @@ const AppExtratoIdRoute = AppExtratoIdRouteImport.update({
   path: '/$id',
   getParentRoute: () => AppExtratoRoute,
 } as any)
+const AppConfigWhatsappRoute = AppConfigWhatsappRouteImport.update({
+  id: '/config/whatsapp',
+  path: '/config/whatsapp',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppConfigSegurancaRoute = AppConfigSegurancaRouteImport.update({
   id: '/config/seguranca',
   path: '/config/seguranca',
@@ -391,6 +398,11 @@ const ApiV2ProfileRoute = ApiV2ProfileRouteImport.update({
 const ApiV2BalanceRoute = ApiV2BalanceRouteImport.update({
   id: '/api/v2/balance',
   path: '/api/v2/balance',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiUserWhatsappQrRoute = ApiUserWhatsappQrRouteImport.update({
+  id: '/api/user-whatsapp/qr',
+  path: '/api/user-whatsapp/qr',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiLinkAssetIdRoute = ApiLinkAssetIdRouteImport.update({
@@ -535,12 +547,14 @@ export interface FileRoutesByFullPath {
   '/api/cron/funnel-jobs': typeof ApiCronFunnelJobsRoute
   '/api/cron/liberar-comissoes': typeof ApiCronLiberarComissoesRoute
   '/api/link-asset/$id': typeof ApiLinkAssetIdRoute
+  '/api/user-whatsapp/qr': typeof ApiUserWhatsappQrRoute
   '/api/v2/balance': typeof ApiV2BalanceRoute
   '/api/v2/profile': typeof ApiV2ProfileRoute
   '/api/webhook/didit': typeof ApiWebhookDiditRoute
   '/app/api/$appId': typeof AppApiAppIdRoute
   '/app/config/lembretes': typeof AppConfigLembretesRoute
   '/app/config/seguranca': typeof AppConfigSegurancaRoute
+  '/app/config/whatsapp': typeof AppConfigWhatsappRoute
   '/app/extrato/$id': typeof AppExtratoIdRoute
   '/app/fluxos/$flowId': typeof AppFluxosFlowIdRoute
   '/app/links/$linkId': typeof AppLinksLinkIdRoute
@@ -606,12 +620,14 @@ export interface FileRoutesByTo {
   '/api/cron/funnel-jobs': typeof ApiCronFunnelJobsRoute
   '/api/cron/liberar-comissoes': typeof ApiCronLiberarComissoesRoute
   '/api/link-asset/$id': typeof ApiLinkAssetIdRoute
+  '/api/user-whatsapp/qr': typeof ApiUserWhatsappQrRoute
   '/api/v2/balance': typeof ApiV2BalanceRoute
   '/api/v2/profile': typeof ApiV2ProfileRoute
   '/api/webhook/didit': typeof ApiWebhookDiditRoute
   '/app/api/$appId': typeof AppApiAppIdRoute
   '/app/config/lembretes': typeof AppConfigLembretesRoute
   '/app/config/seguranca': typeof AppConfigSegurancaRoute
+  '/app/config/whatsapp': typeof AppConfigWhatsappRoute
   '/app/extrato/$id': typeof AppExtratoIdRoute
   '/app/fluxos/$flowId': typeof AppFluxosFlowIdRoute
   '/app/links/$linkId': typeof AppLinksLinkIdRoute
@@ -687,12 +703,14 @@ export interface FileRoutesById {
   '/api/cron/funnel-jobs': typeof ApiCronFunnelJobsRoute
   '/api/cron/liberar-comissoes': typeof ApiCronLiberarComissoesRoute
   '/api/link-asset/$id': typeof ApiLinkAssetIdRoute
+  '/api/user-whatsapp/qr': typeof ApiUserWhatsappQrRoute
   '/api/v2/balance': typeof ApiV2BalanceRoute
   '/api/v2/profile': typeof ApiV2ProfileRoute
   '/api/webhook/didit': typeof ApiWebhookDiditRoute
   '/app/api/$appId': typeof AppApiAppIdRoute
   '/app/config/lembretes': typeof AppConfigLembretesRoute
   '/app/config/seguranca': typeof AppConfigSegurancaRoute
+  '/app/config/whatsapp': typeof AppConfigWhatsappRoute
   '/app/extrato/$id': typeof AppExtratoIdRoute
   '/app/fluxos/$flowId': typeof AppFluxosFlowIdRoute
   '/app/links/$linkId': typeof AppLinksLinkIdRoute
@@ -769,12 +787,14 @@ export interface FileRouteTypes {
     | '/api/cron/funnel-jobs'
     | '/api/cron/liberar-comissoes'
     | '/api/link-asset/$id'
+    | '/api/user-whatsapp/qr'
     | '/api/v2/balance'
     | '/api/v2/profile'
     | '/api/webhook/didit'
     | '/app/api/$appId'
     | '/app/config/lembretes'
     | '/app/config/seguranca'
+    | '/app/config/whatsapp'
     | '/app/extrato/$id'
     | '/app/fluxos/$flowId'
     | '/app/links/$linkId'
@@ -840,12 +860,14 @@ export interface FileRouteTypes {
     | '/api/cron/funnel-jobs'
     | '/api/cron/liberar-comissoes'
     | '/api/link-asset/$id'
+    | '/api/user-whatsapp/qr'
     | '/api/v2/balance'
     | '/api/v2/profile'
     | '/api/webhook/didit'
     | '/app/api/$appId'
     | '/app/config/lembretes'
     | '/app/config/seguranca'
+    | '/app/config/whatsapp'
     | '/app/extrato/$id'
     | '/app/fluxos/$flowId'
     | '/app/links/$linkId'
@@ -920,12 +942,14 @@ export interface FileRouteTypes {
     | '/api/cron/funnel-jobs'
     | '/api/cron/liberar-comissoes'
     | '/api/link-asset/$id'
+    | '/api/user-whatsapp/qr'
     | '/api/v2/balance'
     | '/api/v2/profile'
     | '/api/webhook/didit'
     | '/app/api/$appId'
     | '/app/config/lembretes'
     | '/app/config/seguranca'
+    | '/app/config/whatsapp'
     | '/app/extrato/$id'
     | '/app/fluxos/$flowId'
     | '/app/links/$linkId'
@@ -972,6 +996,7 @@ export interface RootRouteChildren {
   ApiCronFunnelJobsRoute: typeof ApiCronFunnelJobsRoute
   ApiCronLiberarComissoesRoute: typeof ApiCronLiberarComissoesRoute
   ApiLinkAssetIdRoute: typeof ApiLinkAssetIdRoute
+  ApiUserWhatsappQrRoute: typeof ApiUserWhatsappQrRoute
   ApiV2BalanceRoute: typeof ApiV2BalanceRoute
   ApiV2ProfileRoute: typeof ApiV2ProfileRoute
   ApiWebhookDiditRoute: typeof ApiWebhookDiditRoute
@@ -1372,6 +1397,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppExtratoIdRouteImport
       parentRoute: typeof AppExtratoRoute
     }
+    '/app/config/whatsapp': {
+      id: '/app/config/whatsapp'
+      path: '/config/whatsapp'
+      fullPath: '/app/config/whatsapp'
+      preLoaderRoute: typeof AppConfigWhatsappRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/app/config/seguranca': {
       id: '/app/config/seguranca'
       path: '/config/seguranca'
@@ -1412,6 +1444,13 @@ declare module '@tanstack/react-router' {
       path: '/api/v2/balance'
       fullPath: '/api/v2/balance'
       preLoaderRoute: typeof ApiV2BalanceRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/user-whatsapp/qr': {
+      id: '/api/user-whatsapp/qr'
+      path: '/api/user-whatsapp/qr'
+      fullPath: '/api/user-whatsapp/qr'
+      preLoaderRoute: typeof ApiUserWhatsappQrRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/link-asset/$id': {
@@ -1703,6 +1742,7 @@ interface AppRouteChildren {
   AppIndexRoute: typeof AppIndexRoute
   AppConfigLembretesRoute: typeof AppConfigLembretesRoute
   AppConfigSegurancaRoute: typeof AppConfigSegurancaRoute
+  AppConfigWhatsappRoute: typeof AppConfigWhatsappRoute
 }
 
 const AppRouteChildren: AppRouteChildren = {
@@ -1728,6 +1768,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppIndexRoute: AppIndexRoute,
   AppConfigLembretesRoute: AppConfigLembretesRoute,
   AppConfigSegurancaRoute: AppConfigSegurancaRoute,
+  AppConfigWhatsappRoute: AppConfigWhatsappRoute,
 }
 
 const AppRouteWithChildren = AppRoute._addFileChildren(AppRouteChildren)
@@ -1754,6 +1795,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiCronFunnelJobsRoute: ApiCronFunnelJobsRoute,
   ApiCronLiberarComissoesRoute: ApiCronLiberarComissoesRoute,
   ApiLinkAssetIdRoute: ApiLinkAssetIdRoute,
+  ApiUserWhatsappQrRoute: ApiUserWhatsappQrRoute,
   ApiV2BalanceRoute: ApiV2BalanceRoute,
   ApiV2ProfileRoute: ApiV2ProfileRoute,
   ApiWebhookDiditRoute: ApiWebhookDiditRoute,

@@ -30,6 +30,7 @@ import {
   Mail,
   MessageCircle,
   BellRing,
+  Smartphone,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { SidebarNavGroups, type SidebarNavGroup } from "@/components/ui/sidebar-nav";
@@ -73,6 +74,7 @@ const NAV: {
   { to: "/app/afiliados", label: "Afiliados", icon: Gift },
   { to: "/app/api", label: "API", icon: Code2 },
   { to: "/app/config/lembretes", label: "Lembretes de Cobrança", icon: BellRing },
+  { to: "/app/config/whatsapp", label: "Meu WhatsApp", icon: Smartphone },
   { to: "/app/config/seguranca", label: "Segurança", icon: ShieldCheck },
   { to: "/app/ajuda", label: "Ajuda", icon: HelpCircle },
 ];
@@ -95,6 +97,7 @@ const PAGE_TITLES: Record<string, string> = {
   "/app/conquistas": "Conquistas",
   "/app/api": "API",
   "/app/config/lembretes": "Lembretes de Cobrança",
+  "/app/config/whatsapp": "Meu WhatsApp",
   "/app/config/seguranca": "Segurança",
   "/app/ajuda": "Ajuda",
 };
@@ -208,7 +211,7 @@ function Shell({ children }: { children: ReactNode }) {
     },
     {
       heading: "Conta",
-      items: NAV.filter((n) => ["/app/api", "/app/config/lembretes", "/app/config/seguranca", "/app/ajuda"].includes(n.to)),
+      items: NAV.filter((n) => ["/app/api", "/app/config/lembretes", "/app/config/whatsapp", "/app/config/seguranca", "/app/ajuda"].includes(n.to)),
     },
   ];
 
@@ -409,7 +412,7 @@ function Shell({ children }: { children: ReactNode }) {
               </button>
             </div>
             <div className="grid gap-1">
-              {NAV.filter((n) => ["/app/saque-automatico", "/app/links", "/app/cobrar-email", "/app/cobrar-whatsapp", "/app/produtos", "/app/meus-fluxos", "/app/relatorios", "/app/inscritos", "/app/contatos", "/app/conquistas", "/app/afiliados", "/app/api", "/app/config/lembretes", "/app/config/seguranca", "/app/ajuda"].includes(n.to)).map(
+              {NAV.filter((n) => ["/app/saque-automatico", "/app/links", "/app/cobrar-email", "/app/cobrar-whatsapp", "/app/produtos", "/app/meus-fluxos", "/app/relatorios", "/app/inscritos", "/app/contatos", "/app/conquistas", "/app/afiliados", "/app/api", "/app/config/lembretes", "/app/config/whatsapp", "/app/config/seguranca", "/app/ajuda"].includes(n.to)).map(
                 ({ to, label, icon: Icon }) => (
                   <Link
                     key={to}
