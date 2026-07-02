@@ -9,7 +9,54 @@ import { changePasswordFn } from "@/lib/api/verification.functions";
 import { start2faFn, enable2faFn, disable2faFn, status2faFn } from "@/lib/api/two-factor.functions";
 import { contestarKycFn } from "@/lib/api/kyc.functions";
 import { uploadAssetFn } from "@/lib/api/link-asset.functions";
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { formatWhatsapp } from "@/lib/masks";
+
+function WhatsappCard({ whatsapp, onSaved }: { whatsapp: string | null; onSaved: (v: string) => void }) {
+  const [value, setValue] = useState(whatsapp ? formatWhatsapp(whatsapp) : "");
+  const digits = value.replace(/\D/g, "");
+  const queryClient = useQueryClient();
+  const mut = useMutation({
+    mutationFn: () => atualizarPerfilFn({ data: { whatsapp: digits } }),
+    onSuccess: () => {
+      toast.success("WhatsApp atualizado!");
+      onSaved(digits);
+      // o banner de prompt (AppShell) mantém seu próprio cache dessa mesma consulta —
+      // invalida pra sumir imediatamente após o usuário preencher, sem precisar recarregar.
+      queryClient.invalidateQueries({ queryKey: ["seguranca-status"] });
+    },
+    onError: () => toast.error("Não foi possível salvar o WhatsApp."),
+  });
+  return (
+    <section className="rounded-2xl border border-border bg-card p-6">
+      <div className="mb-2 flex items-center gap-3">
+        <span className="grid h-10 w-10 place-items-center rounded-xl bg-lp-orange/15 text-lp-orange-deep">
+          <Smartphone className="h-5 w-5" />
+        </span>
+        <h2 className="text-base font-semibold text-foreground">WhatsApp</h2>
+      </div>
+      <p className="mb-4 text-sm text-muted-foreground">
+        Receba novidades e use recursos futuros que dependem do seu número.
+      </p>
+      <div className="space-y-3">
+        <input
+          value={value}
+          onChange={(e) => setValue(formatWhatsapp(e.target.value))}
+          inputMode="tel"
+          placeholder="(11) 99999-9999"
+          className="h-11 w-full rounded-xl border border-border bg-background px-3 text-sm text-foreground outline-none focus:border-lp-orange-light"
+        />
+        <button
+          onClick={() => mut.mutate()}
+          disabled={digits.length < 10 || mut.isPending}
+          className="h-11 rounded-xl bg-gradient-brand px-5 text-sm font-semibold text-primary-foreground disabled:opacity-60"
+        >
+          {mut.isPending ? "Salvando..." : "Salvar"}
+        </button>
+      </div>
+    </section>
+  );
+}
 
 function AlterarSenhaCard() {
   const [cur, setCur] = useState("");
@@ -496,6 +543,8 @@ function Seguranca() {
           </div>
         </div>
       </section>
+
+      <WhatsappCard whatsapp={pinStatus.whatsapp} onSaved={(v) => setPinStatus((s) => ({ ...s, whatsapp: v }))} />
 
       <AlterarSenhaCard />
 

@@ -39,6 +39,7 @@ import { logoutFn } from "@/lib/api/auth.functions";
 import { useTheme } from "@/hooks/use-theme";
 import { useIdleTimeout, clearRememberMe } from "@/hooks/useIdleTimeout";
 import { VerificationBanner } from "@/components/app/VerificationBanner";
+import { WhatsappPromptBanner } from "@/components/app/WhatsappPromptBanner";
 import { TransferProvider, useTransfer } from "@/components/app/TransferModals";
 import { ManagerDialog } from "@/components/app/ManagerDialog";
 import { MetaWidget } from "@/components/app/MetaWidget";
@@ -341,6 +342,7 @@ function Shell({ children }: { children: ReactNode }) {
       {/* Main content */}
       <div className={cn("transition-[padding] duration-300", contentPad)}>
         <VerificationBanner />
+        <WhatsappPromptBanner />
       </div>
       <main className={cn("px-4 pb-28 pt-6 transition-[padding] duration-300 lg:pb-12", contentPad)}>
         <div className="mx-auto max-w-6xl lg:px-4">{children}</div>

@@ -43,6 +43,27 @@ describe("auth backend (via service used by server fns)", () => {
     expect(await login(testDb, "a@a.com", "errada999")).toBeNull();
   });
 
+  it("signup grava whatsapp na linha do usuário (Plano 2b: coleta de telefone no cadastro)", async () => {
+    const u = await signup(testDb, {
+      email: "a@a.com",
+      cpf: "11144477735",
+      password: "senha1234",
+      username: "ana",
+      whatsapp: "11988887777",
+    });
+    expect(u.whatsapp).toBe("11988887777");
+  });
+
+  it("signup sem whatsapp deixa a coluna null (contas antigas continuam funcionando)", async () => {
+    const u = await signup(testDb, {
+      email: "a@a.com",
+      cpf: "11144477735",
+      password: "senha1234",
+      username: "ana",
+    });
+    expect(u.whatsapp).toBeNull();
+  });
+
   it("signupFn rejeita quando aceiteTermos está ausente", () => {
     const result = signupInputSchema.safeParse({
       email: "a@a.com",
