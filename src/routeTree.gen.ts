@@ -50,6 +50,7 @@ import { Route as AdminTransacoesRouteImport } from './routes/admin.transacoes'
 import { Route as AdminTesourariaRouteImport } from './routes/admin.tesouraria'
 import { Route as AdminTaxasWhatsappRouteImport } from './routes/admin.taxas-whatsapp'
 import { Route as AdminTaxasRouteImport } from './routes/admin.taxas'
+import { Route as AdminEnvioEmMassaRouteImport } from './routes/admin.envio-em-massa'
 import { Route as AdminConfiguracoesRouteImport } from './routes/admin.configuracoes'
 import { Route as AdminAfiliadosRouteImport } from './routes/admin.afiliados'
 import { Route as AppProdutosIndexRouteImport } from './routes/app.produtos.index'
@@ -90,6 +91,7 @@ import { Route as ApiV2TransactionsCashoutRouteImport } from './routes/api/v2/tr
 import { Route as ApiV2TransactionsCashinRouteImport } from './routes/api/v2/transactions/cashin'
 import { Route as ApiV2OauthTokenRouteImport } from './routes/api/v2/oauth/token'
 import { Route as ApiCobrancaEmailIdQrcodeRouteImport } from './routes/api/cobranca-email.$id.qrcode'
+import { Route as ApiAdminBroadcastWhatsappQrRouteImport } from './routes/api/admin/broadcast-whatsapp.qr'
 import { Route as ApiV2AccountTransactionsListRouteImport } from './routes/api/v2/account/transactions/list'
 import { Route as ApiTelegramWebhookBotIdSecretRouteImport } from './routes/api/telegram/webhook.$botId.$secret'
 
@@ -298,6 +300,11 @@ const AdminTaxasRoute = AdminTaxasRouteImport.update({
   path: '/taxas',
   getParentRoute: () => AdminRoute,
 } as any)
+const AdminEnvioEmMassaRoute = AdminEnvioEmMassaRouteImport.update({
+  id: '/envio-em-massa',
+  path: '/envio-em-massa',
+  getParentRoute: () => AdminRoute,
+} as any)
 const AdminConfiguracoesRoute = AdminConfiguracoesRouteImport.update({
   id: '/configuracoes',
   path: '/configuracoes',
@@ -503,6 +510,12 @@ const ApiCobrancaEmailIdQrcodeRoute =
     path: '/api/cobranca-email/$id/qrcode',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiAdminBroadcastWhatsappQrRoute =
+  ApiAdminBroadcastWhatsappQrRouteImport.update({
+    id: '/api/admin/broadcast-whatsapp/qr',
+    path: '/api/admin/broadcast-whatsapp/qr',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiV2AccountTransactionsListRoute =
   ApiV2AccountTransactionsListRouteImport.update({
     id: '/api/v2/account/transactions/list',
@@ -528,6 +541,7 @@ export interface FileRoutesByFullPath {
   '/termos': typeof TermosRoute
   '/admin/afiliados': typeof AdminAfiliadosRouteWithChildren
   '/admin/configuracoes': typeof AdminConfiguracoesRoute
+  '/admin/envio-em-massa': typeof AdminEnvioEmMassaRoute
   '/admin/taxas': typeof AdminTaxasRoute
   '/admin/taxas-whatsapp': typeof AdminTaxasWhatsappRoute
   '/admin/tesouraria': typeof AdminTesourariaRoute
@@ -591,6 +605,7 @@ export interface FileRoutesByFullPath {
   '/app/links/': typeof AppLinksIndexRoute
   '/app/meus-fluxos/': typeof AppMeusFluxosIndexRoute
   '/app/produtos/': typeof AppProdutosIndexRoute
+  '/api/admin/broadcast-whatsapp/qr': typeof ApiAdminBroadcastWhatsappQrRoute
   '/api/cobranca-email/$id/qrcode': typeof ApiCobrancaEmailIdQrcodeRoute
   '/api/v2/oauth/token': typeof ApiV2OauthTokenRoute
   '/api/v2/transactions/cashin': typeof ApiV2TransactionsCashinRoute
@@ -610,6 +625,7 @@ export interface FileRoutesByTo {
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/termos': typeof TermosRoute
   '/admin/configuracoes': typeof AdminConfiguracoesRoute
+  '/admin/envio-em-massa': typeof AdminEnvioEmMassaRoute
   '/admin/taxas': typeof AdminTaxasRoute
   '/admin/taxas-whatsapp': typeof AdminTaxasWhatsappRoute
   '/admin/tesouraria': typeof AdminTesourariaRoute
@@ -667,6 +683,7 @@ export interface FileRoutesByTo {
   '/app/links': typeof AppLinksIndexRoute
   '/app/meus-fluxos': typeof AppMeusFluxosIndexRoute
   '/app/produtos': typeof AppProdutosIndexRoute
+  '/api/admin/broadcast-whatsapp/qr': typeof ApiAdminBroadcastWhatsappQrRoute
   '/api/cobranca-email/$id/qrcode': typeof ApiCobrancaEmailIdQrcodeRoute
   '/api/v2/oauth/token': typeof ApiV2OauthTokenRoute
   '/api/v2/transactions/cashin': typeof ApiV2TransactionsCashinRoute
@@ -690,6 +707,7 @@ export interface FileRoutesById {
   '/termos': typeof TermosRoute
   '/admin/afiliados': typeof AdminAfiliadosRouteWithChildren
   '/admin/configuracoes': typeof AdminConfiguracoesRoute
+  '/admin/envio-em-massa': typeof AdminEnvioEmMassaRoute
   '/admin/taxas': typeof AdminTaxasRoute
   '/admin/taxas-whatsapp': typeof AdminTaxasWhatsappRoute
   '/admin/tesouraria': typeof AdminTesourariaRoute
@@ -753,6 +771,7 @@ export interface FileRoutesById {
   '/app/links/': typeof AppLinksIndexRoute
   '/app/meus-fluxos/': typeof AppMeusFluxosIndexRoute
   '/app/produtos/': typeof AppProdutosIndexRoute
+  '/api/admin/broadcast-whatsapp/qr': typeof ApiAdminBroadcastWhatsappQrRoute
   '/api/cobranca-email/$id/qrcode': typeof ApiCobrancaEmailIdQrcodeRoute
   '/api/v2/oauth/token': typeof ApiV2OauthTokenRoute
   '/api/v2/transactions/cashin': typeof ApiV2TransactionsCashinRoute
@@ -777,6 +796,7 @@ export interface FileRouteTypes {
     | '/termos'
     | '/admin/afiliados'
     | '/admin/configuracoes'
+    | '/admin/envio-em-massa'
     | '/admin/taxas'
     | '/admin/taxas-whatsapp'
     | '/admin/tesouraria'
@@ -840,6 +860,7 @@ export interface FileRouteTypes {
     | '/app/links/'
     | '/app/meus-fluxos/'
     | '/app/produtos/'
+    | '/api/admin/broadcast-whatsapp/qr'
     | '/api/cobranca-email/$id/qrcode'
     | '/api/v2/oauth/token'
     | '/api/v2/transactions/cashin'
@@ -859,6 +880,7 @@ export interface FileRouteTypes {
     | '/sitemap.xml'
     | '/termos'
     | '/admin/configuracoes'
+    | '/admin/envio-em-massa'
     | '/admin/taxas'
     | '/admin/taxas-whatsapp'
     | '/admin/tesouraria'
@@ -916,6 +938,7 @@ export interface FileRouteTypes {
     | '/app/links'
     | '/app/meus-fluxos'
     | '/app/produtos'
+    | '/api/admin/broadcast-whatsapp/qr'
     | '/api/cobranca-email/$id/qrcode'
     | '/api/v2/oauth/token'
     | '/api/v2/transactions/cashin'
@@ -938,6 +961,7 @@ export interface FileRouteTypes {
     | '/termos'
     | '/admin/afiliados'
     | '/admin/configuracoes'
+    | '/admin/envio-em-massa'
     | '/admin/taxas'
     | '/admin/taxas-whatsapp'
     | '/admin/tesouraria'
@@ -1001,6 +1025,7 @@ export interface FileRouteTypes {
     | '/app/links/'
     | '/app/meus-fluxos/'
     | '/app/produtos/'
+    | '/api/admin/broadcast-whatsapp/qr'
     | '/api/cobranca-email/$id/qrcode'
     | '/api/v2/oauth/token'
     | '/api/v2/transactions/cashin'
@@ -1040,6 +1065,7 @@ export interface RootRouteChildren {
   ApiV2ProfileRoute: typeof ApiV2ProfileRoute
   ApiWebhookDiditRoute: typeof ApiWebhookDiditRoute
   CobrancaBumpCobrancaIdConfigIdRoute: typeof CobrancaBumpCobrancaIdConfigIdRoute
+  ApiAdminBroadcastWhatsappQrRoute: typeof ApiAdminBroadcastWhatsappQrRoute
   ApiCobrancaEmailIdQrcodeRoute: typeof ApiCobrancaEmailIdQrcodeRoute
   ApiV2OauthTokenRoute: typeof ApiV2OauthTokenRoute
   ApiV2TransactionsCashinRoute: typeof ApiV2TransactionsCashinRoute
@@ -1339,6 +1365,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminTaxasRouteImport
       parentRoute: typeof AdminRoute
     }
+    '/admin/envio-em-massa': {
+      id: '/admin/envio-em-massa'
+      path: '/envio-em-massa'
+      fullPath: '/admin/envio-em-massa'
+      preLoaderRoute: typeof AdminEnvioEmMassaRouteImport
+      parentRoute: typeof AdminRoute
+    }
     '/admin/configuracoes': {
       id: '/admin/configuracoes'
       path: '/configuracoes'
@@ -1619,6 +1652,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiCobrancaEmailIdQrcodeRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/admin/broadcast-whatsapp/qr': {
+      id: '/api/admin/broadcast-whatsapp/qr'
+      path: '/api/admin/broadcast-whatsapp/qr'
+      fullPath: '/api/admin/broadcast-whatsapp/qr'
+      preLoaderRoute: typeof ApiAdminBroadcastWhatsappQrRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/v2/account/transactions/list': {
       id: '/api/v2/account/transactions/list'
       path: '/api/v2/account/transactions/list'
@@ -1667,6 +1707,7 @@ const AdminUsuariosRouteWithChildren = AdminUsuariosRoute._addFileChildren(
 interface AdminRouteChildren {
   AdminAfiliadosRoute: typeof AdminAfiliadosRouteWithChildren
   AdminConfiguracoesRoute: typeof AdminConfiguracoesRoute
+  AdminEnvioEmMassaRoute: typeof AdminEnvioEmMassaRoute
   AdminTaxasRoute: typeof AdminTaxasRoute
   AdminTaxasWhatsappRoute: typeof AdminTaxasWhatsappRoute
   AdminTesourariaRoute: typeof AdminTesourariaRoute
@@ -1678,6 +1719,7 @@ interface AdminRouteChildren {
 const AdminRouteChildren: AdminRouteChildren = {
   AdminAfiliadosRoute: AdminAfiliadosRouteWithChildren,
   AdminConfiguracoesRoute: AdminConfiguracoesRoute,
+  AdminEnvioEmMassaRoute: AdminEnvioEmMassaRoute,
   AdminTaxasRoute: AdminTaxasRoute,
   AdminTaxasWhatsappRoute: AdminTaxasWhatsappRoute,
   AdminTesourariaRoute: AdminTesourariaRoute,
@@ -1864,6 +1906,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiV2ProfileRoute: ApiV2ProfileRoute,
   ApiWebhookDiditRoute: ApiWebhookDiditRoute,
   CobrancaBumpCobrancaIdConfigIdRoute: CobrancaBumpCobrancaIdConfigIdRoute,
+  ApiAdminBroadcastWhatsappQrRoute: ApiAdminBroadcastWhatsappQrRoute,
   ApiCobrancaEmailIdQrcodeRoute: ApiCobrancaEmailIdQrcodeRoute,
   ApiV2OauthTokenRoute: ApiV2OauthTokenRoute,
   ApiV2TransactionsCashinRoute: ApiV2TransactionsCashinRoute,
