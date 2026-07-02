@@ -351,6 +351,13 @@
 			"when": 1782902000000,
 			"tag": "0050_cobranca_reminders_optout",
 			"breakpoints": true
+		},
+		{
+			"idx": 50,
+			"version": "7",
+			"when": 1782902100000,
+			"tag": "0051_cobrancas_pending_idx",
+			"breakpoints": true
 		}
 	]
 }

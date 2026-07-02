@@ -214,6 +214,157 @@ describe('findDueReminders', () => {
     const due = await findDueReminders(testDb, new Date(Date.now() + 11 * 60000));
     expect(due).toHaveLength(0);
   });
+
+  // -------------------------------------------------------------------------
+  // Task 5 — hardening: novas condições movidas pro WHERE (expires_at, janela de
+  // 7 dias, EXISTS de config de lembrete habilitada) + regressão dos cenários
+  // que já existiam antes desta task.
+  // -------------------------------------------------------------------------
+
+  it('[Task 5] cobrança com expires_at no passado (relativo ao `now` passado) nunca aparece, mesmo com delay vencido e config habilitada', async () => {
+    const { user } = await createUser({ saldo: 0 });
+    const cob = await createPendingCobranca(user.id, { recipientEmail: 'a@b.com' });
+    // expira 1min ANTES do `now` usado abaixo (Date.now()+11min) — mesmo assim
+    // o delay (10min) já teria vencido se o corte de expiração não existisse.
+    await testDb.update(cobrancas).set({ expiresAt: new Date(Date.now() + 10 * 60000) }).where(eq(cobrancas.id, cob.id));
+    await upsertChargeMessageConfig(testDb, user.id, {
+      channel: 'email', kind: 'reminder', stepNumber: 1, delayMinutes: 10, messageTemplate: 'oi {{nome}}',
+    });
+
+    const due = await findDueReminders(testDb, new Date(Date.now() + 11 * 60000));
+    expect(due).toHaveLength(0);
+  });
+
+  it('[Task 5] cobrança com expires_at logo DEPOIS do `now` passado continua aparecendo normalmente (não é um off-by-one)', async () => {
+    const { user } = await createUser({ saldo: 0 });
+    const cob = await createPendingCobranca(user.id, { recipientEmail: 'a@b.com' });
+    await testDb.update(cobrancas).set({ expiresAt: new Date(Date.now() + 12 * 60000) }).where(eq(cobrancas.id, cob.id));
+    await upsertChargeMessageConfig(testDb, user.id, {
+      channel: 'email', kind: 'reminder', stepNumber: 1, delayMinutes: 10, messageTemplate: 'oi {{nome}}',
+    });
+
+    const due = await findDueReminders(testDb, new Date(Date.now() + 11 * 60000));
+    expect(due).toHaveLength(1);
+    expect(due[0].cobranca.id).toBe(cob.id);
+  });
+
+  it('[Task 5] cobrança criada há mais de 7 dias nunca aparece, mesmo com expiração válida, delay vencido e config habilitada', async () => {
+    const { user } = await createUser({ saldo: 0 });
+    const cob = await createPendingCobranca(user.id, { recipientEmail: 'a@b.com' });
+    const eightDaysAgo = new Date(Date.now() - 8 * 24 * 60 * 60 * 1000);
+    const farFutureExpiry = new Date(Date.now() + 24 * 60 * 60 * 1000);
+    await testDb.update(cobrancas)
+      .set({ createdAt: eightDaysAgo, expiresAt: farFutureExpiry })
+      .where(eq(cobrancas.id, cob.id));
+    await upsertChargeMessageConfig(testDb, user.id, {
+      channel: 'email', kind: 'reminder', stepNumber: 1, delayMinutes: 10, messageTemplate: 'oi {{nome}}',
+    });
+
+    const due = await findDueReminders(testDb, new Date());
+    expect(due).toHaveLength(0);
+  });
+
+  it('[Task 5] cobrança criada há 6 dias (dentro da janela de 7 dias) continua aparecendo normalmente', async () => {
+    const { user } = await createUser({ saldo: 0 });
+    const cob = await createPendingCobranca(user.id, { recipientEmail: 'a@b.com' });
+    const sixDaysAgo = new Date(Date.now() - 6 * 24 * 60 * 60 * 1000);
+    const farFutureExpiry = new Date(Date.now() + 24 * 60 * 60 * 1000);
+    await testDb.update(cobrancas)
+      .set({ createdAt: sixDaysAgo, expiresAt: farFutureExpiry })
+      .where(eq(cobrancas.id, cob.id));
+    await upsertChargeMessageConfig(testDb, user.id, {
+      channel: 'email', kind: 'reminder', stepNumber: 1, delayMinutes: 10, messageTemplate: 'oi {{nome}}',
+    });
+
+    const due = await findDueReminders(testDb, new Date());
+    expect(due).toHaveLength(1);
+    expect(due[0].cobranca.id).toBe(cob.id);
+  });
+
+  it('[Task 5] cobrança de usuário sem NENHUMA config de lembrete cadastrada nunca aparece (EXISTS corta antes do resolveReminderTarget)', async () => {
+    const { user } = await createUser({ saldo: 0 });
+    await createPendingCobranca(user.id, { recipientEmail: 'a@b.com' });
+    // nenhuma config criada pra este usuário.
+
+    const due = await findDueReminders(testDb, new Date(Date.now() + 60 * 60000));
+    expect(due).toHaveLength(0);
+  });
+
+  it('[Task 5] cobrança de usuário cuja única config de lembrete está desabilitada (enabled=false) nunca aparece', async () => {
+    const { user } = await createUser({ saldo: 0 });
+    await createPendingCobranca(user.id, { recipientEmail: 'a@b.com' });
+    await upsertChargeMessageConfig(testDb, user.id, {
+      channel: 'email', kind: 'reminder', stepNumber: 1, delayMinutes: 10, messageTemplate: 'oi {{nome}}', enabled: false,
+    });
+
+    const due = await findDueReminders(testDb, new Date(Date.now() + 11 * 60000));
+    expect(due).toHaveLength(0);
+  });
+
+  it('[Task 5] cobrança de usuário que só tem config de thank_you (nenhuma de reminder) nunca aparece', async () => {
+    const { user } = await createUser({ saldo: 0 });
+    await createPendingCobranca(user.id, { recipientEmail: 'a@b.com' });
+    await upsertChargeMessageConfig(testDb, user.id, {
+      channel: 'email', kind: 'thank_you', messageTemplate: 'valeu {{nome}}',
+    });
+
+    const due = await findDueReminders(testDb, new Date(Date.now() + 11 * 60000));
+    expect(due).toHaveLength(0);
+  });
+
+  it('[Task 5] REGRESSÃO: due, delay não vencido, opt-out, sem contato e cadeia com desconto continuam com o mesmo resultado da versão pré-hardening quando combinados', async () => {
+    const now = new Date(Date.now() + 11 * 60000);
+
+    // 1) devido: delay (10min) já vencido, contato e config ok.
+    const { user: userDue } = await createUser({ saldo: 0 });
+    const due1 = await createPendingCobranca(userDue.id, { recipientEmail: 'due@b.com' });
+    await upsertChargeMessageConfig(testDb, userDue.id, {
+      channel: 'email', kind: 'reminder', stepNumber: 1, delayMinutes: 10, messageTemplate: 'oi',
+    });
+
+    // 2) delay (30min) ainda não vencido aos +11min simulados.
+    const { user: userNotDue } = await createUser({ saldo: 0 });
+    await createPendingCobranca(userNotDue.id, { recipientEmail: 'notdue@b.com' });
+    await upsertChargeMessageConfig(testDb, userNotDue.id, {
+      channel: 'email', kind: 'reminder', stepNumber: 1, delayMinutes: 30, messageTemplate: 'oi',
+    });
+
+    // 3) opt-out por cobrança (Task 4), mesmo com delay vencido e config habilitada.
+    const { user: userOptOut } = await createUser({ saldo: 0 });
+    const optOut = await createPendingCobranca(userOptOut.id, { recipientEmail: 'optout@b.com' });
+    await testDb.update(cobrancas).set({ remindersEnabled: false }).where(eq(cobrancas.id, optOut.id));
+    await upsertChargeMessageConfig(testDb, userOptOut.id, {
+      channel: 'email', kind: 'reminder', stepNumber: 1, delayMinutes: 10, messageTemplate: 'oi',
+    });
+
+    // 4) sem jeito de contatar o pagador -> resolveReminderTarget retorna null.
+    const { user: userNoContact } = await createUser({ saldo: 0 });
+    await createPendingCobranca(userNoContact.id);
+    await upsertChargeMessageConfig(testDb, userNoContact.id, {
+      channel: 'email', kind: 'reminder', stepNumber: 1, delayMinutes: 10, messageTemplate: 'oi',
+    });
+
+    // 5) cadeia com desconto: `original` já teve step1 enviado gerando `discountChild`;
+    //    só o step2 (via discountChild, a cobrança viva) deve estar due — `original`
+    //    NUNCA gera seu próprio step1 de novo, e `discountChild` nunca vira uma
+    //    cobrança ORIGINAL própria (bug de fan-out, ver comentário em findDueReminders).
+    const { user: userChain } = await createUser({ saldo: 0 });
+    const original = await createPendingCobranca(userChain.id, { recipientEmail: 'chain@b.com' });
+    const discountChild = await createPendingCobranca(userChain.id, { recipientEmail: 'chain@b.com', valorCents: 8000 });
+    await upsertChargeMessageConfig(testDb, userChain.id, {
+      channel: 'email', kind: 'reminder', stepNumber: 1, delayMinutes: 10, messageTemplate: 'step1', discountPercent: 20,
+    });
+    await upsertChargeMessageConfig(testDb, userChain.id, {
+      channel: 'email', kind: 'reminder', stepNumber: 2, delayMinutes: 5, messageTemplate: 'step2',
+    });
+    await testDb.insert(cobrancaRemindersSent).values({
+      cobrancaId: original.id, channel: 'email', stepNumber: 1, discountCobrancaId: discountChild.id,
+    });
+
+    const due = await findDueReminders(testDb, now);
+    const dueIds = due.map((d) => d.cobranca.id).sort();
+    expect(dueIds).toEqual([discountChild.id, due1.id].sort());
+  });
 });
 
 describe('cadeia completa via findDueReminders + sendReminder (integração)', () => {

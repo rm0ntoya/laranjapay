@@ -1,5 +1,5 @@
 // src/services/cobranca-reminders.ts
-import { and, desc, eq, inArray, isNotNull } from 'drizzle-orm';
+import { and, desc, eq, exists, gt, inArray, isNotNull } from 'drizzle-orm';
 import type { DB } from '@/db/client';
 import type { PixProvider } from '@/lib/payments/types';
 import {
@@ -227,12 +227,34 @@ async function resolveLiveCobranca(
 }
 
 export async function findDueReminders(db: DB, now: Date): Promise<DueReminder[]> {
-  // reminders_enabled = false é opt-out por cobrança (Task 4): nunca considerada aqui,
-  // mesmo com config de lembrete habilitada pro usuário dono da cobrança.
+  const sevenDaysAgo = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
+
+  // Filtro no WHERE (Task 5, hardening de performance): antes disto a query trazia
+  // TODA cobranca 'pending' pra memória e só então filtrava expiração/opt-out/config
+  // em JS, com N+1 de resolveReminderTarget por linha — com volume, o cron de 5min
+  // degradava. Agora cortamos no SQL: status, expiração, opt-out por cobrança
+  // (reminders_enabled=false, Task 4), janela de 7 dias (cobranca velha nunca mais
+  // dispara lembrete de qualquer forma) e — via EXISTS — só cobranças cujo dono
+  // TEM ao menos uma config de lembrete habilitada. Nenhuma dessas condições muda
+  // o resultado final (é o mesmo corte que já acontecia depois, só que mais cedo).
   const pending = await db
     .select()
     .from(cobrancas)
-    .where(and(eq(cobrancas.status, 'pending'), eq(cobrancas.remindersEnabled, true)));
+    .where(and(
+      eq(cobrancas.status, 'pending'),
+      eq(cobrancas.remindersEnabled, true),
+      gt(cobrancas.expiresAt, now),
+      gt(cobrancas.createdAt, sevenDaysAgo),
+      exists(
+        db.select({ id: chargeMessageConfigs.id })
+          .from(chargeMessageConfigs)
+          .where(and(
+            eq(chargeMessageConfigs.userId, cobrancas.userId),
+            eq(chargeMessageConfigs.kind, 'reminder'),
+            eq(chargeMessageConfigs.enabled, true),
+          )),
+      ),
+    ));
   if (pending.length === 0) return [];
 
   // Cobranças com desconto criadas por um step de lembrete (discount_cobranca_id) são
@@ -247,21 +269,21 @@ export async function findDueReminders(db: DB, now: Date): Promise<DueReminder[]
     .where(isNotNull(cobrancaRemindersSent.discountCobrancaId));
   const discountChildIds = new Set(discountChildren.map((r) => r.id as string));
 
-  const notExpired = pending.filter((c) => c.expiresAt.getTime() > now.getTime() && !discountChildIds.has(c.id));
-  if (notExpired.length === 0) return [];
+  const eligible = pending.filter((c) => !discountChildIds.has(c.id));
+  if (eligible.length === 0) return [];
 
-  const userIds = [...new Set(notExpired.map((c) => c.userId))];
+  const userIds = [...new Set(eligible.map((c) => c.userId))];
   const configs = await db
     .select()
     .from(chargeMessageConfigs)
     .where(and(inArray(chargeMessageConfigs.userId, userIds), eq(chargeMessageConfigs.kind, 'reminder')));
 
-  const cobIds = notExpired.map((c) => c.id);
+  const cobIds = eligible.map((c) => c.id);
   const sent = await db.select().from(cobrancaRemindersSent).where(inArray(cobrancaRemindersSent.cobrancaId, cobIds));
 
   const results: DueReminder[] = [];
 
-  for (const cob of notExpired) {
+  for (const cob of eligible) {
     const target = await resolveReminderTarget(db, cob);
     if (!target) continue;
 
