@@ -304,6 +304,18 @@ export async function sendReminder(
 
     if (config.discountPercent && config.discountPercent > 0) {
       const discountedCents = Math.round(cobranca.valorBaseCents * (100 - config.discountPercent) / 100);
+
+      // Se o lembrete for por WhatsApp, aplica o mesmo fee diferenciado BYON
+      // usado no envio principal de cobrança por WhatsApp (Task 3/5).
+      let extraFeeCents: number | undefined;
+      if (config.channel === 'whatsapp') {
+        const { resolverSessaoEnvio } = await import('@/services/user-whatsapp');
+        const { getWhatsappFeeConfig, aplicarFeeWhatsapp } = await import('@/services/whatsapp-fee');
+        const { ownNumber } = await resolverSessaoEnvio(db, cobranca.userId);
+        const feeCfg = await getWhatsappFeeConfig(db);
+        extraFeeCents = aplicarFeeWhatsapp(discountedCents, feeCfg, ownNumber);
+      }
+
       const newCob = await criarCobranca(db, pix, {
         userId: cobranca.userId,
         valorCents: discountedCents,
@@ -314,6 +326,7 @@ export async function sendReminder(
         primaryColor: cobranca.primaryColor ?? undefined,
         accentColor: cobranca.accentColor ?? undefined,
         postbackUrl: `${process.env.APP_URL}/api/webhook/ggpix`,
+        extraFeeCents,
       });
       liveCob = newCob;
       discountText = `${config.discountPercent}% de desconto`;

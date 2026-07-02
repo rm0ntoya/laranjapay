@@ -3,9 +3,10 @@ import { describe, it, expect, beforeAll, beforeEach, afterAll, vi } from 'vites
 import { eq } from 'drizzle-orm';
 import { ensureMigrated, truncateAll, testDb } from '@/test/db';
 import { createUser } from '@/test/factories';
-import { cobrancas, paymentLinks, linkPayments, cobrancaRemindersSent } from '@/db/schema';
+import { cobrancas, paymentLinks, linkPayments, cobrancaRemindersSent, userWhatsappNumbers } from '@/db/schema';
 import { criarCobranca } from '@/services/cobranca';
 import { createMockGgpix } from '@/lib/payments/ggpix/mock';
+import { setWhatsappFeeConfig } from '@/services/whatsapp-fee';
 import {
   upsertChargeMessageConfig,
   resolveReminderTarget,
@@ -242,6 +243,81 @@ describe('sendReminder', () => {
 
     const rows = await testDb.select().from(cobrancaRemindersSent).where(eq(cobrancaRemindersSent.cobrancaId, cob.id));
     expect(rows).toHaveLength(0);
+  });
+
+  it('com desconto via WhatsApp número próprio (BYON): aplica extraFeeCents de own_number na nova cobrança', async () => {
+    const { user } = await createUser({ saldo: 0 });
+    const cob = await createPendingCobranca(user.id, { recipientPhone: '11988887777', valorCents: 10000 });
+    await testDb.insert(userWhatsappNumbers).values({
+      userId: user.id, sessionId: `u-${user.id}`, status: 'connected',
+    });
+    await setWhatsappFeeConfig(testDb, {
+      platformNumberPercentBps: 0, platformNumberFixedCents: 0,
+      ownNumberPercentBps: 500, ownNumberFixedCents: 50, // 5% + R$0,50
+    });
+    const config = await upsertChargeMessageConfig(testDb, user.id, {
+      channel: 'whatsapp', kind: 'reminder', stepNumber: 1, delayMinutes: 10, messageTemplate: 'oi {{nome}}, {{desconto}}', discountPercent: 20,
+    });
+    const target = await resolveReminderTarget(testDb, cob);
+    const bspay = createMockGgpix();
+
+    const result = await sendReminder(testDb, bspay, cob, config, target!);
+    expect(result.sent).toBe(true);
+    expect(result.newCobranca).toBeDefined();
+    expect(result.newCobranca!.valorBaseCents).toBe(8000);
+
+    // extraFeeCents esperado: 5% de 8000 + 50 = 400 + 50 = 450, somado ao taxaCents normal.
+    const baseFeeCob = await createPendingCobranca(user.id, { valorCents: 8000 });
+    const expectedExtraFee = Math.floor((500 * 8000) / 10000) + 50;
+    expect(result.newCobranca!.taxaCents).toBe(baseFeeCob.taxaCents + expectedExtraFee);
+  });
+
+  it('com desconto via WhatsApp número da plataforma: aplica extraFeeCents de platform_number (não o de own_number)', async () => {
+    const { user } = await createUser({ saldo: 0 });
+    const cob = await createPendingCobranca(user.id, { recipientPhone: '11988887777', valorCents: 10000 });
+    // sem linha em userWhatsappNumbers (ou status != connected) => resolverSessaoEnvio cai pra platform.
+    await setWhatsappFeeConfig(testDb, {
+      platformNumberPercentBps: 200, platformNumberFixedCents: 20, // 2% + R$0,20
+      ownNumberPercentBps: 500, ownNumberFixedCents: 50,
+    });
+    const config = await upsertChargeMessageConfig(testDb, user.id, {
+      channel: 'whatsapp', kind: 'reminder', stepNumber: 1, delayMinutes: 10, messageTemplate: 'oi {{nome}}, {{desconto}}', discountPercent: 20,
+    });
+    const target = await resolveReminderTarget(testDb, cob);
+    const bspay = createMockGgpix();
+
+    const result = await sendReminder(testDb, bspay, cob, config, target!);
+    expect(result.sent).toBe(true);
+    expect(result.newCobranca).toBeDefined();
+    expect(result.newCobranca!.valorBaseCents).toBe(8000);
+
+    const baseFeeCob = await createPendingCobranca(user.id, { valorCents: 8000 });
+    const expectedExtraFee = Math.floor((200 * 8000) / 10000) + 20;
+    expect(result.newCobranca!.taxaCents).toBe(baseFeeCob.taxaCents + expectedExtraFee);
+  });
+
+  it('com desconto via email: NÃO aplica fee diferenciado de WhatsApp mesmo com config own_number setada', async () => {
+    const { user } = await createUser({ saldo: 0 });
+    const cob = await createPendingCobranca(user.id, { recipientEmail: 'a@b.com', valorCents: 10000 });
+    await testDb.insert(userWhatsappNumbers).values({
+      userId: user.id, sessionId: `u-${user.id}`, status: 'connected',
+    });
+    await setWhatsappFeeConfig(testDb, {
+      platformNumberPercentBps: 200, platformNumberFixedCents: 20,
+      ownNumberPercentBps: 500, ownNumberFixedCents: 50,
+    });
+    const config = await upsertChargeMessageConfig(testDb, user.id, {
+      channel: 'email', kind: 'reminder', stepNumber: 1, delayMinutes: 10, messageTemplate: 'oi {{nome}}, {{desconto}}', discountPercent: 20,
+    });
+    const target = await resolveReminderTarget(testDb, cob);
+    const bspay = createMockGgpix();
+
+    const result = await sendReminder(testDb, bspay, cob, config, target!);
+    expect(result.sent).toBe(true);
+    expect(result.newCobranca!.valorBaseCents).toBe(8000);
+
+    const baseFeeCob = await createPendingCobranca(user.id, { valorCents: 8000 });
+    expect(result.newCobranca!.taxaCents).toBe(baseFeeCob.taxaCents);
   });
 
   afterAll(() => { global.fetch = originalFetch; });
