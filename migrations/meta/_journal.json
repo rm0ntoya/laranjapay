@@ -358,6 +358,13 @@
 			"when": 1782902100000,
 			"tag": "0051_cobrancas_pending_idx",
 			"breakpoints": true
+		},
+		{
+			"idx": 51,
+			"version": "7",
+			"when": 1782902200000,
+			"tag": "0052_whatsapp_broadcasts",
+			"breakpoints": true
 		}
 	]
 }

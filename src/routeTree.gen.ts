@@ -81,6 +81,7 @@ import { Route as ApiCronFunnelJobsRouteImport } from './routes/api/cron/funnel-
 import { Route as ApiCronFlowJobsRouteImport } from './routes/api/cron/flow-jobs'
 import { Route as ApiCronDeliverWebhooksRouteImport } from './routes/api/cron/deliver-webhooks'
 import { Route as ApiCronCobrancaRemindersRouteImport } from './routes/api/cron/cobranca-reminders'
+import { Route as ApiCronBroadcastWhatsappRouteImport } from './routes/api/cron/broadcast-whatsapp'
 import { Route as ApiAdminRegistrarSchedulesRouteImport } from './routes/api/admin/registrar-schedules'
 import { Route as AdminUsuariosUserIdRouteImport } from './routes/admin.usuarios.$userId'
 import { Route as AdminAfiliadosContasRouteImport } from './routes/admin.afiliados.contas'
@@ -457,6 +458,12 @@ const ApiCronCobrancaRemindersRoute =
     path: '/api/cron/cobranca-reminders',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiCronBroadcastWhatsappRoute =
+  ApiCronBroadcastWhatsappRouteImport.update({
+    id: '/api/cron/broadcast-whatsapp',
+    path: '/api/cron/broadcast-whatsapp',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiAdminRegistrarSchedulesRoute =
   ApiAdminRegistrarSchedulesRouteImport.update({
     id: '/api/admin/registrar-schedules',
@@ -577,6 +584,7 @@ export interface FileRoutesByFullPath {
   '/admin/afiliados/contas': typeof AdminAfiliadosContasRoute
   '/admin/usuarios/$userId': typeof AdminUsuariosUserIdRoute
   '/api/admin/registrar-schedules': typeof ApiAdminRegistrarSchedulesRoute
+  '/api/cron/broadcast-whatsapp': typeof ApiCronBroadcastWhatsappRoute
   '/api/cron/cobranca-reminders': typeof ApiCronCobrancaRemindersRoute
   '/api/cron/deliver-webhooks': typeof ApiCronDeliverWebhooksRoute
   '/api/cron/flow-jobs': typeof ApiCronFlowJobsRoute
@@ -655,6 +663,7 @@ export interface FileRoutesByTo {
   '/admin/afiliados/contas': typeof AdminAfiliadosContasRoute
   '/admin/usuarios/$userId': typeof AdminUsuariosUserIdRoute
   '/api/admin/registrar-schedules': typeof ApiAdminRegistrarSchedulesRoute
+  '/api/cron/broadcast-whatsapp': typeof ApiCronBroadcastWhatsappRoute
   '/api/cron/cobranca-reminders': typeof ApiCronCobrancaRemindersRoute
   '/api/cron/deliver-webhooks': typeof ApiCronDeliverWebhooksRoute
   '/api/cron/flow-jobs': typeof ApiCronFlowJobsRoute
@@ -743,6 +752,7 @@ export interface FileRoutesById {
   '/admin/afiliados/contas': typeof AdminAfiliadosContasRoute
   '/admin/usuarios/$userId': typeof AdminUsuariosUserIdRoute
   '/api/admin/registrar-schedules': typeof ApiAdminRegistrarSchedulesRoute
+  '/api/cron/broadcast-whatsapp': typeof ApiCronBroadcastWhatsappRoute
   '/api/cron/cobranca-reminders': typeof ApiCronCobrancaRemindersRoute
   '/api/cron/deliver-webhooks': typeof ApiCronDeliverWebhooksRoute
   '/api/cron/flow-jobs': typeof ApiCronFlowJobsRoute
@@ -832,6 +842,7 @@ export interface FileRouteTypes {
     | '/admin/afiliados/contas'
     | '/admin/usuarios/$userId'
     | '/api/admin/registrar-schedules'
+    | '/api/cron/broadcast-whatsapp'
     | '/api/cron/cobranca-reminders'
     | '/api/cron/deliver-webhooks'
     | '/api/cron/flow-jobs'
@@ -910,6 +921,7 @@ export interface FileRouteTypes {
     | '/admin/afiliados/contas'
     | '/admin/usuarios/$userId'
     | '/api/admin/registrar-schedules'
+    | '/api/cron/broadcast-whatsapp'
     | '/api/cron/cobranca-reminders'
     | '/api/cron/deliver-webhooks'
     | '/api/cron/flow-jobs'
@@ -997,6 +1009,7 @@ export interface FileRouteTypes {
     | '/admin/afiliados/contas'
     | '/admin/usuarios/$userId'
     | '/api/admin/registrar-schedules'
+    | '/api/cron/broadcast-whatsapp'
     | '/api/cron/cobranca-reminders'
     | '/api/cron/deliver-webhooks'
     | '/api/cron/flow-jobs'
@@ -1054,6 +1067,7 @@ export interface RootRouteChildren {
   RCodeRoute: typeof RCodeRoute
   OnboardingIndexRoute: typeof OnboardingIndexRoute
   ApiAdminRegistrarSchedulesRoute: typeof ApiAdminRegistrarSchedulesRoute
+  ApiCronBroadcastWhatsappRoute: typeof ApiCronBroadcastWhatsappRoute
   ApiCronCobrancaRemindersRoute: typeof ApiCronCobrancaRemindersRoute
   ApiCronDeliverWebhooksRoute: typeof ApiCronDeliverWebhooksRoute
   ApiCronFlowJobsRoute: typeof ApiCronFlowJobsRoute
@@ -1582,6 +1596,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiCronCobrancaRemindersRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/cron/broadcast-whatsapp': {
+      id: '/api/cron/broadcast-whatsapp'
+      path: '/api/cron/broadcast-whatsapp'
+      fullPath: '/api/cron/broadcast-whatsapp'
+      preLoaderRoute: typeof ApiCronBroadcastWhatsappRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/admin/registrar-schedules': {
       id: '/api/admin/registrar-schedules'
       path: '/api/admin/registrar-schedules'
@@ -1895,6 +1916,7 @@ const rootRouteChildren: RootRouteChildren = {
   RCodeRoute: RCodeRoute,
   OnboardingIndexRoute: OnboardingIndexRoute,
   ApiAdminRegistrarSchedulesRoute: ApiAdminRegistrarSchedulesRoute,
+  ApiCronBroadcastWhatsappRoute: ApiCronBroadcastWhatsappRoute,
   ApiCronCobrancaRemindersRoute: ApiCronCobrancaRemindersRoute,
   ApiCronDeliverWebhooksRoute: ApiCronDeliverWebhooksRoute,
   ApiCronFlowJobsRoute: ApiCronFlowJobsRoute,
