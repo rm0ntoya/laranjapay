@@ -1,10 +1,10 @@
-# Plano 6 — Orquestração Master (Entrega Contínua dos Planos 1→5) Implementation Plan
+# Plano 6 — Orquestração Master (Entrega Contínua dos Planos 1→6) Implementation Plan
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans para executar os planos filhos task-a-task, nesta ordem, com deploy contínuo.
 
-**Goal:** Executar os Planos 1-5 em sequência, com entregas pequenas e constantes: cada task que fica verde vai pra produção imediatamente — nunca esperar um plano inteiro terminar pra deployar.
+**Goal:** Executar os Planos 1-6 em sequência, com entregas pequenas e constantes: cada task que fica verde vai pra produção imediatamente — nunca esperar um plano inteiro terminar pra deployar.
 
-**Architecture:** Pipeline sequencial entre planos, incremental dentro de cada plano. Uma exceção de paralelismo controlado: Plano 4 Fase 0 (endpoints de API pro app) é executada JUNTO do Plano 3 (mesmos arquivos/domínio), pra que o Plano 4 (app, repo separado) comece sem bloqueio.
+**Architecture:** Pipeline sequencial entre planos, incremental dentro de cada plano. Duas exceções de paralelismo controlado: (a) Plano 4 Fase 0 (endpoints de API pro app) é executada JUNTO do Plano 3 (mesmos arquivos/domínio), pra que o Plano 4 (app, repo separado) comece sem bloqueio; (b) Plano 5 (redesign) é antecipável pra qualquer janela ociosa (ex.: durante os 14 dias de closed testing da Play Store no Plano 4) — por isso aparece ANTES do Plano 4 na ordem de execução, mesmo não tendo dependência técnica de nada.
 
 ## Planos filhos (ordem de execução)
 
@@ -12,12 +12,13 @@
 |---|-------|---------|----------------|
 | 1 | WhatsApp número próprio | `2026-07-02-plano1-whatsapp-numero-proprio.md` | imediato |
 | 2 | Lembretes/OrderBump | `2026-07-02-plano2-lembretes-orderbump-corrigido.md` | Plano 1 concluído |
-| 3 | API + MCP + login | `2026-07-02-plano3-api-mcp-carteiras-login.md` | Plano 2 concluído |
+| 2b | Envio em massa (WhatsApp + Email) | `2026-07-02-plano2b-envio-em-massa-whatsapp-email.md` | Plano 2 concluído |
+| 3 | API + MCP + login | `2026-07-02-plano3-api-mcp-carteiras-login.md` | Plano 2b concluído |
 | 3.5 | Plano 4 Fase 0 (endpoints do app) | Tasks 0.1/0.2 do plano 4 | junto com Plano 3 (mesma frente) |
-| 4 | App mobile Play Store | `2026-07-02-plano4-app-mobile-playstore.md` | Plano 3 + Fase 0 em prod |
-| 5 | Redesign dashboard | `2026-07-02-plano5-redesign-dashboard.md` | Plano 4 Fase 2 concluída (app com dinheiro funcionando)* |
+| 5 | Redesign dashboard | `2026-07-02-plano5-redesign-dashboard.md` | Plano 3 + Fase 0 em prod* |
+| 4 | App mobile Play Store | `2026-07-02-plano4-app-mobile-playstore.md` | Plano 5 concluído (ou em paralelo durante o closed testing — ver nota acima) |
 
-*Justificativa da posição do 5: redesign é o único plano sem dependência técnica de nada — pode ser antecipado a qualquer momento como "trabalho de espera" (ex.: durante os 14 dias de closed testing obrigatório da Play Store no Plano 4, executar o Plano 5 inteiro — encaixe perfeito de cronograma).
+*Justificativa da posição do 5: redesign é o único plano sem dependência técnica de nada — antecipado pra rodar logo após a base de API estar pronta (Plano 3), em vez de esperar o app mobile inteiro. Se o timing do Plano 4 permitir, o redesign pode inclusive rodar EM PARALELO com o fechamento do Plano 4 (ex.: durante os 14 dias de closed testing obrigatório da Play Store) — mas não bloqueia o início do Plano 4 caso já esteja pronto antes.
 
 ## Regras de entrega contínua (valem pra TODOS os planos)
 
@@ -35,10 +36,11 @@
 ```
 Semana(s) 1:   Plano 1 (7 tasks)   — marco: cobrança saindo do número próprio de um usuário real
 Semana(s) 2:   Plano 2 (6 tasks)   — marco: lembrete real disparado por QStash + bump aceito em prod
+Semana(s) 2.5: Plano 2b (6 tasks)  — marco: primeiro broadcast real (email) pra base completa, com opt-out funcionando
 Semana(s) 3:   Plano 3 (7 tasks) + Plano 4 Fase 0 — marco: login mobile via curl + docs completas + MCP
+Semana(s) 3.5: Plano 5 completo    — marco: audit final ≥8/10 em todas as páginas
 Semanas 4-6:   Plano 4 Fases 1-3   — marco: apk preview funcionando com dinheiro real
-Semana  6+:    Plano 4 Fase 4 (submit) → durante o closed testing de 14 dias da Play:
-               Plano 5 completo    — marco: audit final ≥8/10 em todas as páginas
+Semana  6+:    Plano 4 Fase 4 (submit) → durante o closed testing de 14 dias da Play, nenhum plano pendente (5 já concluído antes)
 Fim:           Plano 4 Production rollout 20%→100%
 ```
 
@@ -56,7 +58,8 @@ Fim:           Plano 4 Production rollout 20%→100%
 
 - [ ] Plano 1 — WhatsApp número próprio
 - [ ] Plano 2 — Lembretes/OrderBump
+- [ ] Plano 2b — Envio em massa (WhatsApp + Email)
 - [ ] Plano 3 — API + MCP + login
 - [ ] Plano 4 Fase 0 — endpoints do app
-- [ ] Plano 4 — App mobile (Fases 1-4)
 - [ ] Plano 5 — Redesign dashboard
+- [ ] Plano 4 — App mobile (Fases 1-4)
