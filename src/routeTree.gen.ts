@@ -79,6 +79,7 @@ import { Route as ApiCronFunnelJobsRouteImport } from './routes/api/cron/funnel-
 import { Route as ApiCronFlowJobsRouteImport } from './routes/api/cron/flow-jobs'
 import { Route as ApiCronDeliverWebhooksRouteImport } from './routes/api/cron/deliver-webhooks'
 import { Route as ApiCronCobrancaRemindersRouteImport } from './routes/api/cron/cobranca-reminders'
+import { Route as ApiAdminRegistrarSchedulesRouteImport } from './routes/api/admin/registrar-schedules'
 import { Route as AdminUsuariosUserIdRouteImport } from './routes/admin.usuarios.$userId'
 import { Route as AdminAfiliadosContasRouteImport } from './routes/admin.afiliados.contas'
 import { Route as AppBotsBotIdDashboardRouteImport } from './routes/app.bots.$botId.dashboard'
@@ -442,6 +443,12 @@ const ApiCronCobrancaRemindersRoute =
     path: '/api/cron/cobranca-reminders',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiAdminRegistrarSchedulesRoute =
+  ApiAdminRegistrarSchedulesRouteImport.update({
+    id: '/api/admin/registrar-schedules',
+    path: '/api/admin/registrar-schedules',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const AdminUsuariosUserIdRoute = AdminUsuariosUserIdRouteImport.update({
   id: '/$userId',
   path: '/$userId',
@@ -548,6 +555,7 @@ export interface FileRoutesByFullPath {
   '/onboarding/': typeof OnboardingIndexRoute
   '/admin/afiliados/contas': typeof AdminAfiliadosContasRoute
   '/admin/usuarios/$userId': typeof AdminUsuariosUserIdRoute
+  '/api/admin/registrar-schedules': typeof ApiAdminRegistrarSchedulesRoute
   '/api/cron/cobranca-reminders': typeof ApiCronCobrancaRemindersRoute
   '/api/cron/deliver-webhooks': typeof ApiCronDeliverWebhooksRoute
   '/api/cron/flow-jobs': typeof ApiCronFlowJobsRoute
@@ -622,6 +630,7 @@ export interface FileRoutesByTo {
   '/onboarding': typeof OnboardingIndexRoute
   '/admin/afiliados/contas': typeof AdminAfiliadosContasRoute
   '/admin/usuarios/$userId': typeof AdminUsuariosUserIdRoute
+  '/api/admin/registrar-schedules': typeof ApiAdminRegistrarSchedulesRoute
   '/api/cron/cobranca-reminders': typeof ApiCronCobrancaRemindersRoute
   '/api/cron/deliver-webhooks': typeof ApiCronDeliverWebhooksRoute
   '/api/cron/flow-jobs': typeof ApiCronFlowJobsRoute
@@ -706,6 +715,7 @@ export interface FileRoutesById {
   '/onboarding/': typeof OnboardingIndexRoute
   '/admin/afiliados/contas': typeof AdminAfiliadosContasRoute
   '/admin/usuarios/$userId': typeof AdminUsuariosUserIdRoute
+  '/api/admin/registrar-schedules': typeof ApiAdminRegistrarSchedulesRoute
   '/api/cron/cobranca-reminders': typeof ApiCronCobrancaRemindersRoute
   '/api/cron/deliver-webhooks': typeof ApiCronDeliverWebhooksRoute
   '/api/cron/flow-jobs': typeof ApiCronFlowJobsRoute
@@ -791,6 +801,7 @@ export interface FileRouteTypes {
     | '/onboarding/'
     | '/admin/afiliados/contas'
     | '/admin/usuarios/$userId'
+    | '/api/admin/registrar-schedules'
     | '/api/cron/cobranca-reminders'
     | '/api/cron/deliver-webhooks'
     | '/api/cron/flow-jobs'
@@ -865,6 +876,7 @@ export interface FileRouteTypes {
     | '/onboarding'
     | '/admin/afiliados/contas'
     | '/admin/usuarios/$userId'
+    | '/api/admin/registrar-schedules'
     | '/api/cron/cobranca-reminders'
     | '/api/cron/deliver-webhooks'
     | '/api/cron/flow-jobs'
@@ -948,6 +960,7 @@ export interface FileRouteTypes {
     | '/onboarding/'
     | '/admin/afiliados/contas'
     | '/admin/usuarios/$userId'
+    | '/api/admin/registrar-schedules'
     | '/api/cron/cobranca-reminders'
     | '/api/cron/deliver-webhooks'
     | '/api/cron/flow-jobs'
@@ -1002,6 +1015,7 @@ export interface RootRouteChildren {
   PaySlugRoute: typeof PaySlugRoute
   RCodeRoute: typeof RCodeRoute
   OnboardingIndexRoute: typeof OnboardingIndexRoute
+  ApiAdminRegistrarSchedulesRoute: typeof ApiAdminRegistrarSchedulesRoute
   ApiCronCobrancaRemindersRoute: typeof ApiCronCobrancaRemindersRoute
   ApiCronDeliverWebhooksRoute: typeof ApiCronDeliverWebhooksRoute
   ApiCronFlowJobsRoute: typeof ApiCronFlowJobsRoute
@@ -1514,6 +1528,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiCronCobrancaRemindersRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/admin/registrar-schedules': {
+      id: '/api/admin/registrar-schedules'
+      path: '/api/admin/registrar-schedules'
+      fullPath: '/api/admin/registrar-schedules'
+      preLoaderRoute: typeof ApiAdminRegistrarSchedulesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/admin/usuarios/$userId': {
       id: '/admin/usuarios/$userId'
       path: '/$userId'
@@ -1810,6 +1831,7 @@ const rootRouteChildren: RootRouteChildren = {
   PaySlugRoute: PaySlugRoute,
   RCodeRoute: RCodeRoute,
   OnboardingIndexRoute: OnboardingIndexRoute,
+  ApiAdminRegistrarSchedulesRoute: ApiAdminRegistrarSchedulesRoute,
   ApiCronCobrancaRemindersRoute: ApiCronCobrancaRemindersRoute,
   ApiCronDeliverWebhooksRoute: ApiCronDeliverWebhooksRoute,
   ApiCronFlowJobsRoute: ApiCronFlowJobsRoute,
