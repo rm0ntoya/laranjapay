@@ -1,4 +1,4 @@
-export const PRIVACY_LAST_UPDATED = "14 de Junho de 2026";
+export const PRIVACY_LAST_UPDATED = "3 de Julho de 2026";
 
 export interface PrivacyClause {
   id: string;
@@ -136,7 +136,7 @@ export const PRIVACY_SECTIONS: PrivacySection[] = [
       {
         id: "5.1",
         heading: "5.1. Parceiros Operacionais e Processadores",
-        text: "Compartilhamos dados com instituições processadoras de pagamento, subadquirentes, arranjos de pagamento homologados pelo BACEN, provedores de tecnologia de KYC e verificação biométrica, provedores de infraestrutura em nuvem e prestadores de serviços antifraude, estritamente na medida necessária para a execução dos Serviços e sob obrigações contratuais de confidencialidade e segurança.",
+        text: "Compartilhamos os dados estritamente necessários à execução da transação com as instituições processadoras de pagamento PIX que efetivamente processam, roteiam e liquidam os valores movimentados na Plataforma — atualmente OnlyUp e GGPix —, com a Didit, provedora de tecnologia de verificação de identidade (KYC) e biometria, e com provedores de infraestrutura em nuvem e de prevenção a fraudes, todos sob obrigações contratuais de confidencialidade e segurança. A relação de processadores parceiros pode ser atualizada a qualquer tempo, conforme a evolução técnica e comercial da Plataforma, sem prejuízo do nível de proteção de dados aqui descrito.",
       },
       {
         id: "5.2",
@@ -168,12 +168,17 @@ export const PRIVACY_SECTIONS: PrivacySection[] = [
       {
         id: "6.2",
         heading: "6.2. Prazo de Retenção",
-        text: "Os dados pessoais são armazenados pelo tempo necessário ao cumprimento das finalidades para as quais foram coletados e enquanto perdurarem obrigações legais e regulatórias de guarda. Registros de transações financeiras e dados de KYC, em particular, são retidos pelos prazos mínimos impostos pela regulação do BACEN e pela legislação de PLD/FT, ainda que após o encerramento da conta. Registros de acesso à aplicação são mantidos pelo prazo legal previsto no Marco Civil da Internet.",
+        text: "Os dados pessoais são armazenados pelo tempo necessário ao cumprimento das finalidades para as quais foram coletados e enquanto perdurarem obrigações legais e regulatórias de guarda. Registros de transações financeiras e dados de KYC, em particular, são retidos pelos prazos mínimos impostos pela regulação do BACEN e pela legislação de PLD/FT, ainda que após o encerramento ou a exclusão da conta. Registros de acesso à aplicação são mantidos pelo prazo legal previsto no Marco Civil da Internet.",
       },
       {
         id: "6.3",
-        heading: "6.3. Eliminação de Dados",
-        text: "Encerrados os prazos de retenção e as obrigações legais, os dados serão eliminados ou anonimizados de forma segura, ressalvadas as hipóteses de guarda autorizadas ou exigidas por lei.",
+        heading: "6.3. Retenção Contábil de Transações — Base Legal",
+        text: "Nos termos do Art. 16, I, da LGPD, o histórico de transações (cobranças geradas, lançamentos financeiros e movimentações de saldo) NUNCA é apagado da nossa base de dados, mesmo após a exclusão da conta pelo Titular — nem por solicitação do próprio Titular. Essa retenção é necessária para o cumprimento de obrigações legais e regulatórias (contábeis, fiscais, de PLD/FT e de atendimento a requisições do BACEN e do COAF) e para a defesa de direitos em eventuais disputas ou contestações (MED, chargebacks). Os dados retidos após a exclusão da conta ficam vinculados a um cadastro anonimizado (ver Cláusula 7.3) e deixam de ser utilizados para qualquer outra finalidade que não a legal.",
+      },
+      {
+        id: "6.4",
+        heading: "6.4. Eliminação de Dados",
+        text: "Encerrados os prazos de retenção e as obrigações legais, os dados serão eliminados ou anonimizados de forma segura, ressalvadas as hipóteses de guarda autorizadas ou exigidas por lei, incluindo a hipótese de retenção contábil descrita na Cláusula 6.3.",
       },
     ],
   },
@@ -202,6 +207,11 @@ export const PRIVACY_SECTIONS: PrivacySection[] = [
         heading: "7.2. Limitações Regulatórias",
         text: "Determinados direitos podem ser limitados quando o tratamento for necessário ao cumprimento de obrigação legal ou regulatória, à prevenção a fraudes e à segurança do Titular e de terceiros. Nesses casos, a eliminação ou a interrupção do tratamento poderá não ser possível enquanto perdurarem as obrigações legais de guarda e de prevenção a ilícitos financeiros.",
       },
+      {
+        id: "7.3",
+        heading: "7.3. Como Excluir sua Conta",
+        text: "Você pode solicitar a exclusão da sua conta diretamente pelo aplicativo LaranjaPay, na área de Segurança do seu perfil, mediante confirmação de senha — a solicitação exige que o saldo disponível esteja zerado antes de prosseguir (saque o saldo remanescente antes de excluir a conta). Alternativamente, a exclusão pode ser solicitada pelo e-mail suporte@laranja.site. Ao ser processada, a exclusão suspende o acesso à conta e anonimiza os dados cadastrais associáveis a Você (nome e e-mail deixam de ser identificáveis); ela NÃO apaga o histórico de transações, que é mantido nos termos da Cláusula 6.3 por exigência legal e regulatória.",
+      },
     ],
   },
   {
@@ -224,7 +234,7 @@ export const PRIVACY_SECTIONS: PrivacySection[] = [
       {
         id: "9.1",
         heading: "9.1. Como falar conosco",
-        text: "Para exercer seus direitos, esclarecer dúvidas ou apresentar solicitações relacionadas a dados pessoais, o Titular pode entrar em contato com o nosso Encarregado pelo Tratamento de Dados Pessoais (DPO) por meio dos canais oficiais de atendimento disponibilizados na Plataforma. Responderemos às solicitações nos prazos e na forma previstos pela LGPD.",
+        text: "Para exercer seus direitos, esclarecer dúvidas ou apresentar solicitações relacionadas a dados pessoais — incluindo pedidos de exclusão de conta —, o Titular pode entrar em contato com o nosso Encarregado pelo Tratamento de Dados Pessoais (DPO) pelo e-mail suporte@laranja.site ou pelos demais canais oficiais de atendimento disponibilizados na Plataforma. Responderemos às solicitações nos prazos e na forma previstos pela LGPD.",
       },
       {
         id: "9.2",
