@@ -25,6 +25,7 @@ type Lang = 'pt' | 'en';
 const SECTIONS = [
   { id: 'intro', pt: 'Introdução', en: 'Introduction' },
   { id: 'auth', pt: 'Autenticação', en: 'Authentication' },
+  { id: 'mobile-auth', pt: 'Login Mobile', en: 'Mobile Login' },
   { id: 'balance', pt: 'Saldo', en: 'Balance' },
   { id: 'profile', pt: 'Perfil', en: 'Profile' },
   { id: 'cashin', pt: 'Cobrar PIX', en: 'Receive PIX' },
@@ -380,6 +381,227 @@ function Content({ lang }: { lang: Lang }) {
 
       <Divider />
 
+      {/* ── Login Mobile ────────────────────────────────────────── */}
+      <SectionTitle id="mobile-auth">
+        {pt ? 'Login Mobile' : 'Mobile Login'}
+      </SectionTitle>
+      <p className="text-foreground/70 leading-relaxed mb-4">
+        {pt
+          ? 'Fluxo de autenticação separado, pensado para apps mobile: em vez de client_id/client_secret, o próprio USUÁRIO autentica com email e senha (mais um código 2FA, se ativado). O resultado é um par de tokens de sessão — access_token (JWT de curta duração) e refresh_token (opaco, de longa duração) — bem diferente do access_token de aplicativo obtido via oauth_token.'
+          : "A separate authentication flow built for mobile apps: instead of client_id/client_secret, the end USER authenticates directly with email and password (plus a 2FA code, if enabled). The result is a session token pair — a short-lived JWT access_token and an opaque, long-lived refresh_token — quite different from the app's access_token obtained via oauth_token."}
+      </p>
+
+      <div className="mb-6 rounded-xl border border-amber-500/20 bg-amber-500/5 px-4 py-3">
+        <p className="text-sm font-semibold text-amber-400 mb-1">
+          {pt ? 'Limitação atual' : 'Current limitation'}
+        </p>
+        <p className="text-sm text-foreground/70">
+          {pt
+            ? 'O access_token mobile É um Bearer token válido — mesmo header Authorization: Bearer {token} usado pelos apps servidor-a-servidor. Mas hoje os endpoints v2 pré-existentes (balance, profile, cashin, cashout, account/transactions/list) ainda o REJEITAM com 403 FORBIDDEN, mesmo com o token válido e não expirado: cada um deles só aceita o token opaco de aplicativo obtido via oauth_token. Na prática, hoje o access_token mobile só serve para chamar os próprios endpoints de auth abaixo (login/refresh/logout). Habilitar os demais endpoints para aceitar o token mobile é trabalho já mapeado, mas ainda não implementado.'
+            : 'The mobile access_token IS a valid Bearer token — the same Authorization: Bearer {token} header used by server-to-server apps. But today the pre-existing v2 endpoints (balance, profile, cashin, cashout, account/transactions/list) still REJECT it with 403 FORBIDDEN, even when the token is valid and unexpired: each one only accepts the opaque app token obtained via oauth_token. In practice, today the mobile access_token can only be used to call the auth endpoints below (login/refresh/logout). Enabling the other endpoints to accept the mobile token is planned work, not yet implemented.'}
+        </p>
+      </div>
+
+      <EndpointTitle
+        method="POST"
+        path="/v2/auth/login"
+        title={pt ? 'Login do usuário (mobile)' : 'User login (mobile)'}
+      />
+      <p className="text-foreground/70 leading-relaxed mb-4">
+        {pt
+          ? 'Autentica o usuário com email e senha. Se a conta tiver 2FA ativado, twoFactorCode é obrigatório (senão a resposta é TWO_FACTOR_REQUIRED).'
+          : 'Authenticates the user with email and password. If the account has 2FA enabled, twoFactorCode is required (otherwise the response is TWO_FACTOR_REQUIRED).'}
+      </p>
+
+      <div className="mb-4 overflow-x-auto rounded-xl border border-border">
+        <table className="w-full text-left">
+          <thead>
+            <tr className="border-b border-border bg-muted/40">
+              <th className="px-4 py-2.5 text-xs font-semibold text-foreground/50 uppercase tracking-wide">{pt ? 'Campo' : 'Field'}</th>
+              <th className="px-4 py-2.5 text-xs font-semibold text-foreground/50 uppercase tracking-wide">Tipo</th>
+              <th className="px-4 py-2.5 text-xs font-semibold text-foreground/50 uppercase tracking-wide">{pt ? 'Obrigatório' : 'Required'}</th>
+              <th className="px-4 py-2.5 text-xs font-semibold text-foreground/50 uppercase tracking-wide">{pt ? 'Descrição' : 'Description'}</th>
+            </tr>
+          </thead>
+          <tbody>
+            <ParamRow name="email" type="string" required desc={pt ? 'E-mail cadastrado do usuário' : "User's registered email"} />
+            <ParamRow name="password" type="string" required desc={pt ? 'Senha do usuário' : 'User password'} />
+            <ParamRow name="twoFactorCode" type="string" required={false} desc={pt ? 'Código 2FA — obrigatório somente se a conta tiver 2FA ativado' : '2FA code — required only if the account has 2FA enabled'} />
+          </tbody>
+        </table>
+      </div>
+
+      <TerminalBlock filename="login.sh">
+        {`curl -X POST ${BASE}/auth/login \\
+  -H `}<O c={'"Content-Type: application/json"'} />{` \\
+  -d '{
+    `}<O c={'"email"'} />{`: `}<O c={'"fulano@example.com"'} />{`,
+    `}<O c={'"password"'} />{`: `}<O c={'"Senha-Forte!123"'} />{`
+  }'
+
+`}<G c={`# 200 OK`} />{`
+{
+  `}<O c={'"success"'} />{`: `}<B c={'true'} />{`,
+  `}<O c={'"access_token"'} />{`: `}<O c={'"eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJ1c2VyLXV1aWQi...(15min)"'} />{`,
+  `}<O c={'"refresh_token"'} />{`: `}<O c={'"9f2b8c1a7e4d6f0b3c5a8e1d2f4b6c9a0e3d5f7b...(30d)"'} />{`,
+  `}<O c={'"user"'} />{`: {
+    `}<O c={'"id"'} />{`: `}<O c={'"usr_7NpXqRmL"'} />{`,
+    `}<O c={'"email"'} />{`: `}<O c={'"fulano@example.com"'} />{`,
+    `}<O c={'"fullName"'} />{`: `}<O c={'"Fulano da Silva"'} />{`,
+    `}<O c={'"username"'} />{`: `}<O c={'"fulaninho"'} />{`
+  },
+  `}<O c={'"request_id"'} />{`: `}<O c={'"req_2mKpXvRq"'} />{`,
+  `}<O c={'"timestamp"'} />{`: `}<O c={'"2026-06-17T14:30:00.000Z"'} />{`
+}`}
+      </TerminalBlock>
+
+      <div className="mt-4 mb-8 overflow-x-auto rounded-xl border border-border">
+        <table className="w-full text-left">
+          <thead>
+            <tr className="border-b border-border bg-muted/40">
+              <th className="px-4 py-2.5 text-xs font-semibold text-foreground/50 uppercase tracking-wide">HTTP</th>
+              <th className="px-4 py-2.5 text-xs font-semibold text-foreground/50 uppercase tracking-wide">Code</th>
+              <th className="px-4 py-2.5 text-xs font-semibold text-foreground/50 uppercase tracking-wide">{pt ? 'Descrição' : 'Description'}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {[
+              ['401', 'INVALID_CREDENTIALS', pt ? 'E-mail ou senha incorretos' : 'Incorrect email or password'],
+              ['401', 'TWO_FACTOR_REQUIRED', pt ? 'Código 2FA ausente ou inválido' : '2FA code missing or invalid'],
+              ['423', 'ACCOUNT_SUSPENDED', pt ? 'Conta suspensa' : 'Account suspended'],
+              ['429', 'RATE_LIMITED', pt ? 'Muitas tentativas — 5 tentativas falhas em 15 min' : 'Too many attempts — 5 failed attempts per 15 min'],
+            ].map(([status, code, desc]) => (
+              <tr key={code} className="border-b border-border/40 last:border-0">
+                <td className="px-4 py-3"><span className="text-xs font-mono font-bold text-amber-400">{status}</span></td>
+                <td className="px-4 py-3"><code className="text-xs text-[#E25A12]">{code}</code></td>
+                <td className="px-4 py-3 text-sm text-foreground/70">{desc}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+
+      <EndpointTitle
+        method="POST"
+        path="/v2/auth/refresh"
+        title={pt ? 'Renovar tokens' : 'Refresh tokens'}
+      />
+      <p className="text-foreground/70 leading-relaxed mb-4">
+        {pt
+          ? 'Troca um refresh_token válido por um novo par access_token + refresh_token. O refresh_token usado é revogado atomicamente antes do novo par ser emitido (rotação de token) — reutilizá-lo depois (ex: duas chamadas concorrentes, ou um replay) falha com REFRESH_INVALID. Chame este endpoint proativamente pouco antes dos 15 minutos do access_token expirarem.'
+          : 'Exchanges a valid refresh_token for a new access_token + refresh_token pair. The refresh_token used is atomically revoked before the new pair is issued (token rotation) — reusing it afterwards (e.g. two concurrent calls, or a replay) fails with REFRESH_INVALID. Call this endpoint proactively shortly before the access_token 15-minute TTL expires.'}
+      </p>
+
+      <div className="mb-4 overflow-x-auto rounded-xl border border-border">
+        <table className="w-full text-left">
+          <thead>
+            <tr className="border-b border-border bg-muted/40">
+              <th className="px-4 py-2.5 text-xs font-semibold text-foreground/50 uppercase tracking-wide">{pt ? 'Campo' : 'Field'}</th>
+              <th className="px-4 py-2.5 text-xs font-semibold text-foreground/50 uppercase tracking-wide">Tipo</th>
+              <th className="px-4 py-2.5 text-xs font-semibold text-foreground/50 uppercase tracking-wide">{pt ? 'Obrigatório' : 'Required'}</th>
+              <th className="px-4 py-2.5 text-xs font-semibold text-foreground/50 uppercase tracking-wide">{pt ? 'Descrição' : 'Description'}</th>
+            </tr>
+          </thead>
+          <tbody>
+            <ParamRow name="refresh_token" type="string" required desc={pt ? 'O refresh_token retornado por auth_login ou por uma chamada anterior a este endpoint' : 'The refresh_token returned by auth_login or by a previous call to this endpoint'} />
+          </tbody>
+        </table>
+      </div>
+
+      <TerminalBlock filename="refresh.sh">
+        {`curl -X POST ${BASE}/auth/refresh \\
+  -H `}<O c={'"Content-Type: application/json"'} />{` \\
+  -d '{
+    `}<O c={'"refresh_token"'} />{`: `}<O c={'"9f2b8c1a7e4d6f0b3c5a8e1d2f4b6c9a0e3d5f7b..."'} />{`
+  }'
+
+`}<G c={`# 200 OK`} />{`
+{
+  `}<O c={'"success"'} />{`: `}<B c={'true'} />{`,
+  `}<O c={'"access_token"'} />{`: `}<O c={'"eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJ1c2VyLXV1aWQi...(new, 15min)"'} />{`,
+  `}<O c={'"refresh_token"'} />{`: `}<O c={'"a1c3e5f7b9d1c3e5f7b9d1c3e5f7b9d1...(new, 30d)"'} />{`,
+  `}<O c={'"request_id"'} />{`: `}<O c={'"req_5qLmXpVr"'} />{`,
+  `}<O c={'"timestamp"'} />{`: `}<O c={'"2026-06-17T14:45:00.000Z"'} />{`
+}`}
+      </TerminalBlock>
+
+      <div className="mt-4 mb-8 overflow-x-auto rounded-xl border border-border">
+        <table className="w-full text-left">
+          <thead>
+            <tr className="border-b border-border bg-muted/40">
+              <th className="px-4 py-2.5 text-xs font-semibold text-foreground/50 uppercase tracking-wide">HTTP</th>
+              <th className="px-4 py-2.5 text-xs font-semibold text-foreground/50 uppercase tracking-wide">Code</th>
+              <th className="px-4 py-2.5 text-xs font-semibold text-foreground/50 uppercase tracking-wide">{pt ? 'Descrição' : 'Description'}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {[
+              ['400', 'MISSING_REQUIRED_FIELD', pt ? 'refresh_token ausente' : 'refresh_token missing'],
+              ['401', 'REFRESH_INVALID', pt ? 'Token já revogado, expirado ou inválido — trate como sessão encerrada e refaça o login' : 'Token already revoked, expired or invalid — treat as session ended and log in again'],
+            ].map(([status, code, desc]) => (
+              <tr key={code} className="border-b border-border/40 last:border-0">
+                <td className="px-4 py-3">
+                  <span className={`text-xs font-mono font-bold ${status?.startsWith('4') ? 'text-amber-400' : 'text-red-400'}`}>{status}</span>
+                </td>
+                <td className="px-4 py-3"><code className="text-xs text-[#E25A12]">{code}</code></td>
+                <td className="px-4 py-3 text-sm text-foreground/70">{desc}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+
+      <EndpointTitle
+        method="POST"
+        path="/v2/auth/logout"
+        title={pt ? 'Encerrar sessão' : 'Logout'}
+      />
+      <p className="text-foreground/70 leading-relaxed mb-4">
+        {pt
+          ? 'Revoga o refresh_token do dispositivo atual, sem afetar outros dispositivos logados. É idempotente: chamar de novo com o mesmo token (ou um token já revogado/inexistente) ainda retorna 200, sem vazar se o token era válido.'
+          : "Revokes the current device's refresh_token, without affecting other logged-in devices. It's idempotent: calling again with the same token (or an already-revoked/nonexistent token) still returns 200, without leaking whether the token was valid."}
+      </p>
+
+      <div className="mb-4 overflow-x-auto rounded-xl border border-border">
+        <table className="w-full text-left">
+          <thead>
+            <tr className="border-b border-border bg-muted/40">
+              <th className="px-4 py-2.5 text-xs font-semibold text-foreground/50 uppercase tracking-wide">{pt ? 'Campo' : 'Field'}</th>
+              <th className="px-4 py-2.5 text-xs font-semibold text-foreground/50 uppercase tracking-wide">Tipo</th>
+              <th className="px-4 py-2.5 text-xs font-semibold text-foreground/50 uppercase tracking-wide">{pt ? 'Obrigatório' : 'Required'}</th>
+              <th className="px-4 py-2.5 text-xs font-semibold text-foreground/50 uppercase tracking-wide">{pt ? 'Descrição' : 'Description'}</th>
+            </tr>
+          </thead>
+          <tbody>
+            <ParamRow name="refresh_token" type="string" required desc={pt ? 'O refresh_token do dispositivo a ser encerrado' : "The device's refresh_token to revoke"} />
+          </tbody>
+        </table>
+      </div>
+
+      <TerminalBlock filename="logout.sh">
+        {`curl -X POST ${BASE}/auth/logout \\
+  -H `}<O c={'"Content-Type: application/json"'} />{` \\
+  -d '{
+    `}<O c={'"refresh_token"'} />{`: `}<O c={'"9f2b8c1a7e4d6f0b3c5a8e1d2f4b6c9a0e3d5f7b..."'} />{`
+  }'
+
+`}<G c={`# 200 OK`} />{`
+{
+  `}<O c={'"success"'} />{`: `}<B c={'true'} />{`,
+  `}<O c={'"message"'} />{`: `}<O c={'"logout realizado"'} />{`,
+  `}<O c={'"request_id"'} />{`: `}<O c={'"req_9vNpKqXm"'} />{`,
+  `}<O c={'"timestamp"'} />{`: `}<O c={'"2026-06-17T15:00:00.000Z"'} />{`
+}`}
+      </TerminalBlock>
+
+      <p className="mt-4 text-sm text-foreground/60">
+        {pt
+          ? 'Erro possível: 400 MISSING_REQUIRED_FIELD (refresh_token ausente).'
+          : 'Possible error: 400 MISSING_REQUIRED_FIELD (refresh_token missing).'}
+      </p>
+
+      <Divider />
+
       {/* ── Saldo ───────────────────────────────────────────────── */}
       <SectionTitle id="balance">
         {pt ? 'Saldo' : 'Balance'}
@@ -388,6 +610,11 @@ function Content({ lang }: { lang: Lang }) {
         {pt
           ? 'Consulte o saldo disponível e o saldo a liberar da sua conta.'
           : 'Query the available balance and the pending release balance of your account.'}
+      </p>
+      <p className="text-foreground/70 leading-relaxed mb-4">
+        {pt
+          ? 'A conta tem duas carteiras PIX independentes — onlyup ("PIX Principal") e ggpix ("PIX Plus") — cada uma com saldo próprio. O campo data.available é a soma das duas; o detalhamento por carteira vem em data.wallets.'
+          : 'The account has two independent PIX wallets — onlyup ("PIX Principal") and ggpix ("PIX Plus") — each with its own balance. The data.available field is the sum of both; the per-wallet breakdown comes in data.wallets.'}
       </p>
 
       <EndpointTitle
@@ -411,7 +638,11 @@ function Content({ lang }: { lang: Lang }) {
   `}<O c={'"data"'} />{`: {
     `}<O c={'"available"'} />{`: `}<B c={'1250.00'} />{`,
     `}<O c={'"pending"'} />{`: `}<B c={'320.00'} />{`,
-    `}<O c={'"currency"'} />{`: `}<O c={'"BRL"'} />{`
+    `}<O c={'"currency"'} />{`: `}<O c={'"BRL"'} />{`,
+    `}<O c={'"wallets"'} />{`: {
+      `}<O c={'"onlyup"'} />{`: { `}<O c={'"label"'} />{`: `}<O c={'"PIX Principal"'} />{`, `}<O c={'"available"'} />{`: `}<B c={'950.00'} />{` },
+      `}<O c={'"ggpix"'} />{`: { `}<O c={'"label"'} />{`: `}<O c={'"PIX Plus"'} />{`, `}<O c={'"available"'} />{`: `}<B c={'300.00'} />{` }
+    }
   },
   `}<O c={'"request_id"'} />{`: `}<O c={'"req_8xK2mNpQ"'} />{`,
   `}<O c={'"timestamp"'} />{`: `}<O c={'"2026-06-17T14:30:00.000Z"'} />{`
@@ -429,9 +660,11 @@ function Content({ lang }: { lang: Lang }) {
           </thead>
           <tbody>
             {[
-              ['data.available', 'number', pt ? 'Saldo disponível para saque (R$)' : 'Balance available for withdrawal (BRL)'],
+              ['data.available', 'number', pt ? 'Saldo disponível para saque — soma das duas carteiras (R$)' : 'Balance available for withdrawal — sum of both wallets (BRL)'],
               ['data.pending', 'number', pt ? 'Saldo aguardando liberação (R$)' : 'Balance pending release (BRL)'],
               ['data.currency', 'string', pt ? 'Sempre "BRL"' : 'Always "BRL"'],
+              ['data.wallets.onlyup.available', 'number', pt ? 'Saldo disponível na carteira PIX Principal (onlyup)' : 'Available balance in the PIX Principal wallet (onlyup)'],
+              ['data.wallets.ggpix.available', 'number', pt ? 'Saldo disponível na carteira PIX Plus (ggpix)' : 'Available balance in the PIX Plus wallet (ggpix)'],
             ].map(([f, t, d]) => (
               <tr key={f} className="border-b border-border/40 last:border-0">
                 <td className="px-4 py-3"><code className="text-xs text-[#E25A12]">{f}</code></td>
@@ -523,9 +756,16 @@ function Content({ lang }: { lang: Lang }) {
             <ParamRow name="external_id" type="string" required={false} desc={pt ? 'ID único da cobrança no seu sistema (idempotência)' : 'Unique charge ID in your system (idempotency)'} />
             <ParamRow name="description" type="string" required={false} desc={pt ? 'Descrição exibida ao pagador' : 'Description shown to payer'} />
             <ParamRow name="currency" type="string" required={false} desc={pt ? 'Sempre "BRL" (padrão)' : 'Always "BRL" (default)'} />
+            <ParamRow name="wallet" type="string" required={false} desc={pt ? "Carteira que recebe o PIX: 'onlyup' (PIX Principal) ou 'ggpix' (PIX Plus). Padrão: onlyup" : "Wallet that receives the PIX: 'onlyup' (PIX Principal) or 'ggpix' (PIX Plus). Default: onlyup"} />
           </tbody>
         </table>
       </div>
+
+      <p className="mb-4 text-sm text-foreground/60">
+        {pt
+          ? 'As duas carteiras têm saldos separados — um cashin em ggpix credita só o saldo de ggpix. Se seu app não precisa distinguir as duas, não envie wallet: o padrão (onlyup) mantém o comportamento de sempre.'
+          : "The two wallets have separate balances — a cashin in ggpix only credits the ggpix balance. If your app doesn't need to distinguish between them, omit wallet: the default (onlyup) keeps the usual behavior."}
+      </p>
 
       <TerminalBlock filename="criar-cobranca.sh">
         {`curl -X POST ${BASE}/transactions/cashin \\
@@ -534,7 +774,8 @@ function Content({ lang }: { lang: Lang }) {
   -d '{
     `}<O c={'"amount"'} />{`: `}<B c={'250.00'} />{`,
     `}<O c={'"external_id"'} />{`: `}<O c={'"pedido_1042"'} />{`,
-    `}<O c={'"description"'} />{`: `}<O c={'"Pedido #1042 — Loja ABC"'} />{`
+    `}<O c={'"description"'} />{`: `}<O c={'"Pedido #1042 — Loja ABC"'} />{`,
+    `}<O c={'"wallet"'} />{`: `}<O c={'"ggpix"'} />{`
   }'
 
 `}<G c={`# 200 OK`} />{`
@@ -552,6 +793,7 @@ function Content({ lang }: { lang: Lang }) {
     `}<O c={'"expires_at"'} />{`: `}<O c={'"2026-06-17T15:30:00.000Z"'} />{`
   },
   `}<O c={'"status"'} />{`: `}<O c={'"pending_payment"'} />{`,
+  `}<O c={'"wallet"'} />{`: `}<O c={'"ggpix"'} />{`,
   `}<O c={'"created_at"'} />{`: `}<O c={'"2026-06-17T14:30:00.000Z"'} />{`
 }`}
       </TerminalBlock>
@@ -607,9 +849,16 @@ function Content({ lang }: { lang: Lang }) {
             <ParamRow name="key_type" type="string" required={false} desc={pt ? 'Tipo da chave: cpf, email, phone, random (padrão: random)' : 'Key type: cpf, email, phone, random (default: random)'} />
             <ParamRow name="name" type="string" required desc={pt ? 'Nome do destinatário' : 'Recipient name'} />
             <ParamRow name="description" type="string" required={false} desc={pt ? 'Descrição do pagamento' : 'Payment description'} />
+            <ParamRow name="wallet" type="string" required={false} desc={pt ? "De qual carteira sai o PIX: 'onlyup' (PIX Principal) ou 'ggpix' (PIX Plus). Padrão: onlyup" : "Which wallet the PIX is sent from: 'onlyup' (PIX Principal) or 'ggpix' (PIX Plus). Default: onlyup"} />
           </tbody>
         </table>
       </div>
+
+      <p className="mb-4 text-sm text-foreground/60">
+        {pt
+          ? 'Um cashout em wallet: "ggpix" só pode sacar do saldo de ggpix — se INSUFFICIENT_FUNDS ocorrer, é porque a carteira escolhida está sem saldo, mesmo que a outra tenha saldo de sobra. Confira o saldo da carteira certa (GET /v2/balance) antes de enviar.'
+          : 'A cashout with wallet: "ggpix" can only draw from the ggpix balance — if INSUFFICIENT_FUNDS occurs, it means the chosen wallet is short, even if the other one has plenty of balance. Check the right wallet\'s balance (GET /v2/balance) before sending.'}
+      </p>
 
       <div className="mb-4 overflow-x-auto rounded-xl border border-border">
         <table className="w-full text-left">
@@ -637,7 +886,7 @@ function Content({ lang }: { lang: Lang }) {
       <TerminalBlock filename="enviar-pix.sh">
         {`TIMESTAMP=$(date +%s)
 NONCE=$(uuidgen)
-PAYLOAD='{"external_id":"saque_001","amount":50.00,"key":"joao@email.com","key_type":"email","name":"João Silva"}'
+PAYLOAD='{"external_id":"saque_001","amount":50.00,"key":"joao@email.com","key_type":"email","name":"João Silva","wallet":"onlyup"}'
 SIG=$(echo -n "$`}{`{TIMESTAMP}.$`}{`{NONCE}.$`}{`{PAYLOAD}" | \\
   openssl dgst -sha256 -hmac "$SIGNING_KEY" -hex | awk '{print $2}')
 
@@ -657,6 +906,7 @@ curl -X POST ${BASE}/transactions/cashout \\
   `}<O c={'"fee"'} />{`: `}<B c={'1.99'} />{`,
   `}<O c={'"currency"'} />{`: `}<O c={'"BRL"'} />{`,
   `}<O c={'"status"'} />{`: `}<O c={'"processing"'} />{`,
+  `}<O c={'"wallet"'} />{`: `}<O c={'"onlyup"'} />{`,
   `}<O c={'"created_at"'} />{`: `}<O c={'"2026-06-17T14:30:00.000Z"'} />{`
 }`}
       </TerminalBlock>
@@ -828,7 +1078,8 @@ curl -X POST ${BASE}/transactions/cashout \\
               ['401', 'INVALID_TIMESTAMP', pt ? 'Timestamp fora do intervalo de ±5 min' : 'Timestamp outside ±5 min window'],
               ['400', 'MISSING_REQUIRED_FIELD', pt ? 'Campo obrigatório ausente ou inválido' : 'Required field missing or invalid'],
               ['422', 'INVALID_AMOUNT', pt ? 'Valor inválido ou negativo' : 'Invalid or negative amount'],
-              ['422', 'INSUFFICIENT_FUNDS', pt ? 'Saldo insuficiente' : 'Insufficient balance'],
+              ['422', 'INVALID_WALLET', pt ? "wallet inválida (aceita apenas 'onlyup' ou 'ggpix')" : "Invalid wallet (only 'onlyup' or 'ggpix' accepted)"],
+              ['422', 'INSUFFICIENT_FUNDS', pt ? 'Saldo insuficiente na carteira (wallet) escolhida para o cashout' : 'Insufficient balance in the wallet chosen for the cashout'],
               ['409', 'DUPLICATE_EXTERNAL_ID', pt ? 'external_id já utilizado' : 'external_id already used'],
               ['422', 'INVALID_PIX_KEY', pt ? 'Chave PIX inválida ou não encontrada' : 'Invalid or not found PIX key'],
               ['403', 'NOT_VERIFIED', pt ? 'Conta sem KYC aprovado' : 'Account without approved KYC'],
