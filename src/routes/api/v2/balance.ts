@@ -4,6 +4,12 @@ import { apiError, makeRequestId } from '@/lib/api-response';
 import { db } from '@/db/client';
 import { eq } from 'drizzle-orm';
 import { contas } from '@/db/schema';
+import { getSaldoPorCarteira } from '@/services/ledger';
+
+const WALLET_LABELS = {
+  onlyup: 'PIX Principal',
+  ggpix: 'PIX Plus',
+} as const;
 
 export const Route = createFileRoute('/api/v2/balance')({
   server: {
@@ -15,6 +21,7 @@ export const Route = createFileRoute('/api/v2/balance')({
         if (!requireScope(authed.app, 'balance.read')) return apiError('FORBIDDEN', 'Scope balance.read necessário.', 403);
 
         const [conta] = await db.select().from(contas).where(eq(contas.userId, authed.app.userId)).limit(1);
+        const porCarteira = await getSaldoPorCarteira(db, authed.app.userId);
 
         const response = new Response(JSON.stringify({
           success: true,
@@ -22,6 +29,10 @@ export const Route = createFileRoute('/api/v2/balance')({
             available: (conta?.saldoDisponivelCents ?? 0) / 100,
             pending: (conta?.saldoALiberarCents ?? 0) / 100,
             currency: 'BRL',
+            wallets: {
+              onlyup: { label: WALLET_LABELS.onlyup, available: porCarteira.onlyup / 100 },
+              ggpix: { label: WALLET_LABELS.ggpix, available: porCarteira.ggpix / 100 },
+            },
           },
           request_id: makeRequestId(),
           timestamp: new Date().toISOString(),
