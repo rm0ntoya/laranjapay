@@ -1,0 +1,86 @@
+# Auditoria visual — Dashboard `/app/*` (2026-07)
+
+**Escopo:** Plano 5, Task 1. Auditoria honesta do estado de produção atual de todas as páginas `/app/*`, logado com a conta dedicada `dashboard-audit@laranja.site` (KYC aprovado, ~19 transações seed, saldo ~R$7.246). Screenshots mobile (390×844) e desktop (1440×900) de cada página em `docs/superpowers/design-audit-screenshots/`.
+
+**Metodologia:** navegação real via Playwright, screenshot full-page em cada breakpoint, leitura visual de cada imagem, checagem do console do navegador (achou 2 bugs reais, não só estéticos — ver seção de achados críticos). Páginas de detalhe que dependiam de um registro existente (`links.$id`, `api.$appId`) foram puladas quando a conta não tinha nenhum registro daquele tipo — não foram inventados IDs falsos.
+
+## Como ler os escores
+
+5 eixos, 0–2 cada, total 0–10: **hierarquia visual**, **densidade de informação útil**, **estados** (vazio/erro/loading — loading e erro não foram testados via devtools, só o que apareceu naturalmente; erro real de console é reportado à parte quando encontrado), **consistência com o design system**, **microinterações**. O "problema nº1" é o achado mais específico e acionável de cada página, não uma média vaga.
+
+---
+
+## Tabela de notas
+
+| Página | Hierarquia | Densidade | Estados | Consistência | Microint. | **Total /10** | Problema nº1 |
+|---|---|---|---|---|---|---|---|
+| `app.index` (Início) | 2 | 2 | 1 | 1 | 1 | **7** | "Saldo por carteira" (R$0,46) não bate com o saldo total exibido (R$7.246,18) — parece bug na página mais vista do produto. |
+| `app.receber` | 2 | 1 | 1 | 1 | 1 | **6** | Desktop: form pequeno centralizado com ~60% da tela vazia, parece mobile "jogado" no meio de uma tela grande. |
+| `app.enviar` | 2 | 1 | 1 | 1 | 1 | **6** | Mesmo problema de espaço vazio no desktop; wizard "Passo 1 de 3" não indica o que vem depois. |
+| `app.transferir` | 1 | 0 | 1 | 1 | 0 | **3** | Página quase vazia — 1 campo de texto, sem histórico, sem saldo, sem contexto; pior aproveitamento de espaço de todo o produto. |
+| `app.saque-automatico` | 2 | 2 | 1 | 1 | 1 | **7** | Vaza o nome do provedor de pagamento interno "GGPix" no texto visível ao usuário final. |
+| `app.links` | 2 | 1 | 2 | 1 | 1 | **7** | Sem link cadastrado na conta de auditoria — só dá pra avaliar o empty state, não a lista populada. |
+| `app.links.novo` | 2 | 2 | 1 | 1 | 1 | **7** | Header mostra título genérico "LaranjaPay" em vez de "Novo link"; preview de checkout usa verde/teal, desalinhado da marca laranja. |
+| `app.links.$id` | — | — | — | — | — | não testado | Sem nenhum link cadastrado na conta — impossível visitar sem inventar um ID falso. |
+| `app.produtos` | 2 | 1 | 2 | 1 | 1 | **7** | Textarea de descrição sem max-width, gera linhas de texto enormes (~1100px) no desktop. |
+| `app.meus-fluxos` | 2 | 1 | 2 | 2 | 1 | **8** | Nenhum fluxo cadastrado pra avaliar com dados reais; detalhe menor: "0 Ativos" estilizado em verde (cor de sucesso) mesmo sendo zero. |
+| `app.extrato` | 2 | 2 | 1 | 1 | 1 | **7** | A lista em si está OK — o problema grave está na página de detalhe (ver abaixo). |
+| `app.extrato.$id` | 0 | 0 | 0 | 0 | 0 | **0** | **QUEBRADA.** Clicar em qualquer transação não mostra detalhe nenhum — renderiza a mesma lista, com erro de hidratação React (#418) no console. |
+| `app.relatorios` | 2 | 2 | 1 | 1 | 1 | **7** | Rótulos do eixo X dos dois gráficos (barras e linha) ficam completamente sobrepostos/ilegíveis, em mobile e desktop. |
+| `app.inscritos` | 2 | 1 | 2 | 1 | 1 | **7** | Termo "checkout Creator" (inglês, no meio de frase em português) não é explicado em nenhum outro lugar do produto. |
+| `app.contatos` | 1 | 1 | 2 | 1 | 1 | **6** | Bug visual no desktop: uma barra laranja do highlight ativo do sidebar vaza por cima dos botões fixos do rodapé do menu. |
+| `app.conquistas` | 2 | 2 | 2 | 1 | 1 | **8** | "0% rumo a R$ 100k" com R$10.073,02 já acumulados — bug de cálculo de porcentagem no elemento mais destacado da página. |
+| `app.afiliados` | 1 | 0 | 1 | 0 | 0 | **2** | Pior nota da auditoria: header com título genérico "LaranjaPay" + página quase inteiramente vazia no desktop. |
+| `app.api` | 2 | 1 | 2 | 2 | 1 | **8** | Nenhum problema grave — segue bem o padrão de empty state do resto do produto. |
+| `app.api.$appId` | — | — | — | — | — | não testado | Sem nenhum app cadastrado na conta — decidido não criar um só pra popular a fixture compartilhada. |
+| `app.cobrar-email` | 2 | 2 | 2 | 1 | 1 | **8** | Título do header quebra em 3 linhas empilhadas no mobile ("Cobrar / por / Email"). |
+| `app.cobrar-whatsapp` | 2 | 2 | 2 | 1 | 1 | **8** | Mesmo bug: título quebra em 3 linhas no mobile. |
+| `app.config/seguranca` | 1 | 1 | 1 | 0 | 1 | **4** | **Dois formulários de troca de senha diferentes e redundantes na mesma página** ("Alterar senha" e "Senha de acesso"), com validações inconsistentes entre si. |
+| `app.config/lembretes` | 1 | 1 | 2 | 1 | 1 | **6** | 3 blocos "Lembrete" quase idênticos sem accordion/colapso, com a mesma legenda de variáveis repetida 4 vezes — rolagem de ~2900px. |
+| `app.config/whatsapp` | 2 | 1 | 2 | 1 | 1 | **7** | Mesmo bug de título quebrando em 2 linhas no mobile ("Meu WhatsApp"). |
+| `app.ajuda` | 2 | 1 | 1 | 2 | 1 | **7** | Problema é de conteúdo, não visual: só 6 FAQs no total, sem chat/telefone/docs — mas o design em si é o melhor entre as páginas simples. |
+| `app.bots` | 2 | 1 | 2 | 1 | 1 | **7** | Mesmo bug de título genérico "LaranjaPay" no header. |
+
+---
+
+## Achados transversais (afetam múltiplas páginas)
+
+1. **Bug de título genérico no header** — confirmado em `app.links.novo`, `app.extrato.$id`, `app.afiliados`, `app.bots` (o header mostra "LaranjaPay" em vez do nome da página). Não ocorre nas outras 18 páginas testadas. Padrão observável: as páginas afetadas são sub-rotas dinâmicas (`links/novo`, `extrato/:id`) ou ficam dentro de seções colapsadas do sidebar (`afiliados`, `bots` estão em "Comunidade", fora da área visível por padrão) — sugere que o header deriva o título do item de menu ativo em vez de um valor de rota explícito, caindo num fallback genérico quando não encontra correspondência exata.
+2. **Bug de quebra de título no mobile** — qualquer título de header com 3+ palavras (`Cobrar por Email`, `Cobrar por WhatsApp`, `Meu WhatsApp`) quebra em 2–3 linhas empilhadas no header mobile, sem truncamento nem ajuste de fonte, deixando o header desproporcionalmente alto.
+3. **Barra de gamificação sem label** — todo header desktop mostra "🏆 R$ 10.073,02 [progress bar] 100k" sem nenhum texto explicando o que é (meta de faturamento? nível? pontos?). Confuso em todas as páginas.
+4. **Banner "Adicione seu WhatsApp"** fixo no topo de toda página interna, ocupando espaço vertical mesmo quando irrelevante ao fluxo atual (é dispensável, mas reaparece a cada navegação/reload).
+5. **Botão "Enviar" sempre destacado na bottom tab bar mobile**, independente da rota ativa (confirmado em `/app`, `/app/receber`, `/app/transferir` — nenhuma delas era `/app/enviar`). Ou é um FAB intencional mal comunicado, ou é um bug de active-state; de qualquer forma, atrapalha a orientação "onde estou" na navegação mobile.
+6. **Família "Vendas" (links/produtos/meus-fluxos) é o ponto mais forte do design system atual** — as 3 páginas reusam o mesmo template (card de intro, stat cards, form, empty state) de forma consistente. Vale como referência de padrão a manter no redesign.
+
+## Achado crítico (bug funcional, não apenas visual)
+
+**`app.extrato.$id` está quebrada.** Clicar em qualquer transação da lista de extrato muda a URL e o `<title>` da aba corretamente, mas a página renderiza a mesma lista do extrato — nenhum detalhe da transação é exibido, nem em modal nem em painel, em mobile ou desktop. O console mostra `Minified React error #418` (hydration mismatch) tanto em `/app/extrato` quanto em `/app/extrato/:id`. Isso significa que **nenhum usuário consegue ver o detalhe de uma transação individual hoje em produção** — não é um problema de "acabamento visual", é uma funcionalidade essencial fora do ar. Recomendo tratar como bug de prioridade P0 independente do cronograma do Plano 5, não só como item do backlog de redesign.
+
+---
+
+## Priorização: as 8 piores por (nota baixa × tráfego provável)
+
+A hipótese do brief era: `app.index, app.extrato, app.enviar, app.transferir, app.relatorios, app.ajuda, app.conquistas, app.contatos`.
+
+**Minha lista validada e corrigida, com justificativa:**
+
+| # | Página | Nota | Por quê entra |
+|---|---|---|---|
+| 1 | `app.extrato` (+ `app.extrato.$id`) | 7 (lista) / **0** (detalhe) | Tráfego altíssimo (extrato é checado toda hora) + contém a única funcionalidade **quebrada** encontrada em toda a auditoria. Prioridade máxima. |
+| 2 | `app.index` | 7 | Página mais vista do produto (toda sessão passa por ela); bug visível de reconciliação de saldo por carteira mina confiança logo na primeira tela. |
+| 3 | `app.transferir` | 3 | Pior nota entre as páginas de ação financeira principal (as do topo do sidebar) — página funcionalmente vazia, parece inacabada. |
+| 4 | `app.enviar` | 6 | Ação principal, tráfego alto, mesmo problema de espaço vazio no desktop de `receber`/`transferir`. |
+| 5 | `app.receber` | 6 | Par de `enviar` em uso e em problema; mesma causa raiz (form mobile "solto" no desktop). |
+| 6 | `app.relatorios` | 7 | Bug real de dataviz (eixo X ilegível) na página mais analítica do produto; tráfego moderado-alto para quem acompanha números. |
+| 7 | `app.config/seguranca` | 4 | Não é a página mais visitada, mas tem o bug mais grave em termos de confiança: dois formulários de troca de senha duplicados e inconsistentes numa página de segurança — o tipo de bug que gera ticket de suporte e desconfiança. |
+| 8 | `app.contatos` | 6 | Bug de sidebar vazando sobre os botões do rodapé faz o menu inteiro parecer quebrado no desktop, mesmo a página em si sendo pouco visitada. |
+
+### Onde discordo da hipótese do brief
+
+- **Removi `app.ajuda`** (7/10): na prática é a página com a **melhor** execução visual entre as páginas simples — accordion limpo, bem alinhado ao design system. O problema real dela é profundidade de conteúdo (só 6 FAQs), que é um problema de conteúdo/suporte, não de redesign visual. Não pertence ao backlog de Plano 5.
+- **Removi `app.conquistas`** (8/10): é uma das páginas **mais bem desenhadas** de todo o produto (hero elaborado, estados locked/unlocked claros, progress bars). Tem um bug de cálculo pontual ("0%" devia ser "10%"), mas isso é uma correção de uma linha de lógica, não um redesign.
+- **Adicionei `app.transferir`** (3/10, pior nota entre as páginas de ação principal) e **`app.config/seguranca`** (4/10, bug de duplicação de formulário de senha — grave por ser uma página de segurança) no lugar delas.
+- Mantive `app.index`, `app.extrato`, `app.enviar`, `app.contatos` da lista original — as notas e achados confirmam que merecem estar no top 8, embora por razões um pouco diferentes das que o brief hipotetizou (ex.: em `contatos` o problema é o vazamento visual do sidebar, não densidade/hierarquia da própria página).
+- **Nota separada:** `app.afiliados` teve a pior nota bruta de toda a auditoria (2/10), mas é uma feature bloqueada/gated para a maioria das contas, com tráfego provavelmente baixo — por isso não entrou no top 8, mas vale um ajuste rápido e barato (corrigir o bug de título + não deixar a tela desktop tão vazia).
+
+Este documento e a lista de priorização acima aguardam aprovação do usuário antes de avançar para a Fase 2 (redesign incremental).
