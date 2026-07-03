@@ -1,7 +1,7 @@
 import { SignJWT, jwtVerify } from 'jose';
 import { randomBytes } from 'node:crypto';
 import { eq, and, isNull, gt, gte, count } from 'drizzle-orm';
-import type { DB } from '@/db/client';
+import type { DB, AnyDb } from '@/db/client';
 import { users, mobileRefreshTokens, loginAttempts, type User } from '@/db/schema';
 import { verifyPassword, hashPassword } from '@/services/auth';
 import { assert2FAIfEnabled } from '@/services/two-factor';
@@ -184,7 +184,7 @@ export async function mobileLogout(db: DB, refreshToken: string): Promise<void> 
 /** Revoga TODOS os refresh tokens ativos de um usuário (usado após reset de senha — Plano 4,
  *  Task 0.1: trocar a senha deve derrubar qualquer sessão mobile já aberta, igual troca de
  *  senha na web já invalida a sessão do cookie). Idempotente, mesmo padrão do mobileLogout. */
-export async function revokeAllRefreshTokens(db: DB, userId: string): Promise<void> {
+export async function revokeAllRefreshTokens(db: AnyDb, userId: string): Promise<void> {
   await db.update(mobileRefreshTokens)
     .set({ revokedAt: new Date() })
     .where(and(eq(mobileRefreshTokens.userId, userId), isNull(mobileRefreshTokens.revokedAt)));

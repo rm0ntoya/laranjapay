@@ -16,3 +16,8 @@ export const queryClient = postgres(url, {
 });
 export const db = drizzle(queryClient, { schema });
 export type DB = typeof db;
+/** Tipo do `tx` recebido dentro de `db.transaction(async (tx) => ...)` — usado por funções que
+ *  precisam rodar tanto fora quanto dentro de uma transação (ex.: `revokeAllRefreshTokens`
+ *  chamada de dentro da transação de `deleteAccount`). Mesmo idioma de `AnyDb` em ledger.ts. */
+export type Tx = Parameters<Parameters<DB['transaction']>[0]>[0];
+export type AnyDb = DB | Tx;

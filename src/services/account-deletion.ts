@@ -18,8 +18,10 @@ import { DomainError } from '@/lib/errors';
  * constraint de `users.email` sem precisar liberar a coluna) e o nome vira 'Conta excluída'. As
  * linhas em `contas`/`transacoes`/`ledger_entries`/`cobrancas` continuam intactas.
  *
- * Ordem importa: senha é reconferida e o saldo é checado ANTES de qualquer mutação — se qualquer
- * uma dessas duas checagens falhar, a conta fica exatamente como estava (nenhuma escrita parcial).
+ * Ordem importa: senha é reconferida ANTES de abrir a transação — se ela falhar, nada é escrito.
+ * O gate de saldo + a anonimização + a revogação de tokens rodam DENTRO de uma única transação
+ * (ver abaixo) — se o saldo estiver > 0, a transação lança e faz ROLLBACK de tudo, então a conta
+ * fica exatamente como estava (nenhuma escrita parcial).
  */
 export async function deleteAccount(db: DB, userId: string, password: string): Promise<void> {
   const [user] = await db.select().from(users).where(eq(users.id, userId));
@@ -31,29 +33,50 @@ export async function deleteAccount(db: DB, userId: string, password: string): P
   const passwordOk = await verifyPassword(user.passwordHash, password);
   if (!passwordOk) throw new DomainError('senha incorreta', 'INVALID_CREDENTIALS');
 
-  const [conta] = await db.select().from(contas).where(eq(contas.userId, userId));
-  // saldoDisponivelCents é o TOTAL (sempre = saldoOnlyupCents + saldoGgpixCents, ver comentário
-  // em src/db/schema/contas.ts) — é o campo certo pra gate de "tem algum dinheiro parado".
-  if (conta && conta.saldoDisponivelCents > 0) {
-    throw new DomainError('Saque seu saldo antes de excluir a conta.', 'BALANCE_NOT_ZERO');
-  }
+  // Gate de saldo + anonimização + revogação de refresh tokens numa ÚNICA transação, com
+  // `SELECT ... FOR UPDATE` travando a linha de `contas` — mesmo padrão de `solicitarSaque` em
+  // affiliate-withdrawal.ts (e do UPDATE condicional de `debitCashOut` em ledger.ts) pra fechar a
+  // janela de corrida entre "ler saldo" e "anonimizar a conta". Sem isso, um crédito concorrente
+  // (ex.: webhook de PIX cash-in) que chegasse entre a leitura do saldo e o UPDATE de anonimização
+  // passaria batido: a conta ficaria suspensa/anonimizada com saldo > 0, dinheiro preso numa conta
+  // que ninguém mais consegue acessar. `FOR UPDATE` serializa: uma segunda transação que tente
+  // travar/mutar essa mesma linha de `contas` (ex.: `creditCashIn`/`debitCashOut`, que fazem
+  // UPDATE na linha) bloqueia até esta commitar/abortar — quando prossegue, já vê o saldo
+  // atualizado (ou a conta já suspensa). O saldo é lido de novo AQUI DENTRO (não é o mesmo read
+  // de antes movido pra cá) — é essa releitura, sob lock, que fecha a janela.
+  await db.transaction(async (tx) => {
+    const [conta] = await tx.select().from(contas).where(eq(contas.userId, userId)).for('update');
+    // saldoDisponivelCents é o TOTAL (sempre = saldoOnlyupCents + saldoGgpixCents, ver comentário
+    // em src/db/schema/contas.ts) — é o campo certo pra gate de "tem algum dinheiro parado".
+    if (conta && conta.saldoDisponivelCents > 0) {
+      throw new DomainError('Saque seu saldo antes de excluir a conta.', 'BALANCE_NOT_ZERO');
+    }
 
-  await db.update(users)
-    .set({
-      status: 'suspended',
-      email: `deleted+${userId}@laranja.site`,
-      fullName: 'Conta excluída',
-    })
-    .where(eq(users.id, userId));
+    await tx.update(users)
+      .set({
+        status: 'suspended',
+        email: `deleted+${userId}@laranja.site`,
+        fullName: 'Conta excluída',
+      })
+      .where(eq(users.id, userId));
 
-  // Idempotente, mesmo se o usuário nunca tinha sessão mobile aberta.
-  await revokeAllRefreshTokens(db, userId);
+    // Idempotente, mesmo se o usuário nunca tinha sessão mobile aberta.
+    await revokeAllRefreshTokens(tx, userId);
+  });
 
+  // desconectarWhatsapp fica DE PROPÓSITO fora da transação acima: é uma chamada de rede pro
+  // serviço EC2 (até 10s de timeout, ver AbortSignal.timeout em user-whatsapp.ts) e não deve
+  // segurar o lock de linha de `contas` (nem a conexão do pool, que já é pequena — ver
+  // src/db/client.ts) pelo tempo de um round-trip HTTP externo. Como o commit acima já
+  // aconteceu, a conta já está anonimizada/suspensa e o saldo já foi conferido com segurança —
+  // a única coisa que pode falhar daqui pra frente é o desligamento best-effort da sessão
+  // WhatsApp, que não deve reverter a deleção já efetivada.
+  //
   // desconectarWhatsapp é um no-op seguro se o usuário nunca conectou número próprio (ver
   // `if (!row) return;` em src/services/user-whatsapp.ts) — não precisa checar antes de chamar.
   // Best-effort: uma falha de rede no serviço EC2 do WhatsApp não pode bloquear uma deleção de
-  // conta já efetivada (a anonimização acima já aconteceu) — mesmo padrão best-effort usado pros
-  // envios de email em mobile-auth-flows.ts.
+  // conta já efetivada — mesmo padrão best-effort usado pros envios de email em
+  // mobile-auth-flows.ts.
   try {
     await desconectarWhatsapp(db, userId);
   } catch (err) {
