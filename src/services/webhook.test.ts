@@ -1,9 +1,19 @@
-import { describe, it, expect, beforeAll, beforeEach } from 'vitest';
-import { ensureMigrated, truncateAll, testDb } from '@/test/db';
-import { createUser } from '@/test/factories';
+import { describe, it, expect, beforeAll, beforeEach, afterEach, vi } from 'vitest';
 import { getSaldo, debitCashOut } from '@/services/ledger';
 import { processPaymentEvent, processTransferEvent } from '@/services/webhook';
 import { listarNotificacoes } from '@/services/notificacoes';
+import { registerPushToken } from '@/services/push';
+import { ensureMigrated, truncateAll, testDb } from '@/test/db';
+import { createUser } from '@/test/factories';
+
+function mockFetchOnce(status: number, body: unknown = { data: [{ status: 'ok' }] }) {
+  return vi.fn().mockResolvedValue({
+    ok: status >= 200 && status < 300,
+    status,
+    json: async () => body,
+    text: async () => JSON.stringify(body),
+  });
+}
 
 describe('processPaymentEvent (cash-in via webhook)', () => {
   beforeAll(async () => { await ensureMigrated(); });
@@ -30,6 +40,7 @@ describe('processPaymentEvent (cash-in via webhook)', () => {
 describe('processTransferEvent (cash-out confirmation)', () => {
   beforeAll(async () => { await ensureMigrated(); });
   beforeEach(async () => { await truncateAll(); });
+  afterEach(() => { vi.unstubAllGlobals(); });
 
   it('completes on success', async () => {
     const { user } = await createUser({ saldo: 100000 });
@@ -57,5 +68,66 @@ describe('processTransferEvent (cash-out confirmation)', () => {
     const { transacaoId } = await debitCashOut(testDb, { userId: user.id, idempotencyKey: 's-2', amountCents: 50000, taxaCents: 1050, custoGatewayCents: 0, provider: 'onlyup' });
     await processTransferEvent(testDb, { providerEventId: 'evt-3', transacaoId, status: 'failed' });
     expect((await listarNotificacoes(testDb, user.id)).some((n) => n.tipo === 'pix_enviado_falhou')).toBe(true);
+  });
+
+  it('push notification (Plano 4, Task 0.6): envio confirmado -> "Seu PIX de R$ X,XX foi concluído"', async () => {
+    const { user } = await createUser({ saldo: 100000 });
+    const { transacaoId } = await debitCashOut(testDb, { userId: user.id, idempotencyKey: 's-push-1', amountCents: 50000, taxaCents: 1050, custoGatewayCents: 0, provider: 'onlyup' });
+    await registerPushToken(testDb, user.id, 'ExponentPushToken[abc]');
+    const mockFetch = mockFetchOnce(200);
+    vi.stubGlobal('fetch', mockFetch);
+
+    await processTransferEvent(testDb, { providerEventId: 'evt-push-1', transacaoId, status: 'success', providerRef: 'b-1' });
+
+    expect(mockFetch).toHaveBeenCalledTimes(1);
+    const [url, opts] = mockFetch.mock.calls[0];
+    expect(url).toBe('https://exp.host/--/api/v2/push/send');
+    const payload = JSON.parse(opts.body);
+    expect(payload[0].to).toBe('ExponentPushToken[abc]');
+    expect(payload[0].title).toBe('PIX enviado');
+    expect(payload[0].body).toMatch(/R\$\s*500,00/);
+    expect(payload[0].body).toContain('concluído');
+  });
+
+  it('push notification (Plano 4, Task 0.6): envio falhou -> "Seu PIX falhou — valor devolvido ao saldo"', async () => {
+    const { user } = await createUser({ saldo: 100000 });
+    const { transacaoId } = await debitCashOut(testDb, { userId: user.id, idempotencyKey: 's-push-2', amountCents: 50000, taxaCents: 1050, custoGatewayCents: 0, provider: 'onlyup' });
+    await registerPushToken(testDb, user.id, 'ExponentPushToken[abc]');
+    const mockFetch = mockFetchOnce(200);
+    vi.stubGlobal('fetch', mockFetch);
+
+    await processTransferEvent(testDb, { providerEventId: 'evt-push-2', transacaoId, status: 'failed' });
+
+    expect(mockFetch).toHaveBeenCalledTimes(1);
+    const payload = JSON.parse(mockFetch.mock.calls[0][1].body);
+    expect(payload[0].title).toBe('PIX não concluído');
+    expect(payload[0].body).toBe('Seu PIX falhou — valor devolvido ao saldo');
+  });
+
+  it('evento duplicado (dedupe) não dispara push de novo', async () => {
+    const { user } = await createUser({ saldo: 100000 });
+    const { transacaoId } = await debitCashOut(testDb, { userId: user.id, idempotencyKey: 's-push-3', amountCents: 50000, taxaCents: 1050, custoGatewayCents: 0, provider: 'onlyup' });
+    await registerPushToken(testDb, user.id, 'ExponentPushToken[abc]');
+    const mockFetch = mockFetchOnce(200);
+    vi.stubGlobal('fetch', mockFetch);
+
+    const ev = { providerEventId: 'evt-push-4', transacaoId, status: 'success' as const, providerRef: 'b-1' };
+    await processTransferEvent(testDb, ev);
+    await processTransferEvent(testDb, ev); // duplicado: ignorado, sem novo push
+
+    expect(mockFetch).toHaveBeenCalledTimes(1);
+  });
+
+  it('push falho (fetch rejeita) nunca lança e não impede o processamento do cash-out — best-effort', async () => {
+    const { user } = await createUser({ saldo: 100000 });
+    const { transacaoId } = await debitCashOut(testDb, { userId: user.id, idempotencyKey: 's-push-5', amountCents: 50000, taxaCents: 1050, custoGatewayCents: 0, provider: 'onlyup' });
+    await registerPushToken(testDb, user.id, 'ExponentPushToken[abc]');
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('expo fora do ar')));
+
+    const result = await processTransferEvent(testDb, { providerEventId: 'evt-push-5', transacaoId, status: 'success', providerRef: 'b-1' });
+
+    expect(result.processed).toBe(true);
+    // saldo já foi debitado normalmente — o push falho não reverteu o cash-out
+    expect(await getSaldo(testDb, user.id)).toBe(100000 - 51050);
   });
 });

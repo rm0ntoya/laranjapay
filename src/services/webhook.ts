@@ -67,12 +67,12 @@ export interface TransferEvent {
 
 /** Confirmação de cash-out. Idempotente via dedupe do evento. */
 export async function processTransferEvent(db: DB, ev: TransferEvent): Promise<{ processed: boolean }> {
-  return db.transaction(async (tx) => {
+  const result = await db.transaction(async (tx) => {
     const dedupe = await tx.insert(webhookEventos)
       .values({ providerEventId: ev.providerEventId, transacaoId: ev.transacaoId })
       .onConflictDoNothing({ target: webhookEventos.providerEventId })
       .returning();
-    if (dedupe.length === 0) return { processed: false };
+    if (dedupe.length === 0) return { processed: false as const };
 
     const [transacao] = await tx.select({
       userId: transacoes.userId,
@@ -116,6 +116,26 @@ export async function processTransferEvent(db: DB, ev: TransferEvent): Promise<{
       }
     }
 
-    return { processed: true };
+    return { processed: true as const, userId: transacao.userId, valorBaseCents: transacao.valorBaseCents };
   });
+
+  // Push notification (Plano 4, Task 0.6) — deliberadamente FORA da transação: sendPushToUser
+  // faz uma chamada HTTP externa (Expo), que não deve segurar uma conexão de transação aberta
+  // nem arriscar dar rollback no cash-out (crédito/débito de saldo já real) se a Expo falhar.
+  // Envolvido em try/catch pelo mesmo motivo de notifyCobrancaPaid em cobranca.ts: push falho
+  // nunca pode propagar e quebrar o processamento do webhook.
+  if (result.processed) {
+    try {
+      const { sendPushToUser } = await import('@/services/push');
+      if (ev.status === 'success') {
+        await sendPushToUser(db, result.userId, 'PIX enviado', `Seu PIX de ${formatBRL(result.valorBaseCents)} foi concluído`);
+      } else {
+        await sendPushToUser(db, result.userId, 'PIX não concluído', 'Seu PIX falhou — valor devolvido ao saldo');
+      }
+    } catch (e) {
+      console.error('[processTransferEvent] push falhou', e);
+    }
+  }
+
+  return { processed: result.processed };
 }

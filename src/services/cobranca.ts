@@ -16,6 +16,7 @@ import { cashInFace, cashInNet, fee, MIN_PIX_CENTS } from "@/domain/fee/fee-engi
 import { creditCashIn } from "@/services/ledger";
 import { enqueueWebhook } from "@/services/webhook-delivery";
 import { NotFoundError, DomainError } from "@/lib/errors";
+import { formatBRL } from "@/domain/money";
 
 const COBRANCA_TTL_MS = 30 * 60 * 1000;
 
@@ -316,4 +317,21 @@ export async function notifyCobrancaPaid(db: DB, cobrancaId: string): Promise<vo
   if (!cob || cob.status !== 'paid') return;
   const { sendThankYouMessage } = await import('@/services/cobranca-reminders');
   await sendThankYouMessage(db, cob);
+
+  // Push notification (Plano 4, Task 0.6) — fire-and-forget, igual sendThankYouMessage:
+  // uma falha de push nunca pode derrubar o processamento do webhook de pagamento.
+  try {
+    const { sendPushToUser } = await import('@/services/push');
+    let contraparte = 'alguém';
+    if (cob.transacaoId) {
+      const [tx] = await db
+        .select({ contraparte: transacoes.contraparte })
+        .from(transacoes)
+        .where(eq(transacoes.id, cob.transacaoId));
+      if (tx?.contraparte) contraparte = tx.contraparte;
+    }
+    await sendPushToUser(db, cob.userId, 'PIX recebido', `Você recebeu ${formatBRL(cob.valorBaseCents)} de ${contraparte}`);
+  } catch (e) {
+    console.error('[notifyCobrancaPaid] push falhou', e);
+  }
 }

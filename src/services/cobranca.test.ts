@@ -1,12 +1,22 @@
-import { describe, it, expect, beforeAll, beforeEach } from 'vitest';
+import { describe, it, expect, beforeAll, beforeEach, afterEach, vi } from 'vitest';
 import { eq } from 'drizzle-orm';
 import { ensureMigrated, truncateAll, testDb } from '@/test/db';
 import { createUser } from '@/test/factories';
 import { cobrancas } from '@/db/schema';
 import { getSaldo } from '@/services/ledger';
-import { criarCobranca, getCobranca, getCobrancaById, processCobrancaWebhook } from './cobranca';
+import { criarCobranca, getCobranca, getCobrancaById, processCobrancaWebhook, notifyCobrancaPaid } from './cobranca';
+import { registerPushToken } from '@/services/push';
 import { createMockGgpix } from '@/lib/payments/ggpix/mock';
 import { NotFoundError } from '@/lib/errors';
+
+function mockFetchOnce(status: number, body: unknown = { data: [{ status: 'ok' }] }) {
+  return vi.fn().mockResolvedValue({
+    ok: status >= 200 && status < 300,
+    status,
+    json: async () => body,
+    text: async () => JSON.stringify(body),
+  });
+}
 
 const POSTBACK = 'https://app.example/api/webhooks/bspay/tok';
 
@@ -317,5 +327,60 @@ describe('processCobrancaWebhook', () => {
   it('throws NotFoundError when externalId does not match any cobrança', async () => {
     await expect(processCobrancaWebhook(testDb, { providerEventId: 'bspay-evt-4', externalId: 'does-not-exist', status: 'PAID' }))
       .rejects.toBeInstanceOf(NotFoundError);
+  });
+});
+
+describe('notifyCobrancaPaid — push notification (Plano 4, Task 0.6)', () => {
+  beforeAll(async () => { await ensureMigrated(); });
+  beforeEach(async () => { await truncateAll(); });
+  afterEach(() => { vi.unstubAllGlobals(); });
+
+  it('dispara push "PIX recebido" com valor e contraparte pro dono da cobrança paga', async () => {
+    const { user } = await createUser({ saldo: 0 });
+    const bspay = createMockGgpix();
+    const cob = await criarCobranca(testDb, bspay, { userId: user.id, valorCents: 10000, postbackUrl: POSTBACK });
+    await processCobrancaWebhook(testDb, {
+      providerEventId: 'push-evt-1', externalId: cob.id, status: 'PAID', contraparte: 'João da Silva',
+    });
+    await registerPushToken(testDb, user.id, 'ExponentPushToken[abc]');
+
+    const mockFetch = mockFetchOnce(200);
+    vi.stubGlobal('fetch', mockFetch);
+
+    await notifyCobrancaPaid(testDb, cob.id);
+
+    expect(mockFetch).toHaveBeenCalledTimes(1);
+    const [url, opts] = mockFetch.mock.calls[0];
+    expect(url).toBe('https://exp.host/--/api/v2/push/send');
+    const payload = JSON.parse(opts.body);
+    expect(payload[0].to).toBe('ExponentPushToken[abc]');
+    expect(payload[0].title).toBe('PIX recebido');
+    expect(payload[0].body).toContain('João da Silva');
+    expect(payload[0].body).toMatch(/R\$\s*100,00/);
+  });
+
+  it('não lança quando a cobrança não está paga (cobre no-op sem tentar enviar push)', async () => {
+    const { user } = await createUser({ saldo: 0 });
+    const bspay = createMockGgpix();
+    const cob = await criarCobranca(testDb, bspay, { userId: user.id, valorCents: 10000, postbackUrl: POSTBACK });
+    const mockFetch = mockFetchOnce(200);
+    vi.stubGlobal('fetch', mockFetch);
+
+    await notifyCobrancaPaid(testDb, cob.id);
+
+    expect(mockFetch).not.toHaveBeenCalled();
+  });
+
+  it('push falho (fetch rejeita) nunca lança — best-effort', async () => {
+    const { user } = await createUser({ saldo: 0 });
+    const bspay = createMockGgpix();
+    const cob = await criarCobranca(testDb, bspay, { userId: user.id, valorCents: 10000, postbackUrl: POSTBACK });
+    await processCobrancaWebhook(testDb, {
+      providerEventId: 'push-evt-2', externalId: cob.id, status: 'PAID', contraparte: 'Maria',
+    });
+    await registerPushToken(testDb, user.id, 'ExponentPushToken[abc]');
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('expo fora do ar')));
+
+    await expect(notifyCobrancaPaid(testDb, cob.id)).resolves.toBeUndefined();
   });
 });
