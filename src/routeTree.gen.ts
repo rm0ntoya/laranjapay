@@ -92,6 +92,8 @@ import { Route as ApiWebhookOnlyupTokenRouteImport } from './routes/api/webhook/
 import { Route as ApiWebhookGgpixTokenRouteImport } from './routes/api/webhook/ggpix.$token'
 import { Route as ApiV2TransactionsCashoutRouteImport } from './routes/api/v2/transactions/cashout'
 import { Route as ApiV2TransactionsCashinRouteImport } from './routes/api/v2/transactions/cashin'
+import { Route as ApiV2SecurityPinStatusRouteImport } from './routes/api/v2/security/pin-status'
+import { Route as ApiV2SecurityPinRouteImport } from './routes/api/v2/security/pin'
 import { Route as ApiV2OauthTokenRouteImport } from './routes/api/v2/oauth/token'
 import { Route as ApiV2AuthVerifyEmailRouteImport } from './routes/api/v2/auth/verify-email'
 import { Route as ApiV2AuthResetPasswordRouteImport } from './routes/api/v2/auth/reset-password'
@@ -527,6 +529,16 @@ const ApiV2TransactionsCashinRoute = ApiV2TransactionsCashinRouteImport.update({
   path: '/api/v2/transactions/cashin',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiV2SecurityPinStatusRoute = ApiV2SecurityPinStatusRouteImport.update({
+  id: '/api/v2/security/pin-status',
+  path: '/api/v2/security/pin-status',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiV2SecurityPinRoute = ApiV2SecurityPinRouteImport.update({
+  id: '/api/v2/security/pin',
+  path: '/api/v2/security/pin',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiV2OauthTokenRoute = ApiV2OauthTokenRouteImport.update({
   id: '/api/v2/oauth/token',
   path: '/api/v2/oauth/token',
@@ -693,6 +705,8 @@ export interface FileRoutesByFullPath {
   '/api/v2/auth/reset-password': typeof ApiV2AuthResetPasswordRoute
   '/api/v2/auth/verify-email': typeof ApiV2AuthVerifyEmailRoute
   '/api/v2/oauth/token': typeof ApiV2OauthTokenRoute
+  '/api/v2/security/pin': typeof ApiV2SecurityPinRoute
+  '/api/v2/security/pin-status': typeof ApiV2SecurityPinStatusRoute
   '/api/v2/transactions/cashin': typeof ApiV2TransactionsCashinRoute
   '/api/v2/transactions/cashout': typeof ApiV2TransactionsCashoutRoute
   '/api/webhook/ggpix/$token': typeof ApiWebhookGgpixTokenRoute
@@ -783,6 +797,8 @@ export interface FileRoutesByTo {
   '/api/v2/auth/reset-password': typeof ApiV2AuthResetPasswordRoute
   '/api/v2/auth/verify-email': typeof ApiV2AuthVerifyEmailRoute
   '/api/v2/oauth/token': typeof ApiV2OauthTokenRoute
+  '/api/v2/security/pin': typeof ApiV2SecurityPinRoute
+  '/api/v2/security/pin-status': typeof ApiV2SecurityPinStatusRoute
   '/api/v2/transactions/cashin': typeof ApiV2TransactionsCashinRoute
   '/api/v2/transactions/cashout': typeof ApiV2TransactionsCashoutRoute
   '/api/webhook/ggpix/$token': typeof ApiWebhookGgpixTokenRoute
@@ -883,6 +899,8 @@ export interface FileRoutesById {
   '/api/v2/auth/reset-password': typeof ApiV2AuthResetPasswordRoute
   '/api/v2/auth/verify-email': typeof ApiV2AuthVerifyEmailRoute
   '/api/v2/oauth/token': typeof ApiV2OauthTokenRoute
+  '/api/v2/security/pin': typeof ApiV2SecurityPinRoute
+  '/api/v2/security/pin-status': typeof ApiV2SecurityPinStatusRoute
   '/api/v2/transactions/cashin': typeof ApiV2TransactionsCashinRoute
   '/api/v2/transactions/cashout': typeof ApiV2TransactionsCashoutRoute
   '/api/webhook/ggpix/$token': typeof ApiWebhookGgpixTokenRoute
@@ -984,6 +1002,8 @@ export interface FileRouteTypes {
     | '/api/v2/auth/reset-password'
     | '/api/v2/auth/verify-email'
     | '/api/v2/oauth/token'
+    | '/api/v2/security/pin'
+    | '/api/v2/security/pin-status'
     | '/api/v2/transactions/cashin'
     | '/api/v2/transactions/cashout'
     | '/api/webhook/ggpix/$token'
@@ -1074,6 +1094,8 @@ export interface FileRouteTypes {
     | '/api/v2/auth/reset-password'
     | '/api/v2/auth/verify-email'
     | '/api/v2/oauth/token'
+    | '/api/v2/security/pin'
+    | '/api/v2/security/pin-status'
     | '/api/v2/transactions/cashin'
     | '/api/v2/transactions/cashout'
     | '/api/webhook/ggpix/$token'
@@ -1173,6 +1195,8 @@ export interface FileRouteTypes {
     | '/api/v2/auth/reset-password'
     | '/api/v2/auth/verify-email'
     | '/api/v2/oauth/token'
+    | '/api/v2/security/pin'
+    | '/api/v2/security/pin-status'
     | '/api/v2/transactions/cashin'
     | '/api/v2/transactions/cashout'
     | '/api/webhook/ggpix/$token'
@@ -1225,6 +1249,8 @@ export interface RootRouteChildren {
   ApiV2AuthResetPasswordRoute: typeof ApiV2AuthResetPasswordRoute
   ApiV2AuthVerifyEmailRoute: typeof ApiV2AuthVerifyEmailRoute
   ApiV2OauthTokenRoute: typeof ApiV2OauthTokenRoute
+  ApiV2SecurityPinRoute: typeof ApiV2SecurityPinRoute
+  ApiV2SecurityPinStatusRoute: typeof ApiV2SecurityPinStatusRoute
   ApiV2TransactionsCashinRoute: typeof ApiV2TransactionsCashinRoute
   ApiV2TransactionsCashoutRoute: typeof ApiV2TransactionsCashoutRoute
   ApiWebhookGgpixTokenRoute: typeof ApiWebhookGgpixTokenRoute
@@ -1816,6 +1842,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiV2TransactionsCashinRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/v2/security/pin-status': {
+      id: '/api/v2/security/pin-status'
+      path: '/api/v2/security/pin-status'
+      fullPath: '/api/v2/security/pin-status'
+      preLoaderRoute: typeof ApiV2SecurityPinStatusRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/v2/security/pin': {
+      id: '/api/v2/security/pin'
+      path: '/api/v2/security/pin'
+      fullPath: '/api/v2/security/pin'
+      preLoaderRoute: typeof ApiV2SecurityPinRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/v2/oauth/token': {
       id: '/api/v2/oauth/token'
       path: '/api/v2/oauth/token'
@@ -2162,6 +2202,8 @@ const rootRouteChildren: RootRouteChildren = {
   ApiV2AuthResetPasswordRoute: ApiV2AuthResetPasswordRoute,
   ApiV2AuthVerifyEmailRoute: ApiV2AuthVerifyEmailRoute,
   ApiV2OauthTokenRoute: ApiV2OauthTokenRoute,
+  ApiV2SecurityPinRoute: ApiV2SecurityPinRoute,
+  ApiV2SecurityPinStatusRoute: ApiV2SecurityPinStatusRoute,
   ApiV2TransactionsCashinRoute: ApiV2TransactionsCashinRoute,
   ApiV2TransactionsCashoutRoute: ApiV2TransactionsCashoutRoute,
   ApiWebhookGgpixTokenRoute: ApiWebhookGgpixTokenRoute,
