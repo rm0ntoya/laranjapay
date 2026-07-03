@@ -94,7 +94,9 @@ import { Route as ApiV2TransactionsCashoutRouteImport } from './routes/api/v2/tr
 import { Route as ApiV2TransactionsCashinRouteImport } from './routes/api/v2/transactions/cashin'
 import { Route as ApiV2SecurityPinStatusRouteImport } from './routes/api/v2/security/pin-status'
 import { Route as ApiV2SecurityPinRouteImport } from './routes/api/v2/security/pin'
+import { Route as ApiV2PixDecodeRouteImport } from './routes/api/v2/pix/decode'
 import { Route as ApiV2OauthTokenRouteImport } from './routes/api/v2/oauth/token'
+import { Route as ApiV2FeesPreviewRouteImport } from './routes/api/v2/fees/preview'
 import { Route as ApiV2AuthVerifyEmailRouteImport } from './routes/api/v2/auth/verify-email'
 import { Route as ApiV2AuthResetPasswordRouteImport } from './routes/api/v2/auth/reset-password'
 import { Route as ApiV2AuthResendCodeRouteImport } from './routes/api/v2/auth/resend-code'
@@ -106,6 +108,7 @@ import { Route as ApiV2AuthForgotPasswordRouteImport } from './routes/api/v2/aut
 import { Route as ApiV2AuthDeleteAccountRouteImport } from './routes/api/v2/auth/delete-account'
 import { Route as ApiCobrancaEmailIdQrcodeRouteImport } from './routes/api/cobranca-email.$id.qrcode'
 import { Route as ApiAdminBroadcastWhatsappQrRouteImport } from './routes/api/admin/broadcast-whatsapp.qr'
+import { Route as ApiV2TransactionsIdStatusRouteImport } from './routes/api/v2/transactions/$id.status'
 import { Route as ApiV2AccountTransactionsListRouteImport } from './routes/api/v2/account/transactions/list'
 import { Route as ApiTelegramWebhookBotIdSecretRouteImport } from './routes/api/telegram/webhook.$botId.$secret'
 
@@ -539,9 +542,19 @@ const ApiV2SecurityPinRoute = ApiV2SecurityPinRouteImport.update({
   path: '/api/v2/security/pin',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiV2PixDecodeRoute = ApiV2PixDecodeRouteImport.update({
+  id: '/api/v2/pix/decode',
+  path: '/api/v2/pix/decode',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiV2OauthTokenRoute = ApiV2OauthTokenRouteImport.update({
   id: '/api/v2/oauth/token',
   path: '/api/v2/oauth/token',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiV2FeesPreviewRoute = ApiV2FeesPreviewRouteImport.update({
+  id: '/api/v2/fees/preview',
+  path: '/api/v2/fees/preview',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiV2AuthVerifyEmailRoute = ApiV2AuthVerifyEmailRouteImport.update({
@@ -599,6 +612,12 @@ const ApiAdminBroadcastWhatsappQrRoute =
   ApiAdminBroadcastWhatsappQrRouteImport.update({
     id: '/api/admin/broadcast-whatsapp/qr',
     path: '/api/admin/broadcast-whatsapp/qr',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiV2TransactionsIdStatusRoute =
+  ApiV2TransactionsIdStatusRouteImport.update({
+    id: '/api/v2/transactions/$id/status',
+    path: '/api/v2/transactions/$id/status',
     getParentRoute: () => rootRouteImport,
   } as any)
 const ApiV2AccountTransactionsListRoute =
@@ -704,7 +723,9 @@ export interface FileRoutesByFullPath {
   '/api/v2/auth/resend-code': typeof ApiV2AuthResendCodeRoute
   '/api/v2/auth/reset-password': typeof ApiV2AuthResetPasswordRoute
   '/api/v2/auth/verify-email': typeof ApiV2AuthVerifyEmailRoute
+  '/api/v2/fees/preview': typeof ApiV2FeesPreviewRoute
   '/api/v2/oauth/token': typeof ApiV2OauthTokenRoute
+  '/api/v2/pix/decode': typeof ApiV2PixDecodeRoute
   '/api/v2/security/pin': typeof ApiV2SecurityPinRoute
   '/api/v2/security/pin-status': typeof ApiV2SecurityPinStatusRoute
   '/api/v2/transactions/cashin': typeof ApiV2TransactionsCashinRoute
@@ -714,6 +735,7 @@ export interface FileRoutesByFullPath {
   '/app/bots/$botId/dashboard': typeof AppBotsBotIdDashboardRoute
   '/api/telegram/webhook/$botId/$secret': typeof ApiTelegramWebhookBotIdSecretRoute
   '/api/v2/account/transactions/list': typeof ApiV2AccountTransactionsListRoute
+  '/api/v2/transactions/$id/status': typeof ApiV2TransactionsIdStatusRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -796,7 +818,9 @@ export interface FileRoutesByTo {
   '/api/v2/auth/resend-code': typeof ApiV2AuthResendCodeRoute
   '/api/v2/auth/reset-password': typeof ApiV2AuthResetPasswordRoute
   '/api/v2/auth/verify-email': typeof ApiV2AuthVerifyEmailRoute
+  '/api/v2/fees/preview': typeof ApiV2FeesPreviewRoute
   '/api/v2/oauth/token': typeof ApiV2OauthTokenRoute
+  '/api/v2/pix/decode': typeof ApiV2PixDecodeRoute
   '/api/v2/security/pin': typeof ApiV2SecurityPinRoute
   '/api/v2/security/pin-status': typeof ApiV2SecurityPinStatusRoute
   '/api/v2/transactions/cashin': typeof ApiV2TransactionsCashinRoute
@@ -806,6 +830,7 @@ export interface FileRoutesByTo {
   '/app/bots/$botId/dashboard': typeof AppBotsBotIdDashboardRoute
   '/api/telegram/webhook/$botId/$secret': typeof ApiTelegramWebhookBotIdSecretRoute
   '/api/v2/account/transactions/list': typeof ApiV2AccountTransactionsListRoute
+  '/api/v2/transactions/$id/status': typeof ApiV2TransactionsIdStatusRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -898,7 +923,9 @@ export interface FileRoutesById {
   '/api/v2/auth/resend-code': typeof ApiV2AuthResendCodeRoute
   '/api/v2/auth/reset-password': typeof ApiV2AuthResetPasswordRoute
   '/api/v2/auth/verify-email': typeof ApiV2AuthVerifyEmailRoute
+  '/api/v2/fees/preview': typeof ApiV2FeesPreviewRoute
   '/api/v2/oauth/token': typeof ApiV2OauthTokenRoute
+  '/api/v2/pix/decode': typeof ApiV2PixDecodeRoute
   '/api/v2/security/pin': typeof ApiV2SecurityPinRoute
   '/api/v2/security/pin-status': typeof ApiV2SecurityPinStatusRoute
   '/api/v2/transactions/cashin': typeof ApiV2TransactionsCashinRoute
@@ -908,6 +935,7 @@ export interface FileRoutesById {
   '/app/bots/$botId/dashboard': typeof AppBotsBotIdDashboardRoute
   '/api/telegram/webhook/$botId/$secret': typeof ApiTelegramWebhookBotIdSecretRoute
   '/api/v2/account/transactions/list': typeof ApiV2AccountTransactionsListRoute
+  '/api/v2/transactions/$id/status': typeof ApiV2TransactionsIdStatusRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -1001,7 +1029,9 @@ export interface FileRouteTypes {
     | '/api/v2/auth/resend-code'
     | '/api/v2/auth/reset-password'
     | '/api/v2/auth/verify-email'
+    | '/api/v2/fees/preview'
     | '/api/v2/oauth/token'
+    | '/api/v2/pix/decode'
     | '/api/v2/security/pin'
     | '/api/v2/security/pin-status'
     | '/api/v2/transactions/cashin'
@@ -1011,6 +1041,7 @@ export interface FileRouteTypes {
     | '/app/bots/$botId/dashboard'
     | '/api/telegram/webhook/$botId/$secret'
     | '/api/v2/account/transactions/list'
+    | '/api/v2/transactions/$id/status'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -1093,7 +1124,9 @@ export interface FileRouteTypes {
     | '/api/v2/auth/resend-code'
     | '/api/v2/auth/reset-password'
     | '/api/v2/auth/verify-email'
+    | '/api/v2/fees/preview'
     | '/api/v2/oauth/token'
+    | '/api/v2/pix/decode'
     | '/api/v2/security/pin'
     | '/api/v2/security/pin-status'
     | '/api/v2/transactions/cashin'
@@ -1103,6 +1136,7 @@ export interface FileRouteTypes {
     | '/app/bots/$botId/dashboard'
     | '/api/telegram/webhook/$botId/$secret'
     | '/api/v2/account/transactions/list'
+    | '/api/v2/transactions/$id/status'
   id:
     | '__root__'
     | '/'
@@ -1194,7 +1228,9 @@ export interface FileRouteTypes {
     | '/api/v2/auth/resend-code'
     | '/api/v2/auth/reset-password'
     | '/api/v2/auth/verify-email'
+    | '/api/v2/fees/preview'
     | '/api/v2/oauth/token'
+    | '/api/v2/pix/decode'
     | '/api/v2/security/pin'
     | '/api/v2/security/pin-status'
     | '/api/v2/transactions/cashin'
@@ -1204,6 +1240,7 @@ export interface FileRouteTypes {
     | '/app/bots/$botId/dashboard'
     | '/api/telegram/webhook/$botId/$secret'
     | '/api/v2/account/transactions/list'
+    | '/api/v2/transactions/$id/status'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -1248,7 +1285,9 @@ export interface RootRouteChildren {
   ApiV2AuthResendCodeRoute: typeof ApiV2AuthResendCodeRoute
   ApiV2AuthResetPasswordRoute: typeof ApiV2AuthResetPasswordRoute
   ApiV2AuthVerifyEmailRoute: typeof ApiV2AuthVerifyEmailRoute
+  ApiV2FeesPreviewRoute: typeof ApiV2FeesPreviewRoute
   ApiV2OauthTokenRoute: typeof ApiV2OauthTokenRoute
+  ApiV2PixDecodeRoute: typeof ApiV2PixDecodeRoute
   ApiV2SecurityPinRoute: typeof ApiV2SecurityPinRoute
   ApiV2SecurityPinStatusRoute: typeof ApiV2SecurityPinStatusRoute
   ApiV2TransactionsCashinRoute: typeof ApiV2TransactionsCashinRoute
@@ -1257,6 +1296,7 @@ export interface RootRouteChildren {
   ApiWebhookOnlyupTokenRoute: typeof ApiWebhookOnlyupTokenRoute
   ApiTelegramWebhookBotIdSecretRoute: typeof ApiTelegramWebhookBotIdSecretRoute
   ApiV2AccountTransactionsListRoute: typeof ApiV2AccountTransactionsListRoute
+  ApiV2TransactionsIdStatusRoute: typeof ApiV2TransactionsIdStatusRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -1856,11 +1896,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiV2SecurityPinRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/v2/pix/decode': {
+      id: '/api/v2/pix/decode'
+      path: '/api/v2/pix/decode'
+      fullPath: '/api/v2/pix/decode'
+      preLoaderRoute: typeof ApiV2PixDecodeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/v2/oauth/token': {
       id: '/api/v2/oauth/token'
       path: '/api/v2/oauth/token'
       fullPath: '/api/v2/oauth/token'
       preLoaderRoute: typeof ApiV2OauthTokenRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/v2/fees/preview': {
+      id: '/api/v2/fees/preview'
+      path: '/api/v2/fees/preview'
+      fullPath: '/api/v2/fees/preview'
+      preLoaderRoute: typeof ApiV2FeesPreviewRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/v2/auth/verify-email': {
@@ -1938,6 +1992,13 @@ declare module '@tanstack/react-router' {
       path: '/api/admin/broadcast-whatsapp/qr'
       fullPath: '/api/admin/broadcast-whatsapp/qr'
       preLoaderRoute: typeof ApiAdminBroadcastWhatsappQrRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/v2/transactions/$id/status': {
+      id: '/api/v2/transactions/$id/status'
+      path: '/api/v2/transactions/$id/status'
+      fullPath: '/api/v2/transactions/$id/status'
+      preLoaderRoute: typeof ApiV2TransactionsIdStatusRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/v2/account/transactions/list': {
@@ -2201,7 +2262,9 @@ const rootRouteChildren: RootRouteChildren = {
   ApiV2AuthResendCodeRoute: ApiV2AuthResendCodeRoute,
   ApiV2AuthResetPasswordRoute: ApiV2AuthResetPasswordRoute,
   ApiV2AuthVerifyEmailRoute: ApiV2AuthVerifyEmailRoute,
+  ApiV2FeesPreviewRoute: ApiV2FeesPreviewRoute,
   ApiV2OauthTokenRoute: ApiV2OauthTokenRoute,
+  ApiV2PixDecodeRoute: ApiV2PixDecodeRoute,
   ApiV2SecurityPinRoute: ApiV2SecurityPinRoute,
   ApiV2SecurityPinStatusRoute: ApiV2SecurityPinStatusRoute,
   ApiV2TransactionsCashinRoute: ApiV2TransactionsCashinRoute,
@@ -2210,6 +2273,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiWebhookOnlyupTokenRoute: ApiWebhookOnlyupTokenRoute,
   ApiTelegramWebhookBotIdSecretRoute: ApiTelegramWebhookBotIdSecretRoute,
   ApiV2AccountTransactionsListRoute: ApiV2AccountTransactionsListRoute,
+  ApiV2TransactionsIdStatusRoute: ApiV2TransactionsIdStatusRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
