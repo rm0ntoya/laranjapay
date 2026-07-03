@@ -54,6 +54,12 @@ Fim:           Plano 4 Production rollout 20%→100%
 | Textos jurídicos finais (privacidade/termos) | Plano 4 Task 0.2 | revisar os drafts gerados |
 | Decisão de custo: proxy residencial p/ pareamento se EC2 voltar a dar 405 | Plano 1 Task 1 | só se ocorrer |
 
+## Fila de ideias (backlog, ainda sem gate/ordem definida)
+
+| Plano | Arquivo | Resumo |
+|-------|---------|--------|
+| 7 | `2026-07-03-plano7-notificacoes-whatsapp-pushcut.md` | Notificações automáticas: WhatsApp pra eventos de conta (aprovada/reprovada/suspensa) + integração Pushcut (webhook iOS, usuário escolhe quais eventos recebe: PIX gerado/pago/enviado, venda Telegram, venda WhatsApp). Pesquisa da API do Pushcut já feita no plano. |
+
 ## Estado de execução (atualizar aqui)
 
 - [x] Plano 1 — WhatsApp número próprio (código+deploy completos; Task 7 final = dono conectar número real de teste, pendente)
