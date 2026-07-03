@@ -5,7 +5,9 @@ export class DomainError extends Error {
   }
 }
 export class InsufficientFundsError extends DomainError {
-  constructor() { super('saldo insuficiente', 'INSUFFICIENT_FUNDS'); }
+  constructor(wallet?: string) {
+    super(wallet ? `saldo insuficiente na carteira ${wallet}` : 'saldo insuficiente', 'INSUFFICIENT_FUNDS');
+  }
 }
 export class DailyLimitExceededError extends DomainError {
   constructor() { super('limite diário excedido', 'DAILY_LIMIT_EXCEEDED'); }

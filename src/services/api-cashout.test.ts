@@ -128,6 +128,34 @@ describe('handleApiCashout', () => {
     })).rejects.toBeInstanceOf(DomainError);
   });
 
+  it('debita da carteira correta: saldo só em ggpix falha com wallet onlyup e funciona com wallet ggpix', async () => {
+    const { user } = await createUser({ saldo: 100000, saldoOnlyup: 0, saldoGgpix: 100000 });
+    const { app } = await createApp(testDb, {
+      userId: user.id,
+      name: 'Test App',
+      scopes: ['pix.send'],
+    });
+    const onlyupPix: PixProvider = {
+      ...createMockGgpix(),
+      providerName: 'onlyup',
+      async cashOut() { return { providerRef: 'mock-out-onlyup', status: 'paid' }; },
+    };
+    const ggpixPix: PixProvider = {
+      ...createMockGgpix(),
+      providerName: 'ggpix',
+      async cashOut() { return { providerRef: 'mock-out-ggpix', status: 'paid' }; },
+    };
+
+    await expect(handleApiCashout(testDb, onlyupPix, {
+      userId: user.id, amountCents: 50000, apiAppId: app.id, externalId: 'ext-wallet-1', ...RECIPIENT,
+    })).rejects.toMatchObject({ code: 'INSUFFICIENT_FUNDS', message: expect.stringContaining('onlyup') });
+
+    const result = await handleApiCashout(testDb, ggpixPix, {
+      userId: user.id, amountCents: 50000, apiAppId: app.id, externalId: 'ext-wallet-2', ...RECIPIENT,
+    });
+    expect(result.status).toBe('confirmed');
+  });
+
   it('records actual supplier cost (custoGatewayCents) from fee config', async () => {
     const { user } = await createUser({ saldo: 100000, saldoGgpix: 100000 });
     const { app } = await createApp(testDb, {

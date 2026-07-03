@@ -54,7 +54,7 @@ export const Route = createFileRoute('/api/v2/transactions/cashout')({
           return apiError('MISSING_REQUIRED_FIELD', 'Body JSON inválido.', 400);
         }
 
-        const { external_id, amount, key, key_type, name, recipient_document, description } = body as Record<string, unknown>;
+        const { external_id, amount, key, key_type, name, recipient_document, description, wallet: walletInput } = body as Record<string, unknown>;
 
         if (!external_id || typeof external_id !== 'string') {
           return apiError('MISSING_REQUIRED_FIELD', 'external_id é obrigatório.', 400);
@@ -69,9 +69,18 @@ export const Route = createFileRoute('/api/v2/transactions/cashout')({
           return apiError('MISSING_REQUIRED_FIELD', 'name (nome do destinatário) é obrigatório.', 400);
         }
 
+        let wallet: 'onlyup' | 'ggpix' = 'onlyup';
+        if (walletInput !== undefined) {
+          if (walletInput !== 'onlyup' && walletInput !== 'ggpix') {
+            return apiError('INVALID_WALLET', 'wallet deve ser onlyup ou ggpix.', 422);
+          }
+          wallet = walletInput;
+        }
+
         const { DomainError } = await import('@/lib/errors');
         const { handleApiCashout } = await import('@/services/api-cashout');
-        const { pix } = await import('@/lib/payments/instance');
+        const { getPixProvider } = await import('@/lib/payments/instance');
+        const pix = getPixProvider(wallet);
 
         try {
           const result = await handleApiCashout(db, pix, {
@@ -105,6 +114,7 @@ export const Route = createFileRoute('/api/v2/transactions/cashout')({
             amount: result.amount,
             fee: result.fee,
             status: result.status,
+            wallet,
             created_at: result.createdAt,
           });
         } catch (err) {

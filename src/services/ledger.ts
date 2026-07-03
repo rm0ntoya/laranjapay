@@ -145,7 +145,7 @@ export async function debitCashOut(
       })
       .where(and(eq(contas.userId, args.userId), walletFilter))
       .returning({ id: contas.id });
-    if (updated.length === 0) throw new InsufficientFundsError();
+    if (updated.length === 0) throw new InsufficientFundsError(args.provider);
 
     await tx.insert(ledgerEntries).values([
       { contaId: conta.id, transacaoId: txRow.id, categoria: 'bruto', valorCents: -args.amountCents },
