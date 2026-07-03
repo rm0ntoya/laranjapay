@@ -34,16 +34,30 @@ export async function deleteAccount(db: DB, userId: string, password: string): P
   if (!passwordOk) throw new DomainError('senha incorreta', 'INVALID_CREDENTIALS');
 
   // Gate de saldo + anonimização + revogação de refresh tokens numa ÚNICA transação, com
-  // `SELECT ... FOR UPDATE` travando a linha de `contas` — mesmo padrão de `solicitarSaque` em
-  // affiliate-withdrawal.ts (e do UPDATE condicional de `debitCashOut` em ledger.ts) pra fechar a
-  // janela de corrida entre "ler saldo" e "anonimizar a conta". Sem isso, um crédito concorrente
-  // (ex.: webhook de PIX cash-in) que chegasse entre a leitura do saldo e o UPDATE de anonimização
-  // passaria batido: a conta ficaria suspensa/anonimizada com saldo > 0, dinheiro preso numa conta
-  // que ninguém mais consegue acessar. `FOR UPDATE` serializa: uma segunda transação que tente
-  // travar/mutar essa mesma linha de `contas` (ex.: `creditCashIn`/`debitCashOut`, que fazem
-  // UPDATE na linha) bloqueia até esta commitar/abortar — quando prossegue, já vê o saldo
-  // atualizado (ou a conta já suspensa). O saldo é lido de novo AQUI DENTRO (não é o mesmo read
-  // de antes movido pra cá) — é essa releitura, sob lock, que fecha a janela.
+  // `SELECT ... FOR UPDATE` travando a linha de `contas` como PRIMEIRA operação — mesmo padrão de
+  // `solicitarSaque` em affiliate-withdrawal.ts. O saldo é lido de novo AQUI DENTRO (não é o
+  // mesmo read de antes movido pra cá) — é essa releitura, sob lock, que fecha a janela contra
+  // QUALQUER outro caller que também adquira `FOR UPDATE` nesta linha logo no início da sua
+  // própria transação (ex.: `solicitarSaque`).
+  //
+  // LIMITAÇÃO RESIDUAL CONHECIDA (aceita, não é TODO): isso NÃO fecha a janela contra
+  // `creditCashIn`/`debitCashOut` em ledger.ts — as funções que de fato movimentam saldo em
+  // eventos reais de PIX (cash-in/cash-out/webhook). Duas lacunas concretas:
+  //   1. Nenhuma das duas checa `users.status` — o `UPDATE contas` final delas é incondicional
+  //      (incremento/decremento relativo), então não existe guarda que rejeite escrever numa
+  //      conta já suspensa.
+  //   2. Elas só adquirem lock de linha em `contas` no seu ÚLTIMO statement (o `UPDATE contas`
+  //      final), não no início da transação — antes disso rodam vários passos sem lock (INSERT em
+  //      `transacoes`, SELECT solto em `contas`, INSERT em `ledger_entries`).
+  // Como o `SELECT ... FOR UPDATE` daqui é o PRIMEIRO statement desta transação (rápido) enquanto
+  // o lock de `creditCashIn`/`debitCashOut` é adquirido vários statements depois, esta transação
+  // tende a vencer a corrida e liberar o lock antes que a outra sequer tente adquiri-lo — nesse
+  // caso o `UPDATE contas` da outra prossegue destravado DEPOIS do commit daqui, creditando uma
+  // conta já suspensa/anonimizada. Não é um edge case remoto dado esse desalinhamento de timing.
+  // Fechar isso de verdade exigiria `creditCashIn`/`debitCashOut` checarem `users.status` sob o
+  // próprio lock — fora do escopo deste fix (funções centrais de movimentação de dinheiro, usadas
+  // por cash-in/cash-out/transferência/webhook; mudar sua checagem/locking merece task própria com
+  // regressão completa em todos os callers, não um ajuste pontual aqui).
   await db.transaction(async (tx) => {
     const [conta] = await tx.select().from(contas).where(eq(contas.userId, userId)).for('update');
     // saldoDisponivelCents é o TOTAL (sempre = saldoOnlyupCents + saldoGgpixCents, ver comentário

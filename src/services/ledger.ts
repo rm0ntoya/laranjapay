@@ -31,7 +31,13 @@ export interface CreditCashInArgs {
 }
 
 /** Credita líquido (bruto - taxa) no saldo disponível E no saldo da carteira específica.
- *  Idempotente via unique(idempotencyKey). */
+ *  Idempotente via unique(idempotencyKey).
+ *
+ *  NOTA (limitação conhecida, ver account-deletion.ts): esta função não checa `users.status` e só
+ *  trava a linha de `contas` no `UPDATE contas` final (não no início da transação) — em janela
+ *  estreita de corrida com uma deleção de conta concorrente, um crédito pode landar numa conta já
+ *  suspensa/anonimizada. Aceito por ora; ver comentário detalhado em
+ *  `src/services/account-deletion.ts`. */
 export async function creditCashIn(db: AnyDb, args: CreditCashInArgs): Promise<{ created: boolean }> {
   if (args.valorBaseCents < 0 || args.taxaCents < 0 || args.custoGatewayCents < 0) {
     throw new DomainError('valores de cash-in não podem ser negativos', 'INVALID_AMOUNT');
@@ -97,7 +103,11 @@ export interface DebitCashOutArgs {
  *  inserida no passo 1 — então nunca há débito órfão nem transação órfã.
  *
  *  Por que inserir primeiro: torna a idempotência uma garantia explícita (não um efeito
- *  colateral do rollback-on-throw) e detecta duplicata ANTES de qualquer mutação de saldo. */
+ *  colateral do rollback-on-throw) e detecta duplicata ANTES de qualquer mutação de saldo.
+ *
+ *  NOTA (limitação conhecida, ver account-deletion.ts): mesma ressalva de `creditCashIn` — sem
+ *  checagem de `users.status` e lock de `contas` só no `UPDATE` final, não no início da
+ *  transação. */
 export async function debitCashOut(
   db: DB, args: DebitCashOutArgs,
 ): Promise<{ transacaoId: string; duplicate: boolean }> {
