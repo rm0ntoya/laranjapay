@@ -36,7 +36,9 @@ Especificações:
 - `TrendChart`: área com gradiente laranja, tooltip customizado pt-BR, eixos limpos.
 - `SkeletonBlock`: shimmer consistente pra todos os loadings.
 
-- [ ] Testes visuais manuais no dev + typecheck + commit (sem deploy — ainda sem consumidor).
+- [x] Testes visuais manuais no dev + typecheck + commit (sem deploy — ainda sem consumidor). (commit `6a7daab`, review clean — Approved)
+
+**Débito técnico registrado (resolver ao final da Fase 2):** `src/components/ui/` já tinha versões mais simples de 3 componentes — `page-header.tsx`, `empty-state.tsx`, `stat-card.tsx` — menos capazes que as novas `ui-pro/` (sem breadcrumb, ilustração genérica, token de cor errado) e nunca adotadas universalmente. Ficam os dois pares coexistindo durante a migração incremental da Fase 2; quando toda página tiver migrado pro kit novo, deletar os 3 arquivos antigos em `ui/` (e seus testes) numa task de limpeza final.
 
 ## Fase 2 — Páginas (1 task = 1 página; repetir o mesmo protocolo)
 
