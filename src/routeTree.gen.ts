@@ -87,6 +87,7 @@ import { Route as ApiCronBroadcastEmailRouteImport } from './routes/api/cron/bro
 import { Route as ApiAdminRegistrarSchedulesRouteImport } from './routes/api/admin/registrar-schedules'
 import { Route as AdminUsuariosUserIdRouteImport } from './routes/admin.usuarios.$userId'
 import { Route as AdminAfiliadosContasRouteImport } from './routes/admin.afiliados.contas'
+import { Route as ApiV2DevicesIndexRouteImport } from './routes/api/v2/devices/index'
 import { Route as AppBotsBotIdDashboardRouteImport } from './routes/app.bots.$botId.dashboard'
 import { Route as ApiWebhookOnlyupTokenRouteImport } from './routes/api/webhook/onlyup.$token'
 import { Route as ApiWebhookGgpixTokenRouteImport } from './routes/api/webhook/ggpix.$token'
@@ -97,6 +98,7 @@ import { Route as ApiV2SecurityPinRouteImport } from './routes/api/v2/security/p
 import { Route as ApiV2PixDecodeRouteImport } from './routes/api/v2/pix/decode'
 import { Route as ApiV2OauthTokenRouteImport } from './routes/api/v2/oauth/token'
 import { Route as ApiV2FeesPreviewRouteImport } from './routes/api/v2/fees/preview'
+import { Route as ApiV2DevicesTokenRouteImport } from './routes/api/v2/devices/$token'
 import { Route as ApiV2CobrancaWhatsappRouteImport } from './routes/api/v2/cobranca/whatsapp'
 import { Route as ApiV2CobrancaListRouteImport } from './routes/api/v2/cobranca/list'
 import { Route as ApiV2CobrancaEmailRouteImport } from './routes/api/v2/cobranca/email'
@@ -509,6 +511,11 @@ const AdminAfiliadosContasRoute = AdminAfiliadosContasRouteImport.update({
   path: '/contas',
   getParentRoute: () => AdminAfiliadosRoute,
 } as any)
+const ApiV2DevicesIndexRoute = ApiV2DevicesIndexRouteImport.update({
+  id: '/api/v2/devices/',
+  path: '/api/v2/devices/',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AppBotsBotIdDashboardRoute = AppBotsBotIdDashboardRouteImport.update({
   id: '/$botId/dashboard',
   path: '/$botId/dashboard',
@@ -558,6 +565,11 @@ const ApiV2OauthTokenRoute = ApiV2OauthTokenRouteImport.update({
 const ApiV2FeesPreviewRoute = ApiV2FeesPreviewRouteImport.update({
   id: '/api/v2/fees/preview',
   path: '/api/v2/fees/preview',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiV2DevicesTokenRoute = ApiV2DevicesTokenRouteImport.update({
+  id: '/api/v2/devices/$token',
+  path: '/api/v2/devices/$token',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiV2CobrancaWhatsappRoute = ApiV2CobrancaWhatsappRouteImport.update({
@@ -744,6 +756,7 @@ export interface FileRoutesByFullPath {
   '/api/v2/cobranca/email': typeof ApiV2CobrancaEmailRoute
   '/api/v2/cobranca/list': typeof ApiV2CobrancaListRoute
   '/api/v2/cobranca/whatsapp': typeof ApiV2CobrancaWhatsappRoute
+  '/api/v2/devices/$token': typeof ApiV2DevicesTokenRoute
   '/api/v2/fees/preview': typeof ApiV2FeesPreviewRoute
   '/api/v2/oauth/token': typeof ApiV2OauthTokenRoute
   '/api/v2/pix/decode': typeof ApiV2PixDecodeRoute
@@ -754,6 +767,7 @@ export interface FileRoutesByFullPath {
   '/api/webhook/ggpix/$token': typeof ApiWebhookGgpixTokenRoute
   '/api/webhook/onlyup/$token': typeof ApiWebhookOnlyupTokenRoute
   '/app/bots/$botId/dashboard': typeof AppBotsBotIdDashboardRoute
+  '/api/v2/devices/': typeof ApiV2DevicesIndexRoute
   '/api/telegram/webhook/$botId/$secret': typeof ApiTelegramWebhookBotIdSecretRoute
   '/api/v2/account/transactions/list': typeof ApiV2AccountTransactionsListRoute
   '/api/v2/transactions/$id/status': typeof ApiV2TransactionsIdStatusRoute
@@ -842,6 +856,7 @@ export interface FileRoutesByTo {
   '/api/v2/cobranca/email': typeof ApiV2CobrancaEmailRoute
   '/api/v2/cobranca/list': typeof ApiV2CobrancaListRoute
   '/api/v2/cobranca/whatsapp': typeof ApiV2CobrancaWhatsappRoute
+  '/api/v2/devices/$token': typeof ApiV2DevicesTokenRoute
   '/api/v2/fees/preview': typeof ApiV2FeesPreviewRoute
   '/api/v2/oauth/token': typeof ApiV2OauthTokenRoute
   '/api/v2/pix/decode': typeof ApiV2PixDecodeRoute
@@ -852,6 +867,7 @@ export interface FileRoutesByTo {
   '/api/webhook/ggpix/$token': typeof ApiWebhookGgpixTokenRoute
   '/api/webhook/onlyup/$token': typeof ApiWebhookOnlyupTokenRoute
   '/app/bots/$botId/dashboard': typeof AppBotsBotIdDashboardRoute
+  '/api/v2/devices': typeof ApiV2DevicesIndexRoute
   '/api/telegram/webhook/$botId/$secret': typeof ApiTelegramWebhookBotIdSecretRoute
   '/api/v2/account/transactions/list': typeof ApiV2AccountTransactionsListRoute
   '/api/v2/transactions/$id/status': typeof ApiV2TransactionsIdStatusRoute
@@ -950,6 +966,7 @@ export interface FileRoutesById {
   '/api/v2/cobranca/email': typeof ApiV2CobrancaEmailRoute
   '/api/v2/cobranca/list': typeof ApiV2CobrancaListRoute
   '/api/v2/cobranca/whatsapp': typeof ApiV2CobrancaWhatsappRoute
+  '/api/v2/devices/$token': typeof ApiV2DevicesTokenRoute
   '/api/v2/fees/preview': typeof ApiV2FeesPreviewRoute
   '/api/v2/oauth/token': typeof ApiV2OauthTokenRoute
   '/api/v2/pix/decode': typeof ApiV2PixDecodeRoute
@@ -960,6 +977,7 @@ export interface FileRoutesById {
   '/api/webhook/ggpix/$token': typeof ApiWebhookGgpixTokenRoute
   '/api/webhook/onlyup/$token': typeof ApiWebhookOnlyupTokenRoute
   '/app/bots/$botId/dashboard': typeof AppBotsBotIdDashboardRoute
+  '/api/v2/devices/': typeof ApiV2DevicesIndexRoute
   '/api/telegram/webhook/$botId/$secret': typeof ApiTelegramWebhookBotIdSecretRoute
   '/api/v2/account/transactions/list': typeof ApiV2AccountTransactionsListRoute
   '/api/v2/transactions/$id/status': typeof ApiV2TransactionsIdStatusRoute
@@ -1059,6 +1077,7 @@ export interface FileRouteTypes {
     | '/api/v2/cobranca/email'
     | '/api/v2/cobranca/list'
     | '/api/v2/cobranca/whatsapp'
+    | '/api/v2/devices/$token'
     | '/api/v2/fees/preview'
     | '/api/v2/oauth/token'
     | '/api/v2/pix/decode'
@@ -1069,6 +1088,7 @@ export interface FileRouteTypes {
     | '/api/webhook/ggpix/$token'
     | '/api/webhook/onlyup/$token'
     | '/app/bots/$botId/dashboard'
+    | '/api/v2/devices/'
     | '/api/telegram/webhook/$botId/$secret'
     | '/api/v2/account/transactions/list'
     | '/api/v2/transactions/$id/status'
@@ -1157,6 +1177,7 @@ export interface FileRouteTypes {
     | '/api/v2/cobranca/email'
     | '/api/v2/cobranca/list'
     | '/api/v2/cobranca/whatsapp'
+    | '/api/v2/devices/$token'
     | '/api/v2/fees/preview'
     | '/api/v2/oauth/token'
     | '/api/v2/pix/decode'
@@ -1167,6 +1188,7 @@ export interface FileRouteTypes {
     | '/api/webhook/ggpix/$token'
     | '/api/webhook/onlyup/$token'
     | '/app/bots/$botId/dashboard'
+    | '/api/v2/devices'
     | '/api/telegram/webhook/$botId/$secret'
     | '/api/v2/account/transactions/list'
     | '/api/v2/transactions/$id/status'
@@ -1264,6 +1286,7 @@ export interface FileRouteTypes {
     | '/api/v2/cobranca/email'
     | '/api/v2/cobranca/list'
     | '/api/v2/cobranca/whatsapp'
+    | '/api/v2/devices/$token'
     | '/api/v2/fees/preview'
     | '/api/v2/oauth/token'
     | '/api/v2/pix/decode'
@@ -1274,6 +1297,7 @@ export interface FileRouteTypes {
     | '/api/webhook/ggpix/$token'
     | '/api/webhook/onlyup/$token'
     | '/app/bots/$botId/dashboard'
+    | '/api/v2/devices/'
     | '/api/telegram/webhook/$botId/$secret'
     | '/api/v2/account/transactions/list'
     | '/api/v2/transactions/$id/status'
@@ -1324,6 +1348,7 @@ export interface RootRouteChildren {
   ApiV2CobrancaEmailRoute: typeof ApiV2CobrancaEmailRoute
   ApiV2CobrancaListRoute: typeof ApiV2CobrancaListRoute
   ApiV2CobrancaWhatsappRoute: typeof ApiV2CobrancaWhatsappRoute
+  ApiV2DevicesTokenRoute: typeof ApiV2DevicesTokenRoute
   ApiV2FeesPreviewRoute: typeof ApiV2FeesPreviewRoute
   ApiV2OauthTokenRoute: typeof ApiV2OauthTokenRoute
   ApiV2PixDecodeRoute: typeof ApiV2PixDecodeRoute
@@ -1333,6 +1358,7 @@ export interface RootRouteChildren {
   ApiV2TransactionsCashoutRoute: typeof ApiV2TransactionsCashoutRoute
   ApiWebhookGgpixTokenRoute: typeof ApiWebhookGgpixTokenRoute
   ApiWebhookOnlyupTokenRoute: typeof ApiWebhookOnlyupTokenRoute
+  ApiV2DevicesIndexRoute: typeof ApiV2DevicesIndexRoute
   ApiTelegramWebhookBotIdSecretRoute: typeof ApiTelegramWebhookBotIdSecretRoute
   ApiV2AccountTransactionsListRoute: typeof ApiV2AccountTransactionsListRoute
   ApiV2TransactionsIdStatusRoute: typeof ApiV2TransactionsIdStatusRoute
@@ -1886,6 +1912,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminAfiliadosContasRouteImport
       parentRoute: typeof AdminAfiliadosRoute
     }
+    '/api/v2/devices/': {
+      id: '/api/v2/devices/'
+      path: '/api/v2/devices'
+      fullPath: '/api/v2/devices/'
+      preLoaderRoute: typeof ApiV2DevicesIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/app/bots/$botId/dashboard': {
       id: '/app/bots/$botId/dashboard'
       path: '/$botId/dashboard'
@@ -1954,6 +1987,13 @@ declare module '@tanstack/react-router' {
       path: '/api/v2/fees/preview'
       fullPath: '/api/v2/fees/preview'
       preLoaderRoute: typeof ApiV2FeesPreviewRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/v2/devices/$token': {
+      id: '/api/v2/devices/$token'
+      path: '/api/v2/devices/$token'
+      fullPath: '/api/v2/devices/$token'
+      preLoaderRoute: typeof ApiV2DevicesTokenRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/v2/cobranca/whatsapp': {
@@ -2325,6 +2365,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiV2CobrancaEmailRoute: ApiV2CobrancaEmailRoute,
   ApiV2CobrancaListRoute: ApiV2CobrancaListRoute,
   ApiV2CobrancaWhatsappRoute: ApiV2CobrancaWhatsappRoute,
+  ApiV2DevicesTokenRoute: ApiV2DevicesTokenRoute,
   ApiV2FeesPreviewRoute: ApiV2FeesPreviewRoute,
   ApiV2OauthTokenRoute: ApiV2OauthTokenRoute,
   ApiV2PixDecodeRoute: ApiV2PixDecodeRoute,
@@ -2334,6 +2375,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiV2TransactionsCashoutRoute: ApiV2TransactionsCashoutRoute,
   ApiWebhookGgpixTokenRoute: ApiWebhookGgpixTokenRoute,
   ApiWebhookOnlyupTokenRoute: ApiWebhookOnlyupTokenRoute,
+  ApiV2DevicesIndexRoute: ApiV2DevicesIndexRoute,
   ApiTelegramWebhookBotIdSecretRoute: ApiTelegramWebhookBotIdSecretRoute,
   ApiV2AccountTransactionsListRoute: ApiV2AccountTransactionsListRoute,
   ApiV2TransactionsIdStatusRoute: ApiV2TransactionsIdStatusRoute,
