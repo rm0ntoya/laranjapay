@@ -20,7 +20,7 @@ const FILTERS = [
 
 function groupLabel(iso: string) {
   const d = new Date(iso);
-  const today = new Date("2026-06-15T23:59:59");
+  const today = new Date();
   const diff = Math.floor((today.getTime() - d.getTime()) / 86400000);
   if (diff <= 0) return "Hoje";
   if (diff === 1) return "Ontem";
