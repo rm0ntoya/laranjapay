@@ -379,6 +379,13 @@
 			"when": 1782902400000,
 			"tag": "0054_broadcast_optout",
 			"breakpoints": true
+		},
+		{
+			"idx": 54,
+			"version": "7",
+			"when": 1782902500000,
+			"tag": "0055_mobile_auth",
+			"breakpoints": true
 		}
 	]
 }

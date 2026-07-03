@@ -44,3 +44,4 @@ export * from './platform-settings';
 export * from './cobranca-reminders';
 export * from './user-whatsapp';
 export * from './broadcasts';
+export * from './mobile-auth';
