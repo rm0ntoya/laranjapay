@@ -5,6 +5,7 @@ import { createUser } from '@/test/factories';
 import { securityKeys } from '@/db/schema';
 import { setSecurityKey, verifySecurityKey } from '@/services/security-key';
 import { assertKycApproved } from '@/services/gating';
+import { setKycEnabled } from '@/services/platform-settings';
 
 describe('seguranca.functions (service-level behavior backing statusSegurancaFn / definirPinFn)', () => {
   beforeAll(async () => {
@@ -40,6 +41,7 @@ describe('seguranca.functions (service-level behavior backing statusSegurancaFn 
 
   describe('docOk (KYC status)', () => {
     it('is false (assertKycApproved throws) for a pending user', async () => {
+      await setKycEnabled(testDb, true);
       const { user } = await createUser({ kycStatus: 'pending' });
 
       await expect(assertKycApproved(testDb, user.id)).rejects.toThrow();

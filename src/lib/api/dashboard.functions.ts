@@ -20,12 +20,16 @@ export const getDashboardFn = createServerFn({ method: 'GET' })
 
     const resumo = await obterResumoDashboard(db, userId);
 
-    const [u] = await db.select({
-      fullName: users.fullName,
-      username: users.username,
-      email: users.email,
-      kycStatus: users.kycStatus,
-    }).from(users).where(eq(users.id, userId));
+    const { isKycEnabled } = await import('@/services/platform-settings');
+    const [[u], kycEnabled] = await Promise.all([
+      db.select({
+        fullName: users.fullName,
+        username: users.username,
+        email: users.email,
+        kycStatus: users.kycStatus,
+      }).from(users).where(eq(users.id, userId)),
+      isKycEnabled(db),
+    ]);
 
     // PIN de segurança configurado? (existe linha em security_keys)
     const [pin] = await db.select({ userId: securityKeys.userId }).from(securityKeys).where(eq(securityKeys.userId, userId));
@@ -138,6 +142,7 @@ export const getDashboardFn = createServerFn({ method: 'GET' })
         entradasMes: totalEntradas,
         saidasMes: round2(reportData.reduce((acc, d) => acc + d.saidas, 0)),
         kycStatus: (u?.kycStatus ?? 'pending') as string,
+        kycRequired: kycEnabled,
         hasPin,
       },
       dashboardStats,

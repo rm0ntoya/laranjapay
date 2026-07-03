@@ -4,9 +4,9 @@ import { getUserIdFn } from "@/lib/api/auth.functions";
 
 export const Route = createFileRoute("/auth")({
   beforeLoad: async () => {
-    const { userId, kycStatus } = await getUserIdFn();
+    const { userId, kycApproved } = await getUserIdFn();
     if (userId) {
-      throw redirect({ to: kycStatus === "approved" ? "/app" : "/onboarding" });
+      throw redirect({ to: kycApproved ? "/app" : "/onboarding" });
     }
   },
   head: () => ({

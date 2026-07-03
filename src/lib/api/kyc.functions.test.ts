@@ -5,6 +5,7 @@ import { createUser } from '@/test/factories';
 import { kycSessions, users } from '@/db/schema';
 import { startKyc } from '@/services/kyc';
 import { assertKycApproved } from '@/services/gating';
+import { setKycEnabled } from '@/services/platform-settings';
 import type { DiditClient } from '@/lib/didit/client';
 
 const fakeDidit: DiditClient = {
@@ -19,6 +20,9 @@ describe('kyc.functions (service-level behavior backing startKycFn / kycStatusFn
   });
   beforeEach(async () => {
     await truncateAll();
+    // Todos os testes deste arquivo assumem o comportamento "KYC exigido" —
+    // ver src/services/gating.test.ts e kyc.test.ts pro caso de KYC desativado.
+    await setKycEnabled(testDb, true);
   });
 
   describe('startKycFn behavior', () => {

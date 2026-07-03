@@ -8,6 +8,7 @@ import { createMockGgpix } from '@/lib/payments/ggpix/mock';
 import type { PixProvider } from '@/lib/payments/types';
 import { handleApiCashout } from './api-cashout';
 import { setGlobalFeeConfig } from '@/services/fee';
+import { setKycEnabled } from '@/services/platform-settings';
 import { createApp } from '@/services/api-apps';
 import { DomainError, NotVerifiedError } from '@/lib/errors';
 
@@ -96,6 +97,7 @@ describe('handleApiCashout', () => {
   });
 
   it('throws NotVerifiedError when KYC is not approved', async () => {
+    await setKycEnabled(testDb, true);
     const { user } = await createUser({ saldo: 100000, saldoGgpix: 100000, kycStatus: 'pending' });
     const { app } = await createApp(testDb, {
       userId: user.id,

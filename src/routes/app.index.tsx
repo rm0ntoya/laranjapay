@@ -32,9 +32,9 @@ interface PassoOnboarding {
 }
 
 // Passos reais derivados do status do usuário (KYC + PIN), não mais mock.
-function buildOnboardingSteps(kycStatus: string, hasPin: boolean): PassoOnboarding[] {
+function buildOnboardingSteps(kycStatus: string, kycRequired: boolean, hasPin: boolean): PassoOnboarding[] {
   return [
-    { id: "doc", titulo: "Enviar documentos", descricao: "Validação de identidade (KYC).", icon: "doc", concluido: kycStatus === "approved" },
+    { id: "doc", titulo: "Enviar documentos", descricao: "Validação de identidade (KYC).", icon: "doc", concluido: !kycRequired || kycStatus === "approved" },
     { id: "pin", titulo: "Configurar PIN de transações", descricao: "Senha de 6 dígitos para confirmar envios.", icon: "pin", concluido: hasPin },
     { id: "2fa", titulo: "Ativar autenticação 2FA", descricao: "Camada extra de segurança no login.", icon: "2fa", concluido: false },
   ];
@@ -62,7 +62,7 @@ function Dashboard() {
   const [hoje, setHoje] = useState("");
   const { openSend, openReceive } = useTransfer();
   const recent = transacoes.slice(0, 5);
-  const onboardingSteps = buildOnboardingSteps(user.kycStatus, user.hasPin);
+  const onboardingSteps = buildOnboardingSteps(user.kycStatus, user.kycRequired, user.hasPin);
   const pendingSteps = onboardingSteps.filter((s) => !s.concluido).length;
 
   useEffect(() => {

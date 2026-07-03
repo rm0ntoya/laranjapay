@@ -113,15 +113,20 @@ export const logoutFn = createServerFn({ method: "POST" }).handler(async () => {
 export const getUserIdFn = createServerFn({ method: "GET" }).handler(async () => {
   const { getUserId } = await import("@/lib/session");
   const userId = (await getUserId()) ?? null;
-  if (!userId) return { userId: null, kycStatus: null as string | null, emailVerified: false };
+  if (!userId) return { userId: null, kycStatus: null as string | null, emailVerified: false, kycApproved: false };
 
   // kycStatus resolvido no servidor — base do gate de acesso ao /app.
   const { getDb } = await import("@/lib/server/db.server");
   const { users } = await import("@/db/schema");
   const { eq } = await import("drizzle-orm");
-  const [u] = await getDb()
-    .select({ kycStatus: users.kycStatus, emailVerified: users.emailVerified })
-    .from(users)
-    .where(eq(users.id, userId));
-  return { userId, kycStatus: (u?.kycStatus ?? null) as string | null, emailVerified: !!u?.emailVerified };
+  const { isKycEnabled } = await import("@/services/platform-settings");
+  const db = getDb();
+  const [[u], kycEnabled] = await Promise.all([
+    db.select({ kycStatus: users.kycStatus, emailVerified: users.emailVerified }).from(users).where(eq(users.id, userId)),
+    isKycEnabled(db),
+  ]);
+  const kycStatus = (u?.kycStatus ?? null) as string | null;
+  // KYC globalmente desativado (admin.configuracoes) libera acesso mesmo sem
+  // verificação aprovada — mesma regra já usada em getVerificationStatusFn.
+  return { userId, kycStatus, emailVerified: !!u?.emailVerified, kycApproved: !kycEnabled || kycStatus === "approved" };
 });

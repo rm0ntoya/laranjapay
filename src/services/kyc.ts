@@ -5,6 +5,7 @@ import { kycSessions, users, webhookEventos } from '@/db/schema';
 import { mapDiditStatus } from '@/lib/didit/status';
 import { NotFoundError } from '@/lib/errors';
 import { criarNotificacao } from '@/services/notificacoes';
+import { isKycEnabled } from '@/services/platform-settings';
 
 export interface StartKycInput {
   userId: string;
@@ -21,6 +22,11 @@ export async function startKyc(db: DB, didit: DiditClient, input: StartKycInput)
   const [u] = await db.select().from(users).where(eq(users.id, input.userId));
   if (!u) throw new NotFoundError('usuário não encontrado');
   if (u.kycStatus === 'approved') return { url: null, alreadyApproved: true };
+  // KYC desativado globalmente (admin.configuracoes) — nunca chama o Didit.
+  // Sinaliza "alreadyApproved" pro caller (wizard de cadastro / página de
+  // onboarding) seguir em frente sem verificação, mesmo sinal que já é
+  // tratado quando o usuário individual está aprovado.
+  if (!(await isKycEnabled(db))) return { url: null, alreadyApproved: true };
 
   const session = await didit.createSession({
     vendorData: input.userId,

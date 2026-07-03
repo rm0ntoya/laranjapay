@@ -10,6 +10,7 @@ import { createMockOnlyUp } from '@/lib/payments/onlyup/mock';
 import type { PixProvider } from '@/lib/payments/types';
 import { criarEnvio } from './envio';
 import { setGlobalFeeConfig } from '@/services/fee';
+import { setKycEnabled } from '@/services/platform-settings';
 import {
   InsufficientFundsError, SecurityKeyError, NotVerifiedError, DomainError,
 } from '@/lib/errors';
@@ -130,6 +131,7 @@ describe('criarEnvio', () => {
   });
 
   it('throws NotVerifiedError when KYC is not approved', async () => {
+    await setKycEnabled(testDb, true);
     const { user } = await createUser({ saldo: 100000, saldoGgpix: 100000, kycStatus: 'pending' });
     await setSecurityKey(testDb, user.id, '246810');
     const pix = createMockGgpix();

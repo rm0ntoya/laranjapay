@@ -8,6 +8,7 @@ import { getSaldo } from '@/services/ledger';
 import { createMockGgpix } from '@/lib/payments/ggpix/mock';
 import { criarEnvio } from '@/services/envio';
 import { SecurityKeyError, NotVerifiedError } from '@/lib/errors';
+import { setKycEnabled } from '@/services/platform-settings';
 
 const RECIPIENT = { pixKey: 'maria@example.com', pixKeyType: 'email' as const, recipientName: 'Maria Teste', recipientDocument: '52998224725' };
 
@@ -73,6 +74,7 @@ describe('criarEnvioFn (regras de segurança via criarEnvio)', () => {
   });
 
   it('KYC não aprovado -> erro de gating, sem debitar', async () => {
+    await setKycEnabled(testDb, true);
     const { user } = await createUser({ saldo: 100000, saldoGgpix: 100000, kycStatus: 'pending' });
     await setSecurityKey(testDb, user.id, '246810');
     const bspay = createMockGgpix();
