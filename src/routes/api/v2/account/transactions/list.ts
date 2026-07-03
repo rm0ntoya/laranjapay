@@ -10,17 +10,20 @@ export const Route = createFileRoute('/api/v2/account/transactions/list')({
         const startedAt = Date.now();
         const authed = await verifyBearerToken(db, request.headers.get('authorization'));
         if (!authed) return apiError('UNAUTHORIZED', 'Token inválido.', 401);
-        // Auth mobile (JWT) ainda não foi habilitada pra este endpoint — só token de API app
-        // (fluxo server-to-server). Ver Task 4 do Plano 3 pro auth híbrido em src/lib/api-auth.ts.
-        if (authed.kind === 'mobile') return apiError('FORBIDDEN', 'Endpoint ainda não disponível para autenticação mobile.', 403);
-        if (!requireScope(authed.app, 'transactions.read')) return apiError('FORBIDDEN', 'Scope transactions.read necessário.', 403);
+        // Endpoint de leitura: aceita tanto token de API app (server-to-server, com scope
+        // granular) quanto JWT mobile (app é o próprio usuário logado, acesso total à própria
+        // conta — ver AuthedMobile em src/lib/api-auth.ts).
+        if (authed.kind === 'api_app' && !requireScope(authed.app, 'transactions.read')) {
+          return apiError('FORBIDDEN', 'Scope transactions.read necessário.', 403);
+        }
+        const userId = authed.kind === 'mobile' ? authed.userId : authed.app.userId;
 
         let body: Record<string, unknown> = {};
         try { body = await request.json(); } catch { /* empty body ok */ }
 
         const { listApiTransactions } = await import('@/services/api-transactions');
         const result = await listApiTransactions(db, {
-          userId: authed.app.userId,
+          userId,
           page: typeof body.page === 'number' ? body.page : undefined,
           pageSize: typeof body.page_size === 'number' ? body.page_size : undefined,
           status: typeof body.status === 'string' ? body.status : undefined,
@@ -39,17 +42,22 @@ export const Route = createFileRoute('/api/v2/account/transactions/list')({
           timestamp: new Date().toISOString(),
         }), { status: 200, headers: { 'Content-Type': 'application/json' } });
 
-        // fire-and-forget — não bloqueia resposta
-        import('@/db/schema/api-request-logs').then(({ apiRequestLogs }) => {
-          db.insert(apiRequestLogs).values({
-            appId: authed.app.id,
-            endpoint: '/v2/account/transactions',
-            method: 'GET',
-            statusCode: 200,
-            durationMs: Date.now() - startedAt,
-            ip: request.headers.get('x-forwarded-for') ?? request.headers.get('x-real-ip') ?? undefined,
-          }).catch(() => {});
-        });
+        // fire-and-forget — não bloqueia resposta. api_request_logs.app_id é NOT NULL (FK pra
+        // api_apps), então requests mobile (sem ApiApp real) não geram linha nesta tabela — ver
+        // relatório de fix de auth mobile em rotas read-only pra contexto.
+        if (authed.kind === 'api_app') {
+          const app = authed.app;
+          import('@/db/schema/api-request-logs').then(({ apiRequestLogs }) => {
+            db.insert(apiRequestLogs).values({
+              appId: app.id,
+              endpoint: '/v2/account/transactions',
+              method: 'GET',
+              statusCode: 200,
+              durationMs: Date.now() - startedAt,
+              ip: request.headers.get('x-forwarded-for') ?? request.headers.get('x-real-ip') ?? undefined,
+            }).catch(() => {});
+          });
+        }
 
         return response;
       },
