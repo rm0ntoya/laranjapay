@@ -65,7 +65,7 @@ Fim:           Plano 4 Production rollout 20%→100%
 - [x] Plano 1 — WhatsApp número próprio (código+deploy completos; Task 7 final = dono conectar número real de teste, pendente)
 - [x] Plano 2 — Lembretes/OrderBump (código+deploy completos, Tasks 1-5; Task 6 final = E2E com dinheiro real + 24h logs, pendente do dono, não bloqueia o 2b)
 - [x] Plano 2b — Envio em massa (WhatsApp + Email) (código+deploy completos, Tasks 1-5; broadcast WhatsApp já testado em prod pra base real, 21 usuários. Email real + fluxo de opt-out clicado ainda pendentes do dono.)
-- [ ] Plano 3 — API + MCP + login
-- [ ] Plano 4 Fase 0 — endpoints do app
+- [x] Plano 3 — API + MCP + login (código+deploy completos, Tasks 1-6 + fix extra de /docs desatualizado. Login mobile E2E validado ao vivo em prod. Pendência do dono: cashin/cashout ggpix com dinheiro real. **Gap real pro Plano 4 Fase 0 resolver:** JWT mobile hoje é rejeitado (403) em TODOS os endpoints pré-existentes — balance/profile/cashin/cashout/transactions-list — só funciona pra login/refresh/logout ainda; wire completo (inclusive PIN no cashout em vez de HMAC) fica pra Fase 0.)
+- [ ] Plano 4 Fase 0 — endpoints do app (gap conhecido herdado do Plano 3: wire do JWT mobile nos endpoints existentes + design do PIN no cashout mobile)
 - [ ] Plano 5 — Redesign dashboard
 - [ ] Plano 4 — App mobile (Fases 1-4)

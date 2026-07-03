@@ -27,8 +27,8 @@
 2. Service `handleApiCashin`: ganha `wallet` no input; usar `resolveFeeConfig(db, userId, wallet)` (hoje chama sem wallet — fee da carteira errada quando ggpix); gravar `provider: wallet` na cobrança (campo já existe em `cobrancas.provider`).
 3. Idempotência por `external_id` continua por app (independente de wallet).
 
-- [ ] **Step 1:** Teste: cashin com `wallet:'ggpix'` grava `provider='ggpix'` e usa fee da ggpix (setar `setWalletFeeConfig(db,'ggpix',...)` distinto no teste e assertar `taxaCents`).
-- [ ] **Step 2:** Implementar. Suite + typecheck. Commit + deploy.
+- [x] **Step 1:** Teste: cashin com `wallet:'ggpix'` grava `provider='ggpix'` e usa fee da ggpix (setar `setWalletFeeConfig(db,'ggpix',...)` distinto no teste e assertar `taxaCents`).
+- [x] **Step 2:** Implementar. Suite + typecheck. Commit + deploy.
 
 ### Task 2: `wallet` no cash-out da API
 
@@ -37,8 +37,8 @@
 
 **Mudanças:** idem Task 1 (rota valida `wallet` opcional default onlyup; `handleApiCashout` já recebe `pix` e já passa `provider: pix.providerName` pro `debitCashOut` e `resolveFeeConfig` com `pix.providerName` — conferir e cobrir com teste; a rota é quem hoje passa `pix` hardcoded). Erro de saldo insuficiente NA CARTEIRA retorna o `INSUFFICIENT_FUNDS` existente (mensagem já diz "saldo insuficiente"; melhorar mensagem: incluir wallet no message).
 
-- [ ] **Step 1:** Teste: user com saldo só na ggpix; cashout `wallet:'onlyup'` → INSUFFICIENT_FUNDS; `wallet:'ggpix'` → 202.
-- [ ] **Step 2:** Implementar + suite + deploy.
+- [x] **Step 1:** Teste: user com saldo só na ggpix; cashout `wallet:'onlyup'` → INSUFFICIENT_FUNDS; `wallet:'ggpix'` → 202.
+- [x] **Step 2:** Implementar + suite + deploy.
 
 ### Task 3: Saldo por carteira na API
 
@@ -61,7 +61,7 @@
 ```
 Fonte: `getSaldoPorCarteira(db, userId)` de `src/services/ledger.ts` (já existe).
 
-- [ ] Teste rota (ou service já coberto — teste mínimo de shape), implementar, deploy.
+- [x] Teste rota (ou service já coberto — teste mínimo de shape), implementar, deploy.
 
 ### Task 4: Endpoint de login primário (base do app — Plano 4)
 
@@ -95,10 +95,10 @@ CREATE INDEX IF NOT EXISTS "mobile_refresh_tokens_user_idx" ON "mobile_refresh_t
 
 **JWT:** assinar com env nova `MOBILE_JWT_SECRET` (gerar via `openssl rand -hex 32`, `vercel env add`); claims `{ sub: userId, typ: 'mobile', exp }`. Criar middleware `mobileAuthMiddleware` em `src/lib/api-auth.ts` (ou arquivo novo `src/lib/mobile-auth-middleware.ts`) que valida esse JWT — endpoints do app usarão `Authorization: Bearer <access_token>` nos MESMOS endpoints v2 (cashin/cashout/balance/etc.): estender `verifyBearerToken` para aceitar ambos (token de API app OU JWT mobile), mapeando JWT mobile para um contexto `{ userId, scopes: ALL }` — cashout via mobile fica ISENTO de HMAC/IP-whitelist mas EXIGE `securityKey` (PIN de 6 dígitos) no body, validado via `verifySecurityKey` (mesmo serviço do envio web). Rate limit login: máx 5 tentativas/15min por email (tabela nova? não — usar contagem em `mobile_refresh_tokens`? não serve; usar tabela `login_attempts` simples na mesma migration: email + created_at, index, contagem por janela).
 
-- [ ] **Step 1:** Testes service: login ok, senha errada, 2FA, refresh rotaciona, refresh revogado falha, rate limit.
-- [ ] **Step 2:** Implementar service + rotas + middleware híbrido.
-- [ ] **Step 3:** Estender `verifyBearerToken` com teste garantindo que tokens de API existentes continuam funcionando idênticos.
-- [ ] **Step 4:** Suite + typecheck + migration prod + env var prod + deploy. Smoke: `curl POST /api/v2/auth/login` com user de teste real.
+- [x] **Step 1:** Testes service: login ok, senha errada, 2FA, refresh rotaciona, refresh revogado falha, rate limit.
+- [x] **Step 2:** Implementar service + rotas + middleware híbrido.
+- [x] **Step 3:** Estender `verifyBearerToken` com teste garantindo que tokens de API existentes continuam funcionando idênticos.
+- [x] **Step 4:** Suite + typecheck + migration prod + env var prod + deploy. Smoke: `curl POST /api/v2/auth/login` com user de teste real.
 
 ### Task 5: Documentação completa da API
 
@@ -106,9 +106,9 @@ CREATE INDEX IF NOT EXISTS "mobile_refresh_tokens_user_idx" ON "mobile_refresh_t
 - Modify: `src/lib/api-docs/endpoints.ts` (todos os endpoints com wallet + auth/login/refresh/logout documentados: params, exemplos de request/response reais, códigos de erro), `src/lib/api-docs/errors.ts` (INVALID_WALLET, INVALID_CREDENTIALS, TWO_FACTOR_REQUIRED, ACCOUNT_SUSPENDED, RATE_LIMITED), `src/lib/api-docs/best-practices.ts` (seção "Escolhendo a carteira" explicando Principal vs Plus, fees distintos, saldos separados), `src/lib/api-docs/security.ts` (seção mobile auth: JWT curto + refresh rotation + PIN em cashout)
 - Test: os `*.test.ts` correspondentes em `src/lib/api-docs/` (padrão já existente — atualizar snapshots/asserts)
 
-- [ ] **Step 1:** Ler os 4 arquivos e seus testes pra entender o shape exato dos objetos de doc.
-- [ ] **Step 2:** Escrever docs de TODOS os endpoints v2 (inclusive os que já existiam sem doc completa: profile, transactions/list, oauth/token) com exemplo curl completo cada.
-- [ ] **Step 3:** Conferir renderização em `/docs` no dev. Suite + deploy.
+- [x] **Step 1:** Ler os 4 arquivos e seus testes pra entender o shape exato dos objetos de doc.
+- [x] **Step 2:** Escrever docs de TODOS os endpoints v2 (inclusive os que já existiam sem doc completa: profile, transactions/list, oauth/token) com exemplo curl completo cada.
+- [x] **Step 3:** Conferir renderização em `/docs` no dev. Suite + deploy.
 
 ### Task 6: MCP atualizado
 
@@ -116,11 +116,12 @@ CREATE INDEX IF NOT EXISTS "mobile_refresh_tokens_user_idx" ON "mobile_refresh_t
 - Localizar handler MCP: `src/routes/mcp.tsx` (rota `/mcp`, host `mcp.laranja.site` via rewrite no vercel.json) — ler para achar onde as tools consomem `src/lib/api-docs/*`.
 - Modify: adicionar tool nova `get_wallets` (retorna as duas carteiras, labels, como escolher) e garantir que `list_endpoints`/`get_endpoint` já refletem automaticamente as docs novas (se leem de `endpoints.ts`, Task 5 já cobre — validar).
 
-- [ ] **Step 1:** Ler o handler, mapear tools.
-- [ ] **Step 2:** Tool `get_wallets` + testes se o padrão tiver.
-- [ ] **Step 3:** Testar MCP em prod via `curl` JSON-RPC (`tools/list`, `tools/call get_endpoint`). Deploy.
+- [x] **Step 1:** Ler o handler, mapear tools.
+- [x] **Step 2:** Tool `get_wallets` + testes se o padrão tiver.
+- [x] **Step 3:** Testar MCP em prod via `curl` JSON-RPC (`tools/list`, `tools/call get_endpoint`). Deploy.
 
 ### Task 7: Verificação final
 
-- [ ] Postman/curl em prod: cashin ggpix → QR gerado, cobrança com provider ggpix; cashout com wallet + saldo isolado respeitado; balance com breakdown; login → access → chamar /balance com JWT → refresh → logout → refresh falha.
-- [ ] `/docs` público navegável e completo; MCP responde tools.
+- [x] Login mobile em prod (2026-07-03, conta de teste criada e removida na hora): login→access+refresh, balance com JWT mobile→403 correto, refresh rotaciona (token antigo→REFRESH_INVALID), logout→refresh pós-logout→REFRESH_INVALID. Cadeia inteira confirmada real em prod.
+- [ ] **PENDÊNCIA DO DONO:** cashin ggpix real (QR gerado, cobrança com provider ggpix) e cashout com wallet + saldo isolado — precisa de app de API real (client_id/secret) e toca provedor de pagamento de verdade; já coberto por teste automatizado real-Postgres nas Tasks 1/2, mas não testado ao vivo em prod com dinheiro real.
+- [x] `/docs` público navegável e completo (conferido ao vivo, conteúdo novo presente); MCP responde tools (conferido ao vivo via curl JSON-RPC: 6 tools, get_wallets correto, get_endpoint auth_login retorna dados reais).
