@@ -169,13 +169,20 @@ function Receber() {
       setError(`Valor mínimo é ${formatBRL(minReais)}.`);
       return;
     }
-    if (!payerNome.trim()) {
+    // OnlyUp aceita cobrança sem identificar o pagador; GGPix exige (repassa pro
+    // provedor). Nome/CPF continuam opcionais pra quem quiser preencher mesmo na onlyup.
+    const requerPagador = wallet === "ggpix";
+    if (requerPagador && !payerNome.trim()) {
       setError("Informe o nome do pagador.");
       return;
     }
     const docDigits = payerDoc.replace(/\D/g, "");
-    if (docDigits.length !== 11 && docDigits.length !== 14) {
+    if (requerPagador && docDigits.length !== 11 && docDigits.length !== 14) {
       setError("Informe um CPF (11 dígitos) ou CNPJ (14 dígitos) válido.");
+      return;
+    }
+    if (docDigits && docDigits.length !== 11 && docDigits.length !== 14) {
+      setError("CPF deve ter 11 dígitos ou CNPJ 14 dígitos.");
       return;
     }
     setError("");
@@ -399,6 +406,7 @@ function Receber() {
 
         <label className="mb-1.5 mt-4 block text-sm font-medium text-foreground">
           Nome do pagador
+          {wallet === "onlyup" && <span className="font-normal text-muted-foreground"> (opcional)</span>}
         </label>
         <input
           value={payerNome}
@@ -409,6 +417,7 @@ function Receber() {
 
         <label className="mb-1.5 mt-4 block text-sm font-medium text-foreground">
           CPF/CNPJ do pagador
+          {wallet === "onlyup" && <span className="font-normal text-muted-foreground"> (opcional)</span>}
         </label>
         <input
           inputMode="numeric"
