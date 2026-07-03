@@ -14,6 +14,8 @@ export interface ApiCashinInput {
   amountCents: number;
   externalId?: string;
   descricao?: string;
+  /** Carteira usada pro cash-in (fee config + provider). Default: onlyup. */
+  wallet?: 'onlyup' | 'ggpix';
 }
 
 export interface ApiCashinResult {
@@ -55,8 +57,10 @@ export async function handleApiCashin(
     if (existing) return toResult(existing);
   }
 
+  const wallet = input.wallet ?? "onlyup";
+
   const { resolveFeeConfig } = await import("@/services/fee");
-  const feeCfg = await resolveFeeConfig(db, input.userId);
+  const feeCfg = await resolveFeeConfig(db, input.userId, wallet);
   const { feeCents, netCreditCents } = cashInFace(input.amountCents, feeCfg.cashIn);
 
   const [user] = await db
@@ -77,6 +81,7 @@ export async function handleApiCashin(
       taxaCents: feeCents,
       liquidoCents: netCreditCents,
       descricao: input.descricao,
+      provider: wallet,
       status: "pending",
       expiresAt,
     })
