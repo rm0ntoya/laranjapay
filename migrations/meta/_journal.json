@@ -393,6 +393,13 @@
 			"when": 1782902600000,
 			"tag": "0056_verification_attempts",
 			"breakpoints": true
+		},
+		{
+			"idx": 56,
+			"version": "7",
+			"when": 1782902700000,
+			"tag": "0057_user_push_tokens",
+			"breakpoints": true
 		}
 	]
 }

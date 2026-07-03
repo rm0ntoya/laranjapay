@@ -45,3 +45,4 @@ export * from './cobranca-reminders';
 export * from './user-whatsapp';
 export * from './broadcasts';
 export * from './mobile-auth';
+export * from './push-tokens';
