@@ -43,7 +43,7 @@ describe('MCP server (/mcp)', () => {
     expect(body.result.serverInfo.name).toBe('laranjapay-api-docs');
   });
 
-  it('lista as 5 tools em tools/list', async () => {
+  it('lista as 6 tools em tools/list', async () => {
     await initialize();
     const res = await POST({
       request: mcpRequest(
@@ -58,8 +58,24 @@ describe('MCP server (/mcp)', () => {
       'get_endpoint',
       'get_error_codes',
       'get_security_guide',
+      'get_wallets',
       'list_endpoints',
     ]);
+  });
+
+  it('get_endpoint description lista os nomes válidos atualizados (inclui os 3 novos endpoints de auth)', async () => {
+    await initialize();
+    const res = await POST({
+      request: mcpRequest(
+        { jsonrpc: '2.0', id: 2, method: 'tools/list' },
+        { 'mcp-protocol-version': PROTOCOL_VERSION },
+      ),
+    });
+    const body = await res.json();
+    const tool = body.result.tools.find((t: { name: string }) => t.name === 'get_endpoint');
+    expect(tool.description).toContain('auth_login');
+    expect(tool.description).toContain('auth_refresh');
+    expect(tool.description).toContain('auth_logout');
   });
 
   it('tools/call list_endpoints retorna os 9 endpoints', async () => {
@@ -73,6 +89,69 @@ describe('MCP server (/mcp)', () => {
     const body = await res.json();
     const parsed = JSON.parse(body.result.content[0].text);
     expect(parsed).toHaveLength(9);
+  });
+
+  it('tools/call get_endpoint com auth_login retorna os dados reais do endpoint novo (Task 5)', async () => {
+    await initialize();
+    const res = await POST({
+      request: mcpRequest(
+        { jsonrpc: '2.0', id: 4, method: 'tools/call', params: { name: 'get_endpoint', arguments: { name: 'auth_login' } } },
+        { 'mcp-protocol-version': PROTOCOL_VERSION },
+      ),
+    });
+    const body = await res.json();
+    const parsed = JSON.parse(body.result.content[0].text);
+    expect(parsed.name).toBe('auth_login');
+    expect(parsed.method).toBe('POST');
+    expect(parsed.path).toBe('/v2/auth/login');
+    expect(parsed.errors).toContain('TWO_FACTOR_REQUIRED');
+    expect(parsed.errors).toContain('ACCOUNT_SUSPENDED');
+  });
+
+  it('tools/call get_error_codes inclui os códigos novos (INVALID_WALLET, ACCOUNT_SUSPENDED)', async () => {
+    await initialize();
+    const res = await POST({
+      request: mcpRequest(
+        { jsonrpc: '2.0', id: 4, method: 'tools/call', params: { name: 'get_error_codes', arguments: {} } },
+        { 'mcp-protocol-version': PROTOCOL_VERSION },
+      ),
+    });
+    const body = await res.json();
+    const parsed = JSON.parse(body.result.content[0].text);
+    const codes = parsed.map((e: { code: string }) => e.code);
+    expect(codes).toContain('INVALID_WALLET');
+    expect(codes).toContain('ACCOUNT_SUSPENDED');
+  });
+
+  it('tools/call get_best_practices reflete a seção "Escolhendo a carteira" (Task 5)', async () => {
+    await initialize();
+    const res = await POST({
+      request: mcpRequest(
+        { jsonrpc: '2.0', id: 4, method: 'tools/call', params: { name: 'get_best_practices', arguments: {} } },
+        { 'mcp-protocol-version': PROTOCOL_VERSION },
+      ),
+    });
+    const body = await res.json();
+    expect(body.result.content[0].text).toContain('Escolhendo a carteira');
+  });
+
+  it('tools/call get_wallets retorna as duas carteiras com os labels corretos', async () => {
+    await initialize();
+    const res = await POST({
+      request: mcpRequest(
+        { jsonrpc: '2.0', id: 4, method: 'tools/call', params: { name: 'get_wallets', arguments: {} } },
+        { 'mcp-protocol-version': PROTOCOL_VERSION },
+      ),
+    });
+    const body = await res.json();
+    const parsed = JSON.parse(body.result.content[0].text);
+    expect(parsed.wallets).toHaveLength(2);
+    const onlyup = parsed.wallets.find((w: { id: string }) => w.id === 'onlyup');
+    const ggpix = parsed.wallets.find((w: { id: string }) => w.id === 'ggpix');
+    expect(onlyup.label).toBe('PIX Principal');
+    expect(ggpix.label).toBe('PIX Plus');
+    expect(parsed.how_to_choose).toContain('onlyup');
+    expect(parsed.how_to_choose).toContain('ggpix');
   });
 
   it('tools/call get_endpoint com nome inválido retorna isError', async () => {
