@@ -101,6 +101,7 @@ import { Route as ApiV2AuthRefreshRouteImport } from './routes/api/v2/auth/refre
 import { Route as ApiV2AuthLogoutRouteImport } from './routes/api/v2/auth/logout'
 import { Route as ApiV2AuthLoginRouteImport } from './routes/api/v2/auth/login'
 import { Route as ApiV2AuthForgotPasswordRouteImport } from './routes/api/v2/auth/forgot-password'
+import { Route as ApiV2AuthDeleteAccountRouteImport } from './routes/api/v2/auth/delete-account'
 import { Route as ApiCobrancaEmailIdQrcodeRouteImport } from './routes/api/cobranca-email.$id.qrcode'
 import { Route as ApiAdminBroadcastWhatsappQrRouteImport } from './routes/api/admin/broadcast-whatsapp.qr'
 import { Route as ApiV2AccountTransactionsListRouteImport } from './routes/api/v2/account/transactions/list'
@@ -571,6 +572,11 @@ const ApiV2AuthForgotPasswordRoute = ApiV2AuthForgotPasswordRouteImport.update({
   path: '/api/v2/auth/forgot-password',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiV2AuthDeleteAccountRoute = ApiV2AuthDeleteAccountRouteImport.update({
+  id: '/api/v2/auth/delete-account',
+  path: '/api/v2/auth/delete-account',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiCobrancaEmailIdQrcodeRoute =
   ApiCobrancaEmailIdQrcodeRouteImport.update({
     id: '/api/cobranca-email/$id/qrcode',
@@ -677,6 +683,7 @@ export interface FileRoutesByFullPath {
   '/app/produtos/': typeof AppProdutosIndexRoute
   '/api/admin/broadcast-whatsapp/qr': typeof ApiAdminBroadcastWhatsappQrRoute
   '/api/cobranca-email/$id/qrcode': typeof ApiCobrancaEmailIdQrcodeRoute
+  '/api/v2/auth/delete-account': typeof ApiV2AuthDeleteAccountRoute
   '/api/v2/auth/forgot-password': typeof ApiV2AuthForgotPasswordRoute
   '/api/v2/auth/login': typeof ApiV2AuthLoginRoute
   '/api/v2/auth/logout': typeof ApiV2AuthLogoutRoute
@@ -766,6 +773,7 @@ export interface FileRoutesByTo {
   '/app/produtos': typeof AppProdutosIndexRoute
   '/api/admin/broadcast-whatsapp/qr': typeof ApiAdminBroadcastWhatsappQrRoute
   '/api/cobranca-email/$id/qrcode': typeof ApiCobrancaEmailIdQrcodeRoute
+  '/api/v2/auth/delete-account': typeof ApiV2AuthDeleteAccountRoute
   '/api/v2/auth/forgot-password': typeof ApiV2AuthForgotPasswordRoute
   '/api/v2/auth/login': typeof ApiV2AuthLoginRoute
   '/api/v2/auth/logout': typeof ApiV2AuthLogoutRoute
@@ -865,6 +873,7 @@ export interface FileRoutesById {
   '/app/produtos/': typeof AppProdutosIndexRoute
   '/api/admin/broadcast-whatsapp/qr': typeof ApiAdminBroadcastWhatsappQrRoute
   '/api/cobranca-email/$id/qrcode': typeof ApiCobrancaEmailIdQrcodeRoute
+  '/api/v2/auth/delete-account': typeof ApiV2AuthDeleteAccountRoute
   '/api/v2/auth/forgot-password': typeof ApiV2AuthForgotPasswordRoute
   '/api/v2/auth/login': typeof ApiV2AuthLoginRoute
   '/api/v2/auth/logout': typeof ApiV2AuthLogoutRoute
@@ -965,6 +974,7 @@ export interface FileRouteTypes {
     | '/app/produtos/'
     | '/api/admin/broadcast-whatsapp/qr'
     | '/api/cobranca-email/$id/qrcode'
+    | '/api/v2/auth/delete-account'
     | '/api/v2/auth/forgot-password'
     | '/api/v2/auth/login'
     | '/api/v2/auth/logout'
@@ -1054,6 +1064,7 @@ export interface FileRouteTypes {
     | '/app/produtos'
     | '/api/admin/broadcast-whatsapp/qr'
     | '/api/cobranca-email/$id/qrcode'
+    | '/api/v2/auth/delete-account'
     | '/api/v2/auth/forgot-password'
     | '/api/v2/auth/login'
     | '/api/v2/auth/logout'
@@ -1152,6 +1163,7 @@ export interface FileRouteTypes {
     | '/app/produtos/'
     | '/api/admin/broadcast-whatsapp/qr'
     | '/api/cobranca-email/$id/qrcode'
+    | '/api/v2/auth/delete-account'
     | '/api/v2/auth/forgot-password'
     | '/api/v2/auth/login'
     | '/api/v2/auth/logout'
@@ -1203,6 +1215,7 @@ export interface RootRouteChildren {
   CobrancaBumpCobrancaIdConfigIdRoute: typeof CobrancaBumpCobrancaIdConfigIdRoute
   ApiAdminBroadcastWhatsappQrRoute: typeof ApiAdminBroadcastWhatsappQrRoute
   ApiCobrancaEmailIdQrcodeRoute: typeof ApiCobrancaEmailIdQrcodeRoute
+  ApiV2AuthDeleteAccountRoute: typeof ApiV2AuthDeleteAccountRoute
   ApiV2AuthForgotPasswordRoute: typeof ApiV2AuthForgotPasswordRoute
   ApiV2AuthLoginRoute: typeof ApiV2AuthLoginRoute
   ApiV2AuthLogoutRoute: typeof ApiV2AuthLogoutRoute
@@ -1866,6 +1879,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiV2AuthForgotPasswordRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/v2/auth/delete-account': {
+      id: '/api/v2/auth/delete-account'
+      path: '/api/v2/auth/delete-account'
+      fullPath: '/api/v2/auth/delete-account'
+      preLoaderRoute: typeof ApiV2AuthDeleteAccountRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/cobranca-email/$id/qrcode': {
       id: '/api/cobranca-email/$id/qrcode'
       path: '/api/cobranca-email/$id/qrcode'
@@ -2132,6 +2152,7 @@ const rootRouteChildren: RootRouteChildren = {
   CobrancaBumpCobrancaIdConfigIdRoute: CobrancaBumpCobrancaIdConfigIdRoute,
   ApiAdminBroadcastWhatsappQrRoute: ApiAdminBroadcastWhatsappQrRoute,
   ApiCobrancaEmailIdQrcodeRoute: ApiCobrancaEmailIdQrcodeRoute,
+  ApiV2AuthDeleteAccountRoute: ApiV2AuthDeleteAccountRoute,
   ApiV2AuthForgotPasswordRoute: ApiV2AuthForgotPasswordRoute,
   ApiV2AuthLoginRoute: ApiV2AuthLoginRoute,
   ApiV2AuthLogoutRoute: ApiV2AuthLogoutRoute,
