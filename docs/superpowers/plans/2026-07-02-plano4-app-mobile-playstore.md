@@ -94,9 +94,9 @@ POST /v2/auth/reset-password  { email, code, newPassword } → 200 | 401 INVALID
 ```
 Rate limit: 5 req/15min por email nos endpoints de código (reusar a tabela `login_attempts` do Plano 3 Task 4, coluna extra `kind`).
 
-- [ ] **Step 1:** Testes do service (registro cria user+conta com kyc conforme toggle; verify marca `emailVerified`; reset troca hash e revoga refresh tokens do usuário).
-- [ ] **Step 2:** Implementar service + rotas (validação Zod, respostas via `apiError`/`apiSuccess`).
-- [ ] **Step 3:** Suite + typecheck + deploy + smoke com `curl` criando conta de teste real.
+- [x] **Step 1:** Testes do service (registro cria user+conta com kyc conforme toggle; verify marca `emailVerified`; reset troca hash e revoga refresh tokens do usuário).
+- [x] **Step 2:** Implementar service + rotas (validação Zod, respostas via `apiError`/`apiSuccess`).
+- [x] **Step 3:** Suite + typecheck + deploy + smoke com `curl` criando conta de teste real.
 
 ### Task 0.2: Deleção de conta (obrigatório Play)
 
@@ -108,7 +108,7 @@ Rate limit: 5 req/15min por email nos endpoints de código (reusar a tabela `log
 3. Saldo zero → `users.status='suspended'`, `email` → `deleted+<userId>@laranja.site`, `fullName` → 'Conta excluída', revogar todos os `mobile_refresh_tokens`, desconectar sessão WhatsApp própria (Plano 1) se houver. **NUNCA apagar `transacoes`/`ledger_entries`/`cobrancas`** (retenção contábil/LGPD art. 16).
 4. Página web `/privacidade` documenta esse processo (Task 0.7).
 
-- [ ] Testes (com saldo → 409; sem saldo → anonimiza + revoga), implementação, suite, deploy.
+- [x] Testes (com saldo → 409; sem saldo → anonimiza + revoga), implementação, suite, deploy.
 
 ### Task 0.3: PIN pela API (sem isso, usuário criado no app não consegue enviar dinheiro)
 
@@ -121,7 +121,7 @@ POST /v2/security/pin        { pin: "6 dígitos", currentPin?: string }
   → 422 INVALID_PIN_FORMAT | 401 INVALID_SECURITY_KEY
 ```
 
-- [ ] Testes, implementação, suite, deploy.
+- [x] Testes, implementação, suite, deploy.
 
 ### Task 0.4: Status de transação, preview de taxa, decode de QR
 
@@ -137,13 +137,13 @@ POST /v2/pix/decode     { emv }
   → { success, key?, name?, amount?, description? }   -- via pix.decode do provider (DecodeResult de src/lib/payments/types.ts)
 ```
 
-- [ ] Testes por rota, implementação, suite, deploy.
+- [x] Testes por rota, implementação, suite, deploy.
 
 ### Task 0.5: Cobrança por email/WhatsApp na v2
 
 **Files:** Create `src/routes/api/v2/cobranca/email.ts`, `whatsapp.ts`, `list.ts`. Extrair a lógica de `criarCobrancaEmailFn`/`criarCobrancaWhatsappFn` para funções puras compartilháveis em `src/services/cobranca-envio.ts` (server fn web e rota v2 chamam a MESMA função — zero duplicação; manter rate limit 5min e `wallet`).
 
-- [ ] Testes da extração (server fns web continuam idênticas — testes existentes não podem quebrar), rotas novas, suite, deploy.
+- [x] Testes da extração (server fns web continuam idênticas — testes existentes não podem quebrar), rotas novas, suite, deploy.
 
 ### Task 0.6: Push tokens + disparo no pagamento
 
@@ -172,13 +172,13 @@ export async function sendPushToUser(db: DB, userId: string, title: string, body
 ```
 Disparos: PIX recebido → "Você recebeu R$ X,XX de <contraparte>"; envio confirmado → "Seu PIX de R$ X,XX foi concluído"; envio falhou → "Seu PIX falhou — valor devolvido ao saldo".
 
-- [ ] Testes (fetch do exp.host mockado), implementação, hook nos 2 pontos de confirmação, migration prod, suite, deploy.
+- [x] Testes (fetch do exp.host mockado), implementação, hook nos 2 pontos de confirmação, migration prod, suite, deploy.
 
 ### Task 0.7: Páginas públicas /privacidade e /termos
 
 **Files:** Create `src/routes/privacidade.tsx`, `src/routes/termos.tsx`. Conteúdo: dados coletados (email, nome, CPF, telefone, transações), finalidades, compartilhamento com provedores (OnlyUp/GGPix), direitos LGPD, retenção contábil de transações, processo de deleção (referenciando o app e `suporte@laranja.site`), foro. Rodapé do site linka.
 
-- [ ] Implementar, deploy, conferir URLs públicas respondendo 200.
+- [x] Implementar, deploy, conferir URLs públicas respondendo 200.
 
 **GATE DE SAÍDA DA FASE 0:** todos os endpoints acima respondendo em prod via `curl` documentado em `docs/superpowers/fase0-smoke.md` (um comando por endpoint com output real colado).
 

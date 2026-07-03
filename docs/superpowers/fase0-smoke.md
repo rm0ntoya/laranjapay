@@ -119,10 +119,31 @@ curl -I https://api.laranja.site/privacidade   →  HTTP 200
 curl -I https://api.laranja.site/termos        →  HTTP 200
 ```
 
+## Fix extra pós-Fase 0 — JWT mobile em balance/profile/transactions-list
+
+Gap real descoberto após fechar as Tasks 0.1-0.7: `balance.ts`/`profile.ts`/
+`account/transactions/list.ts` (endpoints do Plano 3, pré-existentes) ainda
+bloqueavam `authed.kind === 'mobile'` com 403 — herança do Plano 3 nunca
+resolvida. Corrigido (commit `464867c`) e testado em prod com conta real:
+
+```
+curl https://api.laranja.site/api/v2/balance -H "Authorization: Bearer $ACCESS"
+```
+`{"success":true,"data":{"available":0,"pending":0,"currency":"BRL","wallets":{"onlyup":{...},"ggpix":{...}}},...}` — `HTTP 200` (antes do fix: `403 FORBIDDEN`)
+
+```
+curl https://api.laranja.site/api/v2/profile -H "Authorization: Bearer $ACCESS"
+```
+`{"success":true,"data":{"name":"Smoke Test","document":"***.982.247-**","email":"...","status":"active","kyc_status":"pending"},...}` — `HTTP 200`
+
+`cashin.ts`/`cashout.ts` continuam bloqueados de propósito (idempotency-key
+por `apiAppId` precisa de design próprio pra mobile — não é esquecimento).
+
 ## Resultado
 
-Todos os 15 endpoints novos de Fase 0 respondendo corretamente em prod, incluindo os
-caminhos de erro esperados (código errado, senha errada, saldo insuficiente, id
-inexistente, KYC não verificado) — não só o caminho feliz. Fluxo completo
+Todos os 15 endpoints novos de Fase 0 + os 3 endpoints pré-existentes
+corrigidos respondendo corretamente em prod, incluindo os caminhos de erro
+esperados (código errado, senha errada, saldo insuficiente, id inexistente,
+KYC não verificado) — não só o caminho feliz. Fluxo completo
 registro→login→PIN→fee-preview→decode→cobranca(bloqueada)→devices→status→delete
 validado ponta a ponta com uma conta real, sem deixar dado de teste órfão no banco.
