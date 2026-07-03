@@ -13,6 +13,13 @@ export const Route = createFileRoute('/api/v2/transactions/cashout')({
         const startedAt = Date.now();
         const authed = await verifyBearerToken(db, request.headers.get('authorization'));
         if (!authed) return apiError('UNAUTHORIZED', 'Token inválido ou expirado.', 401);
+        // DONE_WITH_CONCERNS (Task 4, Plano 3): o contrato pede cashout mobile isento de
+        // HMAC/IP-whitelist mas exigindo securityKey (PIN). Não implementado ainda — bloqueado
+        // por handleApiCashout/api_request_logs serem modelados em torno de apiAppId NOT NULL
+        // (idempotency key `api:${apiAppId}:${externalId}`, FK obrigatória em api_request_logs),
+        // que não existe pra um request autenticado só por userId mobile. Precisa de decisão de
+        // schema (nullable + userId alternativo) antes de wirar — ver relatório da Task 4.
+        if (authed.kind === 'mobile') return apiError('FORBIDDEN', 'Cashout via autenticação mobile ainda não implementado.', 403);
         if (!requireScope(authed.app, 'pix.send')) return apiError('FORBIDDEN', 'Scope pix.send necessário.', 403);
 
         const clientIp = extractClientIp(request);

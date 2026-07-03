@@ -10,6 +10,9 @@ export const Route = createFileRoute('/api/v2/transactions/cashin')({
         const startedAt = Date.now();
         const authed = await verifyBearerToken(db, request.headers.get('authorization'));
         if (!authed) return apiError('UNAUTHORIZED', 'Token inválido ou expirado.', 401);
+        // Auth mobile (JWT) ainda não foi habilitada pra este endpoint — só token de API app
+        // (fluxo server-to-server). Ver Task 4 do Plano 3 pro auth híbrido em src/lib/api-auth.ts.
+        if (authed.kind === 'mobile') return apiError('FORBIDDEN', 'Endpoint ainda não disponível para autenticação mobile.', 403);
         if (!requireScope(authed.app, 'pix.receive')) return apiError('FORBIDDEN', 'Scope pix.receive necessário.', 403);
 
         let body: Record<string, unknown>;

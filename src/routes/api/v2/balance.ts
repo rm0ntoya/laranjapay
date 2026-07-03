@@ -18,6 +18,9 @@ export const Route = createFileRoute('/api/v2/balance')({
         const startedAt = Date.now();
         const authed = await verifyBearerToken(db, request.headers.get('authorization'));
         if (!authed) return apiError('UNAUTHORIZED', 'Token inválido.', 401);
+        // Auth mobile (JWT) ainda não foi habilitada pra este endpoint — só token de API app
+        // (fluxo server-to-server). Ver Task 4 do Plano 3 pro auth híbrido em src/lib/api-auth.ts.
+        if (authed.kind === 'mobile') return apiError('FORBIDDEN', 'Endpoint ainda não disponível para autenticação mobile.', 403);
         if (!requireScope(authed.app, 'balance.read')) return apiError('FORBIDDEN', 'Scope balance.read necessário.', 403);
 
         const [conta] = await db.select().from(contas).where(eq(contas.userId, authed.app.userId)).limit(1);
