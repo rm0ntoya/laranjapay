@@ -23,8 +23,20 @@ function serviceHeaders(): Record<string, string> {
 /** Cria (ou reaproveita) a sessão `admin-broadcast` no serviço EC2
  *  (`POST /sessions`). Idempotente: se a sessão já existir no Map do EC2, o
  *  serviço apenas retorna ok — seguro chamar de novo se o admin perdeu o QR
- *  e pediu pra reconectar. */
+ *  e pediu pra reconectar.
+ *
+ *  DELETE best-effort ANTES do POST: mesmo raciocínio de
+ *  `iniciarConexaoWhatsapp` em user-whatsapp.ts — credencial órfã em disco no
+ *  EC2 (restart do serviço, ou "device_removed" do lado do WhatsApp) trava o
+ *  reconectar em "qr indisponível" sem isso. DELETE é seguro mesmo se a
+ *  sessão não existir (responde 200 igual). */
 export async function iniciarSessaoBroadcast(): Promise<{ sessionId: string }> {
+  await fetch(`${serviceUrl()}/sessions/${ADMIN_BROADCAST_SESSION_ID}`, {
+    method: 'DELETE',
+    headers: serviceHeaders(),
+    signal: AbortSignal.timeout(10000),
+  }).catch(() => {});
+
   const res = await fetch(`${serviceUrl()}/sessions`, {
     method: 'POST',
     headers: serviceHeaders(),

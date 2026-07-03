@@ -24,7 +24,15 @@ function serviceHeaders(): Record<string, string> {
 /** Cria (ou reaproveita) a linha `user_whatsapp_numbers` do usuário com status
  *  `pending` e dispara a criação da sessão no serviço EC2 (`POST /sessions`).
  *  Idempotente: se já existir sessão, apenas repete o POST pro EC2 (ex.: usuário
- *  perdeu o QR code e pediu pra reconectar). */
+ *  perdeu o QR code e pediu pra reconectar).
+ *
+ *  DELETE best-effort ANTES do POST: o Baileys guarda credenciais em disco no
+ *  EC2 mesmo depois de a sessão sair da memória (ex.: restart do serviço, ou o
+ *  WhatsApp derrubando o dispositivo do lado dele — "device_removed"). Sem o
+ *  DELETE, um POST /sessions nessas condições tenta reconectar com credencial
+ *  já inválida e nunca chega a "qr_pending" — o botão "reconectar" trava com
+ *  "qr indisponível" (bug real encontrado e corrigido em 2026-07-03). O DELETE
+ *  é seguro mesmo se a sessão não existir no EC2 (responde 200 igual). */
 export async function iniciarConexaoWhatsapp(db: DB, userId: string): Promise<{ sessionId: string }> {
   const sessionId = sessionIdFor(userId);
 
@@ -40,6 +48,12 @@ export async function iniciarConexaoWhatsapp(db: DB, userId: string): Promise<{ 
       .set({ status: 'pending', updatedAt: new Date() })
       .where(eq(userWhatsappNumbers.userId, userId));
   }
+
+  await fetch(`${serviceUrl()}/sessions/${sessionId}`, {
+    method: 'DELETE',
+    headers: serviceHeaders(),
+    signal: AbortSignal.timeout(10000),
+  }).catch(() => {});
 
   const res = await fetch(`${serviceUrl()}/sessions`, {
     method: 'POST',

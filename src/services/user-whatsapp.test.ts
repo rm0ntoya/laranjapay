@@ -29,7 +29,7 @@ describe('user-whatsapp', () => {
   afterEach(() => { vi.unstubAllGlobals(); });
 
   describe('iniciarConexaoWhatsapp', () => {
-    it('cria linha pending e chama POST /sessions com sessionId e x-api-key', async () => {
+    it('cria linha pending, chama DELETE seguido de POST /sessions com sessionId e x-api-key', async () => {
       const { user } = await createUser({});
       const mockFetch = mockFetchOnce(200, { ok: true });
       vi.stubGlobal('fetch', mockFetch);
@@ -37,8 +37,14 @@ describe('user-whatsapp', () => {
       const result = await iniciarConexaoWhatsapp(testDb, user.id);
 
       expect(result.sessionId).toBe(`u-${user.id}`);
-      expect(mockFetch).toHaveBeenCalledTimes(1);
-      const [url, opts] = mockFetch.mock.calls[0];
+      expect(mockFetch).toHaveBeenCalledTimes(2);
+
+      // DELETE best-effort primeiro — limpa credencial órfã antes de pedir QR novo.
+      const [deleteUrl, deleteOpts] = mockFetch.mock.calls[0];
+      expect(deleteUrl).toBe(`https://ec2.example.com/sessions/u-${user.id}`);
+      expect(deleteOpts.method).toBe('DELETE');
+
+      const [url, opts] = mockFetch.mock.calls[1];
       expect(url).toBe('https://ec2.example.com/sessions');
       expect(opts.method).toBe('POST');
       expect(opts.headers['x-api-key']).toBe('test-key');
@@ -50,11 +56,27 @@ describe('user-whatsapp', () => {
       expect(row.sessionId).toBe(`u-${user.id}`);
     });
 
-    it('lança erro quando o EC2 responde com falha', async () => {
+    it('lança erro quando o EC2 responde com falha no POST, mesmo com DELETE ok antes', async () => {
       const { user } = await createUser({});
-      vi.stubGlobal('fetch', mockFetchOnce(500, { error: 'boom' }));
+      const mockFetch = vi.fn()
+        .mockResolvedValueOnce({ ok: true, status: 200, text: async () => '{}', json: async () => ({}) })
+        .mockResolvedValueOnce({ ok: false, status: 500, text: async () => 'boom', json: async () => ({ error: 'boom' }) });
+      vi.stubGlobal('fetch', mockFetch);
 
       await expect(iniciarConexaoWhatsapp(testDb, user.id)).rejects.toThrow();
+    });
+
+    it('DELETE falhando (rede/EC2 fora) não impede o POST de rodar — best-effort', async () => {
+      const { user } = await createUser({});
+      const mockFetch = vi.fn()
+        .mockRejectedValueOnce(new Error('network down'))
+        .mockResolvedValueOnce({ ok: true, status: 200, text: async () => '{}', json: async () => ({}) });
+      vi.stubGlobal('fetch', mockFetch);
+
+      const result = await iniciarConexaoWhatsapp(testDb, user.id);
+      expect(result.sessionId).toBe(`u-${user.id}`);
+      expect(mockFetch).toHaveBeenCalledTimes(2);
+      expect(mockFetch.mock.calls[1][1].method).toBe('POST');
     });
   });
 
