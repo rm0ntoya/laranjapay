@@ -97,6 +97,9 @@ import { Route as ApiV2SecurityPinRouteImport } from './routes/api/v2/security/p
 import { Route as ApiV2PixDecodeRouteImport } from './routes/api/v2/pix/decode'
 import { Route as ApiV2OauthTokenRouteImport } from './routes/api/v2/oauth/token'
 import { Route as ApiV2FeesPreviewRouteImport } from './routes/api/v2/fees/preview'
+import { Route as ApiV2CobrancaWhatsappRouteImport } from './routes/api/v2/cobranca/whatsapp'
+import { Route as ApiV2CobrancaListRouteImport } from './routes/api/v2/cobranca/list'
+import { Route as ApiV2CobrancaEmailRouteImport } from './routes/api/v2/cobranca/email'
 import { Route as ApiV2AuthVerifyEmailRouteImport } from './routes/api/v2/auth/verify-email'
 import { Route as ApiV2AuthResetPasswordRouteImport } from './routes/api/v2/auth/reset-password'
 import { Route as ApiV2AuthResendCodeRouteImport } from './routes/api/v2/auth/resend-code'
@@ -557,6 +560,21 @@ const ApiV2FeesPreviewRoute = ApiV2FeesPreviewRouteImport.update({
   path: '/api/v2/fees/preview',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiV2CobrancaWhatsappRoute = ApiV2CobrancaWhatsappRouteImport.update({
+  id: '/api/v2/cobranca/whatsapp',
+  path: '/api/v2/cobranca/whatsapp',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiV2CobrancaListRoute = ApiV2CobrancaListRouteImport.update({
+  id: '/api/v2/cobranca/list',
+  path: '/api/v2/cobranca/list',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiV2CobrancaEmailRoute = ApiV2CobrancaEmailRouteImport.update({
+  id: '/api/v2/cobranca/email',
+  path: '/api/v2/cobranca/email',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiV2AuthVerifyEmailRoute = ApiV2AuthVerifyEmailRouteImport.update({
   id: '/api/v2/auth/verify-email',
   path: '/api/v2/auth/verify-email',
@@ -723,6 +741,9 @@ export interface FileRoutesByFullPath {
   '/api/v2/auth/resend-code': typeof ApiV2AuthResendCodeRoute
   '/api/v2/auth/reset-password': typeof ApiV2AuthResetPasswordRoute
   '/api/v2/auth/verify-email': typeof ApiV2AuthVerifyEmailRoute
+  '/api/v2/cobranca/email': typeof ApiV2CobrancaEmailRoute
+  '/api/v2/cobranca/list': typeof ApiV2CobrancaListRoute
+  '/api/v2/cobranca/whatsapp': typeof ApiV2CobrancaWhatsappRoute
   '/api/v2/fees/preview': typeof ApiV2FeesPreviewRoute
   '/api/v2/oauth/token': typeof ApiV2OauthTokenRoute
   '/api/v2/pix/decode': typeof ApiV2PixDecodeRoute
@@ -818,6 +839,9 @@ export interface FileRoutesByTo {
   '/api/v2/auth/resend-code': typeof ApiV2AuthResendCodeRoute
   '/api/v2/auth/reset-password': typeof ApiV2AuthResetPasswordRoute
   '/api/v2/auth/verify-email': typeof ApiV2AuthVerifyEmailRoute
+  '/api/v2/cobranca/email': typeof ApiV2CobrancaEmailRoute
+  '/api/v2/cobranca/list': typeof ApiV2CobrancaListRoute
+  '/api/v2/cobranca/whatsapp': typeof ApiV2CobrancaWhatsappRoute
   '/api/v2/fees/preview': typeof ApiV2FeesPreviewRoute
   '/api/v2/oauth/token': typeof ApiV2OauthTokenRoute
   '/api/v2/pix/decode': typeof ApiV2PixDecodeRoute
@@ -923,6 +947,9 @@ export interface FileRoutesById {
   '/api/v2/auth/resend-code': typeof ApiV2AuthResendCodeRoute
   '/api/v2/auth/reset-password': typeof ApiV2AuthResetPasswordRoute
   '/api/v2/auth/verify-email': typeof ApiV2AuthVerifyEmailRoute
+  '/api/v2/cobranca/email': typeof ApiV2CobrancaEmailRoute
+  '/api/v2/cobranca/list': typeof ApiV2CobrancaListRoute
+  '/api/v2/cobranca/whatsapp': typeof ApiV2CobrancaWhatsappRoute
   '/api/v2/fees/preview': typeof ApiV2FeesPreviewRoute
   '/api/v2/oauth/token': typeof ApiV2OauthTokenRoute
   '/api/v2/pix/decode': typeof ApiV2PixDecodeRoute
@@ -1029,6 +1056,9 @@ export interface FileRouteTypes {
     | '/api/v2/auth/resend-code'
     | '/api/v2/auth/reset-password'
     | '/api/v2/auth/verify-email'
+    | '/api/v2/cobranca/email'
+    | '/api/v2/cobranca/list'
+    | '/api/v2/cobranca/whatsapp'
     | '/api/v2/fees/preview'
     | '/api/v2/oauth/token'
     | '/api/v2/pix/decode'
@@ -1124,6 +1154,9 @@ export interface FileRouteTypes {
     | '/api/v2/auth/resend-code'
     | '/api/v2/auth/reset-password'
     | '/api/v2/auth/verify-email'
+    | '/api/v2/cobranca/email'
+    | '/api/v2/cobranca/list'
+    | '/api/v2/cobranca/whatsapp'
     | '/api/v2/fees/preview'
     | '/api/v2/oauth/token'
     | '/api/v2/pix/decode'
@@ -1228,6 +1261,9 @@ export interface FileRouteTypes {
     | '/api/v2/auth/resend-code'
     | '/api/v2/auth/reset-password'
     | '/api/v2/auth/verify-email'
+    | '/api/v2/cobranca/email'
+    | '/api/v2/cobranca/list'
+    | '/api/v2/cobranca/whatsapp'
     | '/api/v2/fees/preview'
     | '/api/v2/oauth/token'
     | '/api/v2/pix/decode'
@@ -1285,6 +1321,9 @@ export interface RootRouteChildren {
   ApiV2AuthResendCodeRoute: typeof ApiV2AuthResendCodeRoute
   ApiV2AuthResetPasswordRoute: typeof ApiV2AuthResetPasswordRoute
   ApiV2AuthVerifyEmailRoute: typeof ApiV2AuthVerifyEmailRoute
+  ApiV2CobrancaEmailRoute: typeof ApiV2CobrancaEmailRoute
+  ApiV2CobrancaListRoute: typeof ApiV2CobrancaListRoute
+  ApiV2CobrancaWhatsappRoute: typeof ApiV2CobrancaWhatsappRoute
   ApiV2FeesPreviewRoute: typeof ApiV2FeesPreviewRoute
   ApiV2OauthTokenRoute: typeof ApiV2OauthTokenRoute
   ApiV2PixDecodeRoute: typeof ApiV2PixDecodeRoute
@@ -1917,6 +1956,27 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiV2FeesPreviewRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/v2/cobranca/whatsapp': {
+      id: '/api/v2/cobranca/whatsapp'
+      path: '/api/v2/cobranca/whatsapp'
+      fullPath: '/api/v2/cobranca/whatsapp'
+      preLoaderRoute: typeof ApiV2CobrancaWhatsappRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/v2/cobranca/list': {
+      id: '/api/v2/cobranca/list'
+      path: '/api/v2/cobranca/list'
+      fullPath: '/api/v2/cobranca/list'
+      preLoaderRoute: typeof ApiV2CobrancaListRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/v2/cobranca/email': {
+      id: '/api/v2/cobranca/email'
+      path: '/api/v2/cobranca/email'
+      fullPath: '/api/v2/cobranca/email'
+      preLoaderRoute: typeof ApiV2CobrancaEmailRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/v2/auth/verify-email': {
       id: '/api/v2/auth/verify-email'
       path: '/api/v2/auth/verify-email'
@@ -2262,6 +2322,9 @@ const rootRouteChildren: RootRouteChildren = {
   ApiV2AuthResendCodeRoute: ApiV2AuthResendCodeRoute,
   ApiV2AuthResetPasswordRoute: ApiV2AuthResetPasswordRoute,
   ApiV2AuthVerifyEmailRoute: ApiV2AuthVerifyEmailRoute,
+  ApiV2CobrancaEmailRoute: ApiV2CobrancaEmailRoute,
+  ApiV2CobrancaListRoute: ApiV2CobrancaListRoute,
+  ApiV2CobrancaWhatsappRoute: ApiV2CobrancaWhatsappRoute,
   ApiV2FeesPreviewRoute: ApiV2FeesPreviewRoute,
   ApiV2OauthTokenRoute: ApiV2OauthTokenRoute,
   ApiV2PixDecodeRoute: ApiV2PixDecodeRoute,
