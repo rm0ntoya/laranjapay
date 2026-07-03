@@ -26,5 +26,18 @@ export const loginAttempts = pgTable('login_attempts', {
   byEmailCreated: index('login_attempts_email_created_idx').on(t.email, t.createdAt),
 }));
 
+// Rate limit dos endpoints de código do app mobile (Plano 4, Task 0.1 — verify-email,
+// resend-code, forgot-password, reset-password): 5 chamadas/15min por email. Tabela SEPARADA
+// de login_attempts de propósito — são rate limits de propósitos diferentes (login vs código);
+// ver migrations/0056_verification_attempts.sql para o raciocínio completo.
+export const verificationAttempts = pgTable('verification_attempts', {
+  id: uuid('id').defaultRandom().primaryKey(),
+  email: text('email').notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+}, (t) => ({
+  byEmailCreated: index('verification_attempts_email_created_idx').on(t.email, t.createdAt),
+}));
+
 export type MobileRefreshToken = typeof mobileRefreshTokens.$inferSelect;
 export type LoginAttempt = typeof loginAttempts.$inferSelect;
+export type VerificationAttempt = typeof verificationAttempts.$inferSelect;

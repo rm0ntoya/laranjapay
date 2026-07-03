@@ -386,6 +386,13 @@
 			"when": 1782902500000,
 			"tag": "0055_mobile_auth",
 			"breakpoints": true
+		},
+		{
+			"idx": 55,
+			"version": "7",
+			"when": 1782902600000,
+			"tag": "0056_verification_attempts",
+			"breakpoints": true
 		}
 	]
 }

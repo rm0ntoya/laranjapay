@@ -93,9 +93,14 @@ import { Route as ApiWebhookGgpixTokenRouteImport } from './routes/api/webhook/g
 import { Route as ApiV2TransactionsCashoutRouteImport } from './routes/api/v2/transactions/cashout'
 import { Route as ApiV2TransactionsCashinRouteImport } from './routes/api/v2/transactions/cashin'
 import { Route as ApiV2OauthTokenRouteImport } from './routes/api/v2/oauth/token'
+import { Route as ApiV2AuthVerifyEmailRouteImport } from './routes/api/v2/auth/verify-email'
+import { Route as ApiV2AuthResetPasswordRouteImport } from './routes/api/v2/auth/reset-password'
+import { Route as ApiV2AuthResendCodeRouteImport } from './routes/api/v2/auth/resend-code'
+import { Route as ApiV2AuthRegisterRouteImport } from './routes/api/v2/auth/register'
 import { Route as ApiV2AuthRefreshRouteImport } from './routes/api/v2/auth/refresh'
 import { Route as ApiV2AuthLogoutRouteImport } from './routes/api/v2/auth/logout'
 import { Route as ApiV2AuthLoginRouteImport } from './routes/api/v2/auth/login'
+import { Route as ApiV2AuthForgotPasswordRouteImport } from './routes/api/v2/auth/forgot-password'
 import { Route as ApiCobrancaEmailIdQrcodeRouteImport } from './routes/api/cobranca-email.$id.qrcode'
 import { Route as ApiAdminBroadcastWhatsappQrRouteImport } from './routes/api/admin/broadcast-whatsapp.qr'
 import { Route as ApiV2AccountTransactionsListRouteImport } from './routes/api/v2/account/transactions/list'
@@ -526,6 +531,26 @@ const ApiV2OauthTokenRoute = ApiV2OauthTokenRouteImport.update({
   path: '/api/v2/oauth/token',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiV2AuthVerifyEmailRoute = ApiV2AuthVerifyEmailRouteImport.update({
+  id: '/api/v2/auth/verify-email',
+  path: '/api/v2/auth/verify-email',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiV2AuthResetPasswordRoute = ApiV2AuthResetPasswordRouteImport.update({
+  id: '/api/v2/auth/reset-password',
+  path: '/api/v2/auth/reset-password',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiV2AuthResendCodeRoute = ApiV2AuthResendCodeRouteImport.update({
+  id: '/api/v2/auth/resend-code',
+  path: '/api/v2/auth/resend-code',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiV2AuthRegisterRoute = ApiV2AuthRegisterRouteImport.update({
+  id: '/api/v2/auth/register',
+  path: '/api/v2/auth/register',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiV2AuthRefreshRoute = ApiV2AuthRefreshRouteImport.update({
   id: '/api/v2/auth/refresh',
   path: '/api/v2/auth/refresh',
@@ -539,6 +564,11 @@ const ApiV2AuthLogoutRoute = ApiV2AuthLogoutRouteImport.update({
 const ApiV2AuthLoginRoute = ApiV2AuthLoginRouteImport.update({
   id: '/api/v2/auth/login',
   path: '/api/v2/auth/login',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiV2AuthForgotPasswordRoute = ApiV2AuthForgotPasswordRouteImport.update({
+  id: '/api/v2/auth/forgot-password',
+  path: '/api/v2/auth/forgot-password',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiCobrancaEmailIdQrcodeRoute =
@@ -647,9 +677,14 @@ export interface FileRoutesByFullPath {
   '/app/produtos/': typeof AppProdutosIndexRoute
   '/api/admin/broadcast-whatsapp/qr': typeof ApiAdminBroadcastWhatsappQrRoute
   '/api/cobranca-email/$id/qrcode': typeof ApiCobrancaEmailIdQrcodeRoute
+  '/api/v2/auth/forgot-password': typeof ApiV2AuthForgotPasswordRoute
   '/api/v2/auth/login': typeof ApiV2AuthLoginRoute
   '/api/v2/auth/logout': typeof ApiV2AuthLogoutRoute
   '/api/v2/auth/refresh': typeof ApiV2AuthRefreshRoute
+  '/api/v2/auth/register': typeof ApiV2AuthRegisterRoute
+  '/api/v2/auth/resend-code': typeof ApiV2AuthResendCodeRoute
+  '/api/v2/auth/reset-password': typeof ApiV2AuthResetPasswordRoute
+  '/api/v2/auth/verify-email': typeof ApiV2AuthVerifyEmailRoute
   '/api/v2/oauth/token': typeof ApiV2OauthTokenRoute
   '/api/v2/transactions/cashin': typeof ApiV2TransactionsCashinRoute
   '/api/v2/transactions/cashout': typeof ApiV2TransactionsCashoutRoute
@@ -731,9 +766,14 @@ export interface FileRoutesByTo {
   '/app/produtos': typeof AppProdutosIndexRoute
   '/api/admin/broadcast-whatsapp/qr': typeof ApiAdminBroadcastWhatsappQrRoute
   '/api/cobranca-email/$id/qrcode': typeof ApiCobrancaEmailIdQrcodeRoute
+  '/api/v2/auth/forgot-password': typeof ApiV2AuthForgotPasswordRoute
   '/api/v2/auth/login': typeof ApiV2AuthLoginRoute
   '/api/v2/auth/logout': typeof ApiV2AuthLogoutRoute
   '/api/v2/auth/refresh': typeof ApiV2AuthRefreshRoute
+  '/api/v2/auth/register': typeof ApiV2AuthRegisterRoute
+  '/api/v2/auth/resend-code': typeof ApiV2AuthResendCodeRoute
+  '/api/v2/auth/reset-password': typeof ApiV2AuthResetPasswordRoute
+  '/api/v2/auth/verify-email': typeof ApiV2AuthVerifyEmailRoute
   '/api/v2/oauth/token': typeof ApiV2OauthTokenRoute
   '/api/v2/transactions/cashin': typeof ApiV2TransactionsCashinRoute
   '/api/v2/transactions/cashout': typeof ApiV2TransactionsCashoutRoute
@@ -825,9 +865,14 @@ export interface FileRoutesById {
   '/app/produtos/': typeof AppProdutosIndexRoute
   '/api/admin/broadcast-whatsapp/qr': typeof ApiAdminBroadcastWhatsappQrRoute
   '/api/cobranca-email/$id/qrcode': typeof ApiCobrancaEmailIdQrcodeRoute
+  '/api/v2/auth/forgot-password': typeof ApiV2AuthForgotPasswordRoute
   '/api/v2/auth/login': typeof ApiV2AuthLoginRoute
   '/api/v2/auth/logout': typeof ApiV2AuthLogoutRoute
   '/api/v2/auth/refresh': typeof ApiV2AuthRefreshRoute
+  '/api/v2/auth/register': typeof ApiV2AuthRegisterRoute
+  '/api/v2/auth/resend-code': typeof ApiV2AuthResendCodeRoute
+  '/api/v2/auth/reset-password': typeof ApiV2AuthResetPasswordRoute
+  '/api/v2/auth/verify-email': typeof ApiV2AuthVerifyEmailRoute
   '/api/v2/oauth/token': typeof ApiV2OauthTokenRoute
   '/api/v2/transactions/cashin': typeof ApiV2TransactionsCashinRoute
   '/api/v2/transactions/cashout': typeof ApiV2TransactionsCashoutRoute
@@ -920,9 +965,14 @@ export interface FileRouteTypes {
     | '/app/produtos/'
     | '/api/admin/broadcast-whatsapp/qr'
     | '/api/cobranca-email/$id/qrcode'
+    | '/api/v2/auth/forgot-password'
     | '/api/v2/auth/login'
     | '/api/v2/auth/logout'
     | '/api/v2/auth/refresh'
+    | '/api/v2/auth/register'
+    | '/api/v2/auth/resend-code'
+    | '/api/v2/auth/reset-password'
+    | '/api/v2/auth/verify-email'
     | '/api/v2/oauth/token'
     | '/api/v2/transactions/cashin'
     | '/api/v2/transactions/cashout'
@@ -1004,9 +1054,14 @@ export interface FileRouteTypes {
     | '/app/produtos'
     | '/api/admin/broadcast-whatsapp/qr'
     | '/api/cobranca-email/$id/qrcode'
+    | '/api/v2/auth/forgot-password'
     | '/api/v2/auth/login'
     | '/api/v2/auth/logout'
     | '/api/v2/auth/refresh'
+    | '/api/v2/auth/register'
+    | '/api/v2/auth/resend-code'
+    | '/api/v2/auth/reset-password'
+    | '/api/v2/auth/verify-email'
     | '/api/v2/oauth/token'
     | '/api/v2/transactions/cashin'
     | '/api/v2/transactions/cashout'
@@ -1097,9 +1152,14 @@ export interface FileRouteTypes {
     | '/app/produtos/'
     | '/api/admin/broadcast-whatsapp/qr'
     | '/api/cobranca-email/$id/qrcode'
+    | '/api/v2/auth/forgot-password'
     | '/api/v2/auth/login'
     | '/api/v2/auth/logout'
     | '/api/v2/auth/refresh'
+    | '/api/v2/auth/register'
+    | '/api/v2/auth/resend-code'
+    | '/api/v2/auth/reset-password'
+    | '/api/v2/auth/verify-email'
     | '/api/v2/oauth/token'
     | '/api/v2/transactions/cashin'
     | '/api/v2/transactions/cashout'
@@ -1143,9 +1203,14 @@ export interface RootRouteChildren {
   CobrancaBumpCobrancaIdConfigIdRoute: typeof CobrancaBumpCobrancaIdConfigIdRoute
   ApiAdminBroadcastWhatsappQrRoute: typeof ApiAdminBroadcastWhatsappQrRoute
   ApiCobrancaEmailIdQrcodeRoute: typeof ApiCobrancaEmailIdQrcodeRoute
+  ApiV2AuthForgotPasswordRoute: typeof ApiV2AuthForgotPasswordRoute
   ApiV2AuthLoginRoute: typeof ApiV2AuthLoginRoute
   ApiV2AuthLogoutRoute: typeof ApiV2AuthLogoutRoute
   ApiV2AuthRefreshRoute: typeof ApiV2AuthRefreshRoute
+  ApiV2AuthRegisterRoute: typeof ApiV2AuthRegisterRoute
+  ApiV2AuthResendCodeRoute: typeof ApiV2AuthResendCodeRoute
+  ApiV2AuthResetPasswordRoute: typeof ApiV2AuthResetPasswordRoute
+  ApiV2AuthVerifyEmailRoute: typeof ApiV2AuthVerifyEmailRoute
   ApiV2OauthTokenRoute: typeof ApiV2OauthTokenRoute
   ApiV2TransactionsCashinRoute: typeof ApiV2TransactionsCashinRoute
   ApiV2TransactionsCashoutRoute: typeof ApiV2TransactionsCashoutRoute
@@ -1745,6 +1810,34 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiV2OauthTokenRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/v2/auth/verify-email': {
+      id: '/api/v2/auth/verify-email'
+      path: '/api/v2/auth/verify-email'
+      fullPath: '/api/v2/auth/verify-email'
+      preLoaderRoute: typeof ApiV2AuthVerifyEmailRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/v2/auth/reset-password': {
+      id: '/api/v2/auth/reset-password'
+      path: '/api/v2/auth/reset-password'
+      fullPath: '/api/v2/auth/reset-password'
+      preLoaderRoute: typeof ApiV2AuthResetPasswordRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/v2/auth/resend-code': {
+      id: '/api/v2/auth/resend-code'
+      path: '/api/v2/auth/resend-code'
+      fullPath: '/api/v2/auth/resend-code'
+      preLoaderRoute: typeof ApiV2AuthResendCodeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/v2/auth/register': {
+      id: '/api/v2/auth/register'
+      path: '/api/v2/auth/register'
+      fullPath: '/api/v2/auth/register'
+      preLoaderRoute: typeof ApiV2AuthRegisterRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/v2/auth/refresh': {
       id: '/api/v2/auth/refresh'
       path: '/api/v2/auth/refresh'
@@ -1764,6 +1857,13 @@ declare module '@tanstack/react-router' {
       path: '/api/v2/auth/login'
       fullPath: '/api/v2/auth/login'
       preLoaderRoute: typeof ApiV2AuthLoginRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/v2/auth/forgot-password': {
+      id: '/api/v2/auth/forgot-password'
+      path: '/api/v2/auth/forgot-password'
+      fullPath: '/api/v2/auth/forgot-password'
+      preLoaderRoute: typeof ApiV2AuthForgotPasswordRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/cobranca-email/$id/qrcode': {
@@ -2032,9 +2132,14 @@ const rootRouteChildren: RootRouteChildren = {
   CobrancaBumpCobrancaIdConfigIdRoute: CobrancaBumpCobrancaIdConfigIdRoute,
   ApiAdminBroadcastWhatsappQrRoute: ApiAdminBroadcastWhatsappQrRoute,
   ApiCobrancaEmailIdQrcodeRoute: ApiCobrancaEmailIdQrcodeRoute,
+  ApiV2AuthForgotPasswordRoute: ApiV2AuthForgotPasswordRoute,
   ApiV2AuthLoginRoute: ApiV2AuthLoginRoute,
   ApiV2AuthLogoutRoute: ApiV2AuthLogoutRoute,
   ApiV2AuthRefreshRoute: ApiV2AuthRefreshRoute,
+  ApiV2AuthRegisterRoute: ApiV2AuthRegisterRoute,
+  ApiV2AuthResendCodeRoute: ApiV2AuthResendCodeRoute,
+  ApiV2AuthResetPasswordRoute: ApiV2AuthResetPasswordRoute,
+  ApiV2AuthVerifyEmailRoute: ApiV2AuthVerifyEmailRoute,
   ApiV2OauthTokenRoute: ApiV2OauthTokenRoute,
   ApiV2TransactionsCashinRoute: ApiV2TransactionsCashinRoute,
   ApiV2TransactionsCashoutRoute: ApiV2TransactionsCashoutRoute,

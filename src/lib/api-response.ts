@@ -4,7 +4,7 @@ export function makeRequestId(): string {
   return randomUUID();
 }
 
-export function apiSuccess<T>(data: T, extra?: Record<string, unknown>): Response {
+export function apiSuccess<T>(data: T, extra?: Record<string, unknown>, status = 200): Response {
   const body = {
     success: true,
     ...extra,
@@ -13,7 +13,7 @@ export function apiSuccess<T>(data: T, extra?: Record<string, unknown>): Respons
     timestamp: new Date().toISOString(),
   };
   return new Response(JSON.stringify(body), {
-    status: 200,
+    status,
     headers: { 'Content-Type': 'application/json' },
   });
 }

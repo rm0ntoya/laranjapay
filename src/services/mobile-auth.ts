@@ -180,3 +180,12 @@ export async function mobileLogout(db: DB, refreshToken: string): Promise<void> 
     .set({ revokedAt: new Date() })
     .where(and(eq(mobileRefreshTokens.tokenHash, tokenHash), isNull(mobileRefreshTokens.revokedAt)));
 }
+
+/** Revoga TODOS os refresh tokens ativos de um usuário (usado após reset de senha — Plano 4,
+ *  Task 0.1: trocar a senha deve derrubar qualquer sessão mobile já aberta, igual troca de
+ *  senha na web já invalida a sessão do cookie). Idempotente, mesmo padrão do mobileLogout. */
+export async function revokeAllRefreshTokens(db: DB, userId: string): Promise<void> {
+  await db.update(mobileRefreshTokens)
+    .set({ revokedAt: new Date() })
+    .where(and(eq(mobileRefreshTokens.userId, userId), isNull(mobileRefreshTokens.revokedAt)));
+}
