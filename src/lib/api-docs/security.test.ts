@@ -20,4 +20,20 @@ describe('security guide', () => {
     expect(sigIdx).toBeGreaterThan(-1);
     expect(ipIdx).toBeLessThan(sigIdx);
   });
+
+  it('explica a auth mobile: JWT curto + refresh opaco com rotação', () => {
+    const guide = getSecurityGuide();
+    expect(guide).toContain('Autenticação mobile');
+    expect(guide).toContain('15 minutos');
+    expect(guide).toContain('30 dias');
+    expect(guide).toContain('REFRESH_INVALID');
+    expect(guide.toLowerCase()).toContain('rotaciona');
+  });
+
+  it('deixa claro que cashout rejeita o access_token mobile (403 FORBIDDEN)', () => {
+    const guide = getSecurityGuide();
+    expect(guide).toContain('403 FORBIDDEN');
+    const cashoutMobileIdx = guide.lastIndexOf('cashout tem um motivo adicional');
+    expect(cashoutMobileIdx).toBeGreaterThan(-1);
+  });
 });

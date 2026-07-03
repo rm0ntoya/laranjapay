@@ -11,6 +11,7 @@ export const ERROR_CODES: ErrorCode[] = [
   { code: 'MISSING_REQUIRED_FIELD', status: 400, description: 'Body da requisição inválido (JSON malformado) ou campo obrigatório ausente.', occursOn: 'oauth_token, cashin, cashout' },
   { code: 'INVALID_AMOUNT', status: 422, description: 'Campo amount ausente, não numérico ou <= 0.', occursOn: 'cashin, cashout' },
   { code: 'INVALID_CURRENCY', status: 422, description: 'Moeda diferente de BRL informada.', occursOn: 'cashin' },
+  { code: 'INVALID_WALLET', status: 422, description: "Campo wallet informado, mas com valor diferente de 'onlyup' ou 'ggpix'.", occursOn: 'cashin, cashout' },
   { code: 'MISSING_SIGNATURE', status: 401, description: 'Faltou um dos headers X-Signature, X-Timestamp ou X-Nonce.', occursOn: 'cashout' },
   { code: 'INVALID_TIMESTAMP', status: 401, description: 'X-Timestamp fora da tolerância de ±5 minutos do horário do servidor.', occursOn: 'cashout' },
   { code: 'REPLAY_DETECTED', status: 401, description: 'X-Nonce já foi usado antes — requisição rejeitada como possível replay attack.', occursOn: 'cashout' },
@@ -22,9 +23,13 @@ export const ERROR_CODES: ErrorCode[] = [
   { code: 'DAILY_LIMIT_EXCEEDED', status: 409, description: 'Limite diário de envio PIX da conta foi excedido.', occursOn: 'cashout' },
   { code: 'INVALID_PIX_KEY', status: 422, description: 'Chave PIX (key) informada é inválida ou não corresponde ao key_type.', occursOn: 'cashout' },
   { code: 'NOT_VERIFIED', status: 403, description: 'Conta não passou verificação KYC necessária pra enviar PIX.', occursOn: 'cashout' },
-  { code: 'PAYMENT_PROVIDER_ERROR', status: 502, description: 'Provedor de pagamento (BSPay) retornou erro — tentar novamente mais tarde.', occursOn: 'cashout' },
+  { code: 'PAYMENT_PROVIDER_ERROR', status: 502, description: 'Provedor de pagamento (GGPix/OnlyUp) retornou erro — tentar novamente mais tarde.', occursOn: 'cashout' },
   { code: 'PAYMENT_REJECTED', status: 422, description: 'Provedor de pagamento rejeitou a transação (ex: dados do destinatário inválidos).', occursOn: 'cashout' },
-  { code: 'RATE_LIMITED', status: 429, description: 'Muitas tentativas de autenticação em pouco tempo — aguardar antes de tentar de novo.', occursOn: 'oauth_token' },
+  { code: 'RATE_LIMITED', status: 429, description: 'Muitas tentativas de autenticação em pouco tempo — aguardar antes de tentar de novo. Em oauth_token o limite é por client_id; em auth_login é 5 tentativas falhas por 15min, por email.', occursOn: 'oauth_token, auth_login' },
+  { code: 'INVALID_CREDENTIALS', status: 401, description: 'Email não cadastrado ou senha incorreta no login mobile. Não distingue os dois casos (evita enumeração de usuários).', occursOn: 'auth_login' },
+  { code: 'TWO_FACTOR_REQUIRED', status: 401, description: 'A conta tem 2FA ativado e o campo twoFactorCode está ausente ou incorreto — reenvie o login com o código correto.', occursOn: 'auth_login' },
+  { code: 'ACCOUNT_SUSPENDED', status: 423, description: 'Conta suspensa — login bloqueado até a conta ser reativada. Só é retornado depois de validar a senha (não revela suspensão pra quem não tem a senha certa).', occursOn: 'auth_login' },
+  { code: 'REFRESH_INVALID', status: 401, description: 'refresh_token inválido, expirado, desconhecido, ou já revogado (reuso de um refresh_token depois de rotacionado — ver get_security_guide).', occursOn: 'auth_refresh' },
 ];
 
 export function getErrorCodes(): ErrorCode[] {

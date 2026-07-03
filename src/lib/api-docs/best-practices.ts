@@ -27,6 +27,29 @@ o que você envia/recebe pela API. Não multiplique nem divida por 100 ao chamar
 
 ## Rate limiting
 oauth_token tem rate limiting por client_id. Se receber RATE_LIMITED (429), espere antes
-de tentar de novo — não faça retry imediato em loop.
+de tentar de novo — não faça retry imediato em loop. auth_login (login mobile) tem seu
+próprio limite, separado: 5 tentativas falhas por 15 minutos, por email.
+
+## Escolhendo a carteira
+A conta tem duas carteiras PIX independentes, selecionáveis via o campo opcional wallet
+em cashin e cashout ('onlyup' ou 'ggpix', default 'onlyup' se omitido):
+
+- onlyup ("PIX Principal") — carteira padrão.
+- ggpix ("PIX Plus") — carteira alternativa.
+
+Os saldos são SEPARADOS por carteira — um cashin em ggpix credita o saldo de ggpix, não
+o de onlyup, e vice-versa. GET /v2/balance retorna os dois saldos individualmente em
+data.wallets (data.wallets.onlyup.available, data.wallets.ggpix.available), além do
+available agregado (soma das duas). Um cashout em wallet: "ggpix" só pode sacar do saldo
+de ggpix — se esse saldo for insuficiente, retorna INSUFFICIENT_FUNDS mesmo que a outra
+carteira tenha saldo de sobra. Confira o saldo da carteira certa antes de um cashout.
+
+As taxas (fee) também podem ser diferentes entre as duas carteiras — a mesma operação
+(cashin ou cashout) pode ter um fee_cents distinto dependendo da wallet escolhida. Não
+assuma que o fee de uma carteira se aplica à outra; o valor de fee retornado na resposta
+de cada transação já reflete a carteira usada nela.
+
+Se seu app não tem motivo pra distinguir as duas, não envie wallet — o default (onlyup)
+mantém o comportamento de sempre.
 `;
 }

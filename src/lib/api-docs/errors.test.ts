@@ -6,13 +6,14 @@ describe('errors', () => {
     const codes = getErrorCodes();
     const byCode = Object.fromEntries(codes.map((c) => [c.code, c]));
 
-    // Validação explícita de todos os 19 status HTTP
+    // Validação explícita de todos os 24 status HTTP
     const EXPECTED_STATUS: Record<string, number> = {
       UNAUTHORIZED: 401,
       FORBIDDEN: 403,
       MISSING_REQUIRED_FIELD: 400,
       INVALID_AMOUNT: 422,
       INVALID_CURRENCY: 422,
+      INVALID_WALLET: 422,
       MISSING_SIGNATURE: 401,
       INVALID_TIMESTAMP: 401,
       REPLAY_DETECTED: 401,
@@ -27,6 +28,10 @@ describe('errors', () => {
       PAYMENT_PROVIDER_ERROR: 502,
       PAYMENT_REJECTED: 422,
       RATE_LIMITED: 429,
+      INVALID_CREDENTIALS: 401,
+      TWO_FACTOR_REQUIRED: 401,
+      ACCOUNT_SUSPENDED: 423,
+      REFRESH_INVALID: 401,
     };
 
     for (const [code, expectedStatus] of Object.entries(EXPECTED_STATUS)) {
@@ -34,8 +39,21 @@ describe('errors', () => {
     }
   });
 
-  it('tem pelo menos 18 códigos documentados', () => {
-    expect(getErrorCodes().length).toBeGreaterThanOrEqual(18);
+  it('tem pelo menos 23 códigos documentados', () => {
+    expect(getErrorCodes().length).toBeGreaterThanOrEqual(23);
+  });
+
+  it('RATE_LIMITED cobre tanto oauth_token quanto auth_login', () => {
+    const codes = getErrorCodes();
+    const rateLimited = codes.find((c) => c.code === 'RATE_LIMITED');
+    expect(rateLimited!.occursOn).toContain('oauth_token');
+    expect(rateLimited!.occursOn).toContain('auth_login');
+  });
+
+  it('PAYMENT_PROVIDER_ERROR não referencia mais o provedor antigo (BSPay)', () => {
+    const codes = getErrorCodes();
+    const err = codes.find((c) => c.code === 'PAYMENT_PROVIDER_ERROR');
+    expect(err!.description).not.toContain('BSPay');
   });
 
   it('cada código tem description e occursOn não vazios', () => {

@@ -62,7 +62,7 @@ describe('MCP server (/mcp)', () => {
     ]);
   });
 
-  it('tools/call list_endpoints retorna os 6 endpoints', async () => {
+  it('tools/call list_endpoints retorna os 9 endpoints', async () => {
     await initialize();
     const res = await POST({
       request: mcpRequest(
@@ -72,7 +72,7 @@ describe('MCP server (/mcp)', () => {
     });
     const body = await res.json();
     const parsed = JSON.parse(body.result.content[0].text);
-    expect(parsed).toHaveLength(6);
+    expect(parsed).toHaveLength(9);
   });
 
   it('tools/call get_endpoint com nome inválido retorna isError', async () => {

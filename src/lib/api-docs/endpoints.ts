@@ -32,10 +32,23 @@ export const ENDPOINTS: ApiEndpoint[] = [
     path: '/v2/balance',
     scope: 'balance.read',
     summary: 'Consulta saldo disponível e a liberar da conta.',
-    auth: 'Bearer access_token (obtido via oauth_token).',
+    auth: 'Bearer access_token (obtido via oauth_token). Auth mobile (JWT de auth_login) ainda NÃO é aceita neste endpoint — ver get_security_guide.',
     requestExample: `curl https://api.laranja.site/v2/balance \\
   -H "Authorization: Bearer ACCESS_TOKEN"`,
-    responseExample: JSON.stringify({ success: true, available: 1500.5, pending: 200, currency: 'BRL', request_id: 'uuid', timestamp: '2026-06-20T00:00:00Z' }, null, 2),
+    responseExample: JSON.stringify({
+      success: true,
+      data: {
+        available: 1500.5,
+        pending: 200,
+        currency: 'BRL',
+        wallets: {
+          onlyup: { label: 'PIX Principal', available: 1200.5 },
+          ggpix: { label: 'PIX Plus', available: 300 },
+        },
+      },
+      request_id: 'uuid',
+      timestamp: '2026-06-20T00:00:00Z',
+    }, null, 2),
     errors: ['UNAUTHORIZED', 'FORBIDDEN'],
   },
   {
@@ -56,19 +69,20 @@ export const ENDPOINTS: ApiEndpoint[] = [
     path: '/v2/transactions/cashin',
     scope: 'pix.receive',
     summary: 'Cria cobrança PIX (gera QR code) para receber pagamento.',
-    auth: 'Bearer access_token.',
+    auth: 'Bearer access_token. Auth mobile (JWT de auth_login) ainda NÃO é aceita neste endpoint — ver get_security_guide.',
     requestBody: {
       amount: 'number, obrigatório, em reais (ex: 10.50)',
       currency: "string, opcional, só 'BRL' é aceito",
       external_id: 'string, opcional, idempotência — repetir gera DUPLICATE_EXTERNAL_ID',
       description: 'string, opcional',
+      wallet: "string, opcional, 'onlyup' | 'ggpix', default 'onlyup' — qual carteira recebe o PIX. Ver get_best_practices, seção 'Escolhendo a carteira'.",
     },
     requestExample: `curl -X POST https://api.laranja.site/v2/transactions/cashin \\
   -H "Authorization: Bearer ACCESS_TOKEN" \\
   -H "Content-Type: application/json" \\
-  -d '{"amount": 10.50, "external_id": "pedido-123"}'`,
-    responseExample: JSON.stringify({ success: true, transaction_id: 'uuid', external_id: 'pedido-123', currency: 'BRL', amount: 10.5, fee: 0.2, payment_method: 'pix', payment_info: { qrcode: '00020126...', expiration: 3600, expires_at: '2026-06-20T01:00:00Z' }, status: 'pending_payment', created_at: '2026-06-20T00:00:00Z' }, null, 2),
-    errors: ['UNAUTHORIZED', 'FORBIDDEN', 'MISSING_REQUIRED_FIELD', 'INVALID_AMOUNT', 'INVALID_CURRENCY', 'DUPLICATE_EXTERNAL_ID', 'NOT_FOUND'],
+  -d '{"amount": 10.50, "external_id": "pedido-123", "wallet": "ggpix"}'`,
+    responseExample: JSON.stringify({ success: true, transaction_id: 'uuid', external_id: 'pedido-123', currency: 'BRL', amount: 10.5, fee: 0.2, payment_method: 'pix', payment_info: { qrcode: '00020126...', expiration: 3600, expires_at: '2026-06-20T01:00:00Z' }, status: 'pending_payment', wallet: 'ggpix', postback_url: null, created_at: '2026-06-20T00:00:00Z' }, null, 2),
+    errors: ['UNAUTHORIZED', 'FORBIDDEN', 'MISSING_REQUIRED_FIELD', 'INVALID_AMOUNT', 'INVALID_CURRENCY', 'INVALID_WALLET', 'DUPLICATE_EXTERNAL_ID', 'NOT_FOUND'],
   },
   {
     name: 'cashout',
@@ -76,7 +90,7 @@ export const ENDPOINTS: ApiEndpoint[] = [
     path: '/v2/transactions/cashout',
     scope: 'pix.send',
     summary: 'Envia PIX para uma chave (saída). Assíncrono — retorna 202.',
-    auth: 'Bearer access_token + assinatura HMAC obrigatória (headers X-Signature, X-Timestamp, X-Nonce). Veja get_security_guide.',
+    auth: 'Bearer access_token + assinatura HMAC obrigatória (headers X-Signature, X-Timestamp, X-Nonce). Veja get_security_guide. Auth mobile (JWT de auth_login) NÃO é aceita aqui — retorna 403 FORBIDDEN mesmo com token válido (envio de PIX via app mobile ainda não foi implementado).',
     requestBody: {
       external_id: 'string, obrigatório, idempotência',
       amount: 'number, obrigatório, em reais',
@@ -84,6 +98,7 @@ export const ENDPOINTS: ApiEndpoint[] = [
       key_type: "string, opcional, default 'random'",
       name: 'string, obrigatório, nome do destinatário',
       description: 'string, opcional',
+      wallet: "string, opcional, 'onlyup' | 'ggpix', default 'onlyup' — de qual carteira sai o PIX (INSUFFICIENT_FUNDS considera só o saldo dessa carteira). Ver get_best_practices, seção 'Escolhendo a carteira'.",
     },
     requestExample: `curl -X POST https://api.laranja.site/v2/transactions/cashout \\
   -H "Authorization: Bearer ACCESS_TOKEN" \\
@@ -91,9 +106,9 @@ export const ENDPOINTS: ApiEndpoint[] = [
   -H "X-Signature: <hmac_sha256_hex>" \\
   -H "X-Timestamp: <unix_seconds>" \\
   -H "X-Nonce: <uuid_unico>" \\
-  -d '{"external_id": "saida-456", "amount": 50, "key": "11999999999", "key_type": "phone", "name": "Maria Souza"}'`,
-    responseExample: JSON.stringify({ success: true, data: { transaction_id: 'uuid', external_id: 'saida-456', currency: 'BRL', amount: 50, fee: 1.5, status: 'pending', created_at: '2026-06-20T00:00:00Z' }, message: 'PENDING' }, null, 2),
-    errors: ['UNAUTHORIZED', 'FORBIDDEN', 'MISSING_SIGNATURE', 'INVALID_TIMESTAMP', 'REPLAY_DETECTED', 'INVALID_SIGNATURE', 'CONFIGURATION_ERROR', 'MISSING_REQUIRED_FIELD', 'INVALID_AMOUNT', 'INSUFFICIENT_FUNDS', 'DAILY_LIMIT_EXCEEDED', 'INVALID_PIX_KEY', 'NOT_VERIFIED', 'DUPLICATE_EXTERNAL_ID', 'PAYMENT_PROVIDER_ERROR', 'PAYMENT_REJECTED'],
+  -d '{"external_id": "saida-456", "amount": 50, "key": "11999999999", "key_type": "phone", "name": "Maria Souza", "wallet": "onlyup"}'`,
+    responseExample: JSON.stringify({ success: true, data: { transaction_id: 'uuid', external_id: 'saida-456', currency: 'BRL', amount: 50, fee: 1.5, status: 'pending', wallet: 'onlyup', created_at: '2026-06-20T00:00:00Z' }, message: 'PENDING' }, null, 2),
+    errors: ['UNAUTHORIZED', 'FORBIDDEN', 'MISSING_SIGNATURE', 'INVALID_TIMESTAMP', 'REPLAY_DETECTED', 'INVALID_SIGNATURE', 'CONFIGURATION_ERROR', 'MISSING_REQUIRED_FIELD', 'INVALID_AMOUNT', 'INVALID_WALLET', 'INSUFFICIENT_FUNDS', 'DAILY_LIMIT_EXCEEDED', 'INVALID_PIX_KEY', 'NOT_VERIFIED', 'DUPLICATE_EXTERNAL_ID', 'PAYMENT_PROVIDER_ERROR', 'PAYMENT_REJECTED'],
   },
   {
     name: 'transactions_list',
@@ -118,6 +133,69 @@ export const ENDPOINTS: ApiEndpoint[] = [
   -d '{"page": 1, "page_size": 20, "type": "cashin"}'`,
     responseExample: JSON.stringify({ success: true, data: [{ transaction_id: 'uuid', type: 'cashin', amount: 10.5, status: 'confirmed', created_at: '2026-06-20T00:00:00Z' }], pagination: { page: 1, page_size: 20, total: 1 }, request_id: 'uuid', timestamp: '2026-06-20T00:00:00Z' }, null, 2),
     errors: ['UNAUTHORIZED', 'FORBIDDEN'],
+  },
+  {
+    name: 'auth_login',
+    method: 'POST',
+    path: '/v2/auth/login',
+    scope: null,
+    summary: 'Login do app mobile (email + senha, + código 2FA se a conta tiver ativado). Gera o par de tokens: access_token (JWT, 15min) e refresh_token (opaco, 30 dias).',
+    auth: 'Nenhuma — este é o endpoint que EMITE as credenciais. Não usa Bearer nem Basic Auth.',
+    requestBody: {
+      email: 'string, obrigatório',
+      password: 'string, obrigatório',
+      twoFactorCode: 'string, opcional — obrigatório somente se a conta tiver 2FA ativado (senão retorna TWO_FACTOR_REQUIRED)',
+    },
+    requestExample: `curl -X POST https://api.laranja.site/v2/auth/login \\
+  -H "Content-Type: application/json" \\
+  -d '{"email": "fulano@example.com", "password": "Senha-Forte!123"}'`,
+    responseExample: JSON.stringify({
+      success: true,
+      access_token: 'eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJ1c2VyLXV1aWQiLCJ0eXAiOiJtb2JpbGUiLCJpYXQiOjE3NTE0MjAwMDAsImV4cCI6MTc1MTQyMDkwMH0.signature',
+      refresh_token: '9f2b8c1a7e4d6f0b3c5a8e1d2f4b6c9a0e3d5f7b1c4a6d8e0f2b4c6a8e0d2f4b',
+      user: { id: 'uuid', email: 'fulano@example.com', fullName: 'Fulano da Silva', username: 'fulaninho' },
+      request_id: 'uuid',
+      timestamp: '2026-06-20T00:00:00Z',
+    }, null, 2),
+    errors: ['MISSING_REQUIRED_FIELD', 'INVALID_CREDENTIALS', 'TWO_FACTOR_REQUIRED', 'ACCOUNT_SUSPENDED', 'RATE_LIMITED'],
+  },
+  {
+    name: 'auth_refresh',
+    method: 'POST',
+    path: '/v2/auth/refresh',
+    scope: null,
+    summary: 'Troca um refresh_token válido por um novo par access_token + refresh_token. O refresh_token usado é revogado atomicamente — reutilizá-lo depois falha com REFRESH_INVALID.',
+    auth: 'Nenhuma — a credencial é o próprio refresh_token no corpo da requisição, não um Bearer token.',
+    requestBody: {
+      refresh_token: 'string, obrigatório — o refresh_token retornado por auth_login ou por uma chamada anterior a este endpoint',
+    },
+    requestExample: `curl -X POST https://api.laranja.site/v2/auth/refresh \\
+  -H "Content-Type: application/json" \\
+  -d '{"refresh_token": "9f2b8c1a7e4d6f0b3c5a8e1d2f4b6c9a0e3d5f7b1c4a6d8e0f2b4c6a8e0d2f4b"}'`,
+    responseExample: JSON.stringify({
+      success: true,
+      access_token: 'eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJ1c2VyLXV1aWQiLCJ0eXAiOiJtb2JpbGUiLCJpYXQiOjE3NTE0MjA5MDAsImV4cCI6MTc1MTQyMTgwMH0.signature',
+      refresh_token: 'a1c3e5f7b9d1c3e5f7b9d1c3e5f7b9d1c3e5f7b9d1c3e5f7b9d1c3e5f7b9d1c',
+      request_id: 'uuid',
+      timestamp: '2026-06-20T00:00:00Z',
+    }, null, 2),
+    errors: ['MISSING_REQUIRED_FIELD', 'REFRESH_INVALID'],
+  },
+  {
+    name: 'auth_logout',
+    method: 'POST',
+    path: '/v2/auth/logout',
+    scope: null,
+    summary: 'Revoga um refresh_token. Idempotente — chamar de novo com o mesmo token (ou um token já revogado/inexistente) ainda retorna 200, sem vazar se o token era válido.',
+    auth: 'Nenhuma.',
+    requestBody: {
+      refresh_token: 'string, obrigatório',
+    },
+    requestExample: `curl -X POST https://api.laranja.site/v2/auth/logout \\
+  -H "Content-Type: application/json" \\
+  -d '{"refresh_token": "9f2b8c1a7e4d6f0b3c5a8e1d2f4b6c9a0e3d5f7b1c4a6d8e0f2b4c6a8e0d2f4b"}'`,
+    responseExample: JSON.stringify({ success: true, message: 'logout realizado', request_id: 'uuid', timestamp: '2026-06-20T00:00:00Z' }, null, 2),
+    errors: ['MISSING_REQUIRED_FIELD'],
   },
 ];
 
