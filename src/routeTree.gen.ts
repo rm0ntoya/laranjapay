@@ -21,6 +21,7 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as OnboardingIndexRouteImport } from './routes/onboarding.index'
 import { Route as AppIndexRouteImport } from './routes/app.index'
 import { Route as AdminIndexRouteImport } from './routes/admin.index'
+import { Route as UnsubscribeTokenRouteImport } from './routes/unsubscribe.$token'
 import { Route as RCodeRouteImport } from './routes/r.$code'
 import { Route as PaySlugRouteImport } from './routes/pay.$slug'
 import { Route as OnboardingRetornoRouteImport } from './routes/onboarding.retorno'
@@ -156,6 +157,11 @@ const AdminIndexRoute = AdminIndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => AdminRoute,
+} as any)
+const UnsubscribeTokenRoute = UnsubscribeTokenRouteImport.update({
+  id: '/unsubscribe/$token',
+  path: '/unsubscribe/$token',
+  getParentRoute: () => rootRouteImport,
 } as any)
 const RCodeRoute = RCodeRouteImport.update({
   id: '/r/$code',
@@ -584,6 +590,7 @@ export interface FileRoutesByFullPath {
   '/onboarding/retorno': typeof OnboardingRetornoRoute
   '/pay/$slug': typeof PaySlugRoute
   '/r/$code': typeof RCodeRoute
+  '/unsubscribe/$token': typeof UnsubscribeTokenRoute
   '/admin/': typeof AdminIndexRoute
   '/app/': typeof AppIndexRoute
   '/onboarding/': typeof OnboardingIndexRoute
@@ -664,6 +671,7 @@ export interface FileRoutesByTo {
   '/onboarding/retorno': typeof OnboardingRetornoRoute
   '/pay/$slug': typeof PaySlugRoute
   '/r/$code': typeof RCodeRoute
+  '/unsubscribe/$token': typeof UnsubscribeTokenRoute
   '/admin': typeof AdminIndexRoute
   '/app': typeof AppIndexRoute
   '/onboarding': typeof OnboardingIndexRoute
@@ -754,6 +762,7 @@ export interface FileRoutesById {
   '/onboarding/retorno': typeof OnboardingRetornoRoute
   '/pay/$slug': typeof PaySlugRoute
   '/r/$code': typeof RCodeRoute
+  '/unsubscribe/$token': typeof UnsubscribeTokenRoute
   '/admin/': typeof AdminIndexRoute
   '/app/': typeof AppIndexRoute
   '/onboarding/': typeof OnboardingIndexRoute
@@ -845,6 +854,7 @@ export interface FileRouteTypes {
     | '/onboarding/retorno'
     | '/pay/$slug'
     | '/r/$code'
+    | '/unsubscribe/$token'
     | '/admin/'
     | '/app/'
     | '/onboarding/'
@@ -925,6 +935,7 @@ export interface FileRouteTypes {
     | '/onboarding/retorno'
     | '/pay/$slug'
     | '/r/$code'
+    | '/unsubscribe/$token'
     | '/admin'
     | '/app'
     | '/onboarding'
@@ -1014,6 +1025,7 @@ export interface FileRouteTypes {
     | '/onboarding/retorno'
     | '/pay/$slug'
     | '/r/$code'
+    | '/unsubscribe/$token'
     | '/admin/'
     | '/app/'
     | '/onboarding/'
@@ -1077,6 +1089,7 @@ export interface RootRouteChildren {
   OnboardingRetornoRoute: typeof OnboardingRetornoRoute
   PaySlugRoute: typeof PaySlugRoute
   RCodeRoute: typeof RCodeRoute
+  UnsubscribeTokenRoute: typeof UnsubscribeTokenRoute
   OnboardingIndexRoute: typeof OnboardingIndexRoute
   ApiAdminRegistrarSchedulesRoute: typeof ApiAdminRegistrarSchedulesRoute
   ApiCronBroadcastEmailRoute: typeof ApiCronBroadcastEmailRoute
@@ -1188,6 +1201,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/admin/'
       preLoaderRoute: typeof AdminIndexRouteImport
       parentRoute: typeof AdminRoute
+    }
+    '/unsubscribe/$token': {
+      id: '/unsubscribe/$token'
+      path: '/unsubscribe/$token'
+      fullPath: '/unsubscribe/$token'
+      preLoaderRoute: typeof UnsubscribeTokenRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/r/$code': {
       id: '/r/$code'
@@ -1934,6 +1954,7 @@ const rootRouteChildren: RootRouteChildren = {
   OnboardingRetornoRoute: OnboardingRetornoRoute,
   PaySlugRoute: PaySlugRoute,
   RCodeRoute: RCodeRoute,
+  UnsubscribeTokenRoute: UnsubscribeTokenRoute,
   OnboardingIndexRoute: OnboardingIndexRoute,
   ApiAdminRegistrarSchedulesRoute: ApiAdminRegistrarSchedulesRoute,
   ApiCronBroadcastEmailRoute: ApiCronBroadcastEmailRoute,

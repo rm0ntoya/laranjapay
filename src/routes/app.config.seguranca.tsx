@@ -1,16 +1,17 @@
 import { createFileRoute, useRouter } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
-import { Lock, KeyRound, LogOut, Eye, EyeOff, ShieldCheck, ShieldAlert, Smartphone, Copy, Loader2, AlertTriangle } from "lucide-react";
+import { Lock, KeyRound, LogOut, Eye, EyeOff, ShieldCheck, ShieldAlert, Smartphone, Copy, Loader2, AlertTriangle, Bell } from "lucide-react";
 import QRCode from "qrcode";
 import { z } from "zod";
-import { definirPinFn, statusSegurancaFn, atualizarPerfilFn } from "@/lib/api/seguranca.functions";
+import { definirPinFn, statusSegurancaFn, atualizarPerfilFn, atualizarComunicadosFn } from "@/lib/api/seguranca.functions";
 import { changePasswordFn } from "@/lib/api/verification.functions";
 import { start2faFn, enable2faFn, disable2faFn, status2faFn } from "@/lib/api/two-factor.functions";
 import { contestarKycFn } from "@/lib/api/kyc.functions";
 import { uploadAssetFn } from "@/lib/api/link-asset.functions";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { formatWhatsapp } from "@/lib/masks";
+import { Switch } from "@/components/ui/switch";
 
 function WhatsappCard({ whatsapp, onSaved }: { whatsapp: string | null; onSaved: (v: string) => void }) {
   const [value, setValue] = useState(whatsapp ? formatWhatsapp(whatsapp) : "");
@@ -53,6 +54,45 @@ function WhatsappCard({ whatsapp, onSaved }: { whatsapp: string | null; onSaved:
         >
           {mut.isPending ? "Salvando..." : "Salvar"}
         </button>
+      </div>
+    </section>
+  );
+}
+
+/** Toggle único "receber comunicados da LaranjaPay" (Plano 2b, Task 5 — LGPD).
+ *  Liga/desliga os dois canais de broadcast juntos (whatsapp + email) — não são
+ *  toggles separados por canal, por simplicidade de UX. */
+function ComunicadosCard({ receberComunicados }: { receberComunicados: boolean }) {
+  const [checked, setChecked] = useState(receberComunicados);
+  const mut = useMutation({
+    mutationFn: (value: boolean) => atualizarComunicadosFn({ data: { receberComunicados: value } }),
+    onSuccess: (_data, value) => {
+      toast.success(value ? "Você voltou a receber comunicados." : "Comunicados desativados.");
+    },
+    onError: (_err, value) => {
+      setChecked(!value); // desfaz a mudança otimista
+      toast.error("Não foi possível atualizar sua preferência.");
+    },
+  });
+
+  const handleChange = (value: boolean) => {
+    setChecked(value);
+    mut.mutate(value);
+  };
+
+  return (
+    <section className="rounded-2xl border border-border bg-card p-6">
+      <div className="flex items-center gap-3">
+        <span className="grid h-10 w-10 place-items-center rounded-xl bg-lp-orange/15 text-lp-orange-deep">
+          <Bell className="h-5 w-5" />
+        </span>
+        <div className="flex-1">
+          <h2 className="text-base font-semibold text-foreground">Comunicados da LaranjaPay</h2>
+          <p className="text-xs text-muted-foreground">
+            Novidades e promoções por WhatsApp e email. Você continua recebendo avisos importantes da sua conta.
+          </p>
+        </div>
+        <Switch checked={checked} disabled={mut.isPending} onCheckedChange={handleChange} aria-label="Receber comunicados da LaranjaPay" />
       </div>
     </section>
   );
@@ -545,6 +585,8 @@ function Seguranca() {
       </section>
 
       <WhatsappCard whatsapp={pinStatus.whatsapp} onSaved={(v) => setPinStatus((s) => ({ ...s, whatsapp: v }))} />
+
+      <ComunicadosCard receberComunicados={status.receberComunicados} />
 
       <AlterarSenhaCard />
 

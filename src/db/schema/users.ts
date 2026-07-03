@@ -37,6 +37,12 @@ export const users = pgTable('users', {
   // Sem `.references()` aqui de propósito: link-assets.ts importa users.ts, então adicionar
   // `.references(() => linkAssets.id)` criaria um import circular em TS.
   avatarAssetId: uuid('avatar_asset_id'),
+  // Opt-out de broadcast em massa (Plano 2b, Task 5 — LGPD). Colunas independentes por
+  // canal (ver migrations/0054_broadcast_optout.sql), mas o toggle único no perfil
+  // grava os dois juntos. Consultadas pelas queries de elegibilidade dos broadcasts
+  // (broadcast-whatsapp.ts / broadcast-email.ts) e pela rota pública de descadastro.
+  optedOutWhatsapp: boolean('opted_out_whatsapp').notNull().default(false),
+  optedOutEmail: boolean('opted_out_email').notNull().default(false),
 });
 
 export type User = typeof users.$inferSelect;

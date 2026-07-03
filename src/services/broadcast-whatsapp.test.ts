@@ -21,6 +21,10 @@ async function setFullName(userId: string, fullName: string | null) {
   await testDb.update(users).set({ fullName }).where(eq(users.id, userId));
 }
 
+async function setOptedOutWhatsapp(userId: string, optedOut: boolean) {
+  await testDb.update(users).set({ optedOutWhatsapp: optedOut }).where(eq(users.id, userId));
+}
+
 async function createImageAsset(ownerId: string) {
   const [row] = await testDb.insert(linkAssets).values({
     userId: ownerId, mime: 'image/png', sizeBytes: 3, data: Buffer.from([1, 2, 3]),
@@ -68,6 +72,29 @@ describe('broadcast-whatsapp', () => {
       const recipientUserIds = recipients.map((r) => r.userId).sort();
       expect(recipientUserIds).toEqual([u1.id, u2.id].sort());
       expect(recipients.every((r) => r.status === 'pending')).toBe(true);
+    });
+
+    it('exclui usuário com opt-out de whatsapp da contagem e dos recipients (Task 5 — LGPD)', async () => {
+      const { user: admin } = await createUser({ role: 'admin' });
+      const { user: u1 } = await createUser();
+      const { user: optedOut } = await createUser();
+      await setWhatsapp(u1.id, '11988887777');
+      await setWhatsapp(optedOut.id, '21977776666');
+      await setOptedOutWhatsapp(optedOut.id, true);
+
+      expect(await countEligibleWhatsappUsers(testDb)).toBe(1); // só u1 (opted-out não conta mesmo tendo whatsapp)
+
+      const asset = await createImageAsset(admin.id);
+      const broadcast = await criarBroadcastWhatsapp(testDb, {
+        adminId: admin.id, imageAssetId: asset.id, caption: 'Promoção!',
+      });
+      expect(broadcast.totalTargets).toBe(1);
+
+      const recipients = await testDb.select().from(whatsappBroadcastRecipients)
+        .where(eq(whatsappBroadcastRecipients.broadcastId, broadcast.id));
+      const recipientUserIds = recipients.map((r) => r.userId);
+      expect(recipientUserIds).not.toContain(optedOut.id);
+      expect(recipientUserIds).toEqual([u1.id]);
     });
 
     it('lança DomainError NO_RECIPIENTS quando ninguém tem whatsapp cadastrado', async () => {

@@ -37,7 +37,14 @@ export const statusSegurancaFn = createServerFn({ method: 'GET' })
     }
 
     const { users } = await import('@/db/schema');
-    const [userRow] = await db.select({ kycStatus: users.kycStatus, avatarAssetId: users.avatarAssetId, fullName: users.fullName, whatsapp: users.whatsapp }).from(users).where(eq(users.id, userId));
+    const [userRow] = await db.select({
+      kycStatus: users.kycStatus,
+      avatarAssetId: users.avatarAssetId,
+      fullName: users.fullName,
+      whatsapp: users.whatsapp,
+      optedOutWhatsapp: users.optedOutWhatsapp,
+      optedOutEmail: users.optedOutEmail,
+    }).from(users).where(eq(users.id, userId));
     const kycStatus = userRow?.kycStatus ?? null;
 
     const [row] = await db.select({ userId: securityKeys.userId })
@@ -45,7 +52,19 @@ export const statusSegurancaFn = createServerFn({ method: 'GET' })
       .where(eq(securityKeys.userId, userId));
     const pinOk = !!row;
 
-    return { docOk, pinOk, twoFaOk: false as const, kycStatus, avatarAssetId: userRow?.avatarAssetId ?? null, fullName: userRow?.fullName ?? null, whatsapp: userRow?.whatsapp ?? null };
+    const { computeReceberComunicados } = await import('@/services/broadcast-optout');
+    const receberComunicados = computeReceberComunicados(
+      userRow?.optedOutWhatsapp ?? false,
+      userRow?.optedOutEmail ?? false,
+    );
+
+    return {
+      docOk, pinOk, twoFaOk: false as const, kycStatus,
+      avatarAssetId: userRow?.avatarAssetId ?? null,
+      fullName: userRow?.fullName ?? null,
+      whatsapp: userRow?.whatsapp ?? null,
+      receberComunicados,
+    };
   });
 
 export const atualizarPerfilFn = createServerFn({ method: 'POST' })
@@ -62,4 +81,16 @@ export const atualizarPerfilFn = createServerFn({ method: 'POST' })
       whatsapp: data.whatsapp,
     });
     return { ok: true };
+  });
+
+/** Toggle único "receber comunicados da LaranjaPay" (Task 5 — LGPD). Liga/desliga
+ *  os dois canais de broadcast juntos (whatsapp + email) — ver setBroadcastOptOut. */
+export const atualizarComunicadosFn = createServerFn({ method: 'POST' })
+  .middleware([authMiddleware])
+  .inputValidator(z.object({ receberComunicados: z.boolean() }))
+  .handler(async ({ context, data }) => {
+    const { getDb } = await import('@/lib/server/db.server');
+    const { setBroadcastOptOut } = await import('@/services/broadcast-optout');
+    await setBroadcastOptOut(getDb(), context.userId, !data.receberComunicados);
+    return { ok: true as const };
   });

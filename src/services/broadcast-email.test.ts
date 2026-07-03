@@ -3,8 +3,9 @@ import { describe, it, expect, beforeAll, beforeEach, afterEach, vi } from 'vite
 import { eq } from 'drizzle-orm';
 import { ensureMigrated, truncateAll, testDb } from '@/test/db';
 import { createUser } from '@/test/factories';
-import { emailBroadcastRecipients } from '@/db/schema';
+import { emailBroadcastRecipients, users } from '@/db/schema';
 import { DomainError, NotFoundError } from '@/lib/errors';
+import { verifyUnsubscribeToken } from '@/lib/unsubscribe-token';
 import {
   countEligibleEmailUsers,
   criarBroadcastEmail,
@@ -14,6 +15,10 @@ import {
   injectUnsubscribeFooter,
   previewBroadcastEmail,
 } from './broadcast-email';
+
+async function setOptedOutEmail(userId: string, optedOut: boolean) {
+  await testDb.update(users).set({ optedOutEmail: optedOut }).where(eq(users.id, userId));
+}
 
 vi.mock('@/lib/email/send', () => ({
   sendBroadcastEmail: vi.fn(async () => {}),
@@ -31,10 +36,10 @@ describe('broadcast-email', () => {
   });
 
   describe('injectUnsubscribeFooter', () => {
-    it('injeta um link de descadastro placeholder mesmo sem URL explícita', () => {
+    it('injeta um link de descadastro de preview mesmo sem URL explícita', () => {
       const html = '<html><body><p>Oi!</p></body></html>';
       const out = injectUnsubscribeFooter(html);
-      expect(out).toContain('/unsubscribe/PLACEHOLDER');
+      expect(out).toContain('/unsubscribe/preview');
       expect(out).toContain('Oi!');
     });
 
@@ -42,21 +47,21 @@ describe('broadcast-email', () => {
       const html = '<html><body><p>Oi!</p></body></html>';
       const out = injectUnsubscribeFooter(html, 'https://app.example/unsubscribe/abc123');
       expect(out).toContain('https://app.example/unsubscribe/abc123');
-      expect(out).not.toContain('PLACEHOLDER');
+      expect(out).not.toContain('/unsubscribe/preview');
     });
 
     it('injeta o rodapé mesmo quando o admin não colocou </body> no HTML (não é opcional)', () => {
       const html = '<p>HTML cru sem estrutura de documento</p>';
       const out = injectUnsubscribeFooter(html);
       expect(out).toContain('HTML cru sem estrutura de documento');
-      expect(out).toContain('/unsubscribe/PLACEHOLDER');
+      expect(out).toContain('/unsubscribe/preview');
     });
 
     it('injeta o rodapé antes de </body> quando presente, preservando o resto do documento', () => {
       const html = '<html><body><p>conteúdo</p></body></html>';
       const out = injectUnsubscribeFooter(html);
       const bodyCloseIdx = out.toLowerCase().lastIndexOf('</body>');
-      const footerIdx = out.indexOf('/unsubscribe/PLACEHOLDER');
+      const footerIdx = out.indexOf('/unsubscribe/preview');
       expect(footerIdx).toBeGreaterThan(-1);
       expect(footerIdx).toBeLessThan(bodyCloseIdx);
     });
@@ -67,7 +72,7 @@ describe('broadcast-email', () => {
       const html = '<html><body><h1>Promoção</h1></body></html>';
       const rendered = previewBroadcastEmail(html);
       expect(rendered).toContain('Promoção');
-      expect(rendered).toContain('/unsubscribe/PLACEHOLDER');
+      expect(rendered).toContain('/unsubscribe/preview');
     });
   });
 
@@ -94,6 +99,26 @@ describe('broadcast-email', () => {
       const recipientUserIds = recipients.map((r) => r.userId).sort();
       expect(recipientUserIds).toEqual([admin.id, u1.id, u2.id].sort());
       expect(recipients.every((r) => r.status === 'pending')).toBe(true);
+    });
+
+    it('exclui usuário com opt-out de email da contagem e dos recipients (Task 5 — LGPD)', async () => {
+      const { user: admin } = await createUser({ role: 'admin' });
+      const { user: u1 } = await createUser();
+      const { user: optedOut } = await createUser();
+      await setOptedOutEmail(optedOut.id, true);
+
+      expect(await countEligibleEmailUsers(testDb)).toBe(2); // admin + u1 (não conta o opted-out)
+
+      const broadcast = await criarBroadcastEmail(testDb, {
+        adminId: admin.id, subject: 'Promoção!', htmlBody: '<p>Oi</p>',
+      });
+      expect(broadcast.totalTargets).toBe(2);
+
+      const recipients = await testDb.select().from(emailBroadcastRecipients)
+        .where(eq(emailBroadcastRecipients.broadcastId, broadcast.id));
+      const recipientUserIds = recipients.map((r) => r.userId);
+      expect(recipientUserIds).not.toContain(optedOut.id);
+      expect(recipientUserIds.sort()).toEqual([admin.id, u1.id].sort());
     });
 
     it('lança DomainError SUBJECT_REQUIRED quando o assunto é vazio/só espaços', async () => {
@@ -155,8 +180,14 @@ describe('broadcast-email', () => {
       const [to, subject, html] = (sendBroadcastEmail as ReturnType<typeof vi.fn>).mock.calls[0];
       expect(typeof to).toBe('string');
       expect(subject).toBe('Novidade chegando!');
-      // rodapé de descadastro sempre injetado, mesmo o admin não tendo colocado nada no HTML original.
-      expect(html).toContain('/unsubscribe/PLACEHOLDER');
+      // rodapé de descadastro sempre injetado, com o token HMAC real do destinatário
+      // (Task 5) — não mais o placeholder da Task 4.
+      const match = html.match(/\/unsubscribe\/([\w.-]+)/);
+      expect(match).not.toBeNull();
+      const token = match![1];
+      expect(token).not.toContain('PLACEHOLDER');
+      const decodedUserId = verifyUnsubscribeToken(token);
+      expect(decodedUserId).not.toBeNull();
 
       const updated = await getBroadcastEmail(testDb, broadcast.id);
       expect(updated?.status).toBe('done');

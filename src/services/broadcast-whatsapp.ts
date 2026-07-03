@@ -59,12 +59,15 @@ async function sendBroadcastMessage(phone: string, imageUrl: string, caption: st
 // countEligibleWhatsappUsers
 // ---------------------------------------------------------------------------
 
+/** Filtro de elegibilidade compartilhado entre `countEligibleWhatsappUsers` e
+ *  `criarBroadcastWhatsapp`: tem whatsapp cadastrado E não fez opt-out do canal
+ *  (Task 5 — LGPD). */
+const ELIGIBLE_WHATSAPP = and(isNotNull(users.whatsapp), eq(users.optedOutWhatsapp, false));
+
 /** Quantos usuários seriam alvo de um broadcast agora — usado pra UI mostrar
  *  "Disparar pra N usuários" ANTES do admin confirmar a criação. */
 export async function countEligibleWhatsappUsers(db: DB): Promise<number> {
-  // Filtro: só `whatsapp IS NOT NULL`. Quando a Task 5 adicionar a coluna de
-  // opt-out, este filtro precisa virar `and(isNotNull(users.whatsapp), eq(users.optedOutWhatsapp, false))`.
-  const [row] = await db.select({ c: count() }).from(users).where(isNotNull(users.whatsapp));
+  const [row] = await db.select({ c: count() }).from(users).where(ELIGIBLE_WHATSAPP);
   return row?.c ?? 0;
 }
 
@@ -87,8 +90,8 @@ export async function criarBroadcastWhatsapp(db: DB, input: CriarBroadcastInput)
   const caption = input.caption.trim();
   if (!caption) throw new DomainError('legenda obrigatória', 'CAPTION_REQUIRED');
 
-  // Mesmo filtro de countEligibleWhatsappUsers — ver comentário lá sobre opt-out (Task 5).
-  const eligible = await db.select({ id: users.id }).from(users).where(isNotNull(users.whatsapp));
+  // Mesmo filtro de countEligibleWhatsappUsers (inclui opt-out — Task 5).
+  const eligible = await db.select({ id: users.id }).from(users).where(ELIGIBLE_WHATSAPP);
   if (eligible.length === 0) {
     throw new DomainError('nenhum usuário com WhatsApp cadastrado', 'NO_RECIPIENTS');
   }

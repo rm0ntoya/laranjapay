@@ -33,15 +33,13 @@ const FOOTER_STYLE = 'margin-top:32px;padding-top:16px;border-top:1px solid #ECE
  *  todo email de broadcast passa por aqui antes de sair, mesmo que o admin não tenha
  *  colocado nenhum lugar pro link no HTML original (ver Plano 2b, Task 4).
  *
- *  `unsubscribeUrl` é um parâmetro provisório: a Task 5 deste plano ainda não existe
- *  (token HMAC de descadastro + rota `/unsubscribe/:token`), então por enquanto
- *  linkamos pra um placeholder óbvio. Quando a Task 5 existir, o cron passa a gerar
- *  o token real por destinatário e passar aqui — esta função não precisa mudar de
- *  formato, só o valor recebido. */
+ *  `unsubscribeUrl` é opcional só pro caso de preview (`previewBroadcastEmail`), que
+ *  não tem um destinatário real pra gerar token — todo envio de verdade
+ *  (`processarLoteBroadcastEmail`) sempre passa a URL com o token HMAC real do
+ *  destinatário (ver `signUnsubscribeToken`, Task 5), apontando pra rota pública
+ *  `/unsubscribe/:token`. */
 export function injectUnsubscribeFooter(html: string, unsubscribeUrl?: string): string {
-  // TODO(Task 5): trocar pelo link real assinado (HMAC determinístico por usuário),
-  // gerado por destinatário. Por enquanto é só um placeholder óbvio.
-  const url = unsubscribeUrl ?? `${appUrl()}/unsubscribe/PLACEHOLDER`;
+  const url = unsubscribeUrl ?? `${appUrl()}/unsubscribe/preview`;
   const footer = `<div style="${FOOTER_STYLE}">` +
     `Você recebeu este email porque há uma conta LaranjaPay associada a este endereço. ` +
     `<a href="${url}" style="color:#6B7280;text-decoration:underline;">Descadastrar destes emails</a>` +
@@ -67,16 +65,16 @@ export function previewBroadcastEmail(htmlBody: string): string {
 // countEligibleEmailUsers
 // ---------------------------------------------------------------------------
 
+/** Filtro de elegibilidade compartilhado entre `countEligibleEmailUsers` e
+ *  `criarBroadcastEmail`: `email` é NOT NULL/UNIQUE em `users` (ver schema), então o
+ *  `isNotNull` é redundante hoje, mas mantido por simetria com o filtro de whatsapp e
+ *  porque só ele documenta a intenção. `optedOutEmail` é o opt-out real (Task 5 — LGPD). */
+const ELIGIBLE_EMAIL = and(isNotNull(users.email), eq(users.optedOutEmail, false));
+
 /** Quantos usuários seriam alvo de um broadcast de email agora — usado pra UI
- *  mostrar "Disparar pra N usuários" ANTES do admin confirmar a criação.
- *
- *  `email` é NOT NULL/UNIQUE em `users` (ver schema), então hoje isto é
- *  efetivamente "todo mundo". O filtro `isNotNull` fica aqui de propósito, mesmo
- *  redundante, pro mesmo motivo do `countEligibleWhatsappUsers`: quando a Task 5
- *  adicionar opt-out de email, vira
- *  `and(isNotNull(users.email), eq(users.optedOutEmail, false))`. */
+ *  mostrar "Disparar pra N usuários" ANTES do admin confirmar a criação. */
 export async function countEligibleEmailUsers(db: DB): Promise<number> {
-  const [row] = await db.select({ c: count() }).from(users).where(isNotNull(users.email));
+  const [row] = await db.select({ c: count() }).from(users).where(ELIGIBLE_EMAIL);
   return row?.c ?? 0;
 }
 
@@ -100,8 +98,8 @@ export async function criarBroadcastEmail(db: DB, input: CriarBroadcastEmailInpu
   const htmlBody = input.htmlBody.trim();
   if (!htmlBody) throw new DomainError('HTML do email obrigatório', 'HTML_BODY_REQUIRED');
 
-  // Mesmo filtro de countEligibleEmailUsers — ver comentário lá sobre opt-out (Task 5).
-  const eligible = await db.select({ id: users.id }).from(users).where(isNotNull(users.email));
+  // Mesmo filtro de countEligibleEmailUsers (inclui opt-out — Task 5).
+  const eligible = await db.select({ id: users.id }).from(users).where(ELIGIBLE_EMAIL);
   if (eligible.length === 0) {
     throw new DomainError('nenhum usuário elegível encontrado', 'NO_RECIPIENTS');
   }
@@ -143,9 +141,9 @@ export interface ProcessarLoteEmailResult {
 /** Processa um único lote (`pending` → `sent`/`failed`) de um broadcast de email.
  *  Chamado pelo cron a cada tick — nunca processa o broadcast inteiro de uma vez.
  *  Quando não sobra nenhum `pending` no fim deste lote, marca `status = 'done'` e
- *  grava `finishedAt`. Injeta o rodapé de descadastro (placeholder, ver
- *  `injectUnsubscribeFooter`) em cada email antes de enviar — nunca manda o HTML cru
- *  do admin sem passar por ali. */
+ *  grava `finishedAt`. Injeta o rodapé de descadastro (com o token HMAC real do
+ *  destinatário, ver `injectUnsubscribeFooter` / `signUnsubscribeToken`) em cada
+ *  email antes de enviar — nunca manda o HTML cru do admin sem passar por ali. */
 export async function processarLoteBroadcastEmail(
   db: DB,
   broadcastId: string,
@@ -175,6 +173,7 @@ export async function processarLoteBroadcastEmail(
     .limit(batchSize);
 
   const { sendBroadcastEmail } = await import('@/lib/email/send');
+  const { signUnsubscribeToken } = await import('@/lib/unsubscribe-token');
 
   let sent = 0;
   let failed = 0;
@@ -182,8 +181,7 @@ export async function processarLoteBroadcastEmail(
     const recipient = batch[i];
     try {
       if (!recipient.email) throw new Error('usuário sem email cadastrado');
-      // TODO(Task 5): trocar pelo token real assinado por destinatário.
-      const unsubscribeUrl = `${appUrl()}/unsubscribe/PLACEHOLDER-${recipient.userId}`;
+      const unsubscribeUrl = `${appUrl()}/unsubscribe/${signUnsubscribeToken(recipient.userId)}`;
       const html = injectUnsubscribeFooter(broadcast.htmlBody, unsubscribeUrl);
       await sendBroadcastEmail(recipient.email, broadcast.subject, html);
       await db.update(emailBroadcastRecipients)
