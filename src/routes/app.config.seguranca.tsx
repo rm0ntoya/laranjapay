@@ -1,7 +1,7 @@
 import { createFileRoute, useRouter } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
-import { KeyRound, LogOut, Eye, EyeOff, ShieldCheck, ShieldAlert, Smartphone, Copy, Loader2, AlertTriangle, Bell } from "lucide-react";
+import { KeyRound, Lock, LogOut, Eye, EyeOff, ShieldCheck, ShieldAlert, Smartphone, Copy, Loader2, AlertTriangle, Bell, RefreshCcw } from "lucide-react";
 import QRCode from "qrcode";
 import { z } from "zod";
 import { definirPinFn, statusSegurancaFn, atualizarPerfilFn, atualizarComunicadosFn } from "@/lib/api/seguranca.functions";
@@ -12,6 +12,8 @@ import { uploadAssetFn } from "@/lib/api/link-asset.functions";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { formatWhatsapp } from "@/lib/masks";
 import { Switch } from "@/components/ui/switch";
+import { PageHeader } from "@/components/ui-pro/PageHeader";
+import { SkeletonBlock } from "@/components/ui-pro/SkeletonBlock";
 
 function WhatsappCard({ whatsapp, onSaved }: { whatsapp: string | null; onSaved: (v: string) => void }) {
   const [value, setValue] = useState(whatsapp ? formatWhatsapp(whatsapp) : "");
@@ -29,7 +31,7 @@ function WhatsappCard({ whatsapp, onSaved }: { whatsapp: string | null; onSaved:
     onError: () => toast.error("Não foi possível salvar o WhatsApp."),
   });
   return (
-    <section className="rounded-2xl border border-border bg-card p-6">
+    <section className="rounded-3xl border border-border bg-card p-6 shadow-soft">
       <div className="mb-2 flex items-center gap-3">
         <span className="grid h-10 w-10 place-items-center rounded-xl bg-lp-orange/15 text-lp-orange-deep">
           <Smartphone className="h-5 w-5" />
@@ -81,7 +83,7 @@ function ComunicadosCard({ receberComunicados }: { receberComunicados: boolean }
   };
 
   return (
-    <section className="rounded-2xl border border-border bg-card p-6">
+    <section className="rounded-3xl border border-border bg-card p-6 shadow-soft">
       <div className="flex items-center gap-3">
         <span className="grid h-10 w-10 place-items-center rounded-xl bg-lp-orange/15 text-lp-orange-deep">
           <Bell className="h-5 w-5" />
@@ -107,12 +109,36 @@ function AlterarSenhaCard() {
     onError: () => toast.error("Senha atual incorreta."),
   });
   return (
-    <section className="rounded-2xl border border-border bg-card p-6">
-      <h2 className="mb-3 text-base font-semibold text-foreground">Alterar senha</h2>
+    <section className="rounded-3xl border border-border bg-card p-6 shadow-soft">
+      <div className="mb-4 flex items-center gap-3">
+        <span className="grid h-10 w-10 place-items-center rounded-xl bg-lp-orange/15 text-lp-orange-deep">
+          <Lock className="h-5 w-5" />
+        </span>
+        <h2 className="text-base font-semibold text-foreground">Alterar senha</h2>
+      </div>
       <div className="space-y-3">
-        <input value={cur} onChange={(e) => setCur(e.target.value)} type="password" placeholder="Senha atual" className="h-11 w-full rounded-xl border border-border bg-background px-3 text-sm text-foreground outline-none focus:border-lp-orange-light" />
-        <input value={nova} onChange={(e) => setNova(e.target.value)} type="password" placeholder="Nova senha (mín. 8)" className="h-11 w-full rounded-xl border border-border bg-background px-3 text-sm text-foreground outline-none focus:border-lp-orange-light" />
-        <button disabled={!cur || nova.length < 8 || mut.isPending} onClick={() => mut.mutate()} className="h-11 rounded-xl bg-gradient-brand px-5 text-sm font-semibold text-primary-foreground disabled:opacity-60">Salvar</button>
+        <input
+          value={cur}
+          onChange={(e) => setCur(e.target.value)}
+          type="password"
+          placeholder="Senha atual"
+          className="h-11 w-full rounded-xl border border-border bg-background px-4 text-sm text-foreground outline-none focus:border-lp-orange-light focus:ring-2 focus:ring-lp-orange-light/40"
+        />
+        <input
+          value={nova}
+          onChange={(e) => setNova(e.target.value)}
+          type="password"
+          placeholder="Nova senha (mín. 8)"
+          className="h-11 w-full rounded-xl border border-border bg-background px-4 text-sm text-foreground outline-none focus:border-lp-orange-light focus:ring-2 focus:ring-lp-orange-light/40"
+        />
+        <button
+          disabled={!cur || nova.length < 8 || mut.isPending}
+          onClick={() => mut.mutate()}
+          className="flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-gradient-brand px-5 text-sm font-semibold text-primary-foreground disabled:opacity-60"
+        >
+          {mut.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
+          Salvar
+        </button>
       </div>
     </section>
   );
@@ -230,7 +256,7 @@ function TwoFactorCard() {
     "h-12 w-full rounded-xl border border-border bg-background text-center text-xl tracking-[0.4em] tabular-nums text-foreground outline-none focus:border-lp-orange-light focus:ring-2 focus:ring-lp-orange-light/40";
 
   return (
-    <section className="rounded-2xl border border-border bg-card p-6">
+    <section className="rounded-3xl border border-border bg-card p-6 shadow-soft">
       <div className="mb-2 flex items-center gap-3">
         <span className="grid h-10 w-10 place-items-center rounded-xl bg-lp-orange/15 text-lp-orange-deep">
           <Smartphone className="h-5 w-5" />
@@ -447,7 +473,57 @@ export const Route = createFileRoute("/app/config/seguranca")({
   head: () => ({ meta: [{ title: "Segurança — LaranjaPay" }] }),
   component: Seguranca,
   loader: () => statusSegurancaFn(),
+  pendingComponent: SegurancaSkeleton,
+  errorComponent: SegurancaError,
 });
+
+function SegurancaSkeleton() {
+  return (
+    <div className="mx-auto max-w-5xl">
+      <div className="space-y-2">
+        <SkeletonBlock variant="line" width={140} height="1.75rem" />
+        <SkeletonBlock variant="line" width={280} height="0.875rem" />
+      </div>
+      <div className="mt-6 grid gap-5 lg:grid-cols-[minmax(0,1fr)_320px] lg:items-start">
+        <div className="space-y-5">
+          {Array.from({ length: 3 }).map((_, i) => (
+            <div key={i} className="rounded-3xl border border-border bg-card p-6">
+              <SkeletonBlock variant="line" width="40%" height="1.125rem" className="mb-4" />
+              <SkeletonBlock height={44} className="mb-3" />
+              <SkeletonBlock height={44} />
+            </div>
+          ))}
+        </div>
+        <div className="space-y-5">
+          {Array.from({ length: 2 }).map((_, i) => (
+            <div key={i} className="rounded-3xl border border-border bg-card p-6">
+              <SkeletonBlock variant="circle" width={40} height={40} className="mb-3" />
+              <SkeletonBlock variant="line" width="60%" height="0.875rem" />
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function SegurancaError({ reset }: { reset: () => void }) {
+  const router = useRouter();
+  return (
+    <div className="mx-auto max-w-md py-16 text-center">
+      <p className="text-sm text-muted-foreground">Não foi possível carregar suas configurações de segurança.</p>
+      <button
+        onClick={() => {
+          router.invalidate();
+          reset();
+        }}
+        className="mt-4 inline-flex items-center gap-1.5 rounded-full bg-lp-orange px-4 py-2 text-sm font-semibold text-primary-foreground transition-colors hover:bg-lp-orange-deep"
+      >
+        <RefreshCcw className="h-4 w-4" /> Tentar novamente
+      </button>
+    </div>
+  );
+}
 
 function PasswordInput({ label, value, onChange, helper }: { label: string; value: string; onChange: (v: string) => void; helper?: string }) {
   const [show, setShow] = useState(false);
@@ -549,143 +625,160 @@ function Seguranca() {
   };
 
   return (
-    <div className="mx-auto max-w-md space-y-5">
-      {/* Avatar / Perfil */}
-      <section className="rounded-2xl border border-border bg-card p-6">
-        <h2 className="mb-4 text-base font-semibold text-foreground">Foto de perfil</h2>
-        <div className="flex items-center gap-4">
-          {status.avatarAssetId ? (
-            <img src={`/api/link-asset/${status.avatarAssetId}`} className="h-16 w-16 rounded-full object-cover" alt="avatar" />
-          ) : (
-            <div className="h-16 w-16 rounded-full bg-gradient-to-br from-purple-500 to-pink-500 flex items-center justify-center text-2xl font-bold text-white">
-              {status.fullName?.[0]?.toUpperCase() ?? 'U'}
-            </div>
-          )}
-          <div>
-            <p className="font-medium text-sm text-foreground">{status.fullName ?? 'Sem nome'}</p>
-            <button
-              onClick={() => avatarRef.current?.click()}
-              disabled={uploadingAvatar}
-              className="text-xs text-primary mt-1 hover:underline disabled:opacity-50"
-            >
-              {uploadingAvatar ? 'Enviando...' : 'Alterar foto'}
-            </button>
-            <input
-              ref={avatarRef}
-              type="file"
-              accept="image/png,image/jpeg,image/webp"
-              className="hidden"
-              onChange={handleAvatarUpload}
-            />
-          </div>
-        </div>
-      </section>
+    <div className="mx-auto max-w-5xl">
+      <PageHeader
+        title="Segurança"
+        subtitle="Gerencie senha, autenticação em duas etapas e a chave de segurança da sua conta."
+      />
 
-      <WhatsappCard whatsapp={pinStatus.whatsapp} onSaved={(v) => setPinStatus((s) => ({ ...s, whatsapp: v }))} />
-
-      <ComunicadosCard receberComunicados={status.receberComunicados} />
-
-      <AlterarSenhaCard />
-
-      {/* KYC reprovado: contestação */}
+      {/* KYC reprovado: contestação — prioridade alta, largura total */}
       {status.kycStatus === "rejected" && (
-        <div className="rounded-2xl border border-amber-200 bg-amber-50 p-5 space-y-3">
+        <div className="mt-6 space-y-3 rounded-3xl border border-warning/30 bg-warning/10 p-5">
           <div className="flex items-center gap-2">
-            <span className="text-amber-600 font-semibold">⚠️ Verificação reprovada</span>
+            <AlertTriangle className="h-4 w-4 shrink-0 text-warning-foreground" />
+            <span className="font-semibold text-warning-foreground">Verificação reprovada</span>
           </div>
-          <p className="text-sm text-amber-700">Sua verificação de identidade não foi aprovada.</p>
+          <p className="text-sm text-warning-foreground/90">Sua verificação de identidade não foi aprovada.</p>
           {contestSent ? (
-            <p className="text-sm text-green-700 font-medium">✅ Contestação enviada! Nossa equipe entrará em contato.</p>
+            <p className="flex items-center gap-1.5 text-sm font-medium text-success">
+              <ShieldCheck className="h-4 w-4" /> Contestação enviada! Nossa equipe entrará em contato.
+            </p>
           ) : showContest ? (
             <div className="space-y-3">
               <textarea
                 value={contestMsg}
                 onChange={(e) => setContestMsg(e.target.value)}
                 placeholder="Descreva por que acredita que a reprovação foi um erro..."
-                className="w-full rounded-xl border border-border bg-background p-3 text-sm resize-none"
+                className="w-full resize-none rounded-xl border border-border bg-background p-3 text-sm text-foreground outline-none focus:border-lp-orange-light"
                 rows={4}
               />
               <div className="flex gap-3">
-                <button onClick={() => setShowContest(false)} className="px-4 py-2 text-sm border border-border rounded-xl">Cancelar</button>
+                <button onClick={() => setShowContest(false)} className="rounded-xl border border-border px-4 py-2 text-sm text-foreground hover:bg-muted">Cancelar</button>
                 <button
                   onClick={() => contestMut.mutate()}
                   disabled={contestMut.isPending || contestMsg.length < 10}
-                  className="px-4 py-2 text-sm bg-foreground text-background rounded-xl font-semibold disabled:opacity-50"
+                  className="rounded-xl bg-foreground px-4 py-2 text-sm font-semibold text-background disabled:opacity-50"
                 >
                   {contestMut.isPending ? "Enviando..." : "Enviar contestação"}
                 </button>
               </div>
             </div>
           ) : (
-            <button onClick={() => setShowContest(true)} className="px-4 py-2 text-sm bg-amber-600 text-white rounded-xl font-semibold">
+            <button onClick={() => setShowContest(true)} className="rounded-xl bg-warning px-4 py-2 text-sm font-semibold text-warning-foreground">
               Contestar reprovação
             </button>
           )}
         </div>
       )}
 
-      {/* Status de segurança */}
-      <section className="rounded-2xl border border-border bg-card p-6">
-        <h2 className="mb-3 text-base font-semibold text-foreground">Status de segurança</h2>
-        <ul className="space-y-2">
-          <li className="flex items-center gap-3 text-sm">
-            {pinStatus.docOk ? (
-              <ShieldCheck className="h-4 w-4 text-lp-orange-light" />
-            ) : (
-              <ShieldAlert className="h-4 w-4 text-muted-foreground" />
-            )}
-            <span className="text-foreground">Documentos verificados (KYC)</span>
-            <span className="ml-auto text-xs text-muted-foreground">{pinStatus.docOk ? "Concluído" : "Pendente"}</span>
-          </li>
-          <li className="flex items-center gap-3 text-sm">
-            {pinStatus.pinOk ? (
-              <ShieldCheck className="h-4 w-4 text-lp-orange-light" />
-            ) : (
-              <ShieldAlert className="h-4 w-4 text-muted-foreground" />
-            )}
-            <span className="text-foreground">Chave de segurança (PIN)</span>
-            <span className="ml-auto text-xs text-muted-foreground">{pinStatus.pinOk ? "Configurada" : "Pendente"}</span>
-          </li>
-        </ul>
-      </section>
+      <div className="mt-6 grid gap-5 lg:grid-cols-[minmax(0,1fr)_320px] lg:items-start">
+        {/* Coluna principal — ações de segurança */}
+        <div className="space-y-5">
+          {/* Status de segurança */}
+          <section className="rounded-3xl border border-border bg-card p-6 shadow-soft">
+            <h2 className="mb-3 text-base font-semibold text-foreground">Status de segurança</h2>
+            <ul className="space-y-2">
+              <li className="flex items-center gap-3 rounded-xl bg-muted/30 px-3 py-2.5 text-sm">
+                {pinStatus.docOk ? (
+                  <ShieldCheck className="h-4 w-4 shrink-0 text-success" />
+                ) : (
+                  <ShieldAlert className="h-4 w-4 shrink-0 text-muted-foreground" />
+                )}
+                <span className="text-foreground">Documentos verificados (KYC)</span>
+                <span className="ml-auto shrink-0 text-xs font-medium text-muted-foreground">{pinStatus.docOk ? "Concluído" : "Pendente"}</span>
+              </li>
+              <li className="flex items-center gap-3 rounded-xl bg-muted/30 px-3 py-2.5 text-sm">
+                {pinStatus.pinOk ? (
+                  <ShieldCheck className="h-4 w-4 shrink-0 text-success" />
+                ) : (
+                  <ShieldAlert className="h-4 w-4 shrink-0 text-muted-foreground" />
+                )}
+                <span className="text-foreground">Chave de segurança (PIN)</span>
+                <span className="ml-auto shrink-0 text-xs font-medium text-muted-foreground">{pinStatus.pinOk ? "Configurada" : "Pendente"}</span>
+              </li>
+            </ul>
+          </section>
 
-      {/* 2FA */}
-      <TwoFactorCard />
+          <AlterarSenhaCard />
 
-      {/* Chave de segurança */}
-      <section className="rounded-2xl border border-border bg-card p-6">
-        <div className="mb-2 flex items-center gap-3">
-          <span className="grid h-10 w-10 place-items-center rounded-xl bg-lp-orange-light/20 text-lp-orange-deep"><KeyRound className="h-5 w-5" /></span>
-          <h2 className="text-base font-semibold text-foreground">Chave de segurança (PIX)</h2>
+          {/* 2FA */}
+          <TwoFactorCard />
+
+          {/* Chave de segurança */}
+          <section className="rounded-3xl border border-border bg-card p-6 shadow-soft">
+            <div className="mb-2 flex items-center gap-3">
+              <span className="grid h-10 w-10 place-items-center rounded-xl bg-lp-orange/15 text-lp-orange-deep"><KeyRound className="h-5 w-5" /></span>
+              <h2 className="text-base font-semibold text-foreground">Chave de segurança (PIX)</h2>
+            </div>
+            <p className="mb-4 text-sm text-muted-foreground">
+              Esta chave de 6 dígitos é exigida para confirmar transferências PIX. Mantenha-a em segredo.
+            </p>
+            <div className="space-y-4">
+              {/* Campo "atual" só aparece quando já existe um PIN — no primeiro cadastro não há o que informar. */}
+              {pinStatus.pinOk && (
+                <PasswordInput label="Chave de segurança atual" value={k1} onChange={(v) => setK1(v.replace(/\D/g, "").slice(0, 6))} />
+              )}
+              <PasswordInput label={pinStatus.pinOk ? "Nova chave (6 dígitos)" : "Chave de segurança (6 dígitos)"} value={k2} onChange={(v) => setK2(v.replace(/\D/g, "").slice(0, 6))} />
+              <PasswordInput label="Confirmar a chave" value={k3} onChange={(v) => setK3(v.replace(/\D/g, "").slice(0, 6))} />
+              <button onClick={handleSalvarPin} disabled={savingPin} className="flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-gradient-brand text-sm font-semibold text-primary-foreground disabled:opacity-60">
+                {savingPin ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
+                {savingPin ? "Salvando..." : pinStatus.pinOk ? "Atualizar chave de segurança" : "Definir chave de segurança"}
+              </button>
+            </div>
+          </section>
         </div>
-        <p className="mb-4 text-sm text-muted-foreground">
-          Esta chave de 6 dígitos é exigida para confirmar transferências PIX. Mantenha-a em segredo.
-        </p>
-        <div className="space-y-4">
-          {/* Campo "atual" só aparece quando já existe um PIN — no primeiro cadastro não há o que informar. */}
-          {pinStatus.pinOk && (
-            <PasswordInput label="Chave de segurança atual" value={k1} onChange={(v) => setK1(v.replace(/\D/g, "").slice(0, 6))} />
-          )}
-          <PasswordInput label={pinStatus.pinOk ? "Nova chave (6 dígitos)" : "Chave de segurança (6 dígitos)"} value={k2} onChange={(v) => setK2(v.replace(/\D/g, "").slice(0, 6))} />
-          <PasswordInput label="Confirmar a chave" value={k3} onChange={(v) => setK3(v.replace(/\D/g, "").slice(0, 6))} />
-          <button onClick={handleSalvarPin} disabled={savingPin} className="h-11 w-full rounded-xl bg-gradient-brand text-sm font-semibold text-primary-foreground disabled:opacity-60">
-            {savingPin ? "Salvando..." : pinStatus.pinOk ? "Atualizar chave de segurança" : "Definir chave de segurança"}
-          </button>
-        </div>
-      </section>
 
-      {/* Sessões */}
-      <section className="rounded-2xl border border-border bg-card p-6">
-        <h2 className="mb-3 text-base font-semibold text-foreground">Sessões</h2>
-        <button onClick={() => setLogoutOpen(true)} className="inline-flex items-center gap-2 text-sm font-medium text-destructive hover:underline">
-          <LogOut className="h-4 w-4" /> Sair de todos os dispositivos
-        </button>
-      </section>
+        {/* Coluna lateral — perfil e preferências */}
+        <div className="space-y-5">
+          {/* Avatar / Perfil */}
+          <section className="rounded-3xl border border-border bg-card p-6 shadow-soft">
+            <h2 className="mb-4 text-base font-semibold text-foreground">Foto de perfil</h2>
+            <div className="flex items-center gap-4">
+              {status.avatarAssetId ? (
+                <img src={`/api/link-asset/${status.avatarAssetId}`} className="h-16 w-16 rounded-full object-cover" alt="avatar" />
+              ) : (
+                <div className="flex h-16 w-16 items-center justify-center rounded-full bg-gradient-to-br from-purple-500 to-pink-500 text-2xl font-bold text-white">
+                  {status.fullName?.[0]?.toUpperCase() ?? 'U'}
+                </div>
+              )}
+              <div>
+                <p className="text-sm font-medium text-foreground">{status.fullName ?? 'Sem nome'}</p>
+                <button
+                  onClick={() => avatarRef.current?.click()}
+                  disabled={uploadingAvatar}
+                  className="mt-1 text-xs text-primary hover:underline disabled:opacity-50"
+                >
+                  {uploadingAvatar ? 'Enviando...' : 'Alterar foto'}
+                </button>
+                <input
+                  ref={avatarRef}
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp"
+                  className="hidden"
+                  onChange={handleAvatarUpload}
+                />
+              </div>
+            </div>
+          </section>
+
+          <WhatsappCard whatsapp={pinStatus.whatsapp} onSaved={(v) => setPinStatus((s) => ({ ...s, whatsapp: v }))} />
+
+          <ComunicadosCard receberComunicados={status.receberComunicados} />
+
+          {/* Sessões */}
+          <section className="rounded-3xl border border-border bg-card p-6 shadow-soft">
+            <h2 className="mb-3 text-base font-semibold text-foreground">Sessões</h2>
+            <button onClick={() => setLogoutOpen(true)} className="inline-flex items-center gap-2 text-sm font-medium text-destructive hover:underline">
+              <LogOut className="h-4 w-4" /> Sair de todos os dispositivos
+            </button>
+          </section>
+        </div>
+      </div>
 
       {logoutOpen && (
         <div className="fixed inset-0 z-50 grid place-items-center p-4">
           <div className="absolute inset-0 bg-foreground/40" onClick={() => setLogoutOpen(false)} />
-          <div className="relative w-full max-w-sm rounded-2xl border border-border bg-card p-6 shadow-elevated">
+          <div className="relative w-full max-w-sm rounded-3xl border border-border bg-card p-6 shadow-elevated">
             <h3 className="text-lg font-semibold text-foreground">Sair de todos os dispositivos?</h3>
             <p className="mt-2 text-sm text-muted-foreground">Você precisará entrar novamente em todos os aparelhos.</p>
             <div className="mt-5 flex gap-2">
