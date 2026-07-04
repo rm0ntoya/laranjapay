@@ -1,7 +1,7 @@
 import { createFileRoute, useRouter } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
-import { Lock, KeyRound, LogOut, Eye, EyeOff, ShieldCheck, ShieldAlert, Smartphone, Copy, Loader2, AlertTriangle, Bell } from "lucide-react";
+import { KeyRound, LogOut, Eye, EyeOff, ShieldCheck, ShieldAlert, Smartphone, Copy, Loader2, AlertTriangle, Bell } from "lucide-react";
 import QRCode from "qrcode";
 import { z } from "zod";
 import { definirPinFn, statusSegurancaFn, atualizarPerfilFn, atualizarComunicadosFn } from "@/lib/api/seguranca.functions";
@@ -474,9 +474,6 @@ function Seguranca() {
   const status = Route.useLoaderData();
   const { contestar } = Route.useSearch();
   const router = useRouter();
-  const [p1, setP1] = useState("");
-  const [p2, setP2] = useState("");
-  const [p3, setP3] = useState("");
   const [k1, setK1] = useState("");
   const [k2, setK2] = useState("");
   const [k3, setK3] = useState("");
@@ -654,22 +651,6 @@ function Seguranca() {
 
       {/* 2FA */}
       <TwoFactorCard />
-
-      {/* Senha de acesso */}
-      <section className="rounded-2xl border border-border bg-card p-6">
-        <div className="mb-4 flex items-center gap-3">
-          <span className="grid h-10 w-10 place-items-center rounded-xl bg-lp-orange/15 text-lp-orange-deep"><Lock className="h-5 w-5" /></span>
-          <h2 className="text-base font-semibold text-foreground">Senha de acesso</h2>
-        </div>
-        <div className="space-y-4">
-          <PasswordInput label="Senha atual" value={p1} onChange={setP1} />
-          <PasswordInput label="Nova senha" value={p2} onChange={setP2} helper="Mínimo de 8 caracteres, com letras e números." />
-          <PasswordInput label="Confirmar nova senha" value={p3} onChange={setP3} />
-          <button onClick={() => toast.success("Senha atualizada com sucesso.")} className="h-11 w-full rounded-xl bg-gradient-brand text-sm font-semibold text-primary-foreground">
-            Atualizar senha
-          </button>
-        </div>
-      </section>
 
       {/* Chave de segurança */}
       <section className="rounded-2xl border border-border bg-card p-6">
