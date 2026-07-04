@@ -79,6 +79,18 @@ Especificações:
 ### Task 10: Contatos + Inscritos (`app.contatos.tsx`, `app.inscritos.tsx`)
 - [ ] `DataTable` padronizada, avatares com iniciais coloridas determinísticas (hash do nome → hue), ações por linha em menu kebab.
 
+### Task 10b: Receber (`app.receber.tsx`) — adicionada pela lista priorizada validada (Task 1)
+
+**Files:** `src/routes/app.receber.tsx` (página "Receber" de geração rápida de PIX, já ajustada nesta sessão pra tornar nome/CPF do pagador opcionais na carteira onlyup).
+
+- [ ] Redesign visual usando o kit `ui-pro` (`PageHeader`, `StatCard`/preview de taxa, `SkeletonBlock`, `EmptyState`) mantendo 100% da lógica de geração de cobrança intocada (é página de dinheiro real — mesmo cuidado das Tasks 5/6: zero mudança em `criarCobrancaFn`, validação de valor/wallet, ou no fluxo de exibição do QR gerado). Corrigir os problemas específicos anotados em `design-audit-2026-07.md` pra esta página.
+
+### Task 10c: Config/Segurança (`app.config.seguranca.tsx` ou caminho equivalente) — adicionada pela lista priorizada validada (Task 1)
+
+**Files:** localizar a rota exata (buscar por `config/seguranca` ou `app.config.seguranca`).
+
+- [ ] Achado da auditoria (4/10): **dois formulários de trocar senha duplicados/conflitantes na mesma página** — investigar a origem (provável remanescente de refactor incompleto) e consolidar em um único formulário antes de redesenhar visualmente. Isso é uma correção funcional real, não só cosmética — tratar como achado de bug (reportar claramente antes de decidir qual dos dois formulários é o "certo" a manter, se não for óbvio pelo código). Depois de consolidado: redesign com o kit `ui-pro`.
+
 ## Fase 3 — Consistência final
 
 ### Task 11: Varredura de consistência
