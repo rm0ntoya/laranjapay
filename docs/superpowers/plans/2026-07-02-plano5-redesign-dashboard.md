@@ -60,7 +60,7 @@ Especificações:
 - [x] `DataTable` com agrupamento por dia, filtros persistentes na URL (search params TanStack Router), chips de filtro ativo, busca com debounce, export CSV client-side. Detalhe: layout de comprovante (hierarquia clara, ID copiável, botão compartilhar). (commits `9acbca2`+`d8328fe`+`92eb8b6`, review clean — Approved, deploy Ready, checagem crítica do Outlet confirmada intacta)
 
 ### Task 5: Enviar (`app.enviar.tsx`)
-- [ ] Fluxo em steps visuais (chave → valor → revisão) com stepper, autodetect do tipo de chave com chip, saldo da carteira selecionada visível o tempo todo, resumo de taxa antes do PIN. (UI apenas — lógica de envio intocada.)
+- [x] Fluxo em steps visuais (chave → valor → revisão) com stepper, autodetect do tipo de chave com chip, saldo da carteira selecionada visível o tempo todo, resumo de taxa antes do PIN. (UI apenas — lógica de envio intocada.) (commits `3029aae`+`a387dde`, review clean — Approved, diff byte-a-byte confirmou lógica de envio/PIN 100% preservada)
 
 ### Task 6: Transferir (`app.transferir.tsx`)
 - [ ] Mesmo tratamento do Enviar (é P2P interno): busca de @username com avatar/iniciais, recentes, revisão clara.
