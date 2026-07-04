@@ -1,7 +1,8 @@
-import { eq, and, gte, sql } from 'drizzle-orm';
+import { eq, and, gte, sql, desc, like } from 'drizzle-orm';
 import type { DB } from '@/db/client';
 import { contas, transacoes, ledgerEntries } from '@/db/schema';
 import { InsufficientFundsError, DailyLimitExceededError, DomainError } from '@/lib/errors';
+import { buscarPorUsername, type UsuarioPublico } from './username';
 
 export interface TransferirInternoInput {
   fromUserId: string;
@@ -110,4 +111,37 @@ export async function transferirInterno(db: DB, input: TransferirInternoInput): 
 
     return { outTxId: outTx.id, inTxId: inTx.id, duplicate: false };
   });
+}
+
+/** Últimos destinatários de transferências P2P enviadas pelo usuário — permite
+ *  reselecionar rapidamente sem digitar o username de novo. Só transferências internas
+ *  (contraparte sempre gravada como "@username" em transferirInterno, nunca em envios
+ *  externos por chave PIX), deduplicadas mantendo a ocorrência mais recente por username,
+ *  e revalidadas via buscarPorUsername — mesma regra de visibilidade da busca manual
+ *  (só usuários approved+active aparecem; alguém desativado desde então some da lista). */
+export async function listarDestinatariosRecentes(db: DB, userId: string, limit = 5): Promise<UsuarioPublico[]> {
+  const rows = await db.select({ contraparte: transacoes.contraparte })
+    .from(transacoes)
+    .where(and(
+      eq(transacoes.userId, userId),
+      eq(transacoes.direcao, 'cash_out'),
+      eq(transacoes.estado, 'completed'),
+      like(transacoes.contraparte, '@%'),
+    ))
+    .orderBy(desc(transacoes.createdAt))
+    .limit(limit * 5); // margem pra deduplicar por username antes de cortar no limit
+
+  const usernames: string[] = [];
+  const seen = new Set<string>();
+  for (const row of rows) {
+    const uname = row.contraparte?.slice(1);
+    if (!uname || seen.has(uname)) continue;
+    seen.add(uname);
+    usernames.push(uname);
+    if (usernames.length >= limit) break;
+  }
+  if (usernames.length === 0) return [];
+
+  const resolved = await Promise.all(usernames.map((u) => buscarPorUsername(db, u)));
+  return resolved.filter((r): r is UsuarioPublico => r !== null);
 }

@@ -1,10 +1,18 @@
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { useRef, useState } from 'react';
-import { ArrowLeft, Users, CheckCircle2, Loader2, Search, ShieldCheck } from 'lucide-react';
+import { useQuery } from '@tanstack/react-query';
+import { ArrowLeft, Users, Check, CheckCircle2, Loader2, Search, ShieldCheck, Zap } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { resolveUsernameFn, criarTransferenciaInternaFn } from '@/lib/api/transferencia.functions';
+import {
+  resolveUsernameFn,
+  criarTransferenciaInternaFn,
+  saldoTransferenciaFn,
+  recentesTransferenciaFn,
+} from '@/lib/api/transferencia.functions';
 import { status2faFn } from '@/lib/api/two-factor.functions';
 import { SecurityKeypad } from '@/components/security/SecurityKeypad';
+import { SkeletonBlock } from '@/components/ui-pro/SkeletonBlock';
+import { EmptyState } from '@/components/ui-pro/EmptyState';
 
 export const Route = createFileRoute('/app/transferir')({
   head: () => ({ meta: [{ title: 'Transferir — LaranjaPay' }] }),
@@ -22,6 +30,117 @@ interface Recipient {
   iniciais: string;
 }
 
+const STEPS = ['Destinatário', 'Valor', 'Revisão'] as const;
+
+/** Stepper visual (mesmo padrão de app.enviar.tsx). Durante a etapa extra de 2FA
+ *  (step 4, fora do fluxo padrão de 3 passos) mostra tudo como concluído — o header
+ *  já indica "Autenticação em duas etapas" separadamente. */
+function Stepper({ step }: { step: number }) {
+  const displayStep = step > STEPS.length ? STEPS.length + 1 : step;
+  return (
+    <div className="mb-5 flex items-center">
+      {STEPS.map((label, i) => {
+        const n = i + 1;
+        const isActive = displayStep === n;
+        const isDone = displayStep > n;
+        return (
+          <div key={label} className={cn('flex items-center', n < STEPS.length && 'flex-1')}>
+            <div className="flex flex-col items-center gap-1.5">
+              <span
+                className={cn(
+                  'grid h-8 w-8 shrink-0 place-items-center rounded-full text-xs font-bold transition-colors',
+                  isActive || isDone
+                    ? 'bg-gradient-brand text-primary-foreground'
+                    : 'border border-border bg-card text-muted-foreground',
+                )}
+              >
+                {isDone ? <Check className="h-4 w-4" /> : n}
+              </span>
+              <span
+                className={cn(
+                  'whitespace-nowrap text-[11px] font-medium',
+                  isActive ? 'text-foreground' : 'text-muted-foreground',
+                )}
+              >
+                {label}
+              </span>
+            </div>
+            {n < STEPS.length && (
+              <div className={cn('mx-2 h-0.5 flex-1 rounded-full', isDone ? 'bg-gradient-brand' : 'bg-muted')} />
+            )}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+/** Saldo real da carteira que a transferência interna debita (onlyup — ver
+ *  services/transferencia-interna.ts), visível o tempo todo, no mesmo padrão do
+ *  card de saldo de app.enviar.tsx. Puramente informativo: leitura via
+ *  saldoTransferenciaFn, nunca usada pra bloquear o envio (isso continua 100%
+ *  server-side em criarTransferenciaInternaFn). */
+function SaldoCard() {
+  const { data, isLoading, isError, refetch } = useQuery({
+    queryKey: ['saldo-transferencia'],
+    queryFn: () => saldoTransferenciaFn(),
+    staleTime: 30_000,
+    retry: 1,
+  });
+
+  return (
+    <div className="mb-5 flex items-center justify-between rounded-2xl border border-border bg-lp-orange/5 px-4 py-3">
+      <div className="flex items-center gap-2.5">
+        <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-lp-orange/15 text-lp-orange">
+          <Zap className="h-4 w-4" />
+        </span>
+        <div>
+          <p className="text-xs text-muted-foreground">Transferindo de</p>
+          <p className="text-sm font-semibold text-foreground">PIX Principal</p>
+        </div>
+      </div>
+      <div className="text-right">
+        <p className="text-xs text-muted-foreground">Saldo disponível</p>
+        {isLoading ? (
+          <SkeletonBlock variant="line" width={76} height="1rem" className="ml-auto mt-1" />
+        ) : isError ? (
+          <button onClick={() => refetch()} className="text-xs font-medium text-lp-orange hover:underline">
+            Tentar novamente
+          </button>
+        ) : (
+          <p className="text-sm font-bold tabular-nums text-foreground">{formatBRL(data!.onlyupReais)}</p>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function RecipientAvatar({ iniciais, size = 'md' }: { iniciais: string; size?: 'sm' | 'md' }) {
+  return (
+    <div
+      className={cn(
+        'grid shrink-0 place-items-center rounded-full bg-lp-orange/10 font-bold text-lp-orange',
+        size === 'md' ? 'h-10 w-10 text-sm' : 'h-12 w-12 text-sm',
+      )}
+    >
+      {iniciais}
+    </div>
+  );
+}
+
+function RecentesSkeleton() {
+  return (
+    <div className="flex gap-3 overflow-x-auto pb-1" aria-hidden="true">
+      {[0, 1, 2].map((i) => (
+        <div key={i} className="flex shrink-0 flex-col items-center gap-1.5">
+          <SkeletonBlock variant="circle" width={48} height={48} />
+          <SkeletonBlock variant="line" width={40} height={9} />
+        </div>
+      ))}
+    </div>
+  );
+}
+
 function Transferir() {
   const [step, setStep] = useState(1);
   const [usernameInput, setUsernameInput] = useState('');
@@ -36,6 +155,13 @@ function Transferir() {
   const [done, setDone] = useState(false);
   const idempotencyKeyRef = useRef<string | null>(null);
 
+  const recentesQuery = useQuery({
+    queryKey: ['recentes-transferencia'],
+    queryFn: () => recentesTransferenciaFn(),
+    staleTime: 15_000,
+    retry: 1,
+  });
+
   const numericValor = Number(valor.replace(/\D/g, '')) / 100;
 
   const handleValor = (raw: string) => {
@@ -43,13 +169,17 @@ function Transferir() {
     setValor(digits ? formatBRL(Number(digits) / 100).replace('R$', '').trim() : '');
   };
 
-  const buscarUsuario = async () => {
-    if (!usernameInput.trim()) return;
+  // Mesma lógica de sempre (resolveUsernameFn); só aceita um username opcional pra
+  // permitir reusar a função a partir de um clique em "Recentes" — a validação/chamada
+  // ao servidor é idêntica à busca manual, nunca é pulada.
+  const buscarUsuario = async (usernameOverride?: string) => {
+    const raw = usernameOverride ?? usernameInput;
+    if (!raw.trim()) return;
     setSearching(true);
     setNotFound(false);
     setRecipient(null);
     try {
-      const result = await resolveUsernameFn({ data: { username: usernameInput.trim() } });
+      const result = await resolveUsernameFn({ data: { username: raw.trim() } });
       if (result) {
         setRecipient(result);
         setStep(2);
@@ -61,6 +191,11 @@ function Transferir() {
     } finally {
       setSearching(false);
     }
+  };
+
+  const selecionarRecente = (r: Recipient) => {
+    setUsernameInput(r.username);
+    void buscarUsuario(r.username);
   };
 
   // Keypad completou os 6 dígitos: se 2FA ativo, vai pra etapa do código; senão envia.
@@ -184,19 +319,17 @@ function Transferir() {
           <div>
             <h2 className="text-lg font-semibold text-foreground">Transferir LaranjaPay</h2>
             <p className="text-xs text-muted-foreground">
-              {step === 1 ? 'Sem taxa entre usuários' : step === 3 ? 'Chave de segurança' : step === 4 ? 'Autenticação em duas etapas' : `Passo ${step} de 3`}
+              {step === 4 ? 'Autenticação em duas etapas' : 'Sem taxa entre usuários'}
             </p>
           </div>
         </div>
 
-        <div className="mb-6 flex gap-1.5">
-          {[1, 2, 3].map((s) => (
-            <div key={s} className={cn('h-1.5 flex-1 rounded-full', s <= step ? 'bg-gradient-brand' : 'bg-muted')} />
-          ))}
-        </div>
+        <Stepper step={step} />
+
+        <SaldoCard />
 
         {step === 1 && (
-          <div className="space-y-4">
+          <div className="space-y-5">
             <div>
               <label className="mb-1.5 block text-sm font-medium text-foreground">Username do destinatário</label>
               <div className="flex gap-2">
@@ -208,7 +341,7 @@ function Transferir() {
                   className="h-11 flex-1 rounded-xl border border-border bg-background px-4 text-sm text-foreground outline-none focus:border-lp-orange-light focus:ring-2 focus:ring-lp-orange-light/40"
                 />
                 <button
-                  onClick={buscarUsuario}
+                  onClick={() => buscarUsuario()}
                   disabled={searching || !usernameInput.trim()}
                   className="h-11 px-4 rounded-xl bg-gradient-brand text-primary-foreground disabled:opacity-50"
                 >
@@ -216,9 +349,46 @@ function Transferir() {
                 </button>
               </div>
               {notFound && (
-                <p role="alert" className="mt-1.5 text-sm text-destructive">
+                <p role="alert" className="mt-2 flex items-center gap-1.5 rounded-xl bg-destructive/10 px-3 py-2 text-sm text-destructive">
                   Usuário não encontrado ou inativo.
                 </p>
+              )}
+            </div>
+
+            <div>
+              <p className="mb-2 text-xs font-medium text-muted-foreground">Recentes</p>
+              {recentesQuery.isLoading ? (
+                <RecentesSkeleton />
+              ) : recentesQuery.isError ? (
+                <button
+                  onClick={() => recentesQuery.refetch()}
+                  className="text-xs font-medium text-lp-orange hover:underline"
+                >
+                  Não foi possível carregar os recentes. Tentar novamente.
+                </button>
+              ) : recentesQuery.data && recentesQuery.data.length > 0 ? (
+                <div className="flex gap-3 overflow-x-auto pb-1">
+                  {recentesQuery.data.map((r) => (
+                    <button
+                      key={r.id}
+                      onClick={() => selecionarRecente(r)}
+                      disabled={searching}
+                      className="flex shrink-0 flex-col items-center gap-1.5 disabled:opacity-50"
+                    >
+                      <RecipientAvatar iniciais={r.iniciais} />
+                      <span className="max-w-16 truncate text-[11px] text-foreground">
+                        {(r.nome ?? r.username).split(' ')[0]}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              ) : (
+                <EmptyState
+                  variant="search"
+                  title="Nenhuma transferência recente"
+                  description="Transferências pra outros usuários aparecem aqui pra reenvio rápido."
+                  className="py-6"
+                />
               )}
             </div>
           </div>
@@ -227,9 +397,7 @@ function Transferir() {
         {step === 2 && recipient && (
           <div className="space-y-4">
             <div className="flex items-center gap-3 rounded-xl border border-border bg-muted/40 p-3">
-              <div className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-lp-orange/10 text-sm font-bold text-lp-orange">
-                {recipient.iniciais}
-              </div>
+              <RecipientAvatar iniciais={recipient.iniciais} />
               <div>
                 <p className="text-sm font-semibold text-foreground">{recipient.nome ?? `@${recipient.username}`}</p>
                 <p className="text-xs text-muted-foreground">@{recipient.username} · LaranjaPay</p>
