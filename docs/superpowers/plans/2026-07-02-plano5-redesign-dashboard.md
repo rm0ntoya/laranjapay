@@ -66,7 +66,9 @@ Especificações:
 - [x] Mesmo tratamento do Enviar (é P2P interno): busca de @username com avatar/iniciais, recentes, revisão clara. (UI apenas — lógica de busca/validação/PIN/2FA intocada.) (commit `2126530`, typecheck limpo, suite 1142/1144 — as 2 falhas são os flakes pré-existentes já conhecidos — deploy Ready, smoke test ao vivo confirmou saldo real, busca por @username, recentes vazio corretamente exibido e revisão sem taxa inventada)
 
 ### Task 7: Relatórios (`app.relatorios.tsx`)
-- [ ] Substituir listas/números crus por dashboard analítico: período selecionável, `TrendChart` receita, breakdown por carteira (donut), por origem (link/cobrança/API), tabela top contrapartes. Dados: agregações já existentes; faltantes → server fn nova agregando `transacoes` (permitido: é leitura).
+- [x] Substituir listas/números crus por dashboard analítico: período selecionável, `TrendChart` receita, breakdown por carteira (donut), por origem (link/cobrança/API), tabela top contrapartes. Dados: agregações já existentes; faltantes → server fn nova agregando `transacoes` (permitido: é leitura). (commits `283c370`+`d19dfbf`+`f51aeec`, review clean — Approved, user-scoping e classificação de origem confirmados corretos linha a linha)
+
+**Tasks 8 (Ajuda) e 9 (Conquistas) puladas de propósito** — a auditoria da Task 1 validou que já estão bem executadas (7/10 e 8/10), fora do top-8 real priorizado. Não desperdiçar esforço redesenhando o que já está bom.
 
 ### Task 8: Ajuda (`app.ajuda.tsx`)
 - [ ] FAQ em acordeões organizados por tema, busca, cards de contato (email/WhatsApp do suporte), visual acolhedor com as ilustrações próprias.
