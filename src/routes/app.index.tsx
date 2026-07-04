@@ -1,69 +1,45 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, useRouter } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import {
   ArrowDownLeft,
   ArrowUpRight,
+  ArrowDownRight,
   Receipt,
   Link2,
   Eye,
   EyeOff,
-  ChevronRight,
-  Fingerprint,
-  KeyRound,
-  ShieldCheck,
-  Check,
-  Wallet,
   Percent,
-  TrendingUp,
-  ArrowLeftRight,
+  RefreshCcw,
 } from "lucide-react";
-import {
-  formatBRL,
-  formatDateLong,
-} from "@/lib/mock-data";
-
-type PassoIcon = "doc" | "pin" | "2fa";
-interface PassoOnboarding {
-  id: string;
-  titulo: string;
-  descricao: string;
-  icon: PassoIcon;
-  concluido: boolean;
-}
-
-// Passos reais derivados do status do usuário (KYC + PIN), não mais mock.
-function buildOnboardingSteps(kycStatus: string, kycRequired: boolean, hasPin: boolean): PassoOnboarding[] {
-  return [
-    { id: "doc", titulo: "Enviar documentos", descricao: "Validação de identidade (KYC).", icon: "doc", concluido: !kycRequired || kycStatus === "approved" },
-    { id: "pin", titulo: "Configurar PIN de transações", descricao: "Senha de 6 dígitos para confirmar envios.", icon: "pin", concluido: hasPin },
-    { id: "2fa", titulo: "Ativar autenticação 2FA", descricao: "Camada extra de segurança no login.", icon: "2fa", concluido: false },
-  ];
-}
+import { formatBRL, formatDateLong } from "@/lib/mock-data";
 import { TransactionRow } from "@/components/app/TransactionRow";
 import { useTransfer } from "@/components/app/TransferModals";
 import { PrimeirosPassos } from "@/components/app/PrimeirosPassos";
 import { getDashboardFn } from "@/lib/api/dashboard.functions";
-import { getWalletBalancesFn } from "@/lib/api/cobranca.functions";
-import { StatCard } from "@/components/ui/stat-card";
-import { useQuery } from "@tanstack/react-query";
+import { PageHeader } from "@/components/ui-pro/PageHeader";
+import { StatCard } from "@/components/ui-pro/StatCard";
+import { TrendChart, type TrendChartPoint } from "@/components/ui-pro/TrendChart";
+import { SegmentedControl } from "@/components/ui-pro/SegmentedControl";
+import { EmptyState } from "@/components/ui-pro/EmptyState";
+import { SkeletonBlock, SkeletonCard, SkeletonText } from "@/components/ui-pro/SkeletonBlock";
 
 export const Route = createFileRoute("/app/")({
   head: () => ({ meta: [{ title: "Início — LaranjaPay" }] }),
   loader: () => getDashboardFn(),
   component: Dashboard,
+  pendingComponent: DashboardSkeleton,
+  errorComponent: DashboardError,
 });
 
-const stepIcons = { doc: Fingerprint, pin: KeyRound, "2fa": ShieldCheck } as const;
-const statIcons = { receivable: Wallet, ticket: Percent, daily: TrendingUp, count: ArrowLeftRight } as const;
+const WALLET_LABELS = { onlyup: "PIX Principal", ggpix: "PIX Plus" } as const;
 
 function Dashboard() {
-  const { user, dashboardStats, reportData, transacoes } = Route.useLoaderData();
+  const { user, saldoPorCarteira, variacaoDia, statsHoje, trend, transacoes } = Route.useLoaderData();
   const [hidden, setHidden] = useState(false);
   const [hoje, setHoje] = useState("");
+  const [range, setRange] = useState<"7" | "30">("7");
   const { openSend, openReceive } = useTransfer();
   const recent = transacoes.slice(0, 5);
-  const onboardingSteps = buildOnboardingSteps(user.kycStatus, user.kycRequired, user.hasPin);
-  const pendingSteps = onboardingSteps.filter((s) => !s.concluido).length;
 
   useEffect(() => {
     setHoje(formatDateLong(new Date().toISOString()));
@@ -72,22 +48,32 @@ function Dashboard() {
   const quickActions = [
     { onClick: openReceive, label: "Receber", icon: ArrowDownLeft, tint: "bg-success/15 text-success" },
     { onClick: openSend, label: "Enviar", icon: ArrowUpRight, tint: "bg-gradient-brand text-primary-foreground" },
-    { to: "/app/links", label: "Criar link", icon: Link2, tint: "bg-lp-orange-light/20 text-lp-orange-deep" },
-    { to: "/app/extrato", label: "Extrato", icon: Receipt, tint: "bg-lp-orange/15 text-lp-orange-deep" },
+    { to: "/app/cobrar-email", label: "Cobrar", icon: Receipt, tint: "bg-lp-orange/15 text-lp-orange-deep" },
+    { to: "/app/links", label: "Link", icon: Link2, tint: "bg-lp-orange-light/20 text-lp-orange-deep" },
   ] as const;
+
+  const statCards = [
+    { label: "Recebido hoje", value: formatBRL(statsHoje.recebidoHoje), icon: ArrowDownLeft, sub: "Cash-in de hoje" },
+    { label: "Enviado hoje", value: formatBRL(statsHoje.enviadoHoje), icon: ArrowUpRight, sub: "Cash-out de hoje" },
+    { label: "Cobranças pendentes", value: String(statsHoje.cobrancasPendentes), icon: Receipt, sub: "Aguardando pagamento" },
+    { label: "Taxa média", value: formatPct(statsHoje.taxaMediaPct), icon: Percent, sub: "Últimos 30 dias" },
+  ];
+
+  const trendData: TrendChartPoint[] = (range === "7" ? trend.d7 : trend.d30).map((p) => ({
+    date: p.date,
+    value: p.value,
+  }));
+  const trendIsEmpty = trendData.every((p) => p.value === 0);
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="font-display text-2xl font-bold tracking-tight text-foreground">Olá, {user.primeiroNome}</h1>
-        <p className="mt-1 text-sm text-muted-foreground">{hoje}</p>
-      </div>
+      <PageHeader title={`Olá, ${user.primeiroNome}`} subtitle={hoje} />
 
       <PrimeirosPassos />
 
       <div className="grid gap-4 lg:grid-cols-[1.4fr_1fr]">
-        {/* Balance card */}
-        <div className="relative overflow-hidden rounded-3xl bg-gradient-brand p-6 text-primary-foreground shadow-glow-mint">
+        {/* Hero de saldo */}
+        <div className="relative overflow-hidden rounded-3xl bg-gradient-brand p-6 text-primary-foreground shadow-glow-mint sm:p-7">
           <div className="absolute -right-10 -top-10 h-40 w-40 rounded-full bg-primary-foreground/10 blur-2xl" />
           <div className="relative">
             <div className="flex items-center justify-between">
@@ -100,23 +86,27 @@ function Dashboard() {
                 {hidden ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
               </button>
             </div>
-            <p className="mt-2 text-4xl font-bold tabular-nums">
+
+            <p className="mt-2 text-4xl font-bold tabular-nums sm:text-5xl">
               {hidden ? "R$ ••••••" : formatBRL(user.saldo)}
             </p>
-            <div className="mt-5 flex flex-wrap gap-x-6 gap-y-2 text-sm">
-              <span className="inline-flex items-center gap-1.5 text-primary-foreground/90">
-                <ArrowDownLeft className="h-4 w-4" /> Entradas:{" "}
-                <span className="font-semibold tabular-nums">{hidden ? "•••" : formatBRL(user.entradasMes)}</span>
-              </span>
-              <span className="inline-flex items-center gap-1.5 text-primary-foreground/90">
-                <ArrowUpRight className="h-4 w-4" /> Saídas:{" "}
-                <span className="font-semibold tabular-nums">{hidden ? "•••" : formatBRL(user.saidasMes)}</span>
-              </span>
+
+            <VariacaoDia hidden={hidden} variacaoDia={variacaoDia} />
+
+            <div className="mt-5 grid grid-cols-2 gap-3">
+              {(Object.keys(WALLET_LABELS) as Array<keyof typeof WALLET_LABELS>).map((key) => (
+                <div key={key} className="min-w-0 rounded-2xl bg-primary-foreground/10 px-4 py-3">
+                  <p className="truncate text-xs text-primary-foreground/70">{WALLET_LABELS[key]}</p>
+                  <p className="mt-1 truncate text-lg font-semibold tabular-nums">
+                    {hidden ? "R$ •••" : formatBRL(saldoPorCarteira[key])}
+                  </p>
+                </div>
+              ))}
             </div>
           </div>
         </div>
 
-        {/* Quick actions */}
+        {/* Ações rápidas */}
         <div className="grid grid-cols-2 gap-3">
           {quickActions.map((action) => {
             const Icon = action.icon;
@@ -143,22 +133,43 @@ function Dashboard() {
         </div>
       </div>
 
-      {/* Metric cards */}
+      {/* Stat cards */}
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        {dashboardStats.map((s) => (
-          <StatCard key={s.label} label={s.label} value={s.valor} sub={s.sub} icon={statIcons[s.icon]} />
+        {statCards.map((s) => (
+          <StatCard key={s.label} label={s.label} value={s.value} sub={s.sub} icon={s.icon} />
         ))}
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-2">
-        {/* Daily flow */}
-        <DailyFlow reportData={reportData} />
-
-        {/* Wallet balances */}
-        <WalletBalancesCard />
+      {/* Tendência de recebimentos */}
+      <div className="rounded-2xl border border-border bg-card p-4">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-3 px-1">
+          <div>
+            <h2 className="text-base font-semibold text-foreground">Recebimentos</h2>
+            <p className="text-xs text-muted-foreground">Evolução dos valores recebidos no período</p>
+          </div>
+          <SegmentedControl
+            aria-label="Período do gráfico de recebimentos"
+            size="sm"
+            value={range}
+            onChange={setRange}
+            options={[
+              { value: "7", label: "7 dias" },
+              { value: "30", label: "30 dias" },
+            ]}
+          />
+        </div>
+        {trendIsEmpty ? (
+          <EmptyState
+            variant="inbox"
+            title="Sem recebimentos no período"
+            description="Assim que você receber um pagamento, o gráfico aparece aqui."
+          />
+        ) : (
+          <TrendChart data={trendData} valueFormatter={formatBRL} label="Recebido" height={240} />
+        )}
       </div>
 
-      {/* Recent activity */}
+      {/* Atividade recente */}
       <div className="rounded-2xl border border-border bg-card p-4">
         <div className="mb-2 flex items-center justify-between px-2">
           <h2 className="text-base font-semibold text-foreground">Atividade recente</h2>
@@ -166,111 +177,112 @@ function Dashboard() {
             Ver tudo
           </Link>
         </div>
-        <div className="divide-y divide-border/70">
-          {recent.map((tx) => (
-            <TransactionRow key={tx.id} tx={tx} />
+        {recent.length === 0 ? (
+          <EmptyState
+            variant="inbox"
+            title="Nenhuma transação ainda"
+            description="Suas transações aparecerão aqui assim que você receber ou enviar um pagamento."
+            action={
+              <button
+                onClick={openReceive}
+                className="rounded-full bg-lp-orange px-4 py-2 text-sm font-semibold text-primary-foreground transition-colors hover:bg-lp-orange-deep"
+              >
+                Receber agora
+              </button>
+            }
+          />
+        ) : (
+          <div className="divide-y divide-border/70">
+            {recent.map((tx) => (
+              <TransactionRow key={tx.id} tx={tx} />
+            ))}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function VariacaoDia({
+  hidden,
+  variacaoDia,
+}: {
+  hidden: boolean;
+  variacaoDia: { valor: number; pct: number; direction: "up" | "down" };
+}) {
+  const DeltaIcon = variacaoDia.direction === "down" ? ArrowDownRight : ArrowUpRight;
+  const sign = variacaoDia.valor >= 0 ? "+" : "−";
+  return (
+    <p className="mt-2 inline-flex items-center gap-1 text-sm font-medium text-primary-foreground/90">
+      <DeltaIcon className="h-4 w-4" aria-hidden="true" />
+      {hidden
+        ? "••• hoje"
+        : `${sign} ${formatBRL(Math.abs(variacaoDia.valor))} hoje (${sign}${Math.abs(variacaoDia.pct).toFixed(1)}%)`}
+    </p>
+  );
+}
+
+function DashboardSkeleton() {
+  return (
+    <div className="space-y-6">
+      <div className="space-y-2">
+        <SkeletonBlock variant="line" width={220} height="1.75rem" />
+        <SkeletonBlock variant="line" width={160} height="0.875rem" />
+      </div>
+
+      <div className="grid gap-4 lg:grid-cols-[1.4fr_1fr]">
+        <div className="rounded-3xl border border-border bg-card p-6">
+          <SkeletonBlock variant="line" width="40%" height="0.875rem" className="mb-3" />
+          <SkeletonBlock variant="line" width="60%" height="2.5rem" className="mb-4" />
+          <div className="grid grid-cols-2 gap-3">
+            <SkeletonBlock height={64} />
+            <SkeletonBlock height={64} />
+          </div>
+        </div>
+        <div className="grid grid-cols-2 gap-3">
+          {Array.from({ length: 4 }).map((_, i) => (
+            <SkeletonBlock key={i} height={96} className="rounded-2xl" />
           ))}
         </div>
       </div>
-    </div>
-  );
-}
 
-function WalletBalancesCard() {
-  const { data, isLoading } = useQuery({
-    queryKey: ['wallet-balances'],
-    queryFn: () => getWalletBalancesFn(),
-    staleTime: 60_000,
-    retry: false,
-  });
-
-  const wallets = [
-    { key: 'onlyup' as const, label: 'PIX Principal', color: 'bg-lp-orange/15 text-lp-orange' },
-    { key: 'ggpix' as const, label: 'PIX Plus', color: 'bg-sky-500/15 text-sky-500' },
-  ];
-
-  const total = data?.totalCents ?? 0;
-
-  return (
-    <div className="rounded-2xl border border-border bg-card p-4">
-      <div className="mb-3 flex items-center justify-between px-1">
-        <h2 className="text-base font-semibold text-foreground">Saldo por carteira</h2>
-        <span className="text-xs text-muted-foreground">
-          {isLoading ? '...' : data ? formatBRL(data.totalReais) : '—'}
-        </span>
-      </div>
-      <ul className="space-y-3">
-        {wallets.map((w) => {
-          const entry = data?.[w.key];
-          const cents = entry?.cents ?? 0;
-          const reais = entry?.reais ?? 0;
-          const hasErr = entry?.error === true;
-          const pct = total > 0 ? Math.round((cents / total) * 100) : 0;
-          return (
-            <li key={w.key} className="flex items-center gap-3">
-              <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-full text-xs font-bold ${w.color}`}>
-                {w.label.slice(0, 3)}
-              </span>
-              <div className="min-w-0 flex-1">
-                <div className="flex items-center justify-between gap-2">
-                  <p className="truncate text-sm font-semibold text-foreground">{w.label}</p>
-                  <p className={`shrink-0 text-sm font-semibold tabular-nums ${hasErr ? 'text-muted-foreground' : 'text-foreground'}`}>
-                    {isLoading ? '...' : hasErr ? 'Erro' : formatBRL(reais)}
-                  </p>
-                </div>
-                <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-muted">
-                  <div className="h-full rounded-full bg-gradient-brand transition-all" style={{ width: `${pct}%` }} />
-                </div>
-              </div>
-              <span className="w-9 shrink-0 text-right text-xs font-medium tabular-nums text-muted-foreground">
-                {isLoading ? '' : `${pct}%`}
-              </span>
-            </li>
-          );
-        })}
-      </ul>
-    </div>
-  );
-}
-
-function DailyFlow({ reportData }: { reportData: { dia: string; entradas: number; saidas: number }[] }) {
-  const max = Math.max(...reportData.flatMap((d) => [d.entradas, d.saidas]), 1);
-  return (
-    <div className="rounded-2xl border border-border bg-card p-4">
-      <div className="mb-1 flex items-center justify-between px-1">
-        <h2 className="text-base font-semibold text-foreground">Fluxo financeiro diário</h2>
-        <span className="text-xs text-muted-foreground">Últimos 7 dias</span>
-      </div>
-      <p className="px-1 text-xs text-muted-foreground">Entradas e saídas no período.</p>
-
-      <div className="mt-4 flex h-40 items-end justify-between gap-2">
-        {reportData.map((d) => (
-          <div key={d.dia} className="flex flex-1 flex-col items-center gap-1">
-            <div className="flex h-32 w-full items-end justify-center gap-1">
-              <div
-                className="w-1/2 rounded-t bg-gradient-brand transition-all"
-                style={{ height: `${Math.max((d.entradas / max) * 100, 3)}%` }}
-                title={`Entradas: ${formatBRL(d.entradas)}`}
-              />
-              <div
-                className="w-1/2 rounded-t bg-lp-orange/40 transition-all"
-                style={{ height: `${Math.max((d.saidas / max) * 100, 3)}%` }}
-                title={`Saídas: ${formatBRL(d.saidas)}`}
-              />
-            </div>
-            <span className="text-[10px] text-muted-foreground">{d.dia.slice(0, 2)}</span>
-          </div>
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        {Array.from({ length: 4 }).map((_, i) => (
+          <SkeletonCard key={i} />
         ))}
       </div>
 
-      <div className="mt-3 flex items-center justify-center gap-5 text-xs">
-        <span className="inline-flex items-center gap-1.5 text-muted-foreground">
-          <span className="h-2.5 w-2.5 rounded-sm bg-gradient-brand" /> Entradas
-        </span>
-        <span className="inline-flex items-center gap-1.5 text-muted-foreground">
-          <span className="h-2.5 w-2.5 rounded-sm bg-lp-orange/40" /> Saídas
-        </span>
+      <div className="rounded-2xl border border-border bg-card p-4">
+        <SkeletonBlock variant="line" width="30%" height="1.25rem" className="mb-4" />
+        <SkeletonBlock height={200} />
+      </div>
+
+      <div className="rounded-2xl border border-border bg-card p-4">
+        <SkeletonBlock variant="line" width="30%" height="1.25rem" className="mb-4" />
+        <SkeletonText lines={5} />
       </div>
     </div>
   );
+}
+
+function DashboardError({ reset }: { reset: () => void }) {
+  const router = useRouter();
+  return (
+    <div className="mx-auto max-w-md py-16 text-center">
+      <p className="text-sm text-muted-foreground">Não foi possível carregar o painel.</p>
+      <button
+        onClick={() => {
+          router.invalidate();
+          reset();
+        }}
+        className="mt-4 inline-flex items-center gap-1.5 rounded-full bg-lp-orange px-4 py-2 text-sm font-semibold text-primary-foreground transition-colors hover:bg-lp-orange-deep"
+      >
+        <RefreshCcw className="h-4 w-4" /> Tentar novamente
+      </button>
+    </div>
+  );
+}
+
+function formatPct(value: number): string {
+  return `${value.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}%`;
 }

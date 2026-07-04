@@ -1,8 +1,8 @@
 import { describe, it, expect, beforeAll, beforeEach } from 'vitest';
 import { ensureMigrated, truncateAll, testDb } from '@/test/db';
 import { createUser } from '@/test/factories';
-import { transacoes } from '@/db/schema';
-import { obterResumoDashboard } from './dashboard';
+import { transacoes, cobrancas } from '@/db/schema';
+import { obterResumoDashboard, contarCobrancasPendentes } from './dashboard';
 
 async function inserirTx(userId: string, o: Partial<typeof transacoes.$inferInsert> = {}) {
   await testDb.insert(transacoes).values({
@@ -15,6 +15,19 @@ async function inserirTx(userId: string, o: Partial<typeof transacoes.$inferInse
     liquidoCents: 9750,
     contraparte: 'Fulano',
     idempotencyKey: `tx-${Math.random()}`,
+    ...o,
+  });
+}
+
+async function inserirCobranca(userId: string, o: Partial<typeof cobrancas.$inferInsert> = {}) {
+  await testDb.insert(cobrancas).values({
+    userId,
+    valorBaseCents: 10000,
+    taxaCents: 250,
+    liquidoCents: 9750,
+    custoGatewayCents: 0,
+    status: 'pending',
+    expiresAt: new Date(Date.now() + 3600_000),
     ...o,
   });
 }
@@ -54,5 +67,29 @@ describe('obterResumoDashboard', () => {
     await inserirTx(user.id, { direcao: 'cash_out', valorBaseCents: 5000, taxaCents: 0, createdAt: new Date() });
     const r = await obterResumoDashboard(testDb, user.id);
     expect(r.limiteDiarioRestanteCents).toBe(0);
+  });
+});
+
+describe('contarCobrancasPendentes', () => {
+  beforeAll(async () => { await ensureMigrated(); });
+  beforeEach(async () => { await truncateAll(); });
+
+  it('conta apenas cobranças pending, não expiradas, do próprio usuário', async () => {
+    const { user } = await createUser();
+    const { user: outro } = await createUser();
+
+    await inserirCobranca(user.id); // pending, válida
+    await inserirCobranca(user.id); // pending, válida
+    await inserirCobranca(user.id, { status: 'paid' }); // já paga, não conta
+    await inserirCobranca(user.id, { expiresAt: new Date(Date.now() - 3600_000) }); // expirada, não conta
+    await inserirCobranca(outro.id); // de outro usuário, não conta
+
+    const count = await contarCobrancasPendentes(testDb, user.id);
+    expect(count).toBe(2);
+  });
+
+  it('retorna 0 quando não há cobranças', async () => {
+    const { user } = await createUser();
+    expect(await contarCobrancasPendentes(testDb, user.id)).toBe(0);
   });
 });

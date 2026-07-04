@@ -1,6 +1,6 @@
 import { and, eq, gte, lte } from 'drizzle-orm';
 import type { DB } from '@/db/client';
-import { contas, transacoes } from '@/db/schema';
+import { contas, transacoes, cobrancas } from '@/db/schema';
 
 export interface ResumoDashboard {
   saldoDisponivelCents: number;
@@ -68,4 +68,18 @@ export async function obterResumoDashboard(db: DB, userId: string): Promise<Resu
     qtdEnviadoHoje,
     limiteDiarioRestanteCents,
   };
+}
+
+/** Quantas cobranças do usuário estão pendentes de pagamento agora (status `pending`
+ *  e ainda não expiradas — cobranças expiradas continuam com status `pending` no banco
+ *  até um evento de webhook ou checagem lazy as reavaliar, então filtramos por `expiresAt`
+ *  aqui pra não contar cobranças mortas como "pendentes" pro usuário). */
+export async function contarCobrancasPendentes(db: DB, userId: string): Promise<number> {
+  const agora = new Date();
+  const rows = await db.select({ id: cobrancas.id }).from(cobrancas).where(and(
+    eq(cobrancas.userId, userId),
+    eq(cobrancas.status, 'pending'),
+    gte(cobrancas.expiresAt, agora),
+  ));
+  return rows.length;
 }
