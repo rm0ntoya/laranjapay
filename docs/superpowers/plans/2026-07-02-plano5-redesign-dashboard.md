@@ -51,13 +51,13 @@ Especificações:
 4. Screenshot DEPOIS. Typecheck + suite. Commit + deploy.
 
 ### Task 3: Home (`app.index.tsx`) — a mais importante
-- [ ] Hero de saldo: valor total grande com toggle olho, chips das duas carteiras (PIX Principal/Plus com saldos individuais — dados de `getSaldoPorCarteira` via server fn existente do dashboard), variação do dia.
-- [ ] Linha de `StatCard`s: recebido hoje, enviado hoje, cobranças pendentes, taxa média — dados do serviço de dashboard existente (`src/services/dashboard.ts`; se faltar agregado, criar server fn agregando de `transacoes`).
-- [ ] `TrendChart` de recebimentos 7/30 dias (SegmentedControl).
-- [ ] Ações rápidas em grid com ícones (Receber, Enviar, Cobrar, Link) e últimas 5 transações com `TransactionRow` denso.
+- [x] Hero de saldo: valor total grande com toggle olho, chips das duas carteiras (PIX Principal/Plus com saldos individuais — dados de `getSaldoPorCarteira` via server fn existente do dashboard), variação do dia.
+- [x] Linha de `StatCard`s: recebido hoje, enviado hoje, cobranças pendentes, taxa média — dados do serviço de dashboard existente (`src/services/dashboard.ts`; se faltar agregado, criar server fn agregando de `transacoes`).
+- [x] `TrendChart` de recebimentos 7/30 dias (SegmentedControl).
+- [x] Ações rápidas em grid com ícones (Receber, Enviar, Cobrar, Link) e últimas 5 transações com `TransactionRow` denso. (commit `457111a`, review clean — Approved, deploy Ready, confirmado ao vivo)
 
 ### Task 4: Extrato (`app.extrato.tsx` + `$id`)
-- [ ] `DataTable` com agrupamento por dia, filtros persistentes na URL (search params TanStack Router), chips de filtro ativo, busca com debounce, export CSV client-side. Detalhe: layout de comprovante (hierarquia clara, ID copiável, botão compartilhar).
+- [x] `DataTable` com agrupamento por dia, filtros persistentes na URL (search params TanStack Router), chips de filtro ativo, busca com debounce, export CSV client-side. Detalhe: layout de comprovante (hierarquia clara, ID copiável, botão compartilhar). (commits `9acbca2`+`d8328fe`+`92eb8b6`, review clean — Approved, deploy Ready, checagem crítica do Outlet confirmada intacta)
 
 ### Task 5: Enviar (`app.enviar.tsx`)
 - [ ] Fluxo em steps visuais (chave → valor → revisão) com stepper, autodetect do tipo de chave com chip, saldo da carteira selecionada visível o tempo todo, resumo de taxa antes do PIN. (UI apenas — lógica de envio intocada.)
