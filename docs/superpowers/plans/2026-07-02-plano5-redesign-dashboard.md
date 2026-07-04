@@ -63,7 +63,7 @@ Especificações:
 - [x] Fluxo em steps visuais (chave → valor → revisão) com stepper, autodetect do tipo de chave com chip, saldo da carteira selecionada visível o tempo todo, resumo de taxa antes do PIN. (UI apenas — lógica de envio intocada.) (commits `3029aae`+`a387dde`, review clean — Approved, diff byte-a-byte confirmou lógica de envio/PIN 100% preservada)
 
 ### Task 6: Transferir (`app.transferir.tsx`)
-- [ ] Mesmo tratamento do Enviar (é P2P interno): busca de @username com avatar/iniciais, recentes, revisão clara.
+- [x] Mesmo tratamento do Enviar (é P2P interno): busca de @username com avatar/iniciais, recentes, revisão clara. (UI apenas — lógica de busca/validação/PIN/2FA intocada.) (commit `2126530`, typecheck limpo, suite 1142/1144 — as 2 falhas são os flakes pré-existentes já conhecidos — deploy Ready, smoke test ao vivo confirmou saldo real, busca por @username, recentes vazio corretamente exibido e revisão sem taxa inventada)
 
 ### Task 7: Relatórios (`app.relatorios.tsx`)
 - [ ] Substituir listas/números crus por dashboard analítico: período selecionável, `TrendChart` receita, breakdown por carteira (donut), por origem (link/cobrança/API), tabela top contrapartes. Dados: agregações já existentes; faltantes → server fn nova agregando `transacoes` (permitido: é leitura).
