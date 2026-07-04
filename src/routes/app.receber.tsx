@@ -1,11 +1,15 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
-import { Copy, CheckCircle2, Loader2, QrCode, Zap, Gem } from "lucide-react";
+import { Copy, CheckCircle2, Loader2, QrCode, Zap, Gem, Wallet as WalletIcon, RefreshCw } from "lucide-react";
 import { generateQrWithLogoDataUrl } from "@/lib/qrcode-with-logo";
 import { formatBRL } from "@/lib/mock-data";
 import { cn } from "@/lib/utils";
 import { criarCobrancaFn, calcularTaxaFn } from "@/lib/api/cobranca.functions";
+import { PageHeader } from "@/components/ui-pro/PageHeader";
+import { StatCard } from "@/components/ui-pro/StatCard";
+import { SkeletonBlock } from "@/components/ui-pro/SkeletonBlock";
+import { EmptyState } from "@/components/ui-pro/EmptyState";
 
 export const Route = createFileRoute("/app/receber")({
   head: () => ({ meta: [{ title: "Receber via PIX — LaranjaPay" }] }),
@@ -108,6 +112,91 @@ function PseudoQR({ seed }: { seed: string }) {
   );
 }
 
+/**
+ * Painel lateral (desktop only) com prévia do que será gerado + contexto sobre as
+ * carteiras. Puramente apresentacional/derivado do estado já existente no form —
+ * não dispara nenhuma chamada própria nem duplica a validação de `gerar()`.
+ */
+function ResumoCobranca({
+  wallet,
+  numericValor,
+  feeMode,
+  feeLoading,
+  feeError,
+  feePreview,
+  onRetryFee,
+}: {
+  wallet: Wallet;
+  numericValor: number;
+  feeMode: "absorb" | "pass";
+  feeLoading: boolean;
+  feeError: boolean;
+  feePreview: FeePreview | null;
+  onRetryFee: () => void;
+}) {
+  const minReais = WALLET_MIN_REAIS[wallet];
+  const hasValor = numericValor >= minReais;
+
+  return (
+    <div className="hidden gap-4 lg:sticky lg:top-6 lg:flex lg:flex-col">
+      {feeLoading ? (
+        <div className="space-y-3 rounded-3xl border border-border bg-card p-5">
+          <SkeletonBlock variant="line" width="45%" height="0.75rem" />
+          <SkeletonBlock variant="line" width="75%" height="1.75rem" />
+          <SkeletonBlock variant="line" width="60%" height="0.75rem" />
+        </div>
+      ) : feeError ? (
+        <div className="rounded-3xl border border-border bg-card p-5 text-center">
+          <p className="text-sm text-muted-foreground">Não foi possível calcular a prévia das taxas agora.</p>
+          <button
+            type="button"
+            onClick={onRetryFee}
+            className="mt-2 inline-flex items-center gap-1.5 text-xs font-semibold text-lp-orange hover:underline"
+          >
+            <RefreshCw className="h-3.5 w-3.5" /> Tentar novamente
+          </button>
+        </div>
+      ) : hasValor && feePreview ? (
+        <StatCard
+          label="Você vai receber"
+          value={formatBRL(feePreview.netCreditReais)}
+          sub={feeMode === "pass" ? "Taxas repassadas ao pagador" : "Taxas descontadas do valor"}
+          icon={WalletIcon}
+        />
+      ) : (
+        <EmptyState
+          title="Prévia da cobrança"
+          description={`Digite um valor a partir de ${formatBRL(minReais)} para ver quanto você vai receber.`}
+        />
+      )}
+
+      <div className="rounded-3xl border border-border bg-card p-5">
+        <p className="mb-3 text-sm font-semibold text-foreground">Sobre as carteiras</p>
+        <div className="space-y-3 text-xs text-muted-foreground">
+          <div className="flex items-start gap-2.5">
+            <span className="mt-0.5 grid h-6 w-6 shrink-0 place-items-center rounded-lg bg-lp-orange/15 text-lp-orange">
+              <Zap className="h-3.5 w-3.5" />
+            </span>
+            <p>
+              <span className="font-semibold text-foreground">{WALLET_LABEL.onlyup}</span> — pagador pode ficar
+              anônimo (nome e CPF/CNPJ opcionais).
+            </p>
+          </div>
+          <div className="flex items-start gap-2.5">
+            <span className="mt-0.5 grid h-6 w-6 shrink-0 place-items-center rounded-lg bg-sky-500/15 text-sky-500">
+              <Gem className="h-3.5 w-3.5" />
+            </span>
+            <p>
+              <span className="font-semibold text-foreground">{WALLET_LABEL.ggpix}</span> — exige identificação do
+              pagador (nome e CPF/CNPJ).
+            </p>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function Receber() {
   const [step, setStep] = useState<"form" | "charge">("form");
   const [wallet, setWallet] = useState<Wallet>('onlyup');
@@ -123,6 +212,8 @@ function Receber() {
   const [qrImage, setQrImage] = useState("");
   const [feePreview, setFeePreview] = useState<FeePreview | null>(null);
   const [feeLoading, setFeeLoading] = useState(false);
+  const [feeError, setFeeError] = useState(false);
+  const [feeRetryNonce, setFeeRetryNonce] = useState(0);
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const numericValor = Number(valor.replace(/\D/g, "")) / 100;
@@ -143,17 +234,21 @@ function Receber() {
     if (debounceRef.current) clearTimeout(debounceRef.current);
     if (!numericValor || numericValor < WALLET_MIN_REAIS[wallet]) {
       setFeePreview(null);
+      setFeeError(false);
       return;
     }
     setFeeLoading(true);
+    setFeeError(false);
     debounceRef.current = setTimeout(async () => {
       try {
         const result = await calcularTaxaFn({
           data: { valorReais: numericValor, wallet, feeMode },
         });
         setFeePreview(result);
+        setFeeError(false);
       } catch {
         setFeePreview(null);
+        setFeeError(true);
       } finally {
         setFeeLoading(false);
       }
@@ -161,7 +256,7 @@ function Receber() {
     return () => {
       if (debounceRef.current) clearTimeout(debounceRef.current);
     };
-  }, [numericValor, wallet, feeMode]);
+  }, [numericValor, wallet, feeMode, feeRetryNonce]);
 
   const gerar = async () => {
     const minReais = WALLET_MIN_REAIS[wallet];
@@ -302,149 +397,178 @@ function Receber() {
   }
 
   return (
-    <div className="mx-auto max-w-md">
-      <div className="rounded-3xl border border-border bg-card p-6">
-        <div className="mb-5 flex items-center gap-3">
-          <span className="grid h-11 w-11 place-items-center rounded-xl bg-success/15 text-success">
-            <QrCode className="h-5 w-5" />
-          </span>
-          <h2 className="text-lg font-semibold text-foreground">Receber via PIX</h2>
-        </div>
+    <div className="mx-auto max-w-4xl">
+      <PageHeader
+        title="Receber via PIX"
+        subtitle="Gere uma cobrança e receba pagamentos instantaneamente."
+      />
 
-        {/* Wallet selector */}
-        <p className="mb-2 text-sm font-medium text-foreground">Carteira de recebimento</p>
-        <div className="mb-5 flex gap-3">
-          <WalletCard wallet="onlyup" selected={wallet === 'onlyup'} onClick={() => setWallet('onlyup')} />
-          <WalletCard wallet="ggpix" selected={wallet === 'ggpix'} onClick={() => setWallet('ggpix')} />
-        </div>
+      <div className="mt-6 grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px] lg:items-start">
+        <div className="mx-auto w-full max-w-md rounded-3xl border border-border bg-card p-6 lg:mx-0 lg:max-w-none">
+          <div className="mb-5 flex items-center gap-3">
+            <span className="grid h-11 w-11 place-items-center rounded-xl bg-success/15 text-success">
+              <QrCode className="h-5 w-5" />
+            </span>
+            <h2 className="text-lg font-semibold text-foreground">Detalhes da cobrança</h2>
+          </div>
 
-        <label className="mb-1.5 block text-sm font-medium text-foreground">Valor</label>
-        <div className="relative">
-          <span className="absolute left-4 top-1/2 -translate-y-1/2 text-lg font-semibold text-muted-foreground">
-            R$
-          </span>
+          {/* Wallet selector */}
+          <p className="mb-2 text-sm font-medium text-foreground">Carteira de recebimento</p>
+          <div className="mb-5 flex gap-3">
+            <WalletCard wallet="onlyup" selected={wallet === 'onlyup'} onClick={() => setWallet('onlyup')} />
+            <WalletCard wallet="ggpix" selected={wallet === 'ggpix'} onClick={() => setWallet('ggpix')} />
+          </div>
+
+          <label className="mb-1.5 block text-sm font-medium text-foreground">Valor</label>
+          <div className="relative">
+            <span className="absolute left-4 top-1/2 -translate-y-1/2 text-lg font-semibold text-muted-foreground">
+              R$
+            </span>
+            <input
+              inputMode="numeric"
+              value={valor}
+              onChange={(e) => handleValorChange(e.target.value)}
+              placeholder="0,00"
+              className="h-14 w-full rounded-xl border border-border bg-background pl-12 pr-4 text-2xl font-bold tabular-nums text-foreground outline-none focus:border-lp-orange-light focus:ring-2 focus:ring-lp-orange-light/40"
+            />
+          </div>
+          {!error && (
+            <p className="mt-1.5 text-xs text-muted-foreground">
+              Valor mínimo: {formatBRL(WALLET_MIN_REAIS[wallet])}
+            </p>
+          )}
+          {error && (
+            <p role="alert" className="mt-1.5 text-sm text-destructive">
+              {error}
+            </p>
+          )}
+
+          {/* Fee mode toggle */}
+          <div className="mt-4 flex items-center justify-between rounded-xl border border-border bg-muted/30 px-4 py-3">
+            <div>
+              <p className="text-sm font-medium text-foreground">Repassar taxas ao pagador</p>
+              <p className="text-xs text-muted-foreground">
+                {feeMode === 'pass'
+                  ? 'Você recebe o valor digitado; pagador paga as taxas.'
+                  : 'Pagador paga o valor digitado; taxas descontadas do que você recebe.'}
+              </p>
+            </div>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={feeMode === 'pass'}
+              onClick={() => setFeeMode(feeMode === 'pass' ? 'absorb' : 'pass')}
+              className={cn(
+                "relative ml-4 h-6 w-11 shrink-0 rounded-full transition-colors",
+                feeMode === 'pass' ? 'bg-lp-orange' : 'bg-muted',
+              )}
+            >
+              <span
+                className={cn(
+                  "absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-all",
+                  feeMode === 'pass' ? 'left-[calc(100%-1.375rem)]' : 'left-0.5',
+                )}
+              />
+            </button>
+          </div>
+
+          {/* Fee preview */}
+          {numericValor >= WALLET_MIN_REAIS[wallet] && (feePreview || feeLoading || feeError) && (
+            <div className="mt-3 rounded-xl border border-border bg-muted/20 px-4 py-3 text-sm">
+              {feeLoading ? (
+                <div className="space-y-1.5">
+                  <SkeletonBlock variant="line" width="55%" height="0.8rem" />
+                  <SkeletonBlock variant="line" width="70%" height="0.8rem" />
+                  <SkeletonBlock variant="line" width="45%" height="0.8rem" />
+                </div>
+              ) : feeError ? (
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-muted-foreground">Não foi possível calcular as taxas.</span>
+                  <button
+                    type="button"
+                    onClick={() => setFeeRetryNonce((n) => n + 1)}
+                    className="inline-flex shrink-0 items-center gap-1 text-xs font-semibold text-lp-orange hover:underline"
+                  >
+                    <RefreshCw className="h-3.5 w-3.5" /> Tentar novamente
+                  </button>
+                </div>
+              ) : feePreview ? (
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between">
+                    <span className="text-muted-foreground">Pagador paga</span>
+                    <span className="font-semibold tabular-nums text-foreground">
+                      {formatBRL(feePreview.payerPaysReais)}
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <span className="text-muted-foreground">Taxa da plataforma</span>
+                    <span className="tabular-nums text-muted-foreground">
+                      − {formatBRL(feePreview.feeReais)}
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between border-t border-border pt-1.5">
+                    <span className="font-medium text-foreground">Você recebe</span>
+                    <span className="font-bold tabular-nums text-success">
+                      {formatBRL(feePreview.netCreditReais)}
+                    </span>
+                  </div>
+                </div>
+              ) : null}
+            </div>
+          )}
+
+          <label className="mb-1.5 mt-4 block text-sm font-medium text-foreground">
+            Nome do pagador
+            {wallet === "onlyup" && <span className="font-normal text-muted-foreground"> (opcional)</span>}
+          </label>
+          <input
+            value={payerNome}
+            onChange={(e) => setPayerNome(e.target.value)}
+            placeholder="Ex.: João Silva"
+            className="h-11 w-full rounded-xl border border-border bg-background px-4 text-sm text-foreground outline-none focus:border-lp-orange-light focus:ring-2 focus:ring-lp-orange-light/40"
+          />
+
+          <label className="mb-1.5 mt-4 block text-sm font-medium text-foreground">
+            CPF/CNPJ do pagador
+            {wallet === "onlyup" && <span className="font-normal text-muted-foreground"> (opcional)</span>}
+          </label>
           <input
             inputMode="numeric"
-            value={valor}
-            onChange={(e) => handleValorChange(e.target.value)}
-            placeholder="0,00"
-            className="h-14 w-full rounded-xl border border-border bg-background pl-12 pr-4 text-2xl font-bold tabular-nums text-foreground outline-none focus:border-lp-orange-light focus:ring-2 focus:ring-lp-orange-light/40"
+            value={payerDoc}
+            onChange={(e) => setPayerDoc(e.target.value)}
+            placeholder="Ex.: 000.000.000-00"
+            className="h-11 w-full rounded-xl border border-border bg-background px-4 text-sm text-foreground outline-none focus:border-lp-orange-light focus:ring-2 focus:ring-lp-orange-light/40"
           />
-        </div>
-        {!error && (
-          <p className="mt-1.5 text-xs text-muted-foreground">
-            Valor mínimo: {formatBRL(WALLET_MIN_REAIS[wallet])}
-          </p>
-        )}
-        {error && (
-          <p role="alert" className="mt-1.5 text-sm text-destructive">
-            {error}
-          </p>
-        )}
 
-        {/* Fee mode toggle */}
-        <div className="mt-4 flex items-center justify-between rounded-xl border border-border bg-muted/30 px-4 py-3">
-          <div>
-            <p className="text-sm font-medium text-foreground">Repassar taxas ao pagador</p>
-            <p className="text-xs text-muted-foreground">
-              {feeMode === 'pass'
-                ? 'Você recebe o valor digitado; pagador paga as taxas.'
-                : 'Pagador paga o valor digitado; taxas descontadas do que você recebe.'}
-            </p>
-          </div>
+          <label className="mb-1.5 mt-4 block text-sm font-medium text-foreground">Descrição</label>
+          <input
+            value={descricao}
+            onChange={(e) => setDescricao(e.target.value)}
+            placeholder="Ex.: Pedido #123"
+            className="h-11 w-full rounded-xl border border-border bg-background px-4 text-sm text-foreground outline-none focus:border-lp-orange-light focus:ring-2 focus:ring-lp-orange-light/40"
+          />
+          <p className="mt-1 text-xs text-muted-foreground">
+            Opcional — ajuda você a identificar esse recebimento depois.
+          </p>
+
           <button
-            type="button"
-            role="switch"
-            aria-checked={feeMode === 'pass'}
-            onClick={() => setFeeMode(feeMode === 'pass' ? 'absorb' : 'pass')}
-            className={cn(
-              "relative ml-4 h-6 w-11 shrink-0 rounded-full transition-colors",
-              feeMode === 'pass' ? 'bg-lp-orange' : 'bg-muted',
-            )}
+            onClick={gerar}
+            disabled={loading}
+            className="mt-6 flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-gradient-brand text-sm font-semibold text-primary-foreground transition-transform hover:scale-[1.01] disabled:opacity-70"
           >
-            <span
-              className={cn(
-                "absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-all",
-                feeMode === 'pass' ? 'left-[calc(100%-1.375rem)]' : 'left-0.5',
-              )}
-            />
+            {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : "Gerar cobrança"}
           </button>
         </div>
 
-        {/* Fee preview */}
-        {(feePreview || feeLoading) && numericValor >= WALLET_MIN_REAIS[wallet] && (
-          <div className="mt-3 rounded-xl border border-border bg-muted/20 px-4 py-3 text-sm">
-            {feeLoading ? (
-              <div className="flex items-center gap-2 text-muted-foreground">
-                <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                <span>Calculando taxas...</span>
-              </div>
-            ) : feePreview ? (
-              <div className="space-y-1.5">
-                <div className="flex items-center justify-between">
-                  <span className="text-muted-foreground">Pagador paga</span>
-                  <span className="font-semibold tabular-nums text-foreground">
-                    {formatBRL(feePreview.payerPaysReais)}
-                  </span>
-                </div>
-                <div className="flex items-center justify-between">
-                  <span className="text-muted-foreground">Taxa da plataforma</span>
-                  <span className="tabular-nums text-muted-foreground">
-                    − {formatBRL(feePreview.feeReais)}
-                  </span>
-                </div>
-                <div className="flex items-center justify-between border-t border-border pt-1.5">
-                  <span className="font-medium text-foreground">Você recebe</span>
-                  <span className="font-bold tabular-nums text-success">
-                    {formatBRL(feePreview.netCreditReais)}
-                  </span>
-                </div>
-              </div>
-            ) : null}
-          </div>
-        )}
-
-        <label className="mb-1.5 mt-4 block text-sm font-medium text-foreground">
-          Nome do pagador
-          {wallet === "onlyup" && <span className="font-normal text-muted-foreground"> (opcional)</span>}
-        </label>
-        <input
-          value={payerNome}
-          onChange={(e) => setPayerNome(e.target.value)}
-          placeholder="Ex.: João Silva"
-          className="h-11 w-full rounded-xl border border-border bg-background px-4 text-sm text-foreground outline-none focus:border-lp-orange-light focus:ring-2 focus:ring-lp-orange-light/40"
+        <ResumoCobranca
+          wallet={wallet}
+          numericValor={numericValor}
+          feeMode={feeMode}
+          feeLoading={feeLoading}
+          feeError={feeError}
+          feePreview={feePreview}
+          onRetryFee={() => setFeeRetryNonce((n) => n + 1)}
         />
-
-        <label className="mb-1.5 mt-4 block text-sm font-medium text-foreground">
-          CPF/CNPJ do pagador
-          {wallet === "onlyup" && <span className="font-normal text-muted-foreground"> (opcional)</span>}
-        </label>
-        <input
-          inputMode="numeric"
-          value={payerDoc}
-          onChange={(e) => setPayerDoc(e.target.value)}
-          placeholder="Ex.: 000.000.000-00"
-          className="h-11 w-full rounded-xl border border-border bg-background px-4 text-sm text-foreground outline-none focus:border-lp-orange-light focus:ring-2 focus:ring-lp-orange-light/40"
-        />
-
-        <label className="mb-1.5 mt-4 block text-sm font-medium text-foreground">Descrição</label>
-        <input
-          value={descricao}
-          onChange={(e) => setDescricao(e.target.value)}
-          placeholder="Ex.: Pedido #123"
-          className="h-11 w-full rounded-xl border border-border bg-background px-4 text-sm text-foreground outline-none focus:border-lp-orange-light focus:ring-2 focus:ring-lp-orange-light/40"
-        />
-        <p className="mt-1 text-xs text-muted-foreground">
-          Opcional — ajuda você a identificar esse recebimento depois.
-        </p>
-
-        <button
-          onClick={gerar}
-          disabled={loading}
-          className="mt-6 flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-gradient-brand text-sm font-semibold text-primary-foreground transition-transform hover:scale-[1.01] disabled:opacity-70"
-        >
-          {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : "Gerar cobrança"}
-        </button>
       </div>
     </div>
   );
