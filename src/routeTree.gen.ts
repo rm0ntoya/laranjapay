@@ -58,6 +58,7 @@ import { Route as AppProdutosIndexRouteImport } from './routes/app.produtos.inde
 import { Route as AppMeusFluxosIndexRouteImport } from './routes/app.meus-fluxos.index'
 import { Route as AppLinksIndexRouteImport } from './routes/app.links.index'
 import { Route as AppFluxosIndexRouteImport } from './routes/app.fluxos.index'
+import { Route as AppExtratoIndexRouteImport } from './routes/app.extrato.index'
 import { Route as AppBotsIndexRouteImport } from './routes/app.bots.index'
 import { Route as AdminUsuariosIndexRouteImport } from './routes/admin.usuarios.index'
 import { Route as AdminAfiliadosIndexRouteImport } from './routes/admin.afiliados.index'
@@ -361,6 +362,11 @@ const AppFluxosIndexRoute = AppFluxosIndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => AppFluxosRoute,
+} as any)
+const AppExtratoIndexRoute = AppExtratoIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => AppExtratoRoute,
 } as any)
 const AppBotsIndexRoute = AppBotsIndexRouteImport.update({
   id: '/',
@@ -738,6 +744,7 @@ export interface FileRoutesByFullPath {
   '/admin/afiliados/': typeof AdminAfiliadosIndexRoute
   '/admin/usuarios/': typeof AdminUsuariosIndexRoute
   '/app/bots/': typeof AppBotsIndexRoute
+  '/app/extrato/': typeof AppExtratoIndexRoute
   '/app/fluxos/': typeof AppFluxosIndexRoute
   '/app/links/': typeof AppLinksIndexRoute
   '/app/meus-fluxos/': typeof AppMeusFluxosIndexRoute
@@ -794,7 +801,6 @@ export interface FileRoutesByTo {
   '/app/conquistas': typeof AppConquistasRoute
   '/app/contatos': typeof AppContatosRoute
   '/app/enviar': typeof AppEnviarRoute
-  '/app/extrato': typeof AppExtratoRouteWithChildren
   '/app/inscritos': typeof AppInscritosRoute
   '/app/receber': typeof AppReceberRoute
   '/app/relatorios': typeof AppRelatoriosRoute
@@ -838,6 +844,7 @@ export interface FileRoutesByTo {
   '/admin/afiliados': typeof AdminAfiliadosIndexRoute
   '/admin/usuarios': typeof AdminUsuariosIndexRoute
   '/app/bots': typeof AppBotsIndexRoute
+  '/app/extrato': typeof AppExtratoIndexRoute
   '/app/fluxos': typeof AppFluxosIndexRoute
   '/app/links': typeof AppLinksIndexRoute
   '/app/meus-fluxos': typeof AppMeusFluxosIndexRoute
@@ -948,6 +955,7 @@ export interface FileRoutesById {
   '/admin/afiliados/': typeof AdminAfiliadosIndexRoute
   '/admin/usuarios/': typeof AdminUsuariosIndexRoute
   '/app/bots/': typeof AppBotsIndexRoute
+  '/app/extrato/': typeof AppExtratoIndexRoute
   '/app/fluxos/': typeof AppFluxosIndexRoute
   '/app/links/': typeof AppLinksIndexRoute
   '/app/meus-fluxos/': typeof AppMeusFluxosIndexRoute
@@ -1059,6 +1067,7 @@ export interface FileRouteTypes {
     | '/admin/afiliados/'
     | '/admin/usuarios/'
     | '/app/bots/'
+    | '/app/extrato/'
     | '/app/fluxos/'
     | '/app/links/'
     | '/app/meus-fluxos/'
@@ -1115,7 +1124,6 @@ export interface FileRouteTypes {
     | '/app/conquistas'
     | '/app/contatos'
     | '/app/enviar'
-    | '/app/extrato'
     | '/app/inscritos'
     | '/app/receber'
     | '/app/relatorios'
@@ -1159,6 +1167,7 @@ export interface FileRouteTypes {
     | '/admin/afiliados'
     | '/admin/usuarios'
     | '/app/bots'
+    | '/app/extrato'
     | '/app/fluxos'
     | '/app/links'
     | '/app/meus-fluxos'
@@ -1268,6 +1277,7 @@ export interface FileRouteTypes {
     | '/admin/afiliados/'
     | '/admin/usuarios/'
     | '/app/bots/'
+    | '/app/extrato/'
     | '/app/fluxos/'
     | '/app/links/'
     | '/app/meus-fluxos/'
@@ -1708,6 +1718,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/app/fluxos/'
       preLoaderRoute: typeof AppFluxosIndexRouteImport
       parentRoute: typeof AppFluxosRoute
+    }
+    '/app/extrato/': {
+      id: '/app/extrato/'
+      path: '/'
+      fullPath: '/app/extrato/'
+      preLoaderRoute: typeof AppExtratoIndexRouteImport
+      parentRoute: typeof AppExtratoRoute
     }
     '/app/bots/': {
       id: '/app/bots/'
@@ -2198,10 +2215,12 @@ const AppBotsRouteWithChildren =
 
 interface AppExtratoRouteChildren {
   AppExtratoIdRoute: typeof AppExtratoIdRoute
+  AppExtratoIndexRoute: typeof AppExtratoIndexRoute
 }
 
 const AppExtratoRouteChildren: AppExtratoRouteChildren = {
   AppExtratoIdRoute: AppExtratoIdRoute,
+  AppExtratoIndexRoute: AppExtratoIndexRoute,
 }
 
 const AppExtratoRouteWithChildren = AppExtratoRoute._addFileChildren(
