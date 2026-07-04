@@ -52,9 +52,14 @@
 5. **Botão "Enviar" sempre destacado na bottom tab bar mobile**, independente da rota ativa (confirmado em `/app`, `/app/receber`, `/app/transferir` — nenhuma delas era `/app/enviar`). Ou é um FAB intencional mal comunicado, ou é um bug de active-state; de qualquer forma, atrapalha a orientação "onde estou" na navegação mobile.
 6. **Família "Vendas" (links/produtos/meus-fluxos) é o ponto mais forte do design system atual** — as 3 páginas reusam o mesmo template (card de intro, stat cards, form, empty state) de forma consistente. Vale como referência de padrão a manter no redesign.
 
-## Achado crítico (bug funcional, não apenas visual)
+## Achado crítico (bug funcional, não apenas visual) — CORRIGIDO
 
-**`app.extrato.$id` está quebrada.** Clicar em qualquer transação da lista de extrato muda a URL e o `<title>` da aba corretamente, mas a página renderiza a mesma lista do extrato — nenhum detalhe da transação é exibido, nem em modal nem em painel, em mobile ou desktop. O console mostra `Minified React error #418` (hydration mismatch) tanto em `/app/extrato` quanto em `/app/extrato/:id`. Isso significa que **nenhum usuário consegue ver o detalhe de uma transação individual hoje em produção** — não é um problema de "acabamento visual", é uma funcionalidade essencial fora do ar. Recomendo tratar como bug de prioridade P0 independente do cronograma do Plano 5, não só como item do backlog de redesign.
+**`app.extrato.$id` estava quebrada.** Clicar em qualquer transação da lista de extrato mudava a URL e o `<title>` da aba corretamente, mas a página renderizava a mesma lista do extrato — nenhum detalhe da transação era exibido. Duas causas reais, ambas corrigidas em prod no mesmo dia da auditoria:
+
+1. `Minified React error #418` (hydration mismatch) — `src/lib/mock-data.ts` formatava data/hora sem `timeZone` explícito no `Intl.DateTimeFormat`, gerando resultado diferente entre SSR (Vercel, UTC) e client (navegador, America/Sao_Paulo). Fix: `timeZone: "America/Sao_Paulo"` fixo nos 3 formatters (commit `7874edc`). Corrige também o bug secundário de "Hoje"/"Ontem" sempre calculado contra uma data hardcoded (`f6d2932`).
+2. **Causa raiz de verdade:** mesmo depois do fix acima, o clique continuava sem mostrar o detalhe (URL/título mudavam, console limpo, mas conteúdo era a lista). `app.extrato.$id.tsx` é filha de `app.extrato.tsx` no roteamento por arquivo, mas `app.extrato.tsx` renderizava a lista direto, sem `<Outlet/>` — a rota filha nunca tinha onde aparecer (mesmo padrão que `app.links.tsx` já resolve corretamente com um `<Outlet/>` dedicado). Fix: lista movida pra `app.extrato.index.tsx`, `app.extrato.tsx` virou layout puro com `<Outlet/>` (commit `45db80f`).
+
+Confirmado ao vivo em prod pós-fix: clique na transação renderiza o detalhe correto (valor, contraparte, ID, status), sem erro no console.
 
 ---
 
