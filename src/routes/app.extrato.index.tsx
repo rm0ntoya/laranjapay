@@ -269,7 +269,7 @@ function Extrato() {
         )
       ) : (
         <div className="space-y-5">
-          {groups.map(([label, items]) => (
+          {groups.map(([label, items], index) => (
             <section key={label}>
               <h2 className="mb-2 px-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
                 {label}
@@ -280,6 +280,7 @@ function Extrato() {
                 keyExtractor={(t) => t.id}
                 pageSize={0}
                 stickyHeader={false}
+                className={index > 0 ? "[&_thead]:hidden" : undefined}
                 onRowClick={(tx) => navigate({ to: "/app/extrato/$id", params: { id: tx.id } })}
               />
             </section>
