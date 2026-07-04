@@ -77,7 +77,7 @@ Especificações:
 - [ ] Cards de badge com estados travado/destravado (grayscale → colorido), barra de progresso por conquista, animação de shine no hover — gamificação com identidade própria.
 
 ### Task 10: Contatos + Inscritos (`app.contatos.tsx`, `app.inscritos.tsx`)
-- [ ] `DataTable` padronizada, avatares com iniciais coloridas determinísticas (hash do nome → hue), ações por linha em menu kebab.
+- [x] `DataTable` padronizada, avatares com iniciais coloridas determinísticas (hash do nome → hue), ações por linha em menu kebab. (commits `6fccc20`+`8f6b37b`, deploy Ready, smoke test ao vivo confirmado — kebab consolida Enviar PIX/Editar/Remover em contatos e adiciona Copiar/Enviar e-mail em inscritos, avatarTint/initials reaproveitados de mock-data.ts (mesmo padrão já usado em enviar.tsx), lógica de criarContatoFn/removerContatoFn/queries de inscritos intocada byte-a-byte. Bug de sidebar (barra laranja vazando no rodapé, achado na auditoria original) confirmado ainda presente ao vivo — fora de escopo desta task, é do AppShell compartilhado.)
 
 ### Task 10b: Receber (`app.receber.tsx`) — adicionada pela lista priorizada validada (Task 1)
 
