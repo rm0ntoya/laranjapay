@@ -1,6 +1,6 @@
-import { and, asc, eq, gte, lte } from 'drizzle-orm';
+import { and, asc, eq, gte, inArray, lte } from 'drizzle-orm';
 import type { DB } from '@/db/client';
-import { contas, ledgerEntries, transacoes } from '@/db/schema';
+import { cobrancas, contas, ledgerEntries, transacoes } from '@/db/schema';
 import { DomainError } from '@/lib/errors';
 
 export type Agrupamento = 'dia' | 'semana' | 'mes';
@@ -155,4 +155,149 @@ export async function obterRelatorio(
   const ticketMedioCents = totalTransacoes > 0 ? Math.round(volumeCents / totalTransacoes) : 0;
 
   return { serie, totalTaxasCents, volumeCents, ticketMedioCents, totalTransacoes };
+}
+
+// --- Analytics complementares (breakdown por carteira/origem + top contrapartes) ---
+// Read-only: reaproveita a mesma janela [de, ate] do relatório principal, mas com uma
+// query própria (sem os joins de ledger que obterRelatorio precisa pro saldo acumulado).
+
+export type OrigemCashIn = 'link' | 'cobranca' | 'api' | 'outro';
+
+export interface WalletBreakdownItem {
+  provider: string; // 'onlyup' | 'ggpix' (ou outro valor futuro de transacoes.provider)
+  valorCents: number;
+  qtd: number;
+}
+
+export interface OrigemBreakdownItem {
+  origem: OrigemCashIn;
+  valorCents: number;
+  qtd: number;
+}
+
+export interface ContraparteTopItem {
+  contraparte: string;
+  valorCents: number;
+  qtd: number;
+  cashInCents: number;
+  cashOutCents: number;
+}
+
+export interface RelatorioAnalytics {
+  walletBreakdown: WalletBreakdownItem[];
+  origemBreakdown: OrigemBreakdownItem[];
+  topContrapartes: ContraparteTopItem[];
+}
+
+export interface AnalyticsFiltros {
+  de: string; // yyyy-mm-dd, civil date em America/Sao_Paulo
+  ate: string; // yyyy-mm-dd, civil date em America/Sao_Paulo
+}
+
+/**
+ * Agrega, para o período [de, ate] (civil, America/Sao_Paulo), três recortes das
+ * transações `completed` do usuário:
+ * - `walletBreakdown`: volume (valor base) e quantidade por carteira/provider (onlyup/ggpix),
+ *   considerando todas as direções.
+ * - `origemBreakdown`: só cash-in (dinheiro entrando), classificado por origem — 'api' quando
+ *   a transação ou a cobrança associada tem `apiAppId`; 'link' quando a cobrança tem
+ *   `paymentLinkId`; 'cobranca' quando existe cobrança sem link; 'outro' quando não há
+ *   cobrança associada (ex.: dado legado/seed).
+ * - `topContrapartes`: as `topN` contrapartes com maior volume (soma de valor base, ambas
+ *   direções), com o quanto disso veio de cash-in vs cash-out.
+ *
+ * Toda a agregação roda em memória sobre as linhas já filtradas por `userId` — mesmo estilo
+ * de `obterRelatorio` (nada de leak entre usuários; duas queries extras, sem writes).
+ */
+export async function obterAnalyticsRelatorio(
+  db: DB, userId: string, filtros: AnalyticsFiltros, topN = 8,
+): Promise<RelatorioAnalytics> {
+  const de = new Date(`${filtros.de}T00:00:00.000Z`);
+  const ate = new Date(`${filtros.ate}T00:00:00.000Z`);
+  if (isNaN(de.getTime())) throw new DomainError('data inicial inválida', 'INVALID_PERIOD');
+  if (isNaN(ate.getTime())) throw new DomainError('data final inválida', 'INVALID_PERIOD');
+  if (de > ate) throw new DomainError('período inválido: data final antes da inicial', 'INVALID_PERIOD');
+
+  const deUtc = new Date(de.getTime() + SP_OFFSET_MS);
+  const ateUtc = new Date(ate.getTime() + SP_OFFSET_MS + DIA_MS - 1);
+
+  const txs = await db.select({
+    id: transacoes.id,
+    direcao: transacoes.direcao,
+    valorBaseCents: transacoes.valorBaseCents,
+    provider: transacoes.provider,
+    contraparte: transacoes.contraparte,
+    apiAppId: transacoes.apiAppId,
+  }).from(transacoes).where(and(
+    eq(transacoes.userId, userId),
+    eq(transacoes.estado, 'completed'),
+    gte(transacoes.createdAt, deUtc),
+    lte(transacoes.createdAt, ateUtc),
+  ));
+
+  // breakdown por carteira — todas as direções
+  const walletMap = new Map<string, { valorCents: number; qtd: number }>();
+  for (const t of txs) {
+    const acc = walletMap.get(t.provider) ?? { valorCents: 0, qtd: 0 };
+    acc.valorCents += t.valorBaseCents;
+    acc.qtd += 1;
+    walletMap.set(t.provider, acc);
+  }
+  const walletBreakdown = Array.from(walletMap.entries())
+    .map(([provider, v]) => ({ provider, ...v }))
+    .sort((a, b) => b.valorCents - a.valorCents);
+
+  // breakdown por origem — só cash-in; precisa da cobrança associada (se houver) pra classificar
+  const cashInTxs = txs.filter((t) => t.direcao === 'cash_in');
+  const cashInIds = cashInTxs.map((t) => t.id);
+  const cobrancaPorTx = new Map<string, { apiAppId: string | null; paymentLinkId: string | null }>();
+  if (cashInIds.length > 0) {
+    const cobs = await db.select({
+      transacaoId: cobrancas.transacaoId,
+      apiAppId: cobrancas.apiAppId,
+      paymentLinkId: cobrancas.paymentLinkId,
+    }).from(cobrancas).where(and(
+      eq(cobrancas.userId, userId),
+      inArray(cobrancas.transacaoId, cashInIds),
+    ));
+    for (const c of cobs) {
+      if (c.transacaoId) cobrancaPorTx.set(c.transacaoId, { apiAppId: c.apiAppId, paymentLinkId: c.paymentLinkId });
+    }
+  }
+
+  const origemMap = new Map<OrigemCashIn, { valorCents: number; qtd: number }>();
+  for (const t of cashInTxs) {
+    const cob = cobrancaPorTx.get(t.id);
+    let origem: OrigemCashIn;
+    if (t.apiAppId || cob?.apiAppId) origem = 'api';
+    else if (cob?.paymentLinkId) origem = 'link';
+    else if (cob) origem = 'cobranca';
+    else origem = 'outro';
+    const acc = origemMap.get(origem) ?? { valorCents: 0, qtd: 0 };
+    acc.valorCents += t.valorBaseCents;
+    acc.qtd += 1;
+    origemMap.set(origem, acc);
+  }
+  const origemBreakdown = Array.from(origemMap.entries())
+    .map(([origem, v]) => ({ origem, ...v }))
+    .sort((a, b) => b.valorCents - a.valorCents);
+
+  // top contrapartes — por volume, ambas direções, ignora contraparte vazia/nula
+  const contraparteMap = new Map<string, { valorCents: number; qtd: number; cashInCents: number; cashOutCents: number }>();
+  for (const t of txs) {
+    const nome = t.contraparte?.trim();
+    if (!nome) continue;
+    const acc = contraparteMap.get(nome) ?? { valorCents: 0, qtd: 0, cashInCents: 0, cashOutCents: 0 };
+    acc.valorCents += t.valorBaseCents;
+    acc.qtd += 1;
+    if (t.direcao === 'cash_in') acc.cashInCents += t.valorBaseCents;
+    else acc.cashOutCents += t.valorBaseCents;
+    contraparteMap.set(nome, acc);
+  }
+  const topContrapartes = Array.from(contraparteMap.entries())
+    .map(([contraparte, v]) => ({ contraparte, ...v }))
+    .sort((a, b) => b.valorCents - a.valorCents)
+    .slice(0, topN);
+
+  return { walletBreakdown, origemBreakdown, topContrapartes };
 }
