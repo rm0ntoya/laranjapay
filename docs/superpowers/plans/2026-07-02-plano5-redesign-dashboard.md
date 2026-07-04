@@ -89,7 +89,9 @@ Especificações:
 
 **Files:** localizar a rota exata (buscar por `config/seguranca` ou `app.config.seguranca`).
 
-- [ ] Achado da auditoria (4/10): **dois formulários de trocar senha duplicados/conflitantes na mesma página** — investigar a origem (provável remanescente de refactor incompleto) e consolidar em um único formulário antes de redesenhar visualmente. Isso é uma correção funcional real, não só cosmética — tratar como achado de bug (reportar claramente antes de decidir qual dos dois formulários é o "certo" a manter, se não for óbvio pelo código). Depois de consolidado: redesign com o kit `ui-pro`.
+- [x] Achado da auditoria (4/10): **dois formulários de trocar senha duplicados/conflitantes na mesma página** — investigar a origem (provável remanescente de refactor incompleto) e consolidar em um único formulário antes de redesenhar visualmente. Isso é uma correção funcional real, não só cosmética — tratar como achado de bug (reportar claramente antes de decidir qual dos dois formulários é o "certo" a manter, se não for óbvio pelo código). Depois de consolidado: redesign com o kit `ui-pro`. (commits `5c8b3d5`+`9dccc43`+`601f557`, review clean — Approved. Confirmado: formulário fake removido não chamava API nenhuma, real (`AlterarSenhaCard` → `changePasswordFn`) mantido, testado ao vivo trocando senha real e revertendo.)
+
+**Achado de segurança novo, escalado, fora do escopo deste plano:** "Sair de todos os dispositivos" nesta mesma página é igualmente fake — mas pior, porque não existe NENHUMA infraestrutura de sessão web revogável (cookie `iron-session` stateless, sem tabela de sessões). Precisa virar seu próprio backlog item de segurança (criar rastreamento de sessão do zero), não é redesign.
 
 ## Fase 3 — Consistência final
 
