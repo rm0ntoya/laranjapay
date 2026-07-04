@@ -40,7 +40,7 @@ Especificações:
 
 - [x] Testes visuais manuais no dev + typecheck + commit (sem deploy — ainda sem consumidor). (commit `6a7daab`, review clean — Approved)
 
-**Débito técnico registrado (resolver ao final da Fase 2):** `src/components/ui/` já tinha versões mais simples de 3 componentes — `page-header.tsx`, `empty-state.tsx`, `stat-card.tsx` — menos capazes que as novas `ui-pro/` (sem breadcrumb, ilustração genérica, token de cor errado) e nunca adotadas universalmente. Ficam os dois pares coexistindo durante a migração incremental da Fase 2; quando toda página tiver migrado pro kit novo, deletar os 3 arquivos antigos em `ui/` (e seus testes) numa task de limpeza final.
+**Débito técnico registrado — CORRIGIDO após a Fase 2 completa:** `src/components/ui/` já tinha versões mais simples de 3 componentes — `page-header.tsx`, `empty-state.tsx`, `stat-card.tsx`. A nota original assumia que "quando toda página tiver migrado" seria o fim da Fase 2 — errado: o Plano 5 sempre foi escopado só às 8-9 piores páginas da auditoria (Task 1), não um app-wide migration. Checado ao final da Fase 2 (`grep` por import): `page-header.tsx` ainda usado em `app.fluxos.index/$flowId`, `app.bots.index/$botId.dashboard`, `app.produtos.index`; `empty-state.tsx` em `app.afiliados`, `app.fluxos.index`, `app.produtos.index`, `app.links.index`, `app.bots.index`, `app.meus-fluxos.index`; `stat-card.tsx` em `app.links.index`, `app.afiliados`. **NÃO deletar** — são infraestrutura ativa de páginas fora do escopo deste plano. Migrar essas páginas pro `ui-pro/` seria um plano à parte, não um item de limpeza da Task 11.
 
 ## Fase 2 — Páginas (1 task = 1 página; repetir o mesmo protocolo)
 
