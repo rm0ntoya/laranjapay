@@ -1,9 +1,10 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useRef, useState } from "react";
-import { ArrowLeft, ArrowUpRight, CheckCircle2, Loader2, Eye, EyeOff } from "lucide-react";
+import { ArrowLeft, ArrowUpRight, Check, CheckCircle2, Loader2, Zap } from "lucide-react";
 import { formatBRL, user, contatos, initials, avatarTint } from "@/lib/mock-data";
 import { cn } from "@/lib/utils";
 import { criarEnvioFn } from "@/lib/api/envio.functions";
+import { SecurityKeypad } from "@/components/security/SecurityKeypad";
 
 export const Route = createFileRoute("/app/enviar")({
   head: () => ({ meta: [{ title: "Enviar via PIX — LaranjaPay" }] }),
@@ -21,13 +22,88 @@ function detectPixKeyType(chave: string): "cpf" | "cnpj" | "email" | "phone" | "
   return "random";
 }
 
+/** Rótulo pt-BR pro chip de tipo de chave detectado — só apresentação, mesma taxonomia da detecção acima. */
+const PIX_KEY_TYPE_LABEL: Record<ReturnType<typeof detectPixKeyType>, string> = {
+  cpf: "CPF",
+  cnpj: "CNPJ",
+  email: "E-mail",
+  phone: "Telefone",
+  random: "Chave aleatória",
+};
+
+/** Taxa estimada de envio exibida antes da confirmação (mesma estimativa fixa já usada no
+ *  modal "Enviar dinheiro" do dashboard — o valor final é o que o backend calcula e confirma. */
+const TAXA_ESTIMADA = 1.99;
+
+const STEPS = ["Chave", "Valor", "Revisão"] as const;
+
+function Stepper({ step }: { step: number }) {
+  return (
+    <div className="mb-6 flex items-center">
+      {STEPS.map((label, i) => {
+        const n = i + 1;
+        const isActive = step === n;
+        const isDone = step > n;
+        return (
+          <div key={label} className={cn("flex items-center", n < STEPS.length && "flex-1")}>
+            <div className="flex flex-col items-center gap-1.5">
+              <span
+                className={cn(
+                  "grid h-8 w-8 shrink-0 place-items-center rounded-full text-xs font-bold transition-colors",
+                  isActive || isDone
+                    ? "bg-gradient-brand text-primary-foreground"
+                    : "border border-border bg-card text-muted-foreground",
+                )}
+              >
+                {isDone ? <Check className="h-4 w-4" /> : n}
+              </span>
+              <span
+                className={cn(
+                  "whitespace-nowrap text-[11px] font-medium",
+                  isActive ? "text-foreground" : "text-muted-foreground",
+                )}
+              >
+                {label}
+              </span>
+            </div>
+            {n < STEPS.length && (
+              <div className={cn("mx-2 h-0.5 flex-1 rounded-full", isDone ? "bg-gradient-brand" : "bg-muted")} />
+            )}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+/** Saldo da carteira usada neste envio, visível o tempo todo — hoje o fluxo sempre debita
+ *  da carteira padrão (onlyup / "PIX Principal"), então não há seletor: é informativo. */
+function CarteiraBalanceCard() {
+  return (
+    <div className="mb-5 flex items-center justify-between rounded-2xl border border-border bg-lp-orange/5 px-4 py-3">
+      <div className="flex items-center gap-2.5">
+        <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-lp-orange/15 text-lp-orange">
+          <Zap className="h-4 w-4" />
+        </span>
+        <div>
+          <p className="text-xs text-muted-foreground">Enviando de</p>
+          <p className="text-sm font-semibold text-foreground">PIX Principal</p>
+        </div>
+      </div>
+      <div className="text-right">
+        <p className="text-xs text-muted-foreground">Saldo disponível</p>
+        <p className="text-sm font-bold tabular-nums text-foreground">{formatBRL(user.saldo)}</p>
+      </div>
+    </div>
+  );
+}
+
 function Enviar() {
   const [step, setStep] = useState(1);
   const [chave, setChave] = useState("");
   const [valor, setValor] = useState("");
   const [mensagem, setMensagem] = useState("");
   const [pin, setPin] = useState("");
-  const [showPin, setShowPin] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [confirmOpen, setConfirmOpen] = useState(false);
@@ -36,14 +112,18 @@ function Enviar() {
 
   const numericValor = Number(valor.replace(/\D/g, "")) / 100;
   const recipientName = chave ? "Carlos Mendes" : "";
+  const tipoChave = detectPixKeyType(chave);
 
   const handleValor = (raw: string) => {
     const digits = raw.replace(/\D/g, "").slice(0, 9);
     setValor(digits ? formatBRL(Number(digits) / 100).replace("R$", "").trim() : "");
   };
 
-  const confirmar = () => {
-    if (pin.length !== 6) {
+  // Disparado pelo SecurityKeypad ao completar os 6 dígitos — equivalente ao antigo
+  // clique em "Confirmar envio", só que acionado automaticamente pelo teclado dedicado.
+  const onPinComplete = (code: string) => {
+    setPin(code);
+    if (code.length !== 6) {
       setError("Esta é a senha de 6 dígitos definida nas configurações de segurança.");
       return;
     }
@@ -135,16 +215,13 @@ function Enviar() {
           )}
           <div>
             <h2 className="text-lg font-semibold text-foreground">Enviar via PIX</h2>
-            <p className="text-xs text-muted-foreground">Passo {step} de 3</p>
+            <p className="text-xs text-muted-foreground">Transferência instantânea</p>
           </div>
         </div>
 
-        {/* progress */}
-        <div className="mb-6 flex gap-1.5">
-          {[1, 2, 3].map((s) => (
-            <div key={s} className={cn("h-1.5 flex-1 rounded-full", s <= step ? "bg-gradient-brand" : "bg-muted")} />
-          ))}
-        </div>
+        <Stepper step={step} />
+
+        <CarteiraBalanceCard />
 
         {step === 1 && (
           <div className="space-y-4">
@@ -156,7 +233,13 @@ function Enviar() {
                 placeholder="CPF, e-mail, telefone..."
                 className="h-11 w-full rounded-xl border border-border bg-background px-4 text-sm text-foreground outline-none focus:border-lp-orange-light focus:ring-2 focus:ring-lp-orange-light/40"
               />
-              <p className="mt-1 text-xs text-muted-foreground">CPF, CNPJ, e-mail, telefone ou chave aleatória</p>
+              {chave.trim() ? (
+                <span className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-lp-orange/10 px-3 py-1 text-xs font-semibold text-lp-orange">
+                  {PIX_KEY_TYPE_LABEL[tipoChave]}
+                </span>
+              ) : (
+                <p className="mt-1 text-xs text-muted-foreground">CPF, CNPJ, e-mail, telefone ou chave aleatória</p>
+              )}
             </div>
             <div>
               <p className="mb-2 text-xs font-medium text-muted-foreground">Favoritos</p>
@@ -188,8 +271,15 @@ function Enviar() {
         {step === 2 && (
           <div className="space-y-4">
             <div className="rounded-xl border border-border bg-muted/40 p-3 text-sm">
-              <span className="text-muted-foreground">Você está enviando para:</span>{" "}
-              <span className="font-semibold text-foreground">{recipientName}</span> — Nubank
+              <div className="flex items-center justify-between gap-2">
+                <span>
+                  <span className="text-muted-foreground">Você está enviando para:</span>{" "}
+                  <span className="font-semibold text-foreground">{recipientName}</span> — Nubank
+                </span>
+                <span className="shrink-0 rounded-full bg-lp-orange/10 px-2.5 py-0.5 text-[11px] font-semibold text-lp-orange">
+                  {PIX_KEY_TYPE_LABEL[tipoChave]}
+                </span>
+              </div>
             </div>
             <div>
               <label className="mb-1.5 block text-sm font-medium text-foreground">Valor</label>
@@ -234,9 +324,14 @@ function Enviar() {
                 <span className="text-muted-foreground">Para</span>
                 <span className="font-semibold text-foreground">{recipientName}</span>
               </div>
-              <div className="mt-2 flex items-center justify-between">
-                <span className="text-sm text-muted-foreground">Valor</span>
-                <span className="text-xl font-bold tabular-nums text-foreground">{formatBRL(numericValor)}</span>
+              <div className="mt-2 flex items-center justify-between text-sm">
+                <span className="text-muted-foreground">Chave PIX</span>
+                <span className="flex items-center gap-1.5 truncate font-medium text-foreground">
+                  <span className="truncate">{chave}</span>
+                  <span className="shrink-0 rounded-full bg-lp-orange/10 px-2 py-0.5 text-[10px] font-semibold text-lp-orange">
+                    {PIX_KEY_TYPE_LABEL[tipoChave]}
+                  </span>
+                </span>
               </div>
               {mensagem && (
                 <div className="mt-2 flex items-center justify-between text-sm">
@@ -244,41 +339,37 @@ function Enviar() {
                   <span className="text-foreground">{mensagem}</span>
                 </div>
               )}
+              <div className="mt-2 flex items-center justify-between">
+                <span className="text-sm text-muted-foreground">Valor</span>
+                <span className="text-xl font-bold tabular-nums text-foreground">{formatBRL(numericValor)}</span>
+              </div>
+              <div className="mt-2 flex items-center justify-between text-sm">
+                <span className="text-muted-foreground">Taxa estimada</span>
+                <span className="tabular-nums text-foreground">{formatBRL(TAXA_ESTIMADA)}</span>
+              </div>
+              <div className="mt-2 flex items-center justify-between border-t border-border pt-2">
+                <span className="text-sm font-medium text-foreground">Total a debitar</span>
+                <span className="text-lg font-bold tabular-nums text-foreground">{formatBRL(numericValor + TAXA_ESTIMADA)}</span>
+              </div>
               <button onClick={() => setStep(2)} className="mt-3 text-xs font-medium text-lp-orange hover:underline">
                 Revisar
               </button>
             </div>
-            <div>
-              <label className="mb-1.5 block text-sm font-medium text-foreground">Chave de segurança</label>
-              <div className="relative">
-                <input
-                  type={showPin ? "text" : "password"}
-                  inputMode="numeric"
-                  value={pin}
-                  maxLength={6}
-                  onChange={(e) => { setPin(e.target.value.replace(/\D/g, "")); setError(""); }}
-                  placeholder="••••••"
-                  className="h-11 w-full rounded-xl border border-border bg-background px-4 pr-11 text-lg tracking-[0.4em] text-foreground outline-none focus:border-lp-orange-light focus:ring-2 focus:ring-lp-orange-light/40"
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowPin((v) => !v)}
-                  aria-label={showPin ? "Ocultar" : "Mostrar"}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground"
-                >
-                  {showPin ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                </button>
+
+            {loading ? (
+              <div className="grid place-items-center gap-3 py-8 text-center">
+                <Loader2 className="h-10 w-10 animate-spin text-lp-orange-light" />
+                <p className="text-sm font-medium text-foreground">Processando envio…</p>
               </div>
-              <p className="mt-1 text-xs text-muted-foreground">Senha de 6 dígitos definida nas configurações de segurança.</p>
-              {error && <p role="alert" className="mt-1 text-sm text-destructive">{error}</p>}
-            </div>
-            <button
-              onClick={confirmar}
-              disabled={loading}
-              className="flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-gradient-brand text-sm font-semibold text-primary-foreground disabled:opacity-70"
-            >
-              {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : "Confirmar envio"}
-            </button>
+            ) : (
+              <div>
+                <label className="mb-1.5 block text-center text-sm font-medium text-foreground">Chave de segurança</label>
+                <p className="mb-3 text-center text-xs text-muted-foreground">
+                  Senha de 6 dígitos definida nas configurações de segurança.
+                </p>
+                <SecurityKeypad onComplete={onPinComplete} error={error || null} />
+              </div>
+            )}
           </div>
         )}
       </div>
