@@ -83,7 +83,7 @@ Especificações:
 
 **Files:** `src/routes/app.receber.tsx` (página "Receber" de geração rápida de PIX, já ajustada nesta sessão pra tornar nome/CPF do pagador opcionais na carteira onlyup).
 
-- [ ] Redesign visual usando o kit `ui-pro` (`PageHeader`, `StatCard`/preview de taxa, `SkeletonBlock`, `EmptyState`) mantendo 100% da lógica de geração de cobrança intocada (é página de dinheiro real — mesmo cuidado das Tasks 5/6: zero mudança em `criarCobrancaFn`, validação de valor/wallet, ou no fluxo de exibição do QR gerado). Corrigir os problemas específicos anotados em `design-audit-2026-07.md` pra esta página.
+- [x] Redesign visual usando o kit `ui-pro` (`PageHeader`, `StatCard`/preview de taxa, `SkeletonBlock`, `EmptyState`) mantendo 100% da lógica de geração de cobrança intocada (é página de dinheiro real — mesmo cuidado das Tasks 5/6: zero mudança em `criarCobrancaFn`, validação de valor/wallet, ou no fluxo de exibição do QR gerado). Corrigir os problemas específicos anotados em `design-audit-2026-07.md` pra esta página. (commits `63c0369`+`1d4d410`, review clean — Approved, `requerPagador`/payload/QR-flow confirmados byte-a-byte intocados. Escopo aceito: agent adicionou tratamento de erro/retry no fee-preview, aditivo e de baixo risco, nunca toca o path real de criar cobrança.)
 
 ### Task 10c: Config/Segurança (`app.config.seguranca.tsx` ou caminho equivalente) — adicionada pela lista priorizada validada (Task 1)
 
