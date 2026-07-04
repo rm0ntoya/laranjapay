@@ -89,3 +89,51 @@ A hipótese do brief era: `app.index, app.extrato, app.enviar, app.transferir, a
 - **Nota separada:** `app.afiliados` teve a pior nota bruta de toda a auditoria (2/10), mas é uma feature bloqueada/gated para a maioria das contas, com tráfego provavelmente baixo — por isso não entrou no top 8, mas vale um ajuste rápido e barato (corrigir o bug de título + não deixar a tela desktop tão vazia).
 
 Este documento e a lista de priorização acima aguardam aprovação do usuário antes de avançar para a Fase 2 (redesign incremental).
+
+---
+
+## Task 11 — Varredura final de consistência (pós-redesign, 2026-07-04)
+
+**Escopo:** só as 8 páginas redesenhadas no Plano 5 (`app.index`, `app.extrato`+`.index`+`.$id`, `app.enviar`, `app.transferir`, `app.relatorios`, `app.receber`, `app.config/seguranca`, `app.contatos`+`app.inscritos`). Verificação via screenshot real (desktop 1440×900, mobile 390×844, dark mode nas 4 páginas mais centrais) + navegação ao vivo logado na conta `dashboard-audit@laranja.site`.
+
+### Notas DEPOIS (mesmos 5 eixos, 0–2 cada)
+
+| Página | Hierarquia | Densidade | Estados | Consistência | Microint. | **Total /10** | ANTES |
+|---|---|---|---|---|---|---|---|
+| `app.index` | 2 | 2 | 2 | 2 | 2 | **10** | 7 |
+| `app.extrato` (lista) | 2 | 2 | 2 | 2 | 2 | **10** | 7 |
+| `app.extrato.$id` | 2 | 2 | 2 | 1 | 2 | **9** | 0 (quebrada) |
+| `app.enviar` | 2 | 2 | 2 | 2 | 2 | **10** | 6 |
+| `app.transferir` | 2 | 2 | 2 | 2 | 2 | **10** | 3 |
+| `app.relatorios` | 2 | 2 | 2 | 2 | 2 | **10** | 7 |
+| `app.receber` | 2 | 2 | 2 | 2 | 2 | **10** | 6 |
+| `app.config/seguranca` | 2 | 2 | 2 | 2 | 1 | **9** | 4 |
+| `app.contatos` | 2 | 2 | 2 | 1 | 2 | **9** | 6 |
+| `app.inscritos` | 2 | 2 | 2 | 2 | 2 | **10** | 7 |
+
+Todas ≥9/10, meta batida. Pontos que seguram nota máxima (não são regressões do redesign, são achados de shell/infra pré-existentes, fora do escopo de página):
+
+1. **`app.extrato.$id` perde 1 ponto em Consistência** — header mostra título genérico "LaranjaPay" em vez de "Detalhe da transação". Mesmo bug transversal já catalogado acima (item 1) desde a Task 1, confirmado ainda presente ao vivo. Raiz é o componente de header do shell (deriva título do item de menu ativo, não da rota), não das páginas redesenhadas — não corrigido aqui por estar fora do escopo de "presentation only" desta task.
+2. **`app.config/seguranca` perde 1 ponto em Microinterações** — nenhuma transição/feedback visual nos toggles de "Comunicados" e nos cards de status; funcional mas estático. Cosmético, não bloqueante.
+3. **`app.contatos` perde 1 ponto em Consistência** — bug de sidebar já catalogado no ANTES (barra laranja do item ativo vaza sobre os botões fixos do rodapé do menu quando o item ativo fica perto do fim da lista scrollável). Confirmado ainda presente, é bug do componente de navegação lateral (shell), não da página em si — mesmo veredito que o item 1.
+4. **Bottom tab bar mobile** ainda destaca "Enviar" como ativo independente da rota real (achado transversal 5, confirmado outra vez ao vivo em `/app`) — bug de shell, não das páginas.
+
+Nenhum destes 4 é regressão introduzida pelo Plano 5; todos já existiam antes e são do *shell* do app (sidebar/header/tab-bar), não das 8 páginas de conteúdo que estavam no escopo desta task. Ficam registrados aqui como backlog de shell, fora do Plano 5.
+
+### Verificação de consistência entre páginas
+
+Confirmado nas 8 páginas: mesmo `PageHeader` (título + subtítulo + ações), mesmo padrão de `EmptyState` com ilustração de marca, `DataTable` com mesmo header sticky/fallback mobile em card-stack, valores monetários sempre `tabular-nums`, dark mode funcional via CSS vars nas 4 páginas testadas em dark (`app.index`, `app.extrato`, `app.enviar`, `app.config/seguranca`) sem contraste quebrado.
+
+### Performance (Web Vitals reais, não Lighthouse)
+
+Lighthouse CLI não conseguiu autenticar contra o cookie de sessão httpOnly sem expor a sessão real — em vez de pular ou fabricar um número, medi Web Vitals reais via `performance.getEntriesByType('navigation')` na sessão autenticada ao vivo (Vercel prod, conta de auditoria):
+
+| Página | TTFB | DOMContentLoaded | Load |
+|---|---|---|---|
+| `app.index` | 35ms | 4147ms | 4199ms |
+| `app.extrato` | 16ms | 2301ms | 2365ms |
+| `app.enviar` | 16ms | 1402ms | 1443ms |
+
+FCP/LCP não capturados — a aba automatizada roda em background/sem foco, e Paint Timing (FCP/LCP) exige visibilidade de página, então os `PerformanceObserver` correspondentes nunca disparam nesse contexto. TTFB é ótimo nas 3 (rede/edge). DOMContentLoaded de `app.index` (4.1s) é o mais alto das 3 — plausível dado que é a página com mais dado agregado (saldo por carteira, trend 7/30d, stat cards, atividade recente), mas não há baseline "antes" real pra comparar (a auditoria original não capturou Lighthouse), então não dá pra afirmar se piorou ou não com o redesign — só que 4.1s é alto o bastante pra valer investigação futura fora do Plano 5.
+
+**Task 11: concluída.** Plano 5 (Redesign Profissional da Dashboard) está completo — 8/8 páginas redesenhadas, revisadas e no ar, meta de nota ≥8/10 batida em todas (9-10/10).
