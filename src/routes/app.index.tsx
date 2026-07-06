@@ -15,6 +15,7 @@ import { formatBRL, formatDateLong } from "@/lib/mock-data";
 import { TransactionRow } from "@/components/app/TransactionRow";
 import { useTransfer } from "@/components/app/TransferModals";
 import { PrimeirosPassos } from "@/components/app/PrimeirosPassos";
+import { AutoWithdrawWidget } from "@/components/app/AutoWithdrawWidget";
 import { getDashboardFn } from "@/lib/api/dashboard.functions";
 import { PageHeader } from "@/components/ui-pro/PageHeader";
 import { StatCard } from "@/components/ui-pro/StatCard";
@@ -34,7 +35,7 @@ export const Route = createFileRoute("/app/")({
 const WALLET_LABELS = { onlyup: "PIX Principal", ggpix: "PIX Plus" } as const;
 
 function Dashboard() {
-  const { user, saldoPorCarteira, variacaoDia, statsHoje, trend, transacoes } = Route.useLoaderData();
+  const { user, saldoPorCarteira, variacaoDia, statsHoje, trend, transacoes, autoWithdraw } = Route.useLoaderData();
   const [hidden, setHidden] = useState(false);
   const [hoje, setHoje] = useState("");
   const [range, setRange] = useState<"7" | "30">("7");
@@ -139,6 +140,9 @@ function Dashboard() {
           <StatCard key={s.label} label={s.label} value={s.value} sub={s.sub} icon={s.icon} />
         ))}
       </div>
+
+      {/* Saque automático */}
+      <AutoWithdrawWidget autoWithdraw={autoWithdraw} />
 
       {/* Tendência de recebimentos */}
       <div className="rounded-2xl border border-border bg-card p-4">
