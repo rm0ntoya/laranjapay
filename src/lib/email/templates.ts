@@ -175,6 +175,28 @@ export function kycApprovedEmail(name: string): EmailContent {
   return { subject, html, text };
 }
 
+export function welcomeEmail(name: string): EmailContent {
+  const subject = 'Bem-vindo(a) à LaranjaPay!';
+  const appUrl = process.env.APP_URL ?? 'https://www.laranja.site';
+  const html = `
+    <div style="font-family:sans-serif;max-width:600px;margin:0 auto;padding:32px 24px">
+      <div style="background:#E25A12;width:56px;height:56px;border-radius:50%;display:flex;align-items:center;justify-content:center;margin-bottom:24px">
+        <span style="color:#fff;font-size:28px">👋</span>
+      </div>
+      <h1 style="color:#1a1a1a;font-size:22px;margin:0 0 12px">Bem-vindo(a) à LaranjaPay!</h1>
+      <p style="color:#555;font-size:16px;line-height:1.6">Olá ${name}, sua conta foi criada com sucesso.</p>
+      <p style="color:#555;font-size:16px;line-height:1.6">Agora você já pode receber e enviar PIX, gerar cobranças e acompanhar tudo pelo painel.</p>
+      <a href="${appUrl}/app"
+         style="display:inline-block;background:#E25A12;color:#fff;text-decoration:none;padding:14px 28px;border-radius:8px;font-weight:700;font-size:16px;margin-top:16px">
+        Acessar minha conta →
+      </a>
+      <p style="color:#999;font-size:12px;margin-top:32px">LaranjaPay · Pagamentos seguros</p>
+    </div>
+  `;
+  const text = `Bem-vindo(a) à LaranjaPay! Olá ${name}, sua conta foi criada com sucesso. Acesse: ${appUrl}/app`;
+  return { subject, html, text };
+}
+
 export function kycRejectedEmail(name: string, contestUrl: string): EmailContent {
   const subject = '⚠️ Verificação não aprovada — LaranjaPay';
   const html = `
