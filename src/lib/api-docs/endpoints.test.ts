@@ -9,7 +9,7 @@ describe('endpoints', () => {
     expect(cashin).toEqual({
       name: 'cashin',
       method: 'POST',
-      path: '/v2/transactions/cashin',
+      path: '/api/v2/transactions/cashin',
       scope: 'pix.receive',
       summary: 'Cria cobrança PIX (gera QR code) para receber pagamento.',
     });
@@ -39,8 +39,8 @@ describe('endpoints', () => {
     const cashin = getEndpoint('cashin');
     const cashout = getEndpoint('cashout');
     expect(cashin!.requestBody).toHaveProperty('wallet');
-    expect(cashin!.requestBody!.wallet).toContain('onlyup');
-    expect(cashin!.requestBody!.wallet).toContain('ggpix');
+    expect(cashin!.requestBody!.wallet).toContain('principal');
+    expect(cashin!.requestBody!.wallet).toContain('secundaria');
     expect(cashin!.errors).toContain('INVALID_WALLET');
     expect(cashout!.requestBody).toHaveProperty('wallet');
     expect(cashout!.errors).toContain('INVALID_WALLET');
@@ -49,9 +49,9 @@ describe('endpoints', () => {
   it('balance documenta o objeto wallets aninhado em data', () => {
     const balance = getEndpoint('balance');
     const parsed = JSON.parse(balance!.responseExample);
-    expect(parsed.data.wallets.onlyup.label).toBe('PIX Principal');
-    expect(parsed.data.wallets.ggpix.label).toBe('PIX Plus');
-    expect(typeof parsed.data.wallets.onlyup.available).toBe('number');
+    expect(parsed.data.wallets.principal.label).toBe('PIX Principal');
+    expect(parsed.data.wallets.secundaria.label).toBe('PIX Plus');
+    expect(typeof parsed.data.wallets.principal.available).toBe('number');
   });
 
   it('auth_login, auth_refresh e auth_logout não exigem Bearer/Basic Auth', () => {

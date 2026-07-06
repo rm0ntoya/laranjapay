@@ -47,8 +47,8 @@ describe('GET /api/v2/balance', () => {
     expect(typeof body.timestamp).toBe('string');
 
     // novo: saldo por carteira
-    expect(body.data.wallets.onlyup).toEqual({ label: 'PIX Principal', available: 100 });
-    expect(body.data.wallets.ggpix).toEqual({ label: 'PIX Plus', available: 23.45 });
+    expect(body.data.wallets.principal).toEqual({ label: 'PIX Principal', available: 100 });
+    expect(body.data.wallets.secundaria).toEqual({ label: 'PIX Plus', available: 23.45 });
   });
 
   it('401 sem token', async () => {

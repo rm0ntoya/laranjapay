@@ -9,24 +9,24 @@ import { getBestPractices } from '@/lib/api-docs/best-practices';
 
 const WALLETS = [
   {
-    id: 'onlyup',
+    id: 'principal',
     label: 'PIX Principal',
     description: 'Carteira padrão — usada quando o campo wallet é omitido em cashin/cashout.',
   },
   {
-    id: 'ggpix',
+    id: 'secundaria',
     label: 'PIX Plus',
-    description: 'Carteira alternativa — saldo e fees independentes da onlyup.',
+    description: 'Carteira alternativa — saldo e fees independentes da principal.',
   },
 ] as const;
 
 const HOW_TO_CHOOSE_WALLET =
   'A conta tem duas carteiras PIX independentes, selecionáveis via o campo opcional wallet em cashin e cashout ' +
-  "('onlyup' ou 'ggpix', default 'onlyup' se omitido). Os saldos são SEPARADOS por carteira — GET /v2/balance " +
-  'retorna os dois individualmente em data.wallets, além do available agregado (soma das duas). Um cashout em ' +
-  'wallet: "ggpix" só pode sacar do saldo de ggpix (INSUFFICIENT_FUNDS se insuficiente, mesmo com saldo sobrando ' +
-  'na outra carteira). As taxas (fee) também podem ser diferentes entre as duas carteiras. Ver get_best_practices, ' +
-  'seção "Escolhendo a carteira", para detalhes completos.';
+  "('principal' ou 'secundaria', default 'principal' se omitido). Os saldos são SEPARADOS por carteira — GET " +
+  '/api/v2/balance retorna os dois individualmente em data.wallets, além do available agregado (soma das duas). ' +
+  'Um cashout em wallet: "secundaria" só pode sacar do saldo de secundaria (INSUFFICIENT_FUNDS se insuficiente, ' +
+  'mesmo com saldo sobrando na outra carteira). As taxas (fee) também podem ser diferentes entre as duas ' +
+  'carteiras. Ver get_best_practices, seção "Escolhendo a carteira", para detalhes completos.';
 
 function buildServer(): McpServer {
   const server = new McpServer({ name: 'laranjapay-api-docs', version: '1.0.0' });
@@ -102,7 +102,7 @@ function buildServer(): McpServer {
     'get_wallets',
     {
       title: 'Get Wallets',
-      description: 'Lista as duas carteiras PIX da conta (onlyup / ggpix), seus labels e como escolher qual usar em cashin/cashout.',
+      description: 'Lista as duas carteiras PIX da conta (principal / secundaria), seus labels e como escolher qual usar em cashin/cashout.',
     },
     async () => ({
       content: [{ type: 'text', text: JSON.stringify({ wallets: WALLETS, how_to_choose: HOW_TO_CHOOSE_WALLET }, null, 2) }],

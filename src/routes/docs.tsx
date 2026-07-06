@@ -293,7 +293,7 @@ function Footer({ lang }: { lang: Lang }) {
 /* ─── Content ────────────────────────────────────────────────────────── */
 function Content({ lang }: { lang: Lang }) {
   const pt = lang === 'pt';
-  const BASE = 'https://api.laranja.site/v2';
+  const BASE = 'https://api.laranja.site/api/v2';
 
   return (
     <div className="min-w-0 flex-1 space-y-0">
@@ -404,7 +404,7 @@ function Content({ lang }: { lang: Lang }) {
 
       <EndpointTitle
         method="POST"
-        path="/v2/auth/login"
+        path="/api/v2/auth/login"
         title={pt ? 'Login do usuário (mobile)' : 'User login (mobile)'}
       />
       <p className="text-foreground/70 leading-relaxed mb-4">
@@ -483,7 +483,7 @@ function Content({ lang }: { lang: Lang }) {
 
       <EndpointTitle
         method="POST"
-        path="/v2/auth/refresh"
+        path="/api/v2/auth/refresh"
         title={pt ? 'Renovar tokens' : 'Refresh tokens'}
       />
       <p className="text-foreground/70 leading-relaxed mb-4">
@@ -553,7 +553,7 @@ function Content({ lang }: { lang: Lang }) {
 
       <EndpointTitle
         method="POST"
-        path="/v2/auth/logout"
+        path="/api/v2/auth/logout"
         title={pt ? 'Encerrar sessão' : 'Logout'}
       />
       <p className="text-foreground/70 leading-relaxed mb-4">
@@ -613,13 +613,13 @@ function Content({ lang }: { lang: Lang }) {
       </p>
       <p className="text-foreground/70 leading-relaxed mb-4">
         {pt
-          ? 'A conta tem duas carteiras PIX independentes — onlyup ("PIX Principal") e ggpix ("PIX Plus") — cada uma com saldo próprio. O campo data.available é a soma das duas; o detalhamento por carteira vem em data.wallets.'
-          : 'The account has two independent PIX wallets — onlyup ("PIX Principal") and ggpix ("PIX Plus") — each with its own balance. The data.available field is the sum of both; the per-wallet breakdown comes in data.wallets.'}
+          ? 'A conta tem duas carteiras PIX independentes — principal ("PIX Principal") e secundaria ("PIX Plus") — cada uma com saldo próprio. O campo data.available é a soma das duas; o detalhamento por carteira vem em data.wallets.'
+          : 'The account has two independent PIX wallets — principal ("PIX Principal") and secundaria ("PIX Plus") — each with its own balance. The data.available field is the sum of both; the per-wallet breakdown comes in data.wallets.'}
       </p>
 
       <EndpointTitle
         method="GET"
-        path="/v2/balance"
+        path="/api/v2/balance"
         title={pt ? 'Consultar saldo' : 'Get balance'}
       />
 
@@ -640,8 +640,8 @@ function Content({ lang }: { lang: Lang }) {
     `}<O c={'"pending"'} />{`: `}<B c={'320.00'} />{`,
     `}<O c={'"currency"'} />{`: `}<O c={'"BRL"'} />{`,
     `}<O c={'"wallets"'} />{`: {
-      `}<O c={'"onlyup"'} />{`: { `}<O c={'"label"'} />{`: `}<O c={'"PIX Principal"'} />{`, `}<O c={'"available"'} />{`: `}<B c={'950.00'} />{` },
-      `}<O c={'"ggpix"'} />{`: { `}<O c={'"label"'} />{`: `}<O c={'"PIX Plus"'} />{`, `}<O c={'"available"'} />{`: `}<B c={'300.00'} />{` }
+      `}<O c={'"principal"'} />{`: { `}<O c={'"label"'} />{`: `}<O c={'"PIX Principal"'} />{`, `}<O c={'"available"'} />{`: `}<B c={'950.00'} />{` },
+      `}<O c={'"secundaria"'} />{`: { `}<O c={'"label"'} />{`: `}<O c={'"PIX Plus"'} />{`, `}<O c={'"available"'} />{`: `}<B c={'300.00'} />{` }
     }
   },
   `}<O c={'"request_id"'} />{`: `}<O c={'"req_8xK2mNpQ"'} />{`,
@@ -663,8 +663,8 @@ function Content({ lang }: { lang: Lang }) {
               ['data.available', 'number', pt ? 'Saldo disponível para saque — soma das duas carteiras (R$)' : 'Balance available for withdrawal — sum of both wallets (BRL)'],
               ['data.pending', 'number', pt ? 'Saldo aguardando liberação (R$)' : 'Balance pending release (BRL)'],
               ['data.currency', 'string', pt ? 'Sempre "BRL"' : 'Always "BRL"'],
-              ['data.wallets.onlyup.available', 'number', pt ? 'Saldo disponível na carteira PIX Principal (onlyup)' : 'Available balance in the PIX Principal wallet (onlyup)'],
-              ['data.wallets.ggpix.available', 'number', pt ? 'Saldo disponível na carteira PIX Plus (ggpix)' : 'Available balance in the PIX Plus wallet (ggpix)'],
+              ['data.wallets.principal.available', 'number', pt ? 'Saldo disponível na carteira PIX Principal' : 'Available balance in the PIX Principal wallet'],
+              ['data.wallets.secundaria.available', 'number', pt ? 'Saldo disponível na carteira PIX Plus' : 'Available balance in the PIX Plus wallet'],
             ].map(([f, t, d]) => (
               <tr key={f} className="border-b border-border/40 last:border-0">
                 <td className="px-4 py-3"><code className="text-xs text-[#E25A12]">{f}</code></td>
@@ -690,7 +690,7 @@ function Content({ lang }: { lang: Lang }) {
 
       <EndpointTitle
         method="GET"
-        path="/v2/profile"
+        path="/api/v2/profile"
         title={pt ? 'Consultar perfil' : 'Get profile'}
       />
 
@@ -732,7 +732,7 @@ function Content({ lang }: { lang: Lang }) {
 
       <EndpointTitle
         method="POST"
-        path="/v2/transactions/cashin"
+        path="/api/v2/transactions/cashin"
         title={pt ? 'Criar cobrança PIX' : 'Create PIX charge'}
       />
 
@@ -756,15 +756,15 @@ function Content({ lang }: { lang: Lang }) {
             <ParamRow name="external_id" type="string" required={false} desc={pt ? 'ID único da cobrança no seu sistema (idempotência)' : 'Unique charge ID in your system (idempotency)'} />
             <ParamRow name="description" type="string" required={false} desc={pt ? 'Descrição exibida ao pagador' : 'Description shown to payer'} />
             <ParamRow name="currency" type="string" required={false} desc={pt ? 'Sempre "BRL" (padrão)' : 'Always "BRL" (default)'} />
-            <ParamRow name="wallet" type="string" required={false} desc={pt ? "Carteira que recebe o PIX: 'onlyup' (PIX Principal) ou 'ggpix' (PIX Plus). Padrão: onlyup" : "Wallet that receives the PIX: 'onlyup' (PIX Principal) or 'ggpix' (PIX Plus). Default: onlyup"} />
+            <ParamRow name="wallet" type="string" required={false} desc={pt ? "Carteira que recebe o PIX: 'principal' (PIX Principal) ou 'secundaria' (PIX Plus). Padrão: principal" : "Wallet that receives the PIX: 'principal' (PIX Principal) or 'secundaria' (PIX Plus). Default: principal"} />
           </tbody>
         </table>
       </div>
 
       <p className="mb-4 text-sm text-foreground/60">
         {pt
-          ? 'As duas carteiras têm saldos separados — um cashin em ggpix credita só o saldo de ggpix. Se seu app não precisa distinguir as duas, não envie wallet: o padrão (onlyup) mantém o comportamento de sempre.'
-          : "The two wallets have separate balances — a cashin in ggpix only credits the ggpix balance. If your app doesn't need to distinguish between them, omit wallet: the default (onlyup) keeps the usual behavior."}
+          ? 'As duas carteiras têm saldos separados — um cashin em secundaria credita só o saldo de secundaria. Se seu app não precisa distinguir as duas, não envie wallet: o padrão (principal) mantém o comportamento de sempre.'
+          : "The two wallets have separate balances — a cashin in secundaria only credits the secundaria balance. If your app doesn't need to distinguish between them, omit wallet: the default (principal) keeps the usual behavior."}
       </p>
 
       <TerminalBlock filename="criar-cobranca.sh">
@@ -775,7 +775,7 @@ function Content({ lang }: { lang: Lang }) {
     `}<O c={'"amount"'} />{`: `}<B c={'250.00'} />{`,
     `}<O c={'"external_id"'} />{`: `}<O c={'"pedido_1042"'} />{`,
     `}<O c={'"description"'} />{`: `}<O c={'"Pedido #1042 — Loja ABC"'} />{`,
-    `}<O c={'"wallet"'} />{`: `}<O c={'"ggpix"'} />{`
+    `}<O c={'"wallet"'} />{`: `}<O c={'"secundaria"'} />{`
   }'
 
 `}<G c={`# 200 OK`} />{`
@@ -793,7 +793,7 @@ function Content({ lang }: { lang: Lang }) {
     `}<O c={'"expires_at"'} />{`: `}<O c={'"2026-06-17T15:30:00.000Z"'} />{`
   },
   `}<O c={'"status"'} />{`: `}<O c={'"pending_payment"'} />{`,
-  `}<O c={'"wallet"'} />{`: `}<O c={'"ggpix"'} />{`,
+  `}<O c={'"wallet"'} />{`: `}<O c={'"secundaria"'} />{`,
   `}<O c={'"created_at"'} />{`: `}<O c={'"2026-06-17T14:30:00.000Z"'} />{`
 }`}
       </TerminalBlock>
@@ -823,7 +823,7 @@ function Content({ lang }: { lang: Lang }) {
 
       <EndpointTitle
         method="POST"
-        path="/v2/transactions/cashout"
+        path="/api/v2/transactions/cashout"
         title={pt ? 'Enviar PIX para chave' : 'Send PIX to key'}
       />
 
@@ -849,15 +849,15 @@ function Content({ lang }: { lang: Lang }) {
             <ParamRow name="key_type" type="string" required={false} desc={pt ? 'Tipo da chave: cpf, email, phone, random (padrão: random)' : 'Key type: cpf, email, phone, random (default: random)'} />
             <ParamRow name="name" type="string" required desc={pt ? 'Nome do destinatário' : 'Recipient name'} />
             <ParamRow name="description" type="string" required={false} desc={pt ? 'Descrição do pagamento' : 'Payment description'} />
-            <ParamRow name="wallet" type="string" required={false} desc={pt ? "De qual carteira sai o PIX: 'onlyup' (PIX Principal) ou 'ggpix' (PIX Plus). Padrão: onlyup" : "Which wallet the PIX is sent from: 'onlyup' (PIX Principal) or 'ggpix' (PIX Plus). Default: onlyup"} />
+            <ParamRow name="wallet" type="string" required={false} desc={pt ? "De qual carteira sai o PIX: 'principal' (PIX Principal) ou 'secundaria' (PIX Plus). Padrão: principal" : "Which wallet the PIX is sent from: 'principal' (PIX Principal) or 'secundaria' (PIX Plus). Default: principal"} />
           </tbody>
         </table>
       </div>
 
       <p className="mb-4 text-sm text-foreground/60">
         {pt
-          ? 'Um cashout em wallet: "ggpix" só pode sacar do saldo de ggpix — se INSUFFICIENT_FUNDS ocorrer, é porque a carteira escolhida está sem saldo, mesmo que a outra tenha saldo de sobra. Confira o saldo da carteira certa (GET /v2/balance) antes de enviar.'
-          : 'A cashout with wallet: "ggpix" can only draw from the ggpix balance — if INSUFFICIENT_FUNDS occurs, it means the chosen wallet is short, even if the other one has plenty of balance. Check the right wallet\'s balance (GET /v2/balance) before sending.'}
+          ? 'Um cashout em wallet: "secundaria" só pode sacar do saldo de secundaria — se INSUFFICIENT_FUNDS ocorrer, é porque a carteira escolhida está sem saldo, mesmo que a outra tenha saldo de sobra. Confira o saldo da carteira certa (GET /api/v2/balance) antes de enviar.'
+          : 'A cashout with wallet: "secundaria" can only draw from the secundaria balance — if INSUFFICIENT_FUNDS occurs, it means the chosen wallet is short, even if the other one has plenty of balance. Check the right wallet\'s balance (GET /api/v2/balance) before sending.'}
       </p>
 
       <div className="mb-4 overflow-x-auto rounded-xl border border-border">
@@ -886,7 +886,7 @@ function Content({ lang }: { lang: Lang }) {
       <TerminalBlock filename="enviar-pix.sh">
         {`TIMESTAMP=$(date +%s)
 NONCE=$(uuidgen)
-PAYLOAD='{"external_id":"saque_001","amount":50.00,"key":"joao@email.com","key_type":"email","name":"João Silva","wallet":"onlyup"}'
+PAYLOAD='{"external_id":"saque_001","amount":50.00,"key":"joao@email.com","key_type":"email","name":"João Silva","wallet":"principal"}'
 SIG=$(echo -n "$`}{`{TIMESTAMP}.$`}{`{NONCE}.$`}{`{PAYLOAD}" | \\
   openssl dgst -sha256 -hmac "$SIGNING_KEY" -hex | awk '{print $2}')
 
@@ -906,7 +906,7 @@ curl -X POST ${BASE}/transactions/cashout \\
   `}<O c={'"fee"'} />{`: `}<B c={'1.99'} />{`,
   `}<O c={'"currency"'} />{`: `}<O c={'"BRL"'} />{`,
   `}<O c={'"status"'} />{`: `}<O c={'"processing"'} />{`,
-  `}<O c={'"wallet"'} />{`: `}<O c={'"onlyup"'} />{`,
+  `}<O c={'"wallet"'} />{`: `}<O c={'"principal"'} />{`,
   `}<O c={'"created_at"'} />{`: `}<O c={'"2026-06-17T14:30:00.000Z"'} />{`
 }`}
       </TerminalBlock>
@@ -925,7 +925,7 @@ curl -X POST ${BASE}/transactions/cashout \\
 
       <EndpointTitle
         method="POST"
-        path="/v2/account/transactions/list"
+        path="/api/v2/account/transactions/list"
         title={pt ? 'Listar transações' : 'List transactions'}
       />
 
@@ -1078,7 +1078,7 @@ curl -X POST ${BASE}/transactions/cashout \\
               ['401', 'INVALID_TIMESTAMP', pt ? 'Timestamp fora do intervalo de ±5 min' : 'Timestamp outside ±5 min window'],
               ['400', 'MISSING_REQUIRED_FIELD', pt ? 'Campo obrigatório ausente ou inválido' : 'Required field missing or invalid'],
               ['422', 'INVALID_AMOUNT', pt ? 'Valor inválido ou negativo' : 'Invalid or negative amount'],
-              ['422', 'INVALID_WALLET', pt ? "wallet inválida (aceita apenas 'onlyup' ou 'ggpix')" : "Invalid wallet (only 'onlyup' or 'ggpix' accepted)"],
+              ['422', 'INVALID_WALLET', pt ? "wallet inválida (aceita apenas 'principal' ou 'secundaria')" : "Invalid wallet (only 'principal' or 'secundaria' accepted)"],
               ['422', 'INSUFFICIENT_FUNDS', pt ? 'Saldo insuficiente na carteira (wallet) escolhida para o cashout' : 'Insufficient balance in the wallet chosen for the cashout'],
               ['409', 'DUPLICATE_EXTERNAL_ID', pt ? 'external_id já utilizado' : 'external_id already used'],
               ['422', 'INVALID_PIX_KEY', pt ? 'Chave PIX inválida ou não encontrada' : 'Invalid or not found PIX key'],

@@ -103,7 +103,7 @@ describe('MCP server (/mcp)', () => {
     const parsed = JSON.parse(body.result.content[0].text);
     expect(parsed.name).toBe('auth_login');
     expect(parsed.method).toBe('POST');
-    expect(parsed.path).toBe('/v2/auth/login');
+    expect(parsed.path).toBe('/api/v2/auth/login');
     expect(parsed.errors).toContain('TWO_FACTOR_REQUIRED');
     expect(parsed.errors).toContain('ACCOUNT_SUSPENDED');
   });
@@ -146,12 +146,12 @@ describe('MCP server (/mcp)', () => {
     const body = await res.json();
     const parsed = JSON.parse(body.result.content[0].text);
     expect(parsed.wallets).toHaveLength(2);
-    const onlyup = parsed.wallets.find((w: { id: string }) => w.id === 'onlyup');
-    const ggpix = parsed.wallets.find((w: { id: string }) => w.id === 'ggpix');
-    expect(onlyup.label).toBe('PIX Principal');
-    expect(ggpix.label).toBe('PIX Plus');
-    expect(parsed.how_to_choose).toContain('onlyup');
-    expect(parsed.how_to_choose).toContain('ggpix');
+    const principal = parsed.wallets.find((w: { id: string }) => w.id === 'principal');
+    const secundaria = parsed.wallets.find((w: { id: string }) => w.id === 'secundaria');
+    expect(principal.label).toBe('PIX Principal');
+    expect(secundaria.label).toBe('PIX Plus');
+    expect(parsed.how_to_choose).toContain('principal');
+    expect(parsed.how_to_choose).toContain('secundaria');
   });
 
   it('tools/call get_endpoint com nome inválido retorna isError', async () => {

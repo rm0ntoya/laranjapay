@@ -7,8 +7,8 @@ import { contas } from '@/db/schema';
 import { getSaldoPorCarteira } from '@/services/ledger';
 
 const WALLET_LABELS = {
-  onlyup: 'PIX Principal',
-  ggpix: 'PIX Plus',
+  principal: 'PIX Principal',
+  secundaria: 'PIX Plus',
 } as const;
 
 export const Route = createFileRoute('/api/v2/balance')({
@@ -36,8 +36,8 @@ export const Route = createFileRoute('/api/v2/balance')({
             pending: (conta?.saldoALiberarCents ?? 0) / 100,
             currency: 'BRL',
             wallets: {
-              onlyup: { label: WALLET_LABELS.onlyup, available: porCarteira.onlyup / 100 },
-              ggpix: { label: WALLET_LABELS.ggpix, available: porCarteira.ggpix / 100 },
+              principal: { label: WALLET_LABELS.principal, available: porCarteira.onlyup / 100 },
+              secundaria: { label: WALLET_LABELS.secundaria, available: porCarteira.ggpix / 100 },
             },
           },
           request_id: makeRequestId(),

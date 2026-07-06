@@ -26,13 +26,14 @@ export const Route = createFileRoute('/api/v2/transactions/cashin')({
           return apiError('INVALID_CURRENCY', 'Apenas BRL suportado.', 422);
         }
 
-        let wallet: 'onlyup' | 'ggpix' = 'onlyup';
+        let publicWallet: 'principal' | 'secundaria' = 'principal';
         if (body.wallet !== undefined) {
-          if (body.wallet !== 'onlyup' && body.wallet !== 'ggpix') {
-            return apiError('INVALID_WALLET', 'wallet deve ser onlyup ou ggpix.', 422);
+          if (body.wallet !== 'principal' && body.wallet !== 'secundaria') {
+            return apiError('INVALID_WALLET', 'wallet deve ser principal ou secundaria.', 422);
           }
-          wallet = body.wallet;
+          publicWallet = body.wallet;
         }
+        const wallet: 'onlyup' | 'ggpix' = publicWallet === 'secundaria' ? 'ggpix' : 'onlyup';
 
         const amountCents = Math.round(amount * 100);
         const { DomainError } = await import('@/lib/errors');
@@ -64,7 +65,7 @@ export const Route = createFileRoute('/api/v2/transactions/cashin')({
               expires_at: result.paymentInfo.expiresAt,
             },
             status: result.status,
-            wallet,
+            wallet: publicWallet,
             postback_url: null,
             created_at: result.createdAt,
             request_id: makeRequestId(),

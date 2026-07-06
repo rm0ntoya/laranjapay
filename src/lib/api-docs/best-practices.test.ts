@@ -12,11 +12,11 @@ describe('best practices', () => {
     expect(bp).toContain('centavos');
   });
 
-  it('explica como escolher a carteira (onlyup vs ggpix), saldos e fees separados', () => {
+  it('explica como escolher a carteira (principal vs secundaria), saldos e fees separados', () => {
     const bp = getBestPractices();
     expect(bp).toContain('Escolhendo a carteira');
-    expect(bp).toContain('onlyup');
-    expect(bp).toContain('ggpix');
+    expect(bp).toContain('principal');
+    expect(bp).toContain('secundaria');
     expect(bp).toContain('PIX Principal');
     expect(bp).toContain('PIX Plus');
     expect(bp).toContain('INSUFFICIENT_FUNDS');

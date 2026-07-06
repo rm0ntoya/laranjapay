@@ -1,7 +1,7 @@
 export function getSecurityGuide(): string {
   return `# Guia de Segurança — API v2
 
-## Cashout (/v2/transactions/cashout)
+## Cashout (/api/v2/transactions/cashout)
 
 O único endpoint que exige assinatura é o cashout (envio de PIX). Os outros endpoints usam só Bearer token.
 

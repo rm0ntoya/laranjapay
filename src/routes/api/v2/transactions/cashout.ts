@@ -76,13 +76,14 @@ export const Route = createFileRoute('/api/v2/transactions/cashout')({
           return apiError('MISSING_REQUIRED_FIELD', 'name (nome do destinatário) é obrigatório.', 400);
         }
 
-        let wallet: 'onlyup' | 'ggpix' = 'onlyup';
+        let publicWallet: 'principal' | 'secundaria' = 'principal';
         if (walletInput !== undefined) {
-          if (walletInput !== 'onlyup' && walletInput !== 'ggpix') {
-            return apiError('INVALID_WALLET', 'wallet deve ser onlyup ou ggpix.', 422);
+          if (walletInput !== 'principal' && walletInput !== 'secundaria') {
+            return apiError('INVALID_WALLET', 'wallet deve ser principal ou secundaria.', 422);
           }
-          wallet = walletInput;
+          publicWallet = walletInput;
         }
+        const wallet: 'onlyup' | 'ggpix' = publicWallet === 'secundaria' ? 'ggpix' : 'onlyup';
 
         const { DomainError } = await import('@/lib/errors');
         const { handleApiCashout } = await import('@/services/api-cashout');
@@ -121,7 +122,7 @@ export const Route = createFileRoute('/api/v2/transactions/cashout')({
             amount: result.amount,
             fee: result.fee,
             status: result.status,
-            wallet,
+            wallet: publicWallet,
             created_at: result.createdAt,
           });
         } catch (err) {
