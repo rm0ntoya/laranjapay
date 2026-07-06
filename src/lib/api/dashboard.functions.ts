@@ -15,12 +15,14 @@ export const getDashboardFn = createServerFn({ method: 'GET' })
     const { toTxView } = await import('@/adapters/transacao');
     const { eq } = await import('drizzle-orm');
     const { users, securityKeys } = await import('@/db/schema');
+    const { getAutoWithdrawal } = await import('@/services/auto-withdrawal');
+    const { toAutoWithdrawView } = await import('@/adapters/auto-withdraw');
 
     const db = getDb();
     const userId = context.userId;
 
     const { isKycEnabled } = await import('@/services/platform-settings');
-    const [resumo, porCarteiraCents, [u], kycEnabled] = await Promise.all([
+    const [resumo, porCarteiraCents, [u], kycEnabled, autoWithdrawCfg] = await Promise.all([
       obterResumoDashboard(db, userId),
       getSaldoPorCarteira(db, userId),
       db.select({
@@ -30,6 +32,7 @@ export const getDashboardFn = createServerFn({ method: 'GET' })
         kycStatus: users.kycStatus,
       }).from(users).where(eq(users.id, userId)),
       isKycEnabled(db),
+      getAutoWithdrawal(db, userId),
     ]);
 
     // PIN de segurança configurado? (existe linha em security_keys)
@@ -140,6 +143,7 @@ export const getDashboardFn = createServerFn({ method: 'GET' })
         d30: trendD30,
       },
       transacoes: transacoesView,
+      autoWithdraw: toAutoWithdrawView(autoWithdrawCfg),
     };
   });
 
