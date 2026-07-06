@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { verificationEmail, passwordResetEmail, welcomeEmail } from '@/lib/email/templates';
+import { verificationEmail, passwordResetEmail, welcomeEmail, transferReceivedEmail } from '@/lib/email/templates';
 
 describe('templates', () => {
   it('verificationEmail inclui o código e o assunto', () => {
@@ -18,5 +18,18 @@ describe('templates', () => {
     expect(t.subject).toMatch(/bem-vind/i);
     expect(t.html).toContain('Maria Souza');
     expect(t.html).toContain('/app');
+  });
+  it('transferReceivedEmail inclui o nome, valor formatado e contraparte', () => {
+    const t = transferReceivedEmail('João Silva', 150.5, 'Maria Souza');
+    expect(t.subject).toMatch(/pix/i);
+    expect(t.html).toContain('João Silva');
+    expect(t.html).toContain('150,50');
+    expect(t.html).toContain('Maria Souza');
+  });
+
+  it('transferReceivedEmail funciona sem contraparte', () => {
+    const t = transferReceivedEmail('João Silva', 20);
+    expect(t.html).toContain('João Silva');
+    expect(t.html).not.toContain('undefined');
   });
 });

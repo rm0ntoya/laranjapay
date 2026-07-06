@@ -320,9 +320,8 @@ export async function notifyCobrancaPaid(db: DB, cobrancaId: string): Promise<vo
 
   // Push notification (Plano 4, Task 0.6) — fire-and-forget, igual sendThankYouMessage:
   // uma falha de push nunca pode derrubar o processamento do webhook de pagamento.
+  let contraparte = 'alguém';
   try {
-    const { sendPushToUser } = await import('@/services/push');
-    let contraparte = 'alguém';
     if (cob.transacaoId) {
       const [tx] = await db
         .select({ contraparte: transacoes.contraparte })
@@ -330,8 +329,26 @@ export async function notifyCobrancaPaid(db: DB, cobrancaId: string): Promise<vo
         .where(eq(transacoes.id, cob.transacaoId));
       if (tx?.contraparte) contraparte = tx.contraparte;
     }
+    const { sendPushToUser } = await import('@/services/push');
     await sendPushToUser(db, cob.userId, 'PIX recebido', `Você recebeu ${formatBRL(cob.valorBaseCents)} de ${contraparte}`);
   } catch (e) {
     console.error('[notifyCobrancaPaid] push falhou', e);
+  }
+
+  // Email de PIX recebido (Plano email 2026-07-06, Task 2) — best-effort, mesmo padrão.
+  try {
+    const [u] = await db.select({ email: users.email, fullName: users.fullName, username: users.username })
+      .from(users).where(eq(users.id, cob.userId));
+    if (u?.email) {
+      const { sendTransferReceivedEmail } = await import('@/lib/email/send');
+      await sendTransferReceivedEmail(
+        u.email,
+        u.fullName ?? u.username ?? 'Usuário',
+        cob.valorBaseCents / 100,
+        contraparte === 'alguém' ? undefined : contraparte,
+      );
+    }
+  } catch (e) {
+    console.error('[notifyCobrancaPaid] email de PIX recebido falhou', e);
   }
 }

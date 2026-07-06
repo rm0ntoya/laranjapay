@@ -197,6 +197,29 @@ export function welcomeEmail(name: string): EmailContent {
   return { subject, html, text };
 }
 
+export function transferReceivedEmail(name: string, amountReais: number, contraparte?: string): EmailContent {
+  const subject = 'Você recebeu um PIX! — LaranjaPay';
+  const appUrl = process.env.APP_URL ?? 'https://www.laranja.site';
+  const valorFmt = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(amountReais);
+  const origem = contraparte ? `de ${contraparte} ` : '';
+  const html = `
+    <div style="font-family:sans-serif;max-width:600px;margin:0 auto;padding:32px 24px">
+      <div style="background:#10b981;width:56px;height:56px;border-radius:50%;display:flex;align-items:center;justify-content:center;margin-bottom:24px">
+        <span style="color:#fff;font-size:28px">💰</span>
+      </div>
+      <h1 style="color:#1a1a1a;font-size:22px;margin:0 0 12px">Você recebeu um PIX!</h1>
+      <p style="color:#555;font-size:16px;line-height:1.6">Olá ${name}, você recebeu um PIX ${origem}no valor de <strong>${valorFmt}</strong>.</p>
+      <a href="${appUrl}/app/extrato"
+         style="display:inline-block;background:#10b981;color:#fff;text-decoration:none;padding:14px 28px;border-radius:8px;font-weight:700;font-size:16px;margin-top:16px">
+        Ver extrato →
+      </a>
+      <p style="color:#999;font-size:12px;margin-top:32px">LaranjaPay · Pagamentos seguros</p>
+    </div>
+  `;
+  const text = `Você recebeu um PIX! Olá ${name}, você recebeu um PIX ${origem}no valor de ${valorFmt}. Veja em: ${appUrl}/app/extrato`;
+  return { subject, html, text };
+}
+
 export function kycRejectedEmail(name: string, contestUrl: string): EmailContent {
   const subject = '⚠️ Verificação não aprovada — LaranjaPay';
   const html = `
