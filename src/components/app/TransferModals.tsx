@@ -37,6 +37,7 @@ import { detectPixKeyType, pixKeyTypeLabel } from "@/domain/pix";
 import { useQuery } from "@tanstack/react-query";
 import { gerarComprovantePdf } from "@/lib/comprovante-pdf";
 import logoUrl from "@/assets/laranajapay-logo.png";
+import type { AutoWithdrawView } from "@/adapters/auto-withdraw";
 
 /* ----------------------------- Context ----------------------------- */
 
@@ -205,6 +206,26 @@ const STATUS_ENVIO: Record<string, string> = {
   processing: "Em processamento",
   pending: "Pendente",
 };
+
+/** Monta o payload de `criarEnvioFn` a partir da config de saque automático + valor digitado pelo usuário. */
+export function buildSacarAgoraPayload(
+  autoWithdraw: AutoWithdrawView,
+  valorReais: number,
+  securityKey: string,
+  totpToken: string | undefined,
+  idempotencyKey: string,
+) {
+  return {
+    valorReais,
+    pixKey: autoWithdraw.pixKey,
+    pixKeyType: autoWithdraw.pixKeyType as "cpf" | "cnpj" | "email" | "phone" | "random",
+    recipientName: autoWithdraw.recipientName,
+    ...(autoWithdraw.recipientDocument ? { recipientDocument: autoWithdraw.recipientDocument } : {}),
+    securityKey,
+    ...(totpToken ? { totpToken } : {}),
+    idempotencyKey,
+  };
+}
 
 function SendModal({ open, onClose }: { open: boolean; onClose: () => void }) {
   const [step, setStep] = useState<SendStep>("form");
@@ -656,6 +677,218 @@ function SendModal({ open, onClose }: { open: boolean; onClose: () => void }) {
               Concluir
             </button>
           </div>
+        </div>
+      )}
+    </Modal>
+  );
+}
+
+/* ----------------------------- Sacar agora modal ----------------------------- */
+
+type SacarAgoraStep = "form" | "key" | "totp" | "loading" | "success";
+
+export function SacarAgoraModal({
+  open,
+  onClose,
+  autoWithdraw,
+}: {
+  open: boolean;
+  onClose: () => void;
+  autoWithdraw: AutoWithdrawView;
+}) {
+  const [step, setStep] = useState<SacarAgoraStep>("form");
+  const [valor, setValor] = useState(autoWithdraw.thresholdReais);
+  const [custom, setCustom] = useState("");
+  const [pin, setPin] = useState("");
+  const [totp, setTotp] = useState("");
+  const [error, setError] = useState("");
+  const [resultado, setResultado] = useState<EnvioResultado | null>(null);
+  const idempRef = useRef<string | null>(null);
+
+  const reset = useCallback(() => {
+    setStep("form");
+    setValor(autoWithdraw.thresholdReais);
+    setCustom("");
+    setPin("");
+    setTotp("");
+    setError("");
+    setResultado(null);
+    idempRef.current = null;
+  }, [autoWithdraw.thresholdReais]);
+
+  const close = useCallback(() => {
+    onClose();
+    setTimeout(reset, 200);
+  }, [onClose, reset]);
+
+  const handleCustom = (raw: string) => {
+    const digits = raw.replace(/\D/g, "").slice(0, 9);
+    setCustom(digits);
+    if (digits) setValor(Number(digits) / 100);
+  };
+
+  const onPinComplete = async (code: string) => {
+    setPin(code);
+    setError("");
+    const enabled = await get2FAEnabled();
+    if (enabled) {
+      setTotp("");
+      setStep("totp");
+    } else {
+      void submit(code, undefined);
+    }
+  };
+
+  const submit = async (pinCode: string, totpCode: string | undefined) => {
+    if (!idempRef.current) idempRef.current = crypto.randomUUID();
+    setError("");
+    setStep("loading");
+    try {
+      const payload = buildSacarAgoraPayload(autoWithdraw, valor, pinCode, totpCode, idempRef.current);
+      const r = await criarEnvioFn({ data: payload });
+      setResultado({
+        transacaoId: r.transacaoId,
+        valor: r.valor,
+        taxa: r.taxa,
+        status: STATUS_ENVIO[r.status] ?? r.status,
+      });
+      setStep("success");
+    } catch (err) {
+      const code = (err as { code?: string })?.code;
+      if (code === "TOTP_REQUIRED" || code === "TOTP_INVALID") {
+        setError("Código 2FA inválido.");
+        setTotp("");
+        setStep("totp");
+        return;
+      }
+      const msg =
+        code === "SECURITY_KEY_INVALID"
+          ? "Chave de segurança incorreta."
+          : code === "SECURITY_KEY_LOCKED"
+            ? "Chave bloqueada por tentativas. Tente novamente mais tarde."
+            : code === "INSUFFICIENT_FUNDS"
+              ? "Saldo insuficiente para esta transferência."
+              : ((err as { message?: string })?.message ?? "Não foi possível concluir o saque.");
+      setError(msg);
+      setPin("");
+      setStep("key");
+      if (code !== "SECURITY_KEY_INVALID" && code !== "SECURITY_KEY_LOCKED") idempRef.current = null;
+    }
+  };
+
+  return (
+    <Modal open={open} onClose={close}>
+      {step === "form" && (
+        <>
+          <ModalHeader
+            icon={<ArrowUpRight className="h-5 w-5 text-primary-foreground" />}
+            title="Sacar agora"
+            subtitle={`Para ${autoWithdraw.recipientName}`}
+            onClose={close}
+            tint="bg-gradient-brand"
+          />
+          <div className="space-y-4">
+            <div>
+              <label className="mb-2 block text-sm font-medium text-foreground">Valor</label>
+              <div className="relative">
+                <span className="absolute left-4 top-1/2 -translate-y-1/2 text-sm font-semibold text-muted-foreground">
+                  R$
+                </span>
+                <input
+                  inputMode="numeric"
+                  value={custom ? formatBRL(Number(custom) / 100).replace("R$", "").trim() : formatBRL(valor).replace("R$", "").trim()}
+                  onChange={(e) => handleCustom(e.target.value)}
+                  className="h-11 w-full rounded-xl border border-border bg-background pl-11 pr-4 text-sm font-semibold tabular-nums text-foreground outline-none focus:border-lp-orange-light focus:ring-2 focus:ring-lp-orange-light/40"
+                />
+              </div>
+            </div>
+            <button
+              onClick={() => valor > 0 && setStep("key")}
+              disabled={!(valor > 0)}
+              className="h-12 w-full rounded-xl bg-gradient-brand text-sm font-semibold text-primary-foreground disabled:opacity-50"
+            >
+              Continuar
+            </button>
+          </div>
+        </>
+      )}
+
+      {step === "key" && (
+        <>
+          <ModalHeader
+            icon={<ShieldCheck className="h-5 w-5 text-primary-foreground" />}
+            title="Chave de segurança"
+            subtitle="Digite sua chave de 6 dígitos"
+            onBack={() => setStep("form")}
+            onClose={close}
+            tint="bg-gradient-brand"
+          />
+          <div className="space-y-4">
+            <p className="text-center text-xs text-muted-foreground">
+              Sacando {formatBRL(valor)} para {autoWithdraw.recipientName}.
+            </p>
+            <SecurityKeypad onComplete={onPinComplete} error={error || null} />
+          </div>
+        </>
+      )}
+
+      {step === "totp" && (
+        <>
+          <ModalHeader
+            icon={<ShieldCheck className="h-5 w-5 text-primary-foreground" />}
+            title="Autenticação em duas etapas"
+            subtitle="Código do seu aplicativo autenticador"
+            onBack={() => { setStep("key"); setError(""); }}
+            onClose={close}
+            tint="bg-gradient-brand"
+          />
+          <div className="space-y-4">
+            <input
+              autoFocus
+              inputMode="numeric"
+              value={totp}
+              maxLength={6}
+              onChange={(e) => { setTotp(e.target.value.replace(/\D/g, "").slice(0, 6)); setError(""); }}
+              placeholder="000000"
+              className="h-14 w-full rounded-xl border border-border bg-background text-center text-2xl tracking-[0.4em] tabular-nums text-foreground outline-none focus:border-lp-orange-light focus:ring-2 focus:ring-lp-orange-light/40"
+            />
+            {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+            <button
+              onClick={() => {
+                if (totp.length < 6) { setError("Informe o código de 6 dígitos."); return; }
+                void submit(pin, totp);
+              }}
+              className="h-12 w-full rounded-xl bg-gradient-brand text-sm font-semibold text-primary-foreground"
+            >
+              Confirmar saque
+            </button>
+          </div>
+        </>
+      )}
+
+      {step === "loading" && (
+        <div className="grid place-items-center gap-4 py-12 text-center">
+          <Loader2 className="h-12 w-12 animate-spin text-lp-orange-light" />
+          <p className="text-sm font-medium text-foreground">Processando saque…</p>
+        </div>
+      )}
+
+      {step === "success" && resultado && (
+        <div>
+          <div className="flex flex-col items-center gap-2 py-6 text-center">
+            <div className="grid h-12 w-12 place-items-center rounded-full bg-success/15">
+              <CheckCircle2 className="h-7 w-7 text-success" />
+            </div>
+            <h2 className="text-base font-bold text-foreground">Saque enviado!</h2>
+            <p className="text-3xl font-bold tabular-nums text-foreground">{formatBRL(resultado.valor)}</p>
+            <p className="text-xs text-muted-foreground">{resultado.status}</p>
+          </div>
+          <button
+            onClick={close}
+            className="h-12 w-full rounded-xl bg-gradient-brand text-sm font-semibold text-primary-foreground"
+          >
+            Concluir
+          </button>
         </div>
       )}
     </Modal>

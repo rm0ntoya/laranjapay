@@ -103,3 +103,37 @@ describe('dashboard.functions (service-level behavior backing getDashboardFn)', 
     expect(recentes.items).toHaveLength(0);
   });
 });
+
+import { getAutoWithdrawal, saveAutoWithdrawal } from '@/services/auto-withdrawal';
+import { toAutoWithdrawView } from '@/adapters/auto-withdraw';
+
+describe('autoWithdraw view usado por getDashboardFn', () => {
+  beforeAll(async () => { await ensureMigrated(); });
+  beforeEach(async () => { await truncateAll(); });
+
+  it('retorna null quando o usuário nunca configurou saque automático', async () => {
+    const { user } = await createUser();
+    const cfg = await getAutoWithdrawal(testDb, user.id);
+    expect(toAutoWithdrawView(cfg)).toBeNull();
+  });
+
+  it('retorna a view completa depois de salvar uma config', async () => {
+    const { user } = await createUser();
+    await saveAutoWithdrawal(testDb, user.id, {
+      enabled: true,
+      thresholdCents: 5000,
+      pixKey: 'joao@email.com',
+      pixKeyType: 'email',
+      recipientName: 'João Silva',
+      recipientDocument: '12345678900',
+    });
+    const cfg = await getAutoWithdrawal(testDb, user.id);
+    const view = toAutoWithdrawView(cfg);
+    expect(view).toMatchObject({
+      enabled: true,
+      thresholdReais: 50,
+      pixKey: 'joao@email.com',
+      recipientName: 'João Silva',
+    });
+  });
+});
