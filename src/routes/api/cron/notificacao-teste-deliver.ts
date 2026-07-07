@@ -1,15 +1,25 @@
 import { createFileRoute } from "@tanstack/react-router";
 import type {} from "@tanstack/react-start";
 
+/** Este endpoint aceita dois chamadores: o cron scheduler no EC2 do
+ *  whatsapp-service (autenticado via CRON_SECRET, ver
+ *  src/lib/api/admin-notificacao-teste.functions.ts) e, em ambientes sem esse
+ *  EC2 configurado, QStash diretamente (assinatura upstash-signature). O
+ *  CRON_SECRET é checado primeiro e independe de haver chaves QStash — os
+ *  dois mecanismos convivem no mesmo endpoint. */
 async function verifyQStashSignature(request: Request): Promise<boolean> {
+  const cronSecret = process.env.CRON_SECRET;
+  if (cronSecret && request.headers.get("authorization") === `Bearer ${cronSecret}`) {
+    return true;
+  }
+
   const currentKey = process.env.QSTASH_CURRENT_SIGNING_KEY;
   const nextKey = process.env.QSTASH_NEXT_SIGNING_KEY;
 
   if (!currentKey && !nextKey) {
-    // No QStash keys configured — fall back to CRON_SECRET
-    const cronSecret = process.env.CRON_SECRET;
+    // Nenhuma chave QStash configurada e CRON_SECRET não bateu (ou não está configurado)
     if (!cronSecret) return true;
-    return request.headers.get("authorization") === `Bearer ${cronSecret}`;
+    return false;
   }
 
   const signature = request.headers.get("upstash-signature");

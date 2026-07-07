@@ -32,6 +32,18 @@ describe('POST /api/cron/notificacao-teste-deliver', () => {
     expect(res.status).toBe(401);
   });
 
+  it('autoriza com CRON_SECRET correto mesmo quando chaves QStash estão configuradas (chamador EC2)', async () => {
+    process.env.CRON_SECRET = 'super-secret';
+    process.env.QSTASH_CURRENT_SIGNING_KEY = 'algo';
+    const res = await POST({
+      request: makeRequest(
+        { userId: 'u1', canal: 'ambos', title: 't', body: 'b' },
+        { authorization: 'Bearer super-secret' },
+      ),
+    });
+    expect(res.status).toBe(200);
+  });
+
   it('retorna 400 para payload inválido', async () => {
     const res = await POST({ request: makeRequest({ userId: 'u1' }) });
     expect(res.status).toBe(400);

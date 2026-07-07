@@ -133,6 +133,35 @@ app.post('/send', requireApiKey, async (req, res) => {
   }
 });
 
+// Agenda callbacks HTTP com delay individual (setTimeout em processo de vida
+// longa) — usado pela ferramenta de teste de notificações do admin do
+// LaranjaPay (`/admin/notificacoes-teste`) pra contornar o timeout de 300s
+// das funções serverless da Vercel e a cota diária do QStash free tier.
+// Best-effort: se este processo reiniciar no meio, os callbacks pendentes se
+// perdem (aceitável — é só uma ferramenta de teste, não fluxo de produção).
+app.post('/agendar-notificacoes', requireApiKey, (req, res) => {
+  const { destino, secret, itens } = req.body || {};
+  if (!destino || !secret || !Array.isArray(itens) || itens.length === 0) {
+    return res.status(400).json({ error: 'destino, secret e itens (array não vazio) são obrigatórios' });
+  }
+
+  for (const item of itens) {
+    const { delaySegundos, userId, canal, title, body } = item || {};
+    if (typeof delaySegundos !== 'number' || !userId || !title || !body) continue;
+    setTimeout(() => {
+      fetch(destino, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${secret}` },
+        body: JSON.stringify({ userId, canal, title, body }),
+      }).catch((err) => {
+        console.error('[agendar-notificacoes] callback falhou:', err.message);
+      });
+    }, Math.max(0, delaySegundos) * 1000);
+  }
+
+  res.json({ ok: true, agendadas: itens.length });
+});
+
 async function boot() {
   migrateLegacyAuthFolder();
 

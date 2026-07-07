@@ -42,6 +42,10 @@ Todos exceto `/health` exigem o header `x-api-key: <API_KEY>`.
   - `phone` é o número em dígitos (com ou sem DDI/9º dígito) — a resolução do JID correto usa `onWhatsApp()`
     (fix do 9º dígito, tentando variações com/sem o dígito extra até achar um número existente no WhatsApp).
   - Se `imageUrl` for informado, envia imagem com `caption` (ou `message` como caption); senão envia texto.
+- `POST /agendar-notificacoes` body `{ destino: string, secret: string, itens: Array<{ delaySegundos: number, userId: string, canal: string, title: string, body: string }> }` → `{ ok: true, agendadas: number }`.
+  - Usado pela ferramenta de teste de notificações do admin do LaranjaPay (`/admin/notificacoes-teste`), **não** relacionado a WhatsApp — reaproveita este serviço só por já ser um processo de vida longa na EC2 (sem timeout de função serverless, sem cota de rate limit do QStash).
+  - Pra cada item, agenda um `setTimeout(delaySegundos * 1000)` que faz `POST` em `destino` com `Authorization: Bearer <secret>` e body `{ userId, canal, title, body }`.
+  - Retorna imediatamente (fire-and-forget); não persiste em disco — se o processo reiniciar, os callbacks pendentes se perdem (aceitável pra uma ferramenta de teste).
 
 ## Teste local (sem parear WhatsApp de verdade)
 
