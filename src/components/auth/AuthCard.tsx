@@ -52,13 +52,13 @@ function Field({
         onFocus={() => setFocused(name)}
         onBlur={() => setFocused(null)}
         className={cn(
-          "h-11 w-full rounded-xl border bg-background/60 pl-10 pr-10 text-[16px] text-foreground outline-none transition-all duration-300 placeholder:text-foreground/40 sm:text-sm",
+          "h-11 w-full rounded-xl border bg-background/60 pl-10 pr-10 text-[16px] text-foreground outline-none transition-[border-color,box-shadow] duration-300 placeholder:text-foreground/40 sm:text-sm",
           focused === name
             ? "border-lp-orange-light shadow-glow-mint"
             : "border-border hover:border-lp-orange-light/50",
         )}
       />
-      {trailing && <div className="absolute right-3 top-1/2 -translate-y-1/2">{trailing}</div>}
+      {trailing && <div className="absolute right-3 top-1/2 flex -translate-y-1/2 items-center">{trailing}</div>}
     </div>
   );
 }
@@ -145,7 +145,7 @@ export default function AuthCard() {
 
           {forgot ? (
             <div className="space-y-3.5">
-              <h1 className="text-2xl font-bold text-foreground">Redefinir senha</h1>
+              <h1 className="text-2xl font-bold text-balance text-foreground">Redefinir senha</h1>
               {fpStep === "email" ? (
                 <>
                   <p className="text-sm text-foreground/60">
@@ -156,7 +156,7 @@ export default function AuthCard() {
                     onChange={(e) => setFpEmail(e.target.value)}
                     type="email"
                     placeholder="E-mail"
-                    className="h-11 w-full rounded-xl border border-border bg-background px-3 text-sm text-foreground outline-none focus:border-lp-orange-light"
+                    className="h-11 w-full rounded-xl border border-border bg-background px-3 text-[16px] text-foreground outline-none focus:border-lp-orange-light sm:text-sm"
                   />
                   <button
                     onClick={async () => {
@@ -177,14 +177,14 @@ export default function AuthCard() {
                     onChange={(e) => setFpCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
                     inputMode="numeric"
                     placeholder="Código de 6 dígitos"
-                    className="h-11 w-full rounded-xl border border-border bg-background px-3 text-sm text-foreground outline-none focus:border-lp-orange-light"
+                    className="h-11 w-full rounded-xl border border-border bg-background px-3 text-[16px] text-foreground outline-none focus:border-lp-orange-light sm:text-sm"
                   />
                   <input
                     value={fpNew}
                     onChange={(e) => setFpNew(e.target.value)}
                     type="password"
                     placeholder="Nova senha (mín. 8)"
-                    className="h-11 w-full rounded-xl border border-border bg-background px-3 text-sm text-foreground outline-none focus:border-lp-orange-light"
+                    className="h-11 w-full rounded-xl border border-border bg-background px-3 text-[16px] text-foreground outline-none focus:border-lp-orange-light sm:text-sm"
                   />
                   <button
                     onClick={async () => {
@@ -222,7 +222,7 @@ export default function AuthCard() {
                 type="button"
                 onClick={() => setMode(m)}
                 className={cn(
-                  "relative rounded-full py-2 text-sm font-semibold transition-colors",
+                  "relative rounded-full py-2 text-sm font-semibold transition-[color,transform] active:scale-[0.96]",
                   mode === m ? "text-primary-foreground" : "text-foreground/60 hover:text-foreground",
                 )}
               >
@@ -243,7 +243,7 @@ export default function AuthCard() {
           ) : (
             <>
               <div className="mb-6 text-center">
-                <h1 className="text-2xl font-bold text-foreground">Bem-vindo de volta</h1>
+                <h1 className="text-2xl font-bold text-balance text-foreground">Bem-vindo de volta</h1>
                 <p className="mt-1 text-sm text-foreground/60">
                   Entre para acessar sua conta LaranjaPay
                 </p>
@@ -281,7 +281,7 @@ export default function AuthCard() {
                     <button
                       type="button"
                       onClick={() => setShowPassword((v) => !v)}
-                      className="text-foreground/40 transition-colors hover:text-foreground"
+                      className="relative text-foreground/40 transition-colors after:absolute after:-inset-3 hover:text-foreground"
                       aria-label={showPassword ? "Ocultar senha" : "Mostrar senha"}
                     >
                       {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
@@ -311,7 +311,7 @@ export default function AuthCard() {
                 <button
                   type="submit"
                   disabled={isLoading}
-                  className="mt-2 flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-gradient-brand text-sm font-semibold text-primary-foreground shadow-soft transition-transform hover:scale-[1.02] disabled:cursor-not-allowed disabled:opacity-70 disabled:hover:scale-100"
+                  className="mt-2 flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-gradient-brand text-sm font-semibold text-primary-foreground shadow-soft transition-transform hover:scale-[1.02] active:scale-[0.96] disabled:cursor-not-allowed disabled:opacity-70 disabled:hover:scale-100 disabled:active:scale-100"
                 >
                   {isLoading ? (
                     <ButtonLoadingContent text="Entrando" />

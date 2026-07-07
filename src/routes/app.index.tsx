@@ -92,7 +92,7 @@ function Dashboard() {
               <button
                 onClick={() => setHidden((v) => !v)}
                 aria-label={hidden ? "Mostrar saldo" : "Ocultar saldo"}
-                className="grid h-9 w-9 place-items-center rounded-full bg-primary-foreground/15 text-primary-foreground transition-colors hover:bg-primary-foreground/25"
+                className="relative grid h-9 w-9 place-items-center rounded-full bg-primary-foreground/15 text-primary-foreground transition-colors after:absolute after:-inset-1 hover:bg-primary-foreground/25"
               >
                 {hidden ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
               </button>
@@ -123,8 +123,8 @@ function Dashboard() {
             const Icon = action.icon;
             const isDisabled = "disabled" in action && action.disabled;
             const cardCls = cn(
-              "flex flex-col items-start justify-between gap-6 rounded-2xl border border-border bg-card p-4 text-left transition-all",
-              isDisabled ? "cursor-not-allowed opacity-50" : "hover:-translate-y-0.5 hover:shadow-soft",
+              "flex flex-col items-start justify-between gap-6 rounded-2xl border border-border bg-card p-4 text-left transition-[transform,box-shadow]",
+              isDisabled ? "cursor-not-allowed opacity-50" : "hover:-translate-y-0.5 hover:shadow-soft active:scale-[0.96]",
             );
             const inner = (
               <>
@@ -208,7 +208,7 @@ function Dashboard() {
             action={
               <button
                 onClick={openReceive}
-                className="rounded-full bg-lp-orange px-4 py-2 text-sm font-semibold text-primary-foreground transition-colors hover:bg-lp-orange-deep"
+                className="rounded-full bg-lp-orange px-4 py-2 text-sm font-semibold text-primary-foreground transition-[background-color,transform] hover:bg-lp-orange-deep active:scale-[0.96]"
               >
                 Receber agora
               </button>
@@ -303,7 +303,7 @@ function DashboardError({ reset }: { reset: () => void }) {
           router.invalidate();
           reset();
         }}
-        className="mt-4 inline-flex items-center gap-1.5 rounded-full bg-lp-orange px-4 py-2 text-sm font-semibold text-primary-foreground transition-colors hover:bg-lp-orange-deep"
+        className="mt-4 inline-flex items-center gap-1.5 rounded-full bg-lp-orange px-4 py-2 text-sm font-semibold text-primary-foreground transition-[background-color,transform] hover:bg-lp-orange-deep active:scale-[0.96]"
       >
         <RefreshCcw className="h-4 w-4" /> Tentar novamente
       </button>

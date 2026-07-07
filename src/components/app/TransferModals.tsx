@@ -136,7 +136,7 @@ function ModalHeader({
         <button
           onClick={onBack}
           aria-label="Voltar"
-          className="grid h-9 w-9 place-items-center rounded-lg text-foreground hover:bg-muted"
+          className="relative grid h-9 w-9 place-items-center rounded-lg text-foreground after:absolute after:-inset-0.5 hover:bg-muted"
         >
           <ChevronLeft className="h-5 w-5" />
         </button>
@@ -150,7 +150,7 @@ function ModalHeader({
       <button
         onClick={onClose}
         aria-label="Fechar"
-        className="grid h-9 w-9 place-items-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground"
+        className="relative grid h-9 w-9 place-items-center rounded-lg text-muted-foreground after:absolute after:-inset-0.5 hover:bg-muted hover:text-foreground"
       >
         <X className="h-5 w-5" />
       </button>
@@ -174,11 +174,11 @@ function SuccessAnim({
         <span className="absolute inset-2 rounded-full bg-success/15" />
         <CheckCircle2 className="relative h-16 w-16 text-success animate-pop" />
       </div>
-      <h2 className="mt-4 text-xl font-bold text-foreground">{title}</h2>
+      <h2 className="mt-4 text-xl font-bold text-balance text-foreground">{title}</h2>
       <p className="mt-1 text-sm text-muted-foreground">{description}</p>
       <button
         onClick={onClose}
-        className="mt-6 h-12 w-full rounded-xl bg-gradient-brand text-sm font-semibold text-primary-foreground"
+        className="mt-6 h-12 w-full rounded-xl bg-gradient-brand text-sm font-semibold text-primary-foreground transition-transform active:scale-[0.96]"
       >
         Concluir
       </button>
@@ -187,7 +187,7 @@ function SuccessAnim({
 }
 
 function inputCls() {
-  return "h-11 w-full rounded-xl border border-border bg-background px-4 text-sm text-foreground outline-none focus:border-lp-orange-light focus:ring-2 focus:ring-lp-orange-light/40";
+  return "h-11 w-full rounded-xl border border-border bg-background px-4 text-[16px] text-foreground outline-none focus:border-lp-orange-light focus:ring-2 focus:ring-lp-orange-light/40 sm:text-sm";
 }
 
 /* ----------------------------- Send modal ----------------------------- */
@@ -385,7 +385,7 @@ function SendModal({ open, onClose }: { open: boolean; onClose: () => void }) {
                     disabled={disabled}
                     onClick={() => !disabled && setWallet(w)}
                     className={cn(
-                      "relative flex flex-col gap-1.5 rounded-2xl border-2 p-3 text-left transition-all",
+                      "relative flex flex-col gap-1.5 rounded-2xl border-2 p-3 text-left transition-[border-color,background-color,transform] active:scale-[0.96]",
                       disabled
                         ? "cursor-not-allowed border-border bg-muted/30 opacity-50"
                         : active
@@ -441,7 +441,7 @@ function SendModal({ open, onClose }: { open: boolean; onClose: () => void }) {
                     }
                     onChange={(e) => handleCustom(e.target.value)}
                     placeholder="Outro valor"
-                    className="h-11 w-full rounded-xl border border-border bg-background pl-11 pr-4 text-sm font-semibold tabular-nums text-foreground outline-none focus:border-lp-orange-light focus:ring-2 focus:ring-lp-orange-light/40"
+                    className="h-11 w-full rounded-xl border border-border bg-background pl-11 pr-4 text-[16px] font-semibold tabular-nums text-foreground outline-none focus:border-lp-orange-light focus:ring-2 focus:ring-lp-orange-light/40 sm:text-sm"
                   />
                 </div>
               </div>
@@ -535,7 +535,7 @@ function SendModal({ open, onClose }: { open: boolean; onClose: () => void }) {
             </div>
             <button
               onClick={() => setStep("key")}
-              className="h-12 w-full rounded-xl bg-gradient-brand text-sm font-semibold text-primary-foreground"
+              className="h-12 w-full rounded-xl bg-gradient-brand text-sm font-semibold text-primary-foreground transition-transform active:scale-[0.96]"
             >
               Confirmar
             </button>
@@ -601,7 +601,7 @@ function SendModal({ open, onClose }: { open: boolean; onClose: () => void }) {
                 }
                 void submit(pin, totp);
               }}
-              className="h-12 w-full rounded-xl bg-gradient-brand text-sm font-semibold text-primary-foreground"
+              className="h-12 w-full rounded-xl bg-gradient-brand text-sm font-semibold text-primary-foreground transition-transform active:scale-[0.96]"
             >
               Confirmar transferência
             </button>
@@ -858,7 +858,7 @@ export function SacarAgoraModal({
                 if (totp.length < 6) { setError("Informe o código de 6 dígitos."); return; }
                 void submit(pin, totp);
               }}
-              className="h-12 w-full rounded-xl bg-gradient-brand text-sm font-semibold text-primary-foreground"
+              className="h-12 w-full rounded-xl bg-gradient-brand text-sm font-semibold text-primary-foreground transition-transform active:scale-[0.96]"
             >
               Confirmar saque
             </button>
@@ -885,7 +885,7 @@ export function SacarAgoraModal({
           </div>
           <button
             onClick={close}
-            className="h-12 w-full rounded-xl bg-gradient-brand text-sm font-semibold text-primary-foreground"
+            className="h-12 w-full rounded-xl bg-gradient-brand text-sm font-semibold text-primary-foreground transition-transform active:scale-[0.96]"
           >
             Concluir
           </button>
@@ -1147,7 +1147,7 @@ function ReceiveModal({ open, onClose }: { open: boolean; onClose: () => void })
                     type="button"
                     onClick={() => { setWallet(w); setError(""); setFeePreview(null); }}
                     className={cn(
-                      "relative flex flex-col gap-2 rounded-2xl border-2 p-4 text-left transition-all",
+                      "relative flex flex-col gap-2 rounded-2xl border-2 p-4 text-left transition-[border-color,background-color,transform] active:scale-[0.96]",
                       active
                         ? cn("border-current bg-gradient-to-br", m.color, m.gradient)
                         : "border-border bg-card hover:border-muted-foreground/30",
