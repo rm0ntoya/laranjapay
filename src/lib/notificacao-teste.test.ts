@@ -9,18 +9,23 @@ describe('buildNotificacaoTeste', () => {
     expect(body).toContain('150,50');
   });
 
-  it('saque_enviado usa o texto de saque', () => {
+  it('saque_enviado usa o texto de venda aprovada, sem nomes', () => {
     const { title, body } = buildNotificacaoTeste('saque_enviado', 30);
     expect(title).toBe('Saque enviado');
-    expect(body).toContain('saque');
-    expect(body).toContain('30,00');
+    expect(body).toBe('Venda aprovada: R$ 30,00');
   });
 
-  it('cobranca_paga usa o texto de cobrança', () => {
+  it('cobranca_paga usa o texto de venda aprovada, sem nomes', () => {
     const { title, body } = buildNotificacaoTeste('cobranca_paga', 99.9);
     expect(title).toBe('Cobrança paga');
-    expect(body).toContain('cobrança');
-    expect(body).toContain('99,90');
+    expect(body).toBe('Venda aprovada: R$ 99,90');
+  });
+
+  it('nenhum template menciona nome de contraparte', () => {
+    for (const t of ['pix_recebido', 'saque_enviado', 'cobranca_paga'] as const) {
+      const { body } = buildNotificacaoTeste(t, 10);
+      expect(body.toLowerCase()).not.toContain('cliente');
+    }
   });
 });
 

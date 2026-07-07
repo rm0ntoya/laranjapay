@@ -19,11 +19,11 @@ export function buildNotificacaoTeste(
   const valor = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(valorReais);
   switch (template) {
     case 'pix_recebido':
-      return { title: 'PIX recebido', body: `Você recebeu ${valor} de Cliente Teste` };
+      return { title: 'PIX recebido', body: `Venda aprovada: ${valor}` };
     case 'saque_enviado':
-      return { title: 'Saque enviado', body: `Seu saque de ${valor} foi processado` };
+      return { title: 'Saque enviado', body: `Venda aprovada: ${valor}` };
     case 'cobranca_paga':
-      return { title: 'Cobrança paga', body: `Sua cobrança de ${valor} foi paga` };
+      return { title: 'Cobrança paga', body: `Venda aprovada: ${valor}` };
   }
 }
 
