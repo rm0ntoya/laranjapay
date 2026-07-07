@@ -1,0 +1,140 @@
+// src/routes/admin.vendedores-destaque.tsx
+import { createFileRoute } from "@tanstack/react-router";
+import { useState } from "react";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
+import { Trash2 } from "lucide-react";
+import {
+  listarVendedoresDestaqueAdminFn,
+  criarVendedorDestaqueAdminFn,
+  removerVendedorDestaqueAdminFn,
+} from "@/lib/api/admin-vendedores-destaque.functions";
+import { uploadAssetFn } from "@/lib/api/link-asset.functions";
+
+export const Route = createFileRoute("/admin/vendedores-destaque")({
+  head: () => ({ meta: [{ title: "Admin — Vendedores em Destaque" }] }),
+  component: AdminVendedoresDestaque,
+});
+
+const brl = (cents: number) => new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(cents / 100);
+
+function AdminVendedoresDestaque() {
+  const qc = useQueryClient();
+  const [nome, setNome] = useState("");
+  const [username, setUsername] = useState("");
+  const [valor, setValor] = useState("");
+  const [media, setMedia] = useState("");
+  const [avatarAssetId, setAvatarAssetId] = useState<string | undefined>(undefined);
+  const [uploading, setUploading] = useState(false);
+
+  const { data: vendedores = [] } = useQuery({
+    queryKey: ["admin-vendedores-destaque"],
+    queryFn: () => listarVendedoresDestaqueAdminFn(),
+  });
+
+  const invalidar = () => qc.invalidateQueries({ queryKey: ["admin-vendedores-destaque"] });
+
+  const criar = useMutation({
+    mutationFn: () =>
+      criarVendedorDestaqueAdminFn({
+        data: {
+          nomeExibicao: nome,
+          usernameExibicao: username,
+          avatarAssetId,
+          valorBaseCents: Math.round(Number(valor.replace(",", ".")) * 100),
+          mediaDiariaCents: media ? Math.round(Number(media.replace(",", ".")) * 100) : undefined,
+        },
+      }),
+    onSuccess: () => {
+      toast.success("Vendedor adicionado ao ranking");
+      setNome(""); setUsername(""); setValor(""); setMedia(""); setAvatarAssetId(undefined);
+      invalidar();
+    },
+    onError: (e: unknown) => toast.error((e as { message?: string })?.message ?? "Falha ao adicionar vendedor"),
+  });
+
+  const remover = useMutation({
+    mutationFn: (id: string) => removerVendedorDestaqueAdminFn({ data: { id } }),
+    onSuccess: () => { toast.success("Vendedor removido"); invalidar(); },
+  });
+
+  const handleAvatarUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setUploading(true);
+    try {
+      const reader = new FileReader();
+      reader.onload = async (ev) => {
+        const dataBase64 = (ev.target?.result as string).split(",")[1];
+        const { id } = await uploadAssetFn({ data: { mime: file.type as "image/png", dataBase64 } });
+        setAvatarAssetId(id);
+      };
+      reader.readAsDataURL(file);
+    } finally {
+      setUploading(false);
+    }
+  };
+
+  return (
+    <div className="max-w-2xl space-y-5">
+      <div>
+        <h1 className="text-xl font-bold text-foreground">Vendedores em Destaque</h1>
+        <p className="mt-1 text-sm text-muted-foreground">
+          Ranking exibido na home do app pros usuários logados. Máximo de 5 vendedores. Se configurar uma média
+          diária, o valor total sobe sozinho a cada dia que passa desde a última edição.
+        </p>
+      </div>
+
+      {vendedores.length < 5 && (
+        <div className="space-y-3 rounded-2xl border border-border bg-card p-5">
+          <div className="grid grid-cols-2 gap-3">
+            <input value={nome} onChange={(e) => setNome(e.target.value)} placeholder="Nome de exibição"
+              className="h-11 rounded-xl border border-border bg-background px-3 text-[16px] text-foreground outline-none focus:border-lp-orange-light sm:text-sm" />
+            <input value={username} onChange={(e) => setUsername(e.target.value)} placeholder="@usuario"
+              className="h-11 rounded-xl border border-border bg-background px-3 text-[16px] text-foreground outline-none focus:border-lp-orange-light sm:text-sm" />
+            <input value={valor} onChange={(e) => setValor(e.target.value)} inputMode="decimal" placeholder="Valor total faturado (R$)"
+              className="h-11 rounded-xl border border-border bg-background px-3 text-[16px] tabular-nums text-foreground outline-none focus:border-lp-orange-light sm:text-sm" />
+            <input value={media} onChange={(e) => setMedia(e.target.value)} inputMode="decimal" placeholder="Média diária (R$, opcional)"
+              className="h-11 rounded-xl border border-border bg-background px-3 text-[16px] tabular-nums text-foreground outline-none focus:border-lp-orange-light sm:text-sm" />
+          </div>
+          <div className="flex items-center gap-3">
+            <input type="file" accept="image/png,image/jpeg,image/webp" onChange={handleAvatarUpload} disabled={uploading} className="text-sm" />
+            {avatarAssetId && <img src={`/api/link-asset/${avatarAssetId}`} alt="" className="h-9 w-9 rounded-full object-cover" />}
+          </div>
+          <button
+            type="button"
+            disabled={!nome || !username || !valor || criar.isPending}
+            onClick={() => criar.mutate()}
+            className="h-11 w-full rounded-xl bg-gradient-brand text-sm font-semibold text-primary-foreground transition-transform active:scale-[0.96] disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            {criar.isPending ? "Adicionando…" : "Adicionar ao ranking"}
+          </button>
+        </div>
+      )}
+
+      <div className="space-y-2">
+        {vendedores.map((v, i) => (
+          <div key={v.id} className="flex items-center gap-3 rounded-2xl border border-border bg-card p-3">
+            <span className="w-6 text-center text-sm font-bold text-muted-foreground">{i + 1}º</span>
+            {v.avatarAssetId ? (
+              <img src={`/api/link-asset/${v.avatarAssetId}`} alt="" className="h-10 w-10 rounded-full object-cover" />
+            ) : (
+              <span className="grid h-10 w-10 place-items-center rounded-full bg-gradient-brand text-sm font-bold text-primary-foreground">
+                {v.nomeExibicao[0]?.toUpperCase()}
+              </span>
+            )}
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-sm font-semibold text-foreground">{v.nomeExibicao}</p>
+              <p className="truncate text-xs text-muted-foreground">{v.usernameExibicao}</p>
+            </div>
+            <p className="text-sm font-bold tabular-nums text-foreground">{brl(v.valorAtualCents)}</p>
+            <button onClick={() => remover.mutate(v.id)} aria-label="Remover" className="grid h-9 w-9 place-items-center rounded-lg text-destructive hover:bg-muted">
+              <Trash2 className="h-4 w-4" />
+            </button>
+          </div>
+        ))}
+        {vendedores.length === 0 && <p className="text-sm text-muted-foreground">Nenhum vendedor cadastrado ainda.</p>}
+      </div>
+    </div>
+  );
+}

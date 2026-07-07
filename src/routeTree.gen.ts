@@ -46,6 +46,7 @@ import { Route as AppBotsRouteImport } from './routes/app.bots'
 import { Route as AppApiRouteImport } from './routes/app.api'
 import { Route as AppAjudaRouteImport } from './routes/app.ajuda'
 import { Route as AppAfiliadosRouteImport } from './routes/app.afiliados'
+import { Route as AdminVendedoresDestaqueRouteImport } from './routes/admin.vendedores-destaque'
 import { Route as AdminUsuariosRouteImport } from './routes/admin.usuarios'
 import { Route as AdminTransacoesRouteImport } from './routes/admin.transacoes'
 import { Route as AdminTesourariaRouteImport } from './routes/admin.tesouraria'
@@ -304,6 +305,11 @@ const AppAfiliadosRoute = AppAfiliadosRouteImport.update({
   id: '/afiliados',
   path: '/afiliados',
   getParentRoute: () => AppRoute,
+} as any)
+const AdminVendedoresDestaqueRoute = AdminVendedoresDestaqueRouteImport.update({
+  id: '/vendedores-destaque',
+  path: '/vendedores-destaque',
+  getParentRoute: () => AdminRoute,
 } as any)
 const AdminUsuariosRoute = AdminUsuariosRouteImport.update({
   id: '/usuarios',
@@ -701,6 +707,7 @@ export interface FileRoutesByFullPath {
   '/admin/tesouraria': typeof AdminTesourariaRoute
   '/admin/transacoes': typeof AdminTransacoesRoute
   '/admin/usuarios': typeof AdminUsuariosRouteWithChildren
+  '/admin/vendedores-destaque': typeof AdminVendedoresDestaqueRoute
   '/app/afiliados': typeof AppAfiliadosRoute
   '/app/ajuda': typeof AppAjudaRoute
   '/app/api': typeof AppApiRouteWithChildren
@@ -809,6 +816,7 @@ export interface FileRoutesByTo {
   '/admin/taxas-whatsapp': typeof AdminTaxasWhatsappRoute
   '/admin/tesouraria': typeof AdminTesourariaRoute
   '/admin/transacoes': typeof AdminTransacoesRoute
+  '/admin/vendedores-destaque': typeof AdminVendedoresDestaqueRoute
   '/app/afiliados': typeof AppAfiliadosRoute
   '/app/ajuda': typeof AppAjudaRoute
   '/app/api': typeof AppApiRouteWithChildren
@@ -916,6 +924,7 @@ export interface FileRoutesById {
   '/admin/tesouraria': typeof AdminTesourariaRoute
   '/admin/transacoes': typeof AdminTransacoesRoute
   '/admin/usuarios': typeof AdminUsuariosRouteWithChildren
+  '/admin/vendedores-destaque': typeof AdminVendedoresDestaqueRoute
   '/app/afiliados': typeof AppAfiliadosRoute
   '/app/ajuda': typeof AppAjudaRoute
   '/app/api': typeof AppApiRouteWithChildren
@@ -1030,6 +1039,7 @@ export interface FileRouteTypes {
     | '/admin/tesouraria'
     | '/admin/transacoes'
     | '/admin/usuarios'
+    | '/admin/vendedores-destaque'
     | '/app/afiliados'
     | '/app/ajuda'
     | '/app/api'
@@ -1138,6 +1148,7 @@ export interface FileRouteTypes {
     | '/admin/taxas-whatsapp'
     | '/admin/tesouraria'
     | '/admin/transacoes'
+    | '/admin/vendedores-destaque'
     | '/app/afiliados'
     | '/app/ajuda'
     | '/app/api'
@@ -1244,6 +1255,7 @@ export interface FileRouteTypes {
     | '/admin/tesouraria'
     | '/admin/transacoes'
     | '/admin/usuarios'
+    | '/admin/vendedores-destaque'
     | '/app/afiliados'
     | '/app/ajuda'
     | '/app/api'
@@ -1660,6 +1672,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/app/afiliados'
       preLoaderRoute: typeof AppAfiliadosRouteImport
       parentRoute: typeof AppRoute
+    }
+    '/admin/vendedores-destaque': {
+      id: '/admin/vendedores-destaque'
+      path: '/vendedores-destaque'
+      fullPath: '/admin/vendedores-destaque'
+      preLoaderRoute: typeof AdminVendedoresDestaqueRouteImport
+      parentRoute: typeof AdminRoute
     }
     '/admin/usuarios': {
       id: '/admin/usuarios'
@@ -2213,6 +2232,7 @@ interface AdminRouteChildren {
   AdminTesourariaRoute: typeof AdminTesourariaRoute
   AdminTransacoesRoute: typeof AdminTransacoesRoute
   AdminUsuariosRoute: typeof AdminUsuariosRouteWithChildren
+  AdminVendedoresDestaqueRoute: typeof AdminVendedoresDestaqueRoute
   AdminIndexRoute: typeof AdminIndexRoute
 }
 
@@ -2226,6 +2246,7 @@ const AdminRouteChildren: AdminRouteChildren = {
   AdminTesourariaRoute: AdminTesourariaRoute,
   AdminTransacoesRoute: AdminTransacoesRoute,
   AdminUsuariosRoute: AdminUsuariosRouteWithChildren,
+  AdminVendedoresDestaqueRoute: AdminVendedoresDestaqueRoute,
   AdminIndexRoute: AdminIndexRoute,
 }
 
