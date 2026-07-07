@@ -26,7 +26,11 @@ export function WebPushOptIn() {
       setState("not-installed");
       return;
     }
-    setState("ready");
+    navigator.serviceWorker
+      .getRegistration("/sw.js")
+      .then((registration) => registration?.pushManager.getSubscription() ?? null)
+      .then((subscription) => setState(subscription ? "subscribed" : "ready"))
+      .catch(() => setState("ready"));
   }, []);
 
   const handleEnable = async () => {
