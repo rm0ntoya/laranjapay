@@ -15,6 +15,7 @@ import { formatBRL, formatDateLong } from "@/lib/mock-data";
 import { TransactionRow } from "@/components/app/TransactionRow";
 import { useTransfer } from "@/components/app/TransferModals";
 import { PrimeirosPassos } from "@/components/app/PrimeirosPassos";
+import { WebPushOptIn } from "@/components/app/WebPushOptIn";
 import { getDashboardFn } from "@/lib/api/dashboard.functions";
 import { PageHeader } from "@/components/ui-pro/PageHeader";
 import { StatCard } from "@/components/ui-pro/StatCard";
@@ -199,6 +200,8 @@ function Dashboard() {
           </div>
         )}
       </div>
+
+      <WebPushOptIn />
     </div>
   );
 }
