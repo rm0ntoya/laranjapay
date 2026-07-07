@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { verificationEmail, passwordResetEmail, welcomeEmail, transferReceivedEmail } from '@/lib/email/templates';
+import { verificationEmail, passwordResetEmail, welcomeEmail, transferReceivedEmail, accountDeactivatedEmail } from '@/lib/email/templates';
 
 describe('templates', () => {
   it('verificationEmail inclui o código e o assunto', () => {
@@ -31,5 +31,12 @@ describe('templates', () => {
     const t = transferReceivedEmail('João Silva', 20);
     expect(t.html).toContain('João Silva');
     expect(t.html).not.toContain('undefined');
+  });
+
+  it('accountDeactivatedEmail inclui o nome e o contato de suporte', () => {
+    const t = accountDeactivatedEmail('Carlos Mendes');
+    expect(t.subject).toMatch(/desativad/i);
+    expect(t.html).toContain('Carlos Mendes');
+    expect(t.html).toContain('suporte@laranja.site');
   });
 });

@@ -75,6 +75,17 @@ export async function detalheUsuario(db: DB, userId: string): Promise<UsuarioDet
 
 export async function suspenderUsuario(db: DB, userId: string): Promise<void> {
   await db.update(users).set({ status: 'suspended' }).where(eq(users.id, userId));
+
+  try {
+    const [u] = await db.select({ email: users.email, fullName: users.fullName, username: users.username })
+      .from(users).where(eq(users.id, userId));
+    if (u?.email) {
+      const { sendAccountDeactivatedEmail } = await import('@/lib/email/send');
+      await sendAccountDeactivatedEmail(u.email, u.fullName ?? u.username ?? 'Usuário');
+    }
+  } catch (err) {
+    console.error('[suspenderUsuario] falha ao enviar email de conta desativada', String(err));
+  }
 }
 
 export async function reativarUsuario(db: DB, userId: string): Promise<void> {

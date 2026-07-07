@@ -1,10 +1,14 @@
-import { describe, it, expect, beforeAll, beforeEach } from 'vitest';
+import { describe, it, expect, beforeAll, beforeEach, vi } from 'vitest';
 import { testDb, ensureMigrated, truncateAll } from '@/test/db';
 import { createUser } from '@/test/factories';
 import { users } from '@/db/schema';
 import { eq } from 'drizzle-orm';
 import { listarUsuarios, detalheUsuario, suspenderUsuario, reativarUsuario, ajustarLimiteDiario, revisarKyc, montarDossie } from './usuarios';
 import { DomainError } from '@/lib/errors';
+
+vi.mock('@/lib/email/send', () => ({
+  sendAccountDeactivatedEmail: vi.fn().mockResolvedValue(undefined),
+}));
 
 describe('admin/usuarios listar+detalhe', () => {
   beforeAll(async () => { await ensureMigrated(); });
@@ -55,6 +59,17 @@ describe('admin/usuarios ações', () => {
     await revisarKyc(testDb, user.id, 'approved');
     const [u] = await testDb.select().from(users).where(eq(users.id, user.id));
     expect(u.kycStatus).toBe('approved');
+  });
+
+  it('dispara sendAccountDeactivatedEmail best-effort ao suspender', async () => {
+    vi.clearAllMocks();
+    const { sendAccountDeactivatedEmail } = await import('@/lib/email/send');
+    const { user } = await createUser({});
+    await testDb.update(users).set({ email: 'suspenso@teste.com', fullName: 'Suspenso Teste' }).where(eq(users.id, user.id));
+
+    await suspenderUsuario(testDb, user.id);
+
+    expect(sendAccountDeactivatedEmail).toHaveBeenCalledWith('suspenso@teste.com', 'Suspenso Teste');
   });
 });
 

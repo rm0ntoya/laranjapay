@@ -683,6 +683,23 @@ export function cobrancaThankYouEmail(args: {
   return { subject, html, text };
 }
 
+export function accountDeactivatedEmail(name: string): EmailContent {
+  const subject = 'Sua conta foi desativada — LaranjaPay';
+  const html = `
+    <div style="font-family:sans-serif;max-width:600px;margin:0 auto;padding:32px 24px">
+      <div style="background:#f59e0b;width:56px;height:56px;border-radius:50%;display:flex;align-items:center;justify-content:center;margin-bottom:24px">
+        <span style="color:#fff;font-size:28px">!</span>
+      </div>
+      <h1 style="color:#1a1a1a;font-size:22px;margin:0 0 12px">Sua conta foi desativada</h1>
+      <p style="color:#555;font-size:16px;line-height:1.6">Olá ${name}, sua conta na LaranjaPay foi desativada por um administrador e o acesso foi suspenso.</p>
+      <p style="color:#555;font-size:16px;line-height:1.6">Se você acredita que isso foi um engano, entre em contato com nosso suporte em <strong>suporte@laranja.site</strong>.</p>
+      <p style="color:#999;font-size:12px;margin-top:32px">LaranjaPay · Pagamentos seguros</p>
+    </div>
+  `;
+  const text = `Sua conta foi desativada. Olá ${name}, sua conta na LaranjaPay foi desativada por um administrador. Dúvidas: suporte@laranja.site`;
+  return { subject, html, text };
+}
+
 export function passwordResetEmail(code: string): EmailContent {
   return {
     subject: 'Redefinição de senha — LaranjaPay',
