@@ -51,6 +51,7 @@ import { Route as AdminTransacoesRouteImport } from './routes/admin.transacoes'
 import { Route as AdminTesourariaRouteImport } from './routes/admin.tesouraria'
 import { Route as AdminTaxasWhatsappRouteImport } from './routes/admin.taxas-whatsapp'
 import { Route as AdminTaxasRouteImport } from './routes/admin.taxas'
+import { Route as AdminNotificacoesTesteRouteImport } from './routes/admin.notificacoes-teste'
 import { Route as AdminEnvioEmMassaRouteImport } from './routes/admin.envio-em-massa'
 import { Route as AdminConfiguracoesRouteImport } from './routes/admin.configuracoes'
 import { Route as AdminAfiliadosRouteImport } from './routes/admin.afiliados'
@@ -78,6 +79,7 @@ import { Route as ApiV2ProfileRouteImport } from './routes/api/v2/profile'
 import { Route as ApiV2BalanceRouteImport } from './routes/api/v2/balance'
 import { Route as ApiUserWhatsappQrRouteImport } from './routes/api/user-whatsapp.qr'
 import { Route as ApiLinkAssetIdRouteImport } from './routes/api/link-asset.$id'
+import { Route as ApiCronNotificacaoTesteDeliverRouteImport } from './routes/api/cron/notificacao-teste-deliver'
 import { Route as ApiCronLiberarComissoesRouteImport } from './routes/api/cron/liberar-comissoes'
 import { Route as ApiCronFunnelJobsRouteImport } from './routes/api/cron/funnel-jobs'
 import { Route as ApiCronFlowJobsRouteImport } from './routes/api/cron/flow-jobs'
@@ -328,6 +330,11 @@ const AdminTaxasRoute = AdminTaxasRouteImport.update({
   path: '/taxas',
   getParentRoute: () => AdminRoute,
 } as any)
+const AdminNotificacoesTesteRoute = AdminNotificacoesTesteRouteImport.update({
+  id: '/notificacoes-teste',
+  path: '/notificacoes-teste',
+  getParentRoute: () => AdminRoute,
+} as any)
 const AdminEnvioEmMassaRoute = AdminEnvioEmMassaRouteImport.update({
   id: '/envio-em-massa',
   path: '/envio-em-massa',
@@ -464,6 +471,12 @@ const ApiLinkAssetIdRoute = ApiLinkAssetIdRouteImport.update({
   path: '/api/link-asset/$id',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiCronNotificacaoTesteDeliverRoute =
+  ApiCronNotificacaoTesteDeliverRouteImport.update({
+    id: '/api/cron/notificacao-teste-deliver',
+    path: '/api/cron/notificacao-teste-deliver',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiCronLiberarComissoesRoute = ApiCronLiberarComissoesRouteImport.update({
   id: '/api/cron/liberar-comissoes',
   path: '/api/cron/liberar-comissoes',
@@ -682,6 +695,7 @@ export interface FileRoutesByFullPath {
   '/admin/afiliados': typeof AdminAfiliadosRouteWithChildren
   '/admin/configuracoes': typeof AdminConfiguracoesRoute
   '/admin/envio-em-massa': typeof AdminEnvioEmMassaRoute
+  '/admin/notificacoes-teste': typeof AdminNotificacoesTesteRoute
   '/admin/taxas': typeof AdminTaxasRoute
   '/admin/taxas-whatsapp': typeof AdminTaxasWhatsappRoute
   '/admin/tesouraria': typeof AdminTesourariaRoute
@@ -725,6 +739,7 @@ export interface FileRoutesByFullPath {
   '/api/cron/flow-jobs': typeof ApiCronFlowJobsRoute
   '/api/cron/funnel-jobs': typeof ApiCronFunnelJobsRoute
   '/api/cron/liberar-comissoes': typeof ApiCronLiberarComissoesRoute
+  '/api/cron/notificacao-teste-deliver': typeof ApiCronNotificacaoTesteDeliverRoute
   '/api/link-asset/$id': typeof ApiLinkAssetIdRoute
   '/api/user-whatsapp/qr': typeof ApiUserWhatsappQrRoute
   '/api/v2/balance': typeof ApiV2BalanceRoute
@@ -789,6 +804,7 @@ export interface FileRoutesByTo {
   '/termos': typeof TermosRoute
   '/admin/configuracoes': typeof AdminConfiguracoesRoute
   '/admin/envio-em-massa': typeof AdminEnvioEmMassaRoute
+  '/admin/notificacoes-teste': typeof AdminNotificacoesTesteRoute
   '/admin/taxas': typeof AdminTaxasRoute
   '/admin/taxas-whatsapp': typeof AdminTaxasWhatsappRoute
   '/admin/tesouraria': typeof AdminTesourariaRoute
@@ -825,6 +841,7 @@ export interface FileRoutesByTo {
   '/api/cron/flow-jobs': typeof ApiCronFlowJobsRoute
   '/api/cron/funnel-jobs': typeof ApiCronFunnelJobsRoute
   '/api/cron/liberar-comissoes': typeof ApiCronLiberarComissoesRoute
+  '/api/cron/notificacao-teste-deliver': typeof ApiCronNotificacaoTesteDeliverRoute
   '/api/link-asset/$id': typeof ApiLinkAssetIdRoute
   '/api/user-whatsapp/qr': typeof ApiUserWhatsappQrRoute
   '/api/v2/balance': typeof ApiV2BalanceRoute
@@ -893,6 +910,7 @@ export interface FileRoutesById {
   '/admin/afiliados': typeof AdminAfiliadosRouteWithChildren
   '/admin/configuracoes': typeof AdminConfiguracoesRoute
   '/admin/envio-em-massa': typeof AdminEnvioEmMassaRoute
+  '/admin/notificacoes-teste': typeof AdminNotificacoesTesteRoute
   '/admin/taxas': typeof AdminTaxasRoute
   '/admin/taxas-whatsapp': typeof AdminTaxasWhatsappRoute
   '/admin/tesouraria': typeof AdminTesourariaRoute
@@ -936,6 +954,7 @@ export interface FileRoutesById {
   '/api/cron/flow-jobs': typeof ApiCronFlowJobsRoute
   '/api/cron/funnel-jobs': typeof ApiCronFunnelJobsRoute
   '/api/cron/liberar-comissoes': typeof ApiCronLiberarComissoesRoute
+  '/api/cron/notificacao-teste-deliver': typeof ApiCronNotificacaoTesteDeliverRoute
   '/api/link-asset/$id': typeof ApiLinkAssetIdRoute
   '/api/user-whatsapp/qr': typeof ApiUserWhatsappQrRoute
   '/api/v2/balance': typeof ApiV2BalanceRoute
@@ -1005,6 +1024,7 @@ export interface FileRouteTypes {
     | '/admin/afiliados'
     | '/admin/configuracoes'
     | '/admin/envio-em-massa'
+    | '/admin/notificacoes-teste'
     | '/admin/taxas'
     | '/admin/taxas-whatsapp'
     | '/admin/tesouraria'
@@ -1048,6 +1068,7 @@ export interface FileRouteTypes {
     | '/api/cron/flow-jobs'
     | '/api/cron/funnel-jobs'
     | '/api/cron/liberar-comissoes'
+    | '/api/cron/notificacao-teste-deliver'
     | '/api/link-asset/$id'
     | '/api/user-whatsapp/qr'
     | '/api/v2/balance'
@@ -1112,6 +1133,7 @@ export interface FileRouteTypes {
     | '/termos'
     | '/admin/configuracoes'
     | '/admin/envio-em-massa'
+    | '/admin/notificacoes-teste'
     | '/admin/taxas'
     | '/admin/taxas-whatsapp'
     | '/admin/tesouraria'
@@ -1148,6 +1170,7 @@ export interface FileRouteTypes {
     | '/api/cron/flow-jobs'
     | '/api/cron/funnel-jobs'
     | '/api/cron/liberar-comissoes'
+    | '/api/cron/notificacao-teste-deliver'
     | '/api/link-asset/$id'
     | '/api/user-whatsapp/qr'
     | '/api/v2/balance'
@@ -1215,6 +1238,7 @@ export interface FileRouteTypes {
     | '/admin/afiliados'
     | '/admin/configuracoes'
     | '/admin/envio-em-massa'
+    | '/admin/notificacoes-teste'
     | '/admin/taxas'
     | '/admin/taxas-whatsapp'
     | '/admin/tesouraria'
@@ -1258,6 +1282,7 @@ export interface FileRouteTypes {
     | '/api/cron/flow-jobs'
     | '/api/cron/funnel-jobs'
     | '/api/cron/liberar-comissoes'
+    | '/api/cron/notificacao-teste-deliver'
     | '/api/link-asset/$id'
     | '/api/user-whatsapp/qr'
     | '/api/v2/balance'
@@ -1338,6 +1363,7 @@ export interface RootRouteChildren {
   ApiCronFlowJobsRoute: typeof ApiCronFlowJobsRoute
   ApiCronFunnelJobsRoute: typeof ApiCronFunnelJobsRoute
   ApiCronLiberarComissoesRoute: typeof ApiCronLiberarComissoesRoute
+  ApiCronNotificacaoTesteDeliverRoute: typeof ApiCronNotificacaoTesteDeliverRoute
   ApiLinkAssetIdRoute: typeof ApiLinkAssetIdRoute
   ApiUserWhatsappQrRoute: typeof ApiUserWhatsappQrRoute
   ApiV2BalanceRoute: typeof ApiV2BalanceRoute
@@ -1670,6 +1696,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminTaxasRouteImport
       parentRoute: typeof AdminRoute
     }
+    '/admin/notificacoes-teste': {
+      id: '/admin/notificacoes-teste'
+      path: '/notificacoes-teste'
+      fullPath: '/admin/notificacoes-teste'
+      preLoaderRoute: typeof AdminNotificacoesTesteRouteImport
+      parentRoute: typeof AdminRoute
+    }
     '/admin/envio-em-massa': {
       id: '/admin/envio-em-massa'
       path: '/envio-em-massa'
@@ -1857,6 +1890,13 @@ declare module '@tanstack/react-router' {
       path: '/api/link-asset/$id'
       fullPath: '/api/link-asset/$id'
       preLoaderRoute: typeof ApiLinkAssetIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/cron/notificacao-teste-deliver': {
+      id: '/api/cron/notificacao-teste-deliver'
+      path: '/api/cron/notificacao-teste-deliver'
+      fullPath: '/api/cron/notificacao-teste-deliver'
+      preLoaderRoute: typeof ApiCronNotificacaoTesteDeliverRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/cron/liberar-comissoes': {
@@ -2167,6 +2207,7 @@ interface AdminRouteChildren {
   AdminAfiliadosRoute: typeof AdminAfiliadosRouteWithChildren
   AdminConfiguracoesRoute: typeof AdminConfiguracoesRoute
   AdminEnvioEmMassaRoute: typeof AdminEnvioEmMassaRoute
+  AdminNotificacoesTesteRoute: typeof AdminNotificacoesTesteRoute
   AdminTaxasRoute: typeof AdminTaxasRoute
   AdminTaxasWhatsappRoute: typeof AdminTaxasWhatsappRoute
   AdminTesourariaRoute: typeof AdminTesourariaRoute
@@ -2179,6 +2220,7 @@ const AdminRouteChildren: AdminRouteChildren = {
   AdminAfiliadosRoute: AdminAfiliadosRouteWithChildren,
   AdminConfiguracoesRoute: AdminConfiguracoesRoute,
   AdminEnvioEmMassaRoute: AdminEnvioEmMassaRoute,
+  AdminNotificacoesTesteRoute: AdminNotificacoesTesteRoute,
   AdminTaxasRoute: AdminTaxasRoute,
   AdminTaxasWhatsappRoute: AdminTaxasWhatsappRoute,
   AdminTesourariaRoute: AdminTesourariaRoute,
@@ -2364,6 +2406,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiCronFlowJobsRoute: ApiCronFlowJobsRoute,
   ApiCronFunnelJobsRoute: ApiCronFunnelJobsRoute,
   ApiCronLiberarComissoesRoute: ApiCronLiberarComissoesRoute,
+  ApiCronNotificacaoTesteDeliverRoute: ApiCronNotificacaoTesteDeliverRoute,
   ApiLinkAssetIdRoute: ApiLinkAssetIdRoute,
   ApiUserWhatsappQrRoute: ApiUserWhatsappQrRoute,
   ApiV2BalanceRoute: ApiV2BalanceRoute,

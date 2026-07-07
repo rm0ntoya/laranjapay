@@ -12,7 +12,7 @@ const NAV = [
   { to: '/admin/envio-em-massa', label: 'Envio em Massa', icon: Send, enabled: true },
   { to: '/admin/tesouraria', label: 'Tesouraria', icon: Coins, enabled: true },
   { to: '/admin/configuracoes', label: 'Configurações', icon: Settings, enabled: true },
-  { to: '#', label: 'Notificações', icon: Bell, enabled: false },
+  { to: '/admin/notificacoes-teste', label: 'Notificações', icon: Bell, enabled: true },
   { to: '#', label: 'Auditoria', icon: ShieldCheck, enabled: false },
 ];
 
