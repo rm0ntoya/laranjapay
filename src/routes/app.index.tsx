@@ -119,16 +119,18 @@ function Dashboard() {
 
         {/* Ações rápidas */}
         <div className="grid grid-cols-2 gap-3">
-          {quickActions.map((action) => {
+          {quickActions.map((action, i) => {
             const Icon = action.icon;
             const isDisabled = "disabled" in action && action.disabled;
+            const isLoneLast = i === quickActions.length - 1 && quickActions.length % 2 === 1;
             const cardCls = cn(
-              "flex flex-col items-start justify-between gap-6 rounded-2xl border border-border bg-card p-4 text-left transition-[transform,box-shadow]",
+              "flex rounded-2xl border border-border bg-card p-4 text-left transition-[transform,box-shadow]",
+              isLoneLast ? "col-span-2 flex-row items-center gap-4" : "flex-col items-start justify-between gap-6",
               isDisabled ? "cursor-not-allowed opacity-50" : "hover:-translate-y-0.5 hover:shadow-soft active:scale-[0.96]",
             );
             const inner = (
               <>
-                <span className={`grid h-11 w-11 place-items-center rounded-xl ${action.tint}`}>
+                <span className={`grid h-11 w-11 shrink-0 place-items-center rounded-xl ${action.tint}`}>
                   <Icon className="h-5 w-5" />
                 </span>
                 <span className="text-sm font-semibold text-foreground">{action.label}</span>

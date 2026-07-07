@@ -34,9 +34,13 @@ export function ProfileMenu() {
       <button
         onClick={() => setOpen((v) => !v)}
         aria-label="Perfil"
-        className="grid h-9 w-9 place-items-center rounded-full bg-gradient-brand text-sm font-bold text-primary-foreground"
+        className="grid h-9 w-9 place-items-center overflow-hidden rounded-full bg-gradient-brand text-sm font-bold text-primary-foreground"
       >
-        {initials(data.userNome)}
+        {data.userAvatarAssetId ? (
+          <img src={`/api/link-asset/${data.userAvatarAssetId}`} alt="" className="h-full w-full object-cover" />
+        ) : (
+          initials(data.userNome)
+        )}
       </button>
       {open && (
         <div className="absolute right-0 z-50 mt-2 w-56 overflow-hidden rounded-2xl border border-border bg-card shadow-elevated">

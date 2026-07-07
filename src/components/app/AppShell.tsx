@@ -349,7 +349,10 @@ function Shell({ children }: { children: ReactNode }) {
       </main>
 
       {/* Mobile bottom nav */}
-      <nav className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-background/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl lg:hidden">
+      <nav
+        className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-background/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl lg:hidden"
+        style={{ transform: "translateZ(0)" }}
+      >
         <div className="mx-auto grid max-w-md grid-cols-5">
           <Link
             to="/app"
@@ -406,8 +409,8 @@ function Shell({ children }: { children: ReactNode }) {
       {moreOpen && (
         <div className="fixed inset-0 z-50 lg:hidden">
           <div className="absolute inset-0 bg-foreground/40" onClick={() => setMoreOpen(false)} />
-          <div className="absolute inset-x-0 bottom-0 rounded-t-3xl border-t border-border bg-card p-4 pb-8 shadow-elevated animate-in slide-in-from-bottom">
-            <div className="mb-3 flex items-center justify-between">
+          <div className="absolute inset-x-0 bottom-0 max-h-[85dvh] overflow-y-auto rounded-t-3xl border-t border-border bg-card p-4 pb-8 shadow-elevated animate-in slide-in-from-bottom">
+            <div className="sticky -top-4 -mt-4 mb-3 flex items-center justify-between bg-card pb-3 pt-4">
               <p className="text-sm font-semibold text-foreground">Mais opções</p>
               <button onClick={() => setMoreOpen(false)} aria-label="Fechar" className="grid h-9 w-9 place-items-center rounded-lg hover:bg-muted">
                 <X className="h-5 w-5" />

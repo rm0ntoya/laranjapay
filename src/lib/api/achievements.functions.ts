@@ -16,12 +16,13 @@ export const getAchievementsFn = createServerFn({ method: 'GET' }).handler(async
   const db = getDb();
   const stats = await buildStats(db, userId);
   const conquistas = evaluateAchievements(stats);
-  const [u] = await db.select({ nome: users.fullName, username: users.username, email: users.email }).from(users).where(eq(users.id, userId));
+  const [u] = await db.select({ nome: users.fullName, username: users.username, email: users.email, avatarAssetId: users.avatarAssetId }).from(users).where(eq(users.id, userId));
 
   return {
     loggedIn: true as const,
     userNome: u?.nome ?? u?.username ?? 'Você',
     userEmail: u?.email ?? '',
+    userAvatarAssetId: u?.avatarAssetId ?? null,
     totalRecebidoCents: stats.totalRecebidoCents,
     tierAtualCents: tierAtual(stats.totalRecebidoCents),
     proximoTierCents: proximoTier(stats.totalRecebidoCents),
