@@ -52,7 +52,7 @@ function Field({
         onFocus={() => setFocused(name)}
         onBlur={() => setFocused(null)}
         className={cn(
-          "h-11 w-full rounded-xl border bg-background/60 pl-10 pr-10 text-sm text-foreground outline-none transition-all duration-300 placeholder:text-foreground/40",
+          "h-11 w-full rounded-xl border bg-background/60 pl-10 pr-10 text-[16px] text-foreground outline-none transition-all duration-300 placeholder:text-foreground/40 sm:text-sm",
           focused === name
             ? "border-lp-orange-light shadow-glow-mint"
             : "border-border hover:border-lp-orange-light/50",
