@@ -12,8 +12,9 @@ import {
   RefreshCcw,
 } from "lucide-react";
 import { formatBRL, formatDateLong } from "@/lib/mock-data";
+import { cn } from "@/lib/utils";
 import { TransactionRow } from "@/components/app/TransactionRow";
-import { useTransfer } from "@/components/app/TransferModals";
+import { useTransfer, SacarAgoraModal } from "@/components/app/TransferModals";
 import { PrimeirosPassos } from "@/components/app/PrimeirosPassos";
 import { AutoWithdrawWidget } from "@/components/app/AutoWithdrawWidget";
 import { getDashboardFn } from "@/lib/api/dashboard.functions";
@@ -39,6 +40,7 @@ function Dashboard() {
   const [hidden, setHidden] = useState(false);
   const [hoje, setHoje] = useState("");
   const [range, setRange] = useState<"7" | "30">("7");
+  const [sacarOpen, setSacarOpen] = useState(false);
   const { openSend, openReceive } = useTransfer();
   const recent = transacoes.slice(0, 5);
 
@@ -51,6 +53,13 @@ function Dashboard() {
     { onClick: openSend, label: "Enviar", icon: ArrowUpRight, tint: "bg-gradient-brand text-primary-foreground" },
     { to: "/app/cobrar-email", label: "Cobrar", icon: Receipt, tint: "bg-lp-orange/15 text-lp-orange-deep" },
     { to: "/app/links", label: "Link", icon: Link2, tint: "bg-lp-orange-light/20 text-lp-orange-deep" },
+    {
+      onClick: () => autoWithdraw && setSacarOpen(true),
+      label: "Sacar agora",
+      icon: ArrowDownRight,
+      tint: "bg-success/15 text-success",
+      disabled: !autoWithdraw,
+    } as const,
   ] as const;
 
   const statCards = [
@@ -111,8 +120,11 @@ function Dashboard() {
         <div className="grid grid-cols-2 gap-3">
           {quickActions.map((action) => {
             const Icon = action.icon;
-            const cardCls =
-              "flex flex-col items-start justify-between gap-6 rounded-2xl border border-border bg-card p-4 text-left transition-all hover:-translate-y-0.5 hover:shadow-soft";
+            const isDisabled = "disabled" in action && action.disabled;
+            const cardCls = cn(
+              "flex flex-col items-start justify-between gap-6 rounded-2xl border border-border bg-card p-4 text-left transition-all",
+              isDisabled ? "cursor-not-allowed opacity-50" : "hover:-translate-y-0.5 hover:shadow-soft",
+            );
             const inner = (
               <>
                 <span className={`grid h-11 w-11 place-items-center rounded-xl ${action.tint}`}>
@@ -126,7 +138,13 @@ function Dashboard() {
                 {inner}
               </Link>
             ) : (
-              <button key={action.label} onClick={action.onClick} className={cardCls}>
+              <button
+                key={action.label}
+                onClick={action.onClick}
+                disabled={isDisabled}
+                title={isDisabled ? "Configure sua chave PIX primeiro" : undefined}
+                className={cardCls}
+              >
                 {inner}
               </button>
             );
@@ -203,6 +221,10 @@ function Dashboard() {
           </div>
         )}
       </div>
+
+      {autoWithdraw && (
+        <SacarAgoraModal open={sacarOpen} onClose={() => setSacarOpen(false)} autoWithdraw={autoWithdraw} />
+      )}
     </div>
   );
 }
