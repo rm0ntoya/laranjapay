@@ -14,6 +14,10 @@ vi.mock('@/lib/email/send', () => ({
   sendTransferReceivedEmail: vi.fn().mockResolvedValue(undefined),
 }));
 
+vi.mock('@/services/web-push', () => ({
+  sendWebPushToUser: vi.fn().mockResolvedValue(undefined),
+}));
+
 function mockFetchOnce(status: number, body: unknown = { data: [{ status: 'ok' }] }) {
   return vi.fn().mockResolvedValue({
     ok: status >= 200 && status < 300,
@@ -404,5 +408,20 @@ describe('notifyCobrancaPaid — push notification (Plano 4, Task 0.6)', () => {
     await notifyCobrancaPaid(testDb, cob.id);
 
     expect(sendTransferReceivedEmail).toHaveBeenCalledWith('recebedor2@teste.com', 'Recebedor Dois', expect.any(Number), 'Cliente Y');
+  });
+
+  it('dispara sendWebPushToUser best-effort junto do Expo push', async () => {
+    vi.clearAllMocks();
+    const { sendWebPushToUser } = await import('@/services/web-push');
+    const { user } = await createUser({ saldo: 0 });
+    const bspay = createMockGgpix();
+    const cob = await criarCobranca(testDb, bspay, { userId: user.id, valorCents: 10000, postbackUrl: POSTBACK });
+    await processCobrancaWebhook(testDb, {
+      providerEventId: 'evt-webpush-1', externalId: cob.id, status: 'PAID', contraparte: 'Pagador Y',
+    });
+
+    await notifyCobrancaPaid(testDb, cob.id);
+
+    expect(sendWebPushToUser).toHaveBeenCalledWith(testDb, user.id, 'PIX recebido', expect.stringContaining('Pagador Y'));
   });
 });

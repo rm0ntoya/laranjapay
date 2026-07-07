@@ -46,3 +46,4 @@ export * from './user-whatsapp';
 export * from './broadcasts';
 export * from './mobile-auth';
 export * from './push-tokens';
+export * from './web-push-subscriptions';

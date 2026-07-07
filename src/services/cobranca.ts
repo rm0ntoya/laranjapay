@@ -330,7 +330,11 @@ export async function notifyCobrancaPaid(db: DB, cobrancaId: string): Promise<vo
       if (tx?.contraparte) contraparte = tx.contraparte;
     }
     const { sendPushToUser } = await import('@/services/push');
-    await sendPushToUser(db, cob.userId, 'PIX recebido', `Você recebeu ${formatBRL(cob.valorBaseCents)} de ${contraparte}`);
+    const titulo = 'PIX recebido';
+    const mensagem = `Você recebeu ${formatBRL(cob.valorBaseCents)} de ${contraparte}`;
+    await sendPushToUser(db, cob.userId, titulo, mensagem);
+    const { sendWebPushToUser } = await import('@/services/web-push');
+    await sendWebPushToUser(db, cob.userId, titulo, mensagem);
   } catch (e) {
     console.error('[notifyCobrancaPaid] push falhou', e);
   }
