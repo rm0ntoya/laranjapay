@@ -58,7 +58,6 @@ export async function editarVendedorDestaque(
   if (input.avatarAssetId !== undefined) set.avatarAssetId = input.avatarAssetId;
   if (mudaValor) {
     set.valorBaseCents = input.valorBaseCents ?? valorProjetado;
-    if (input.valorBaseCents === undefined) set.valorBaseCents = valorProjetado;
     set.mediaDiariaCents = input.mediaDiariaCents ?? atual.mediaDiariaCents;
     set.lastUpdatedAt = new Date();
   }
