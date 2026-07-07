@@ -71,25 +71,38 @@ export async function signup(db: DB, input: z.infer<typeof signupSchema>): Promi
   if (existing.length > 0) throw new ConflictError('email, CPF ou nome de usuário já cadastrado');
 
   const passwordHash = await hashPassword(parsed.password);
-  try {
-    return await db.transaction(async (tx) => {
-      const [u] = await tx.insert(users).values({
-        email, cpf, passwordHash, username,
-        fullName: parsed.fullName,
-        whatsapp: parsed.whatsapp,
-        ramoAtuacao: parsed.ramoAtuacao,
-        site: parsed.site,
-      }).returning();
-      await tx.insert(contas).values({ userId: u.id });
-      return u;
-    });
-  } catch (err) {
-    // race com outro signup concorrente: unique constraint do banco pega o que o SELECT acima perdeu
-    if (err instanceof Error && 'code' in err && err.code === '23505') {
-      throw new ConflictError('email ou CPF já cadastrado');
+  const user = await (async () => {
+    try {
+      return await db.transaction(async (tx) => {
+        const [u] = await tx.insert(users).values({
+          email, cpf, passwordHash, username,
+          fullName: parsed.fullName,
+          whatsapp: parsed.whatsapp,
+          ramoAtuacao: parsed.ramoAtuacao,
+          site: parsed.site,
+        }).returning();
+        await tx.insert(contas).values({ userId: u.id });
+        return u;
+      });
+    } catch (err) {
+      // race com outro signup concorrente: unique constraint do banco pega o que o SELECT acima perdeu
+      if (err instanceof Error && 'code' in err && err.code === '23505') {
+        throw new ConflictError('email ou CPF já cadastrado');
+      }
+      throw err;
     }
-    throw err;
+  })();
+
+  // Welcome email best-effort, fora da transação (mesmo padrão do push notification
+  // em webhook.ts): envio de email não pode segurar/derrubar o signup se o SMTP falhar.
+  try {
+    const { sendWelcomeEmail } = await import('@/lib/email/send');
+    await sendWelcomeEmail(user.email, user.fullName ?? user.username ?? 'Usuário');
+  } catch (err) {
+    console.error('[signup] falha ao enviar welcome email', String(err));
   }
+
+  return user;
 }
 
 /** Retorna o usuário se as credenciais conferem; senão null. Não revela qual parte falhou. */

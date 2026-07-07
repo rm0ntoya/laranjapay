@@ -1,6 +1,6 @@
 import { eq } from 'drizzle-orm';
 import type { DB } from '@/db/client';
-import { webhookEventos, transacoes, apiApps } from '@/db/schema';
+import { webhookEventos, transacoes, apiApps, users } from '@/db/schema';
 import { creditCashIn, completeCashOut, reverseCashOut } from '@/services/ledger';
 import { criarNotificacao } from '@/services/notificacoes';
 import { enqueueWebhook } from '@/services/webhook-delivery';
@@ -15,12 +15,12 @@ export interface PaymentEvent {
 
 /** Cash-in confirmado pelo PSP. Idempotente em dois níveis: dedupe do evento + unique da transação. */
 export async function processPaymentEvent(db: DB, ev: PaymentEvent): Promise<{ processed: boolean }> {
-  return db.transaction(async (tx) => {
+  const result = await db.transaction(async (tx) => {
     const dedupe = await tx.insert(webhookEventos)
       .values({ providerEventId: ev.providerEventId })
       .onConflictDoNothing({ target: webhookEventos.providerEventId })
       .returning();
-    if (dedupe.length === 0) return { processed: false }; // evento já visto
+    if (dedupe.length === 0) return { processed: false as const }; // evento já visto
 
     await creditCashIn(tx, {
       userId: ev.userId, idempotencyKey: ev.idempotencyKey,
@@ -57,8 +57,22 @@ export async function processPaymentEvent(db: DB, ev: PaymentEvent): Promise<{ p
       }
     }
 
-    return { processed: true };
+    const [u] = await tx.select({ email: users.email, fullName: users.fullName, username: users.username })
+      .from(users).where(eq(users.id, ev.userId));
+
+    return { processed: true as const, email: u?.email, fullName: u?.fullName ?? u?.username ?? 'Usuário' };
   });
+
+  if (result.processed && result.email) {
+    try {
+      const { sendTransferReceivedEmail } = await import('@/lib/email/send');
+      await sendTransferReceivedEmail(result.email, result.fullName, ev.valorBaseCents / 100, ev.contraparte);
+    } catch (err) {
+      console.error('[processPaymentEvent] falha ao enviar email de PIX recebido', String(err));
+    }
+  }
+
+  return { processed: result.processed };
 }
 
 export interface TransferEvent {

@@ -175,6 +175,51 @@ export function kycApprovedEmail(name: string): EmailContent {
   return { subject, html, text };
 }
 
+export function welcomeEmail(name: string): EmailContent {
+  const subject = 'Bem-vindo(a) à LaranjaPay!';
+  const appUrl = process.env.APP_URL ?? 'https://www.laranja.site';
+  const html = `
+    <div style="font-family:sans-serif;max-width:600px;margin:0 auto;padding:32px 24px">
+      <div style="background:#E25A12;width:56px;height:56px;border-radius:50%;display:flex;align-items:center;justify-content:center;margin-bottom:24px">
+        <span style="color:#fff;font-size:28px">👋</span>
+      </div>
+      <h1 style="color:#1a1a1a;font-size:22px;margin:0 0 12px">Bem-vindo(a) à LaranjaPay!</h1>
+      <p style="color:#555;font-size:16px;line-height:1.6">Olá ${name}, sua conta foi criada com sucesso.</p>
+      <p style="color:#555;font-size:16px;line-height:1.6">Agora você já pode receber e enviar PIX, gerar cobranças e acompanhar tudo pelo painel.</p>
+      <a href="${appUrl}/app"
+         style="display:inline-block;background:#E25A12;color:#fff;text-decoration:none;padding:14px 28px;border-radius:8px;font-weight:700;font-size:16px;margin-top:16px">
+        Acessar minha conta →
+      </a>
+      <p style="color:#999;font-size:12px;margin-top:32px">LaranjaPay · Pagamentos seguros</p>
+    </div>
+  `;
+  const text = `Bem-vindo(a) à LaranjaPay! Olá ${name}, sua conta foi criada com sucesso. Acesse: ${appUrl}/app`;
+  return { subject, html, text };
+}
+
+export function transferReceivedEmail(name: string, amountReais: number, contraparte?: string): EmailContent {
+  const subject = 'Você recebeu um PIX! — LaranjaPay';
+  const appUrl = process.env.APP_URL ?? 'https://www.laranja.site';
+  const valorFmt = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(amountReais);
+  const origem = contraparte ? `de ${contraparte} ` : '';
+  const html = `
+    <div style="font-family:sans-serif;max-width:600px;margin:0 auto;padding:32px 24px">
+      <div style="background:#10b981;width:56px;height:56px;border-radius:50%;display:flex;align-items:center;justify-content:center;margin-bottom:24px">
+        <span style="color:#fff;font-size:28px">💰</span>
+      </div>
+      <h1 style="color:#1a1a1a;font-size:22px;margin:0 0 12px">Você recebeu um PIX!</h1>
+      <p style="color:#555;font-size:16px;line-height:1.6">Olá ${name}, você recebeu um PIX ${origem}no valor de <strong>${valorFmt}</strong>.</p>
+      <a href="${appUrl}/app/extrato"
+         style="display:inline-block;background:#10b981;color:#fff;text-decoration:none;padding:14px 28px;border-radius:8px;font-weight:700;font-size:16px;margin-top:16px">
+        Ver extrato →
+      </a>
+      <p style="color:#999;font-size:12px;margin-top:32px">LaranjaPay · Pagamentos seguros</p>
+    </div>
+  `;
+  const text = `Você recebeu um PIX! Olá ${name}, você recebeu um PIX ${origem}no valor de ${valorFmt}. Veja em: ${appUrl}/app/extrato`;
+  return { subject, html, text };
+}
+
 export function kycRejectedEmail(name: string, contestUrl: string): EmailContent {
   const subject = '⚠️ Verificação não aprovada — LaranjaPay';
   const html = `
@@ -635,6 +680,23 @@ export function cobrancaThankYouEmail(args: {
       <p style="color:#9AA0A6;font-size:12px;margin-top:32px">LaranjaPay · Pagamentos seguros</p>
     </div>`;
   const text = args.bodyText;
+  return { subject, html, text };
+}
+
+export function accountDeactivatedEmail(name: string): EmailContent {
+  const subject = 'Sua conta foi desativada — LaranjaPay';
+  const html = `
+    <div style="font-family:sans-serif;max-width:600px;margin:0 auto;padding:32px 24px">
+      <div style="background:#f59e0b;width:56px;height:56px;border-radius:50%;display:flex;align-items:center;justify-content:center;margin-bottom:24px">
+        <span style="color:#fff;font-size:28px">!</span>
+      </div>
+      <h1 style="color:#1a1a1a;font-size:22px;margin:0 0 12px">Sua conta foi desativada</h1>
+      <p style="color:#555;font-size:16px;line-height:1.6">Olá ${name}, sua conta na LaranjaPay foi desativada por um administrador e o acesso foi suspenso.</p>
+      <p style="color:#555;font-size:16px;line-height:1.6">Se você acredita que isso foi um engano, entre em contato com nosso suporte em <strong>suporte@laranja.site</strong>.</p>
+      <p style="color:#999;font-size:12px;margin-top:32px">LaranjaPay · Pagamentos seguros</p>
+    </div>
+  `;
+  const text = `Sua conta foi desativada. Olá ${name}, sua conta na LaranjaPay foi desativada por um administrador. Dúvidas: suporte@laranja.site`;
   return { subject, html, text };
 }
 

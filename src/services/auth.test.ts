@@ -1,10 +1,14 @@
-import { describe, it, expect, describe as d2, it as i2, expect as e2, beforeAll, beforeEach } from 'vitest';
+import { describe, it, expect, describe as d2, it as i2, expect as e2, beforeAll, beforeEach, vi } from 'vitest';
 import { hashPassword, verifyPassword, signup, login, changePassword } from '@/services/auth';
 import { criarAfiliado, resolverAtribuicao } from '@/services/affiliate';
 import { ensureMigrated, truncateAll, testDb } from '@/test/db';
 import { ConflictError, DomainError } from '@/lib/errors';
 import { contas, users, affiliateConversions } from '@/db/schema';
 import { eq } from 'drizzle-orm';
+
+vi.mock('@/lib/email/send', () => ({
+  sendWelcomeEmail: vi.fn().mockResolvedValue(undefined),
+}));
 
 describe('password hashing', () => {
   it('hashes and verifies a correct password', async () => {
@@ -73,6 +77,25 @@ d2('signup', () => {
 
     const [conv] = await testDb.select().from(affiliateConversions).where(eq(affiliateConversions.referredUserId, novo.id));
     expect(conv.affiliateId).toBe(aff.id);
+  });
+
+  i2('dispara o welcome email best-effort após criar a conta', async () => {
+    vi.clearAllMocks();
+    const { sendWelcomeEmail } = await import('@/lib/email/send');
+    await signup(testDb, {
+      email: 'novo@teste.com', cpf: '111.444.777-35', password: 'Forte!123',
+      username: 'novo_user', fullName: 'Novo Usuário',
+    });
+    expect(sendWelcomeEmail).toHaveBeenCalledWith('novo@teste.com', 'Novo Usuário');
+  });
+
+  i2('signup não lança mesmo se sendWelcomeEmail falhar', async () => {
+    const { sendWelcomeEmail } = await import('@/lib/email/send');
+    vi.mocked(sendWelcomeEmail).mockRejectedValueOnce(new Error('smtp down'));
+    await expect(signup(testDb, {
+      email: 'novo2@teste.com', cpf: '390.533.447-05', password: 'Forte!123',
+      username: 'novo_user2', fullName: 'Novo Usuário 2',
+    })).resolves.toBeDefined();
   });
 });
 

@@ -1,10 +1,16 @@
 import { describe, it, expect, beforeAll, beforeEach, afterEach, vi } from 'vitest';
+import { eq } from 'drizzle-orm';
 import { getSaldo, debitCashOut } from '@/services/ledger';
 import { processPaymentEvent, processTransferEvent } from '@/services/webhook';
 import { listarNotificacoes } from '@/services/notificacoes';
 import { registerPushToken } from '@/services/push';
 import { ensureMigrated, truncateAll, testDb } from '@/test/db';
 import { createUser } from '@/test/factories';
+import { users } from '@/db/schema';
+
+vi.mock('@/lib/email/send', () => ({
+  sendTransferReceivedEmail: vi.fn().mockResolvedValue(undefined),
+}));
 
 function mockFetchOnce(status: number, body: unknown = { data: [{ status: 'ok' }] }) {
   return vi.fn().mockResolvedValue({
@@ -34,6 +40,20 @@ describe('processPaymentEvent (cash-in via webhook)', () => {
     const notificacoes = await listarNotificacoes(testDb, user.id);
     expect(notificacoes).toHaveLength(1);
     expect(notificacoes[0].tipo).toBe('pix_recebido');
+  });
+
+  it('dispara sendTransferReceivedEmail best-effort após creditar o cash-in', async () => {
+    vi.clearAllMocks();
+    const { sendTransferReceivedEmail } = await import('@/lib/email/send');
+    const { user } = await createUser({});
+    await testDb.update(users).set({ email: 'recebedor@teste.com', fullName: 'Recebedor Teste' }).where(eq(users.id, user.id));
+
+    await processPaymentEvent(testDb, {
+      providerEventId: 'evt-1', idempotencyKey: 'idem-1', userId: user.id,
+      valorBaseCents: 5000, taxaCents: 100, custoGatewayCents: 0, contraparte: 'Pagador X',
+    });
+
+    expect(sendTransferReceivedEmail).toHaveBeenCalledWith('recebedor@teste.com', 'Recebedor Teste', 50, 'Pagador X');
   });
 });
 

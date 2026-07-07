@@ -26,6 +26,26 @@ export async function sendKycRejectedEmail(to: string, name: string, contestUrl:
   await deliver(to, kycRejectedEmail(name, contestUrl));
 }
 
+export async function sendWelcomeEmail(to: string, name: string): Promise<void> {
+  const { welcomeEmail } = await import('./templates');
+  await deliver(to, welcomeEmail(name));
+}
+
+export async function sendTransferReceivedEmail(
+  to: string,
+  name: string,
+  amountReais: number,
+  contraparte?: string,
+): Promise<void> {
+  const { transferReceivedEmail } = await import('./templates');
+  await deliver(to, transferReceivedEmail(name, amountReais, contraparte));
+}
+
+export async function sendAccountDeactivatedEmail(to: string, name: string): Promise<void> {
+  const { accountDeactivatedEmail } = await import('./templates');
+  await deliver(to, accountDeactivatedEmail(name));
+}
+
 export async function sendKycFeeAnnouncementEmail(to: string, name: string): Promise<void> {
   const { kycFeeAnnouncementEmail } = await import('./templates');
   await deliver(to, kycFeeAnnouncementEmail(name));

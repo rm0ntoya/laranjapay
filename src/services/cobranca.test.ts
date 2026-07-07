@@ -8,6 +8,11 @@ import { criarCobranca, getCobranca, getCobrancaById, processCobrancaWebhook, no
 import { registerPushToken } from '@/services/push';
 import { createMockGgpix } from '@/lib/payments/ggpix/mock';
 import { NotFoundError } from '@/lib/errors';
+import { users } from '@/db/schema';
+
+vi.mock('@/lib/email/send', () => ({
+  sendTransferReceivedEmail: vi.fn().mockResolvedValue(undefined),
+}));
 
 function mockFetchOnce(status: number, body: unknown = { data: [{ status: 'ok' }] }) {
   return vi.fn().mockResolvedValue({
@@ -382,5 +387,22 @@ describe('notifyCobrancaPaid — push notification (Plano 4, Task 0.6)', () => {
     vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('expo fora do ar')));
 
     await expect(notifyCobrancaPaid(testDb, cob.id)).resolves.toBeUndefined();
+  });
+
+  it('dispara sendTransferReceivedEmail best-effort ao confirmar pagamento (notifyCobrancaPaid)', async () => {
+    vi.clearAllMocks();
+    const { sendTransferReceivedEmail } = await import('@/lib/email/send');
+    const { user } = await createUser({ saldo: 0 });
+    await testDb.update(users).set({ email: 'recebedor2@teste.com', fullName: 'Recebedor Dois' }).where(eq(users.id, user.id));
+
+    const bspay = createMockGgpix();
+    const cob = await criarCobranca(testDb, bspay, { userId: user.id, valorCents: 10000, postbackUrl: POSTBACK });
+
+    await processCobrancaWebhook(testDb, {
+      providerEventId: 'evt-cob-email-1', externalId: cob.id, status: 'PAID', contraparte: 'Cliente Y',
+    });
+    await notifyCobrancaPaid(testDb, cob.id);
+
+    expect(sendTransferReceivedEmail).toHaveBeenCalledWith('recebedor2@teste.com', 'Recebedor Dois', expect.any(Number), 'Cliente Y');
   });
 });
