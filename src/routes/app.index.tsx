@@ -17,6 +17,7 @@ import { TransactionRow } from "@/components/app/TransactionRow";
 import { useTransfer, SacarAgoraModal } from "@/components/app/TransferModals";
 import { PrimeirosPassos } from "@/components/app/PrimeirosPassos";
 import { AutoWithdrawWidget } from "@/components/app/AutoWithdrawWidget";
+import { TopVendedoresCard } from "@/components/app/TopVendedoresCard";
 import { WebPushOptIn } from "@/components/app/WebPushOptIn";
 import { getDashboardFn } from "@/lib/api/dashboard.functions";
 import { PageHeader } from "@/components/ui-pro/PageHeader";
@@ -224,6 +225,8 @@ function Dashboard() {
           </div>
         )}
       </div>
+
+      <TopVendedoresCard />
 
       {autoWithdraw && (
         <SacarAgoraModal open={sacarOpen} onClose={() => setSacarOpen(false)} autoWithdraw={autoWithdraw} />

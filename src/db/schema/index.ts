@@ -47,3 +47,4 @@ export * from './broadcasts';
 export * from './mobile-auth';
 export * from './push-tokens';
 export * from './web-push-subscriptions';
+export * from './vendedores-destaque';

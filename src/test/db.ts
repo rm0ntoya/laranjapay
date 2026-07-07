@@ -37,7 +37,7 @@ export async function truncateAll() {
       user_whatsapp_numbers, whatsapp_fee_config,
       reminder_send_log,
       mobile_refresh_tokens, login_attempts, verification_attempts,
-      user_push_tokens
+      user_push_tokens, vendedores_destaque
     RESTART IDENTITY CASCADE;
   `);
 }
