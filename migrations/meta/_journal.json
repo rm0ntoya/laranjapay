@@ -428,6 +428,13 @@
 			"when": 1782903100000,
 			"tag": "0061_user_fees_wallet",
 			"breakpoints": true
+		},
+		{
+			"idx": 61,
+			"version": "7",
+			"when": 1782903200000,
+			"tag": "0062_partner_accounts",
+			"breakpoints": true
 		}
 	]
 }

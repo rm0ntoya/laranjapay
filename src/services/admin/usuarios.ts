@@ -47,6 +47,7 @@ export interface UsuarioDetalhe extends UsuarioListItem {
   };
   saldoTotalCents: number;
   movimentadoPorCarteira: Record<string, number>;
+  partnerEnabled: boolean;
 }
 
 export async function detalheUsuario(db: DB, userId: string): Promise<UsuarioDetalhe | null> {
@@ -70,6 +71,7 @@ export async function detalheUsuario(db: DB, userId: string): Promise<UsuarioDet
       bairro: u.bairro, cidade: u.cidade, uf: u.uf,
     },
     movimentadoPorCarteira: carteiras,
+    partnerEnabled: u.partnerEnabled,
   };
 }
 

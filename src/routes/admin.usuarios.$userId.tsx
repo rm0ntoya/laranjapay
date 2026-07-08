@@ -7,6 +7,7 @@ import {
   detalheUsuarioFn, suspenderUsuarioFn, reativarUsuarioFn, ajustarLimiteFn, revisarKycFn, montarDossieFn,
 } from '@/lib/api/admin-usuarios.functions';
 import { getUserFeesFn, setUserFeesFn, clearUserFeesFn } from '@/lib/api/admin-taxas.functions';
+import { setPartnerEnabledFn } from '@/lib/api/partner.functions';
 import { listarTransacoesAdminFn, consultarPagadorFn } from '@/lib/api/admin-transacoes.functions';
 import { dossiePdf } from '@/lib/admin/dossie-pdf';
 
@@ -75,6 +76,10 @@ function DetalheUsuario() {
   const limite = useMutation({
     mutationFn: (cents: number) => ajustarLimiteFn({ data: { userId, cents } }),
     onSuccess: () => { toast.success('Limite atualizado'); inval(); },
+  });
+  const partner = useMutation({
+    mutationFn: (enabled: boolean) => setPartnerEnabledFn({ data: { userId, enabled } }),
+    onSuccess: () => { toast.success('Modo parceiro atualizado'); inval(); },
   });
 
   const [feeWallet, setFeeWallet] = useState<'onlyup' | 'ggpix'>('onlyup');
@@ -161,6 +166,12 @@ function DetalheUsuario() {
         <button onClick={() => aprovarKyc.mutate()} className="rounded-xl border border-border px-4 py-2 text-sm">Aprovar KYC</button>
         <button onClick={() => rejeitarKyc.mutate()} className="rounded-xl border border-border px-4 py-2 text-sm">Rejeitar KYC</button>
         <button onClick={() => { const v = prompt('Novo limite diário (R$):', String(u.dailyLimitCents / 100)); if (v) limite.mutate(Math.round(parseFloat(v.replace(',', '.')) * 100)); }} className="rounded-xl border border-border px-4 py-2 text-sm">Ajustar limite ({brl(u.dailyLimitCents)})</button>
+        <button
+          onClick={() => partner.mutate(!u.partnerEnabled)}
+          className={`rounded-xl border px-4 py-2 text-sm ${u.partnerEnabled ? 'border-lp-orange text-lp-orange' : 'border-border'}`}
+        >
+          {u.partnerEnabled ? 'Desativar modo parceiro' : 'Ativar modo parceiro'}
+        </button>
       </div>
 
       <div className="flex flex-wrap gap-2">

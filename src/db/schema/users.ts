@@ -43,6 +43,11 @@ export const users = pgTable('users', {
   // (broadcast-whatsapp.ts / broadcast-email.ts) e pela rota pública de descadastro.
   optedOutWhatsapp: boolean('opted_out_whatsapp').notNull().default(false),
   optedOutEmail: boolean('opted_out_email').notNull().default(false),
+  // Modo parceiro: ativado só pelo admin; libera menu "Documentação Parceiro"
+  // e o endpoint POST /api/v2/partner/accounts (criação de contas via API).
+  partnerEnabled: boolean('partner_enabled').notNull().default(false),
+  // Rastreio: conta criada via API de parceiro aponta pro user parceiro criador.
+  createdByPartnerId: uuid('created_by_partner_id'),
 });
 
 export type User = typeof users.$inferSelect;
