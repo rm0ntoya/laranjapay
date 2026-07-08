@@ -1,4 +1,4 @@
-import { createHash } from 'node:crypto';
+import { createHash, randomInt } from 'node:crypto';
 import { and, desc, eq, isNull } from 'drizzle-orm';
 import type { DB } from '@/db/client';
 import { verificationCodes, users } from '@/db/schema';
@@ -7,7 +7,7 @@ const TTL_MS = 15 * 60 * 1000;
 const MAX_ATTEMPTS = 5;
 
 function genCode(): string {
-  return String(Math.floor(100000 + Math.random() * 900000));
+  return String(randomInt(100000, 1000000));
 }
 function hashCode(code: string): string {
   return createHash('sha256').update(code).digest('hex');

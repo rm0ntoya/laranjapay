@@ -2,6 +2,7 @@ import { eq, and, lte, isNull, lt } from 'drizzle-orm';
 import type { DB } from '@/db/client';
 import { webhookDeliveries, apiApps } from '@/db/schema';
 import { signWebhookPayload, decryptSigningKey } from '@/lib/api-signature';
+import { assertSafeWebhookUrl } from '@/lib/ssrf-guard';
 import { randomUUID } from 'node:crypto';
 
 const RETRY_DELAYS_MS = [0, 1_000, 5_000, 30_000, 120_000, 600_000];
@@ -50,6 +51,7 @@ export async function deliverPendingWebhooks(db: DB): Promise<void> {
     const nextAttemptAt = nextDelay !== null ? new Date(Date.now() + nextDelay) : new Date(Date.now() + 600_000);
 
     try {
+      await assertSafeWebhookUrl(d.targetUrl);
       const resp = await fetch(d.targetUrl, {
         method: 'POST',
         headers: {

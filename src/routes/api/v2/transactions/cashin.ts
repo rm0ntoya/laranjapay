@@ -1,6 +1,8 @@
 import { createFileRoute } from '@tanstack/react-router';
 import { verifyBearerToken, requireScope } from '@/lib/api-auth';
 import { apiError, makeRequestId } from '@/lib/api-response';
+import { assertSafeWebhookUrl } from '@/lib/ssrf-guard';
+import { DomainError } from '@/lib/errors';
 import { db } from '@/db/client';
 
 export const Route = createFileRoute('/api/v2/transactions/cashin')({
@@ -41,16 +43,15 @@ export const Route = createFileRoute('/api/v2/transactions/cashin')({
             return apiError('INVALID_WEBHOOK_URL', 'webhook_url deve ser uma string.', 422);
           }
           try {
-            const parsed = new URL(body.webhook_url);
-            if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') throw new Error();
-          } catch {
-            return apiError('INVALID_WEBHOOK_URL', 'webhook_url inválida — informe uma URL http(s) completa.', 422);
+            await assertSafeWebhookUrl(body.webhook_url);
+          } catch (err) {
+            if (err instanceof DomainError) return apiError(err.code, err.message, 422);
+            throw err;
           }
           webhookUrl = body.webhook_url;
         }
 
         const amountCents = Math.round(amount * 100);
-        const { DomainError } = await import('@/lib/errors');
         const { handleApiCashin } = await import('@/services/api-cashin');
         const { getPixProvider } = await import('@/lib/payments/instance');
         const pix = getPixProvider(wallet);

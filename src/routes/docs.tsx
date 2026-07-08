@@ -757,7 +757,7 @@ function Content({ lang }: { lang: Lang }) {
             <ParamRow name="description" type="string" required={false} desc={pt ? 'Descrição exibida ao pagador' : 'Description shown to payer'} />
             <ParamRow name="currency" type="string" required={false} desc={pt ? 'Sempre "BRL" (padrão)' : 'Always "BRL" (default)'} />
             <ParamRow name="wallet" type="string" required={false} desc={pt ? "Carteira que recebe o PIX: 'principal' (PIX Principal) ou 'secundaria' (PIX Plus). Padrão: principal" : "Wallet that receives the PIX: 'principal' (PIX Principal) or 'secundaria' (PIX Plus). Default: principal"} />
-            <ParamRow name="webhook_url" type="string" required={false} desc={pt ? 'URL http(s) que recebe o cashin.confirmed desta cobrança. Se omitido, usa o webhook padrão cadastrado no app.' : 'HTTP(s) URL that receives this charge’s cashin.confirmed. If omitted, uses the app’s default registered webhook.'} />
+            <ParamRow name="webhook_url" type="string" required={false} desc={pt ? 'URL https que recebe o cashin.confirmed desta cobrança (não pode apontar pra IP privado/local). Se omitido, usa o webhook padrão cadastrado no app.' : 'HTTPS URL that receives this charge’s cashin.confirmed (cannot point to a private/local IP). If omitted, uses the app’s default registered webhook.'} />
           </tbody>
         </table>
       </div>

@@ -4,6 +4,7 @@ import { argon2id, argon2Verify } from 'hash-wasm';
 import type { DB } from '@/db/client';
 import { apiApps, apiTokens, apiNonces, type ApiApp, type UseCase } from '@/db/schema';
 import { generateSecret, generateClientId, hashToken, encryptSigningKey } from '@/lib/api-signature';
+import { assertSafeWebhookUrl } from '@/lib/ssrf-guard';
 import { DomainError } from '@/lib/errors';
 
 const ARGON_OPTS = { parallelism: 1, iterations: 2, memorySize: 19456, hashLength: 32 } as const;
@@ -42,6 +43,8 @@ export async function createApp(db: DB, input: CreateAppInput): Promise<CreateAp
 
   const encKey = process.env.APP_ENCRYPTION_KEY ?? '';
   if (!encKey) throw new DomainError('APP_ENCRYPTION_KEY não configurado', 'CONFIGURATION_ERROR');
+
+  if (input.webhookUrl) await assertSafeWebhookUrl(input.webhookUrl);
 
   const clientId = generateClientId();
   const clientSecret = generateSecret();
@@ -83,6 +86,7 @@ export async function updateApp(
     const invalid = patch.scopes.filter(s => !VALID_SCOPES.has(s));
     if (invalid.length > 0) throw new DomainError(`scopes inválidos: ${invalid.join(', ')}`, 'INVALID_SCOPE');
   }
+  if (patch.webhookUrl) await assertSafeWebhookUrl(patch.webhookUrl);
   const updates: Record<string, unknown> = { updatedAt: new Date() };
   if (patch.name !== undefined) updates.name = patch.name;
   if (patch.webhookUrl !== undefined) updates.webhookUrl = patch.webhookUrl;
