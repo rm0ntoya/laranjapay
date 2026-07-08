@@ -359,3 +359,42 @@ export async function notifyCobrancaPaid(db: DB, cobrancaId: string): Promise<vo
     console.error('[notifyCobrancaPaid] email de PIX recebido falhou', e);
   }
 }
+
+/**
+ * Reenvia o webhook cashin.confirmed de uma cobrança já paga, gerada via API.
+ * Uso do próprio usuário (extrato) — só refaz a entrega HTTP; não credita/
+ * debita nada. Risco real: pode duplicar saldo do lado do integrador se ele
+ * não checar idempotência por transaction_id — por isso a tela precisa
+ * avisar antes de chamar isso.
+ */
+export async function resendCashinWebhook(db: DB, userId: string, transacaoId: string): Promise<void> {
+  const [cob] = await db.select().from(cobrancas)
+    .where(and(eq(cobrancas.transacaoId, transacaoId), eq(cobrancas.userId, userId)));
+  if (!cob) throw new NotFoundError('cobrança não encontrada para esta transação');
+  if (cob.status !== 'paid') throw new DomainError('cobrança ainda não foi paga', 'NOT_PAID');
+  if (!cob.apiAppId) throw new DomainError('esta cobrança não foi gerada via API', 'NOT_API_GENERATED');
+
+  const [app] = await db.select({ webhookUrl: apiApps.webhookUrl }).from(apiApps).where(eq(apiApps.id, cob.apiAppId));
+  const targetUrl = cob.webhookUrl ?? app?.webhookUrl;
+  if (!targetUrl) throw new DomainError('nenhum webhook configurado para este app', 'NO_WEBHOOK_CONFIGURED');
+
+  const [tx] = await db.select({ contraparte: transacoes.contraparte }).from(transacoes).where(eq(transacoes.id, transacaoId));
+
+  await enqueueWebhook(
+    db,
+    cob.apiAppId,
+    'cashin.confirmed',
+    {
+      transaction_id: transacaoId,
+      external_id: cob.externalId,
+      amount: cob.valorBaseCents / 100,
+      fee: cob.taxaCents / 100,
+      net: cob.liquidoCents / 100,
+      currency: 'BRL',
+      contraparte: tx?.contraparte ?? null,
+      paid_at: (cob.paidAt ?? cob.createdAt).toISOString(),
+      resent: true,
+    },
+    targetUrl,
+  );
+}

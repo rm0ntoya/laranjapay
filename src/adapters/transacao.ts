@@ -20,5 +20,7 @@ export function toTxView(t: Transacao): TxView {
     contraparte: t.contraparte ?? 'LaranjaPay',
     valor: centsToReais(t.valorBaseCents),
     data: t.createdAt.toISOString(),
+    // reenvio de webhook (extrato) só faz sentido pra cobrança (cash-in) gerada via API
+    geradaPorApi: t.direcao === 'cash_in' && t.apiAppId != null,
   };
 }

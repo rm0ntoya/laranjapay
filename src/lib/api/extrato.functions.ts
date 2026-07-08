@@ -23,3 +23,13 @@ export const obterTransacaoFn = createServerFn({ method: 'GET' })
     const t = await obterTransacao(getDb(), context.userId, data.id);
     return t ? toTxView(t) : null;
   });
+
+export const reenviarWebhookFn = createServerFn({ method: 'POST' })
+  .middleware([authMiddleware])
+  .inputValidator(z.object({ id: z.string() }))
+  .handler(async ({ context, data }) => {
+    const { getDb } = await import('@/lib/server/db.server');
+    const { resendCashinWebhook } = await import('@/services/cobranca');
+    await resendCashinWebhook(getDb(), context.userId, data.id);
+    return { ok: true as const };
+  });

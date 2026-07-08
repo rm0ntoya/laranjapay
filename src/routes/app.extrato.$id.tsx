@@ -1,10 +1,11 @@
 import { createFileRoute, Link, notFound, useRouter } from "@tanstack/react-router";
 import { useState } from "react";
+import { useMutation } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { ArrowLeft, ArrowDownLeft, ArrowUpRight, Minus, Copy, Check, Share2, Headset, RefreshCcw } from "lucide-react";
+import { ArrowLeft, ArrowDownLeft, ArrowUpRight, Minus, Copy, Check, Share2, Headset, RefreshCcw, TriangleAlert, Webhook } from "lucide-react";
 import { formatBRL, formatDate, formatTime } from "@/lib/mock-data";
 import { StatusBadge } from "@/components/app/TransactionRow";
-import { obterTransacaoFn } from "@/lib/api/extrato.functions";
+import { obterTransacaoFn, reenviarWebhookFn } from "@/lib/api/extrato.functions";
 import { cn } from "@/lib/utils";
 import { SkeletonBlock, SkeletonText } from "@/components/ui-pro/SkeletonBlock";
 
@@ -28,9 +29,50 @@ export const Route = createFileRoute("/app/extrato/$id")({
   errorComponent: ExtratoDetailError,
 });
 
+function ReenviarWebhookDialog({ id, onClose }: { id: string; onClose: () => void }) {
+  const reenviar = useMutation({
+    mutationFn: () => reenviarWebhookFn({ data: { id } }),
+    onSuccess: () => { toast.success("Webhook reenviado!"); onClose(); },
+    onError: (err) => toast.error((err as { message?: string })?.message ?? "Não foi possível reenviar o webhook."),
+  });
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" onClick={onClose}>
+      <div
+        onClick={(e) => e.stopPropagation()}
+        className="w-full max-w-sm rounded-2xl border border-border bg-card p-5 shadow-soft"
+      >
+        <div className="mb-3 flex items-center gap-2 text-destructive">
+          <TriangleAlert className="h-5 w-5 shrink-0" />
+          <p className="text-sm font-semibold">Cuidado ao reenviar</p>
+        </div>
+        <p className="mb-4 text-sm text-muted-foreground">
+          Isso reenvia a notificação dessa cobrança pro seu sistema. Se o seu integrador não checa
+          duplicidade pelo <span className="font-medium text-foreground">ID da transação</span>, reenviar
+          pode fazer ele creditar o valor de novo, gerando saldo duplicado do seu lado. Só use se tiver
+          certeza de que o seu sistema trata isso corretamente.
+        </p>
+        <div className="flex gap-2">
+          <button
+            disabled={reenviar.isPending}
+            onClick={() => reenviar.mutate()}
+            className="flex-1 rounded-xl bg-destructive px-4 py-2.5 text-sm font-semibold text-destructive-foreground disabled:opacity-60"
+          >
+            {reenviar.isPending ? "Reenviando…" : "Reenviar mesmo assim"}
+          </button>
+          <button onClick={onClose} className="flex-1 rounded-xl border border-border px-4 py-2.5 text-sm font-medium">
+            Cancelar
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function ExtratoDetail() {
   const { tx } = Route.useLoaderData();
   const [copied, setCopied] = useState(false);
+  const [webhookDialogOpen, setWebhookDialogOpen] = useState(false);
   const tipoLabel = tx.tipo === "recebido" ? "Recebido" : tx.tipo === "enviado" ? "Enviado" : "Taxa";
   const sign = tx.tipo === "recebido" ? "+" : "−";
   const Icon = tx.tipo === "recebido" ? ArrowDownLeft : tx.tipo === "enviado" ? ArrowUpRight : Minus;
@@ -140,8 +182,18 @@ function ExtratoDetail() {
               <Headset className="h-4 w-4" /> Falar com o suporte
             </Link>
           )}
+          {tx.geradaPorApi && tx.status === "concluido" && (
+            <button
+              onClick={() => setWebhookDialogOpen(true)}
+              className="flex h-11 items-center justify-center gap-2 rounded-xl border border-border text-sm font-semibold text-foreground transition-colors hover:bg-muted"
+            >
+              <Webhook className="h-4 w-4" /> Reenviar webhook
+            </button>
+          )}
         </div>
       </div>
+
+      {webhookDialogOpen && <ReenviarWebhookDialog id={tx.id} onClose={() => setWebhookDialogOpen(false)} />}
     </div>
   );
 }

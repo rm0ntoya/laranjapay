@@ -47,6 +47,7 @@ export interface Transacao {
   descricao?: string;
   valor: number;
   data: string; // ISO
+  geradaPorApi?: boolean;
 }
 
 export const transacoes: Transacao[] = [

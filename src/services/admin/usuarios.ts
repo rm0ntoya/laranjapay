@@ -119,3 +119,47 @@ export async function montarDossie(db: DB, userId: string): Promise<Dossie | nul
   ]);
   return { cadastro, dispositivos, logins, transacoes: tx.items, geradoEm: new Date().toISOString() };
 }
+
+export interface CriarUsuarioAprovadoInput {
+  email: string; cpf: string; password: string; username: string; fullName?: string;
+}
+
+/**
+ * Cria conta já com KYC aprovado e email verificado, pulando os fluxos normais
+ * de verificação (documento/email/telefone) — uso admin only, para onboarding
+ * manual (ex: cliente atendido offline). Mesma validação de CPF/username/
+ * duplicidade do signup público; senha definida diretamente pelo admin.
+ */
+export async function criarUsuarioAprovado(db: DB, input: CriarUsuarioAprovadoInput): Promise<{ id: string; email: string; username: string }> {
+  const { hashPassword } = await import('@/services/auth');
+  const { isValidCPF, normalizeCPF } = await import('@/domain/cpf');
+  const { normalizeUsername, validateUsername } = await import('@/domain/username');
+  const { ConflictError } = await import('@/lib/errors');
+
+  const docDigits = input.cpf.replace(/\D/g, '');
+  const isCnpj = docDigits.length === 14;
+  if (!isCnpj && !isValidCPF(input.cpf)) throw new DomainError('CPF inválido', 'INVALID_CPF');
+  const cpf = isCnpj ? docDigits : normalizeCPF(input.cpf);
+  const email = input.email.toLowerCase();
+  const username = normalizeUsername(input.username);
+  if (!validateUsername(username).ok) throw new DomainError('nome de usuário inválido', 'INVALID_USERNAME');
+  if (input.password.length < 8) throw new DomainError('senha deve ter ao menos 8 caracteres', 'INVALID_PASSWORD');
+
+  const existing = await db.select({ id: users.id }).from(users)
+    .where(or(eq(users.email, email), eq(users.cpf, cpf), eq(users.username, username)));
+  if (existing.length > 0) throw new ConflictError('email, CPF ou nome de usuário já cadastrado');
+
+  const passwordHash = await hashPassword(input.password);
+  const user = await db.transaction(async (tx) => {
+    const [u] = await tx.insert(users).values({
+      email, cpf, passwordHash, username,
+      fullName: input.fullName,
+      kycStatus: 'approved',
+      emailVerified: true,
+      emailVerifiedAt: new Date(),
+    }).returning();
+    await tx.insert(contas).values({ userId: u.id });
+    return u;
+  });
+  return { id: user.id, email: user.email, username: user.username! };
+}

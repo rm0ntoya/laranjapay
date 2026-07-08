@@ -43,29 +43,31 @@ const patch = z.object({
   supplierCashOutFixedCents: z.number().int().min(0).nullable().optional(),
 });
 
-export const getUserFeesFn = createServerFn({ method: 'GET' }).middleware([adminMiddleware]).inputValidator(z.object({ userId: z.string().uuid() }))
+const walletSchema = z.object({ userId: z.string().uuid(), wallet: z.enum(['onlyup', 'ggpix']) });
+
+export const getUserFeesFn = createServerFn({ method: 'GET' }).middleware([adminMiddleware]).inputValidator(walletSchema)
   .handler(async ({ data }) => {
     const { getDb } = await import('@/lib/server/db.server');
     const { getUserFees } = await import('@/services/fee');
-    return getUserFees(getDb(), data.userId);
+    return getUserFees(getDb(), data.userId, data.wallet);
   });
 
-export const setUserFeesFn = createServerFn({ method: 'POST' }).middleware([adminMiddleware]).inputValidator(z.object({ userId: z.string().uuid() }).and(patch))
+export const setUserFeesFn = createServerFn({ method: 'POST' }).middleware([adminMiddleware]).inputValidator(walletSchema.and(patch))
   .handler(async ({ context, data }) => {
-    const { userId, ...rest } = data;
+    const { userId, wallet, ...rest } = data;
     const { getDb } = await import('@/lib/server/db.server');
     const { setUserFees } = await import('@/services/fee');
-    await setUserFees(getDb(), userId, rest);
-    await audit(context, 'admin.fees.user', userId);
+    await setUserFees(getDb(), userId, wallet, rest);
+    await audit(context, 'admin.fees.user', `${userId}:${wallet}`);
     return { ok: true as const };
   });
 
-export const clearUserFeesFn = createServerFn({ method: 'POST' }).middleware([adminMiddleware]).inputValidator(z.object({ userId: z.string().uuid() }))
+export const clearUserFeesFn = createServerFn({ method: 'POST' }).middleware([adminMiddleware]).inputValidator(walletSchema)
   .handler(async ({ context, data }) => {
     const { getDb } = await import('@/lib/server/db.server');
     const { clearUserFees } = await import('@/services/fee');
-    await clearUserFees(getDb(), data.userId);
-    await audit(context, 'admin.fees.user.clear', data.userId);
+    await clearUserFees(getDb(), data.userId, data.wallet);
+    await audit(context, 'admin.fees.user.clear', `${data.userId}:${data.wallet}`);
     return { ok: true as const };
   });
 

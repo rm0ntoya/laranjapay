@@ -146,7 +146,7 @@ describe('POST /api/v2/fees/preview', () => {
   it('usa a taxa configurada por usuário (override) em vez da global da wallet', async () => {
     const { user, token } = await setup();
     const { setUserFees } = await import('@/services/fee');
-    await setUserFees(testDb, user.id, { cashInPercentBps: 0, cashInFixedCents: 0 });
+    await setUserFees(testDb, user.id, 'onlyup', { cashInPercentBps: 0, cashInFixedCents: 0 });
     const res = await POST({ request: req({ amount: 100, wallet: 'onlyup', direction: 'cashin' }, token) });
     const body = await res.json();
     expect(body.fee).toBe(0);

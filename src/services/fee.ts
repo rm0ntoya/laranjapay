@@ -1,4 +1,4 @@
-import { eq } from 'drizzle-orm';
+import { eq, and } from 'drizzle-orm';
 import type { DB } from '@/db/client';
 import { feeConfig, userFees } from '@/db/schema';
 import { DEFAULT_FEE_CONFIG, type FeeConfig } from '@/domain/fee/fee-config';
@@ -63,8 +63,8 @@ export interface UserFeesPatch {
   supplierCashOutFixedCents?: number | null;
 }
 
-export async function getUserFees(db: AnyDb, userId: string): Promise<UserFeesPatch | null> {
-  const [r] = await db.select().from(userFees).where(eq(userFees.userId, userId));
+export async function getUserFees(db: AnyDb, userId: string, wallet: 'onlyup' | 'ggpix'): Promise<UserFeesPatch | null> {
+  const [r] = await db.select().from(userFees).where(and(eq(userFees.userId, userId), eq(userFees.wallet, wallet)));
   if (!r) return null;
   return {
     cashInPercentBps: r.cashInPercentBps,
@@ -78,21 +78,21 @@ export async function getUserFees(db: AnyDb, userId: string): Promise<UserFeesPa
   };
 }
 
-export async function setUserFees(db: AnyDb, userId: string, patch: UserFeesPatch): Promise<void> {
+export async function setUserFees(db: AnyDb, userId: string, wallet: 'onlyup' | 'ggpix', patch: UserFeesPatch): Promise<void> {
   for (const [k, v] of Object.entries(patch)) {
     if (v != null && (!Number.isInteger(v) || v < 0 || (k.includes('Percent') && v >= 10000))) {
       throw new DomainError('valor de taxa inválido', 'INVALID_FEE');
     }
   }
-  const values = { userId, ...patch, updatedAt: new Date() };
+  const values = { userId, wallet, ...patch, updatedAt: new Date() };
   await db
     .insert(userFees)
     .values(values)
-    .onConflictDoUpdate({ target: userFees.userId, set: { ...patch, updatedAt: new Date() } });
+    .onConflictDoUpdate({ target: [userFees.userId, userFees.wallet], set: { ...patch, updatedAt: new Date() } });
 }
 
-export async function clearUserFees(db: AnyDb, userId: string): Promise<void> {
-  await db.delete(userFees).where(eq(userFees.userId, userId));
+export async function clearUserFees(db: AnyDb, userId: string, wallet: 'onlyup' | 'ggpix'): Promise<void> {
+  await db.delete(userFees).where(and(eq(userFees.userId, userId), eq(userFees.wallet, wallet)));
 }
 
 export async function getWalletFeeConfig(db: AnyDb, wallet: 'onlyup' | 'ggpix'): Promise<FeeConfig | null> {
@@ -129,7 +129,7 @@ export async function setWalletFeeConfig(db: AnyDb, wallet: 'onlyup' | 'ggpix', 
 
 export async function resolveFeeConfig(db: AnyDb, userId: string, wallet: 'onlyup' | 'ggpix' = 'onlyup'): Promise<FeeConfig> {
   const globalBase = (await getWalletFeeConfig(db, wallet)) ?? await getGlobalFeeConfig(db);
-  const ov = await getUserFees(db, userId);
+  const ov = await getUserFees(db, userId, wallet);
   if (!ov) return globalBase;
   return {
     cashIn: {

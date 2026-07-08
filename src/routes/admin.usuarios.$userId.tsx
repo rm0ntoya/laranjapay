@@ -77,14 +77,16 @@ function DetalheUsuario() {
     onSuccess: () => { toast.success('Limite atualizado'); inval(); },
   });
 
-  const { data: uf } = useQuery({ queryKey: ['admin-userfees', userId], queryFn: () => getUserFeesFn({ data: { userId } }) });
+  const [feeWallet, setFeeWallet] = useState<'onlyup' | 'ggpix'>('onlyup');
+  const { data: uf } = useQuery({ queryKey: ['admin-userfees', userId, feeWallet], queryFn: () => getUserFeesFn({ data: { userId, wallet: feeWallet } }) });
   const salvarFee = useMutation({
-    mutationFn: (p: { cashOutPercentBps?: number | null; cashOutFixedCents?: number | null }) => setUserFeesFn({ data: { userId, ...p } }),
-    onSuccess: () => { toast.success('Taxa do usuário atualizada'); qc.invalidateQueries({ queryKey: ['admin-userfees', userId] }); },
+    mutationFn: (p: { cashInPercentBps?: number | null; cashInFixedCents?: number | null; cashOutPercentBps?: number | null; cashOutFixedCents?: number | null }) =>
+      setUserFeesFn({ data: { userId, wallet: feeWallet, ...p } }),
+    onSuccess: () => { toast.success('Taxa do usuário atualizada'); qc.invalidateQueries({ queryKey: ['admin-userfees', userId, feeWallet] }); },
   });
   const limparFee = useMutation({
-    mutationFn: () => clearUserFeesFn({ data: { userId } }),
-    onSuccess: () => { toast.success('Override removido'); qc.invalidateQueries({ queryKey: ['admin-userfees', userId] }); },
+    mutationFn: () => clearUserFeesFn({ data: { userId, wallet: feeWallet } }),
+    onSuccess: () => { toast.success('Override removido'); qc.invalidateQueries({ queryKey: ['admin-userfees', userId, feeWallet] }); },
   });
 
   const exportarJson = async () => {
@@ -167,11 +169,18 @@ function DetalheUsuario() {
       </div>
 
       <div className="rounded-2xl border border-border bg-card p-4">
-        <p className="mb-2 text-sm font-semibold text-foreground">Taxa especial (override)</p>
-        <p className="mb-3 text-xs text-muted-foreground">{uf ? 'Override ativo (campos nulos herdam a global).' : 'Sem override — usa a taxa global.'}</p>
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+          <p className="text-sm font-semibold text-foreground">Taxa especial (override) por carteira</p>
+          <div className="flex overflow-hidden rounded-lg border border-border text-xs font-medium">
+            <button onClick={() => setFeeWallet('onlyup')} className={`px-3 py-1.5 ${feeWallet === 'onlyup' ? 'bg-lp-orange text-primary-foreground' : 'bg-transparent text-muted-foreground'}`}>PIX Principal</button>
+            <button onClick={() => setFeeWallet('ggpix')} className={`px-3 py-1.5 ${feeWallet === 'ggpix' ? 'bg-lp-orange text-primary-foreground' : 'bg-transparent text-muted-foreground'}`}>PIX Plus</button>
+          </div>
+        </div>
+        <p className="mb-3 text-xs text-muted-foreground">{uf ? 'Override ativo nesta carteira (campos nulos herdam a global/carteira).' : 'Sem override nesta carteira — usa a taxa da carteira/global.'}</p>
         <div className="flex flex-wrap gap-2">
+          <button onClick={() => { const v = prompt('Cash-in % (vazio = herdar):', ''); const f = prompt('Cash-in fixo R$ (vazio = herdar):', ''); salvarFee.mutate({ cashInPercentBps: v ? Math.round(parseFloat(v.replace(',', '.')) * 100) : null, cashInFixedCents: f ? Math.round(parseFloat(f.replace(',', '.')) * 100) : null }); }} className="rounded-xl border border-border px-4 py-2 text-sm">Definir cash-in</button>
           <button onClick={() => { const v = prompt('Cash-out % (vazio = herdar):', ''); const f = prompt('Cash-out fixo R$ (vazio = herdar):', ''); salvarFee.mutate({ cashOutPercentBps: v ? Math.round(parseFloat(v.replace(',', '.')) * 100) : null, cashOutFixedCents: f ? Math.round(parseFloat(f.replace(',', '.')) * 100) : null }); }} className="rounded-xl border border-border px-4 py-2 text-sm">Definir cash-out</button>
-          {uf && <button onClick={() => limparFee.mutate()} className="rounded-xl border border-destructive px-4 py-2 text-sm text-destructive">Remover override</button>}
+          {uf && <button onClick={() => limparFee.mutate()} className="rounded-xl border border-destructive px-4 py-2 text-sm text-destructive">Remover override desta carteira</button>}
         </div>
       </div>
 

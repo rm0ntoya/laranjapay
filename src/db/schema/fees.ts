@@ -1,4 +1,4 @@
-import { pgTable, text, integer, uuid, timestamp } from 'drizzle-orm/pg-core';
+import { pgTable, text, integer, uuid, timestamp, primaryKey } from 'drizzle-orm/pg-core';
 import { users } from './users';
 
 export const feeConfig = pgTable('fee_config', {
@@ -18,7 +18,10 @@ export const feeConfig = pgTable('fee_config', {
 });
 
 export const userFees = pgTable('user_fees', {
-  userId: uuid('user_id').notNull().references(() => users.id).primaryKey(),
+  userId: uuid('user_id').notNull().references(() => users.id),
+  // carteira a que este override se aplica ('onlyup' | 'ggpix') — override por
+  // usuário é por carteira desde a migration 0061; PK composta (user_id, wallet).
+  wallet: text('wallet').notNull(),
   cashInPercentBps: integer('cash_in_percent_bps'),
   cashInFixedCents: integer('cash_in_fixed_cents'),
   cashOutPercentBps: integer('cash_out_percent_bps'),
@@ -28,7 +31,9 @@ export const userFees = pgTable('user_fees', {
   supplierCashOutPercentBps: integer('supplier_cash_out_percent_bps'),
   supplierCashOutFixedCents: integer('supplier_cash_out_fixed_cents'),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
-});
+}, (t) => ({
+  pk: primaryKey({ columns: [t.userId, t.wallet] }),
+}));
 
 export type FeeConfigRow = typeof feeConfig.$inferSelect;
 export type UserFeesRow = typeof userFees.$inferSelect;

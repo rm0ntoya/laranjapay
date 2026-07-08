@@ -81,3 +81,17 @@ export const montarDossieFn = createServerFn({ method: 'GET' })
     await audit(context, 'admin.user.dossie', data.userId);
     return dossie;
   });
+
+export const criarUsuarioAprovadoFn = createServerFn({ method: 'POST' })
+  .middleware([adminMiddleware])
+  .inputValidator(z.object({
+    email: z.string().email(), cpf: z.string(), password: z.string().min(8),
+    username: z.string(), fullName: z.string().max(140).optional(),
+  }))
+  .handler(async ({ context, data }) => {
+    const { getDb } = await import('@/lib/server/db.server');
+    const { criarUsuarioAprovado } = await import('@/services/admin/usuarios');
+    const user = await criarUsuarioAprovado(getDb(), data);
+    await audit(context, 'admin.user.create_approved', user.id);
+    return user;
+  });
