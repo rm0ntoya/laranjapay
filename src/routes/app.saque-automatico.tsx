@@ -106,6 +106,37 @@ function SaqueAutomatico() {
     },
   });
 
+  const toggleMutation = useMutation({
+    mutationFn: (nextEnabled: boolean) =>
+      saveAutoWithdrawalFn({
+        data: {
+          enabled: nextEnabled,
+          thresholdReais: numericThreshold,
+          pixKey: pixKey.trim(),
+          pixKeyType,
+          recipientName: recipientName.trim(),
+          recipientDocument: recipientDocument.trim() || undefined,
+        },
+      }),
+    onSuccess: (_data, nextEnabled) => {
+      toast.success(nextEnabled ? "Saque automático ativado!" : "Saque automático desativado.");
+      query.refetch();
+    },
+    onError: (err, nextEnabled) => {
+      setEnabled(!nextEnabled); // reverte o switch — o save falhou, estado local não pode mentir
+      const msg =
+        (err as { message?: string })?.message ??
+        "Não foi possível atualizar o saque automático.";
+      toast.error(msg);
+    },
+  });
+
+  const handleToggle = () => {
+    const next = !enabled;
+    setEnabled(next); // feedback visual imediato; onError reverte se o save falhar
+    toggleMutation.mutate(next);
+  };
+
   const salvar = () => {
     if (numericThreshold < 0.01) {
       setError("Informe um valor gatilho válido.");
@@ -216,9 +247,10 @@ function SaqueAutomatico() {
               type="button"
               role="switch"
               aria-checked={enabled}
-              onClick={() => setEnabled((v) => !v)}
+              disabled={toggleMutation.isPending}
+              onClick={handleToggle}
               className={cn(
-                "relative h-6 w-11 shrink-0 rounded-full transition-colors",
+                "relative h-6 w-11 shrink-0 rounded-full transition-colors disabled:opacity-60",
                 enabled ? "bg-gradient-brand" : "bg-muted-foreground/30",
               )}
             >
@@ -249,7 +281,7 @@ function SaqueAutomatico() {
 
           <div className="mt-5 flex items-start gap-2 rounded-xl border border-warning/30 bg-warning/10 p-3 text-xs leading-relaxed text-warning-foreground">
             <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-            <span>O saque respeita o saldo disponível na conta GGPix; varre até o máximo possível descontada a taxa.</span>
+            <span>O saque respeita o saldo disponível na sua conta; varre até o máximo possível descontada a taxa.</span>
           </div>
         </section>
 

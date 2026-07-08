@@ -16,6 +16,8 @@ export interface ApiCashinInput {
   descricao?: string;
   /** Carteira usada pro cash-in (fee config + provider). Default: onlyup. */
   wallet?: 'onlyup' | 'ggpix';
+  /** Webhook opcional enviado na requisição — sobrepõe o webhook_url do app só pra esta cobrança. */
+  webhookUrl?: string;
 }
 
 export interface ApiCashinResult {
@@ -84,6 +86,7 @@ export async function handleApiCashin(
       provider: wallet,
       status: "pending",
       expiresAt,
+      webhookUrl: input.webhookUrl ?? null,
     })
     .returning();
 

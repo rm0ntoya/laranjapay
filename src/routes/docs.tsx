@@ -757,6 +757,7 @@ function Content({ lang }: { lang: Lang }) {
             <ParamRow name="description" type="string" required={false} desc={pt ? 'Descrição exibida ao pagador' : 'Description shown to payer'} />
             <ParamRow name="currency" type="string" required={false} desc={pt ? 'Sempre "BRL" (padrão)' : 'Always "BRL" (default)'} />
             <ParamRow name="wallet" type="string" required={false} desc={pt ? "Carteira que recebe o PIX: 'principal' (PIX Principal) ou 'secundaria' (PIX Plus). Padrão: principal" : "Wallet that receives the PIX: 'principal' (PIX Principal) or 'secundaria' (PIX Plus). Default: principal"} />
+            <ParamRow name="webhook_url" type="string" required={false} desc={pt ? 'URL http(s) que recebe o cashin.confirmed desta cobrança. Se omitido, usa o webhook padrão cadastrado no app.' : 'HTTP(s) URL that receives this charge’s cashin.confirmed. If omitted, uses the app’s default registered webhook.'} />
           </tbody>
         </table>
       </div>
@@ -767,6 +768,12 @@ function Content({ lang }: { lang: Lang }) {
           : "The two wallets have separate balances — a cashin in secundaria only credits the secundaria balance. If your app doesn't need to distinguish between them, omit wallet: the default (principal) keeps the usual behavior."}
       </p>
 
+      <p className="mb-4 text-sm text-foreground/60">
+        {pt
+          ? <><code className="rounded bg-muted px-1.5 py-0.5 text-xs text-[#E25A12]">webhook_url</code> é opcional. Se você não enviar, a notificação de <code className="rounded bg-muted px-1.5 py-0.5 text-xs text-[#E25A12]">cashin.confirmed</code> vai pro webhook padrão cadastrado no seu app. Se enviar, essa cobrança específica notifica só a URL informada — útil pra rotear o retorno por pedido/cliente sem precisar trocar a config global do app.</>
+          : <>The <code className="rounded bg-muted px-1.5 py-0.5 text-xs text-[#E25A12]">webhook_url</code> field is optional. If omitted, the <code className="rounded bg-muted px-1.5 py-0.5 text-xs text-[#E25A12]">cashin.confirmed</code> notification goes to your app's default registered webhook. If provided, only this charge notifies the given URL — useful for routing callbacks per order/customer without changing the app's global config.</>}
+      </p>
+
       <TerminalBlock filename="criar-cobranca.sh">
         {`curl -X POST ${BASE}/transactions/cashin \\
   -H `}<O c={'"Authorization: Bearer sk_live_•••"'} />{` \\
@@ -775,7 +782,8 @@ function Content({ lang }: { lang: Lang }) {
     `}<O c={'"amount"'} />{`: `}<B c={'250.00'} />{`,
     `}<O c={'"external_id"'} />{`: `}<O c={'"pedido_1042"'} />{`,
     `}<O c={'"description"'} />{`: `}<O c={'"Pedido #1042 — Loja ABC"'} />{`,
-    `}<O c={'"wallet"'} />{`: `}<O c={'"secundaria"'} />{`
+    `}<O c={'"wallet"'} />{`: `}<O c={'"secundaria"'} />{`,
+    `}<O c={'"webhook_url"'} />{`: `}<O c={'"https://sualoja.com/webhooks/laranjapay"'} />{`
   }'
 
 `}<G c={`# 200 OK`} />{`
@@ -794,6 +802,7 @@ function Content({ lang }: { lang: Lang }) {
   },
   `}<O c={'"status"'} />{`: `}<O c={'"pending_payment"'} />{`,
   `}<O c={'"wallet"'} />{`: `}<O c={'"secundaria"'} />{`,
+  `}<O c={'"postback_url"'} />{`: `}<O c={'"https://sualoja.com/webhooks/laranjapay"'} />{`,
   `}<O c={'"created_at"'} />{`: `}<O c={'"2026-06-17T14:30:00.000Z"'} />{`
 }`}
       </TerminalBlock>
@@ -1000,6 +1009,12 @@ curl -X POST ${BASE}/transactions/cashout \\
         {pt
           ? 'A LaranjaPay envia notificações HTTP para o webhook_url configurado no seu aplicativo quando eventos importantes ocorrem.'
           : 'LaranjaPay sends HTTP notifications to the webhook_url configured in your app when important events occur.'}
+      </p>
+
+      <p className="text-foreground/70 leading-relaxed mb-4">
+        {pt
+          ? <>Pra <code className="rounded bg-muted px-1.5 py-0.5 text-xs text-[#E25A12]">cashin.confirmed</code>, você pode sobrepor o destino por requisição: se a cobrança foi criada com <code className="rounded bg-muted px-1.5 py-0.5 text-xs text-[#E25A12]">webhook_url</code> no body, a notificação vai só pra essa URL — não pro webhook padrão do app. Sem <code className="rounded bg-muted px-1.5 py-0.5 text-xs text-[#E25A12]">webhook_url</code> na criação, usa o padrão normalmente. A assinatura HMAC continua usando a signing key do seu app nos dois casos.</>
+          : <>For <code className="rounded bg-muted px-1.5 py-0.5 text-xs text-[#E25A12]">cashin.confirmed</code>, you can override the destination per request: if the charge was created with <code className="rounded bg-muted px-1.5 py-0.5 text-xs text-[#E25A12]">webhook_url</code> in the body, the notification goes only to that URL — not to the app's default webhook. Without <code className="rounded bg-muted px-1.5 py-0.5 text-xs text-[#E25A12]">webhook_url</code> at creation, it falls back to the default. HMAC signing still uses your app's signing key in both cases.</>}
       </p>
 
       <div className="mb-6 grid gap-3">

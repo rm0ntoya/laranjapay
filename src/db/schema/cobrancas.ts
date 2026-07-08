@@ -27,6 +27,9 @@ export const cobrancas = pgTable('cobrancas', {
   paidAt: timestamp('paid_at', { withTimezone: true }),
   externalId: text('external_id'),
   apiAppId: uuid('api_app_id').references(() => apiApps.id),
+  // webhook opcional enviado junto na criação via API — sobrepõe o webhook_url
+  // cadastrado no app pra ESTA cobrança específica. null = usa o padrão do app.
+  webhookUrl: text('webhook_url'),
   flowExecutionId: uuid('flow_execution_id'),
   // "Cobrar por Email": destinatário + customização de marca do merchant + timestamp de envio.
   recipientEmail: text('recipient_email'),

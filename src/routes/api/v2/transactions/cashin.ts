@@ -35,6 +35,20 @@ export const Route = createFileRoute('/api/v2/transactions/cashin')({
         }
         const wallet: 'onlyup' | 'ggpix' = publicWallet === 'secundaria' ? 'ggpix' : 'onlyup';
 
+        let webhookUrl: string | undefined;
+        if (body.webhook_url !== undefined) {
+          if (typeof body.webhook_url !== 'string') {
+            return apiError('INVALID_WEBHOOK_URL', 'webhook_url deve ser uma string.', 422);
+          }
+          try {
+            const parsed = new URL(body.webhook_url);
+            if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') throw new Error();
+          } catch {
+            return apiError('INVALID_WEBHOOK_URL', 'webhook_url inválida — informe uma URL http(s) completa.', 422);
+          }
+          webhookUrl = body.webhook_url;
+        }
+
         const amountCents = Math.round(amount * 100);
         const { DomainError } = await import('@/lib/errors');
         const { handleApiCashin } = await import('@/services/api-cashin');
@@ -49,6 +63,7 @@ export const Route = createFileRoute('/api/v2/transactions/cashin')({
             externalId: typeof body.external_id === 'string' ? body.external_id : undefined,
             descricao: typeof body.description === 'string' ? body.description : undefined,
             wallet,
+            webhookUrl,
           });
 
           const response = new Response(JSON.stringify({
@@ -66,7 +81,7 @@ export const Route = createFileRoute('/api/v2/transactions/cashin')({
             },
             status: result.status,
             wallet: publicWallet,
-            postback_url: null,
+            postback_url: webhookUrl ?? null,
             created_at: result.createdAt,
             request_id: makeRequestId(),
             timestamp: new Date().toISOString(),

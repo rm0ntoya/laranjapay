@@ -280,12 +280,15 @@ export async function processCobrancaWebhook(
     }
 
     // webhook para o app de API que gerou a cobrança
+    // cob.webhookUrl (enviado na criação via API) tem prioridade sobre o
+    // webhook_url padrão cadastrado no app — permite override por requisição.
     if (cob.apiAppId) {
       const [app] = await tx
         .select({ webhookUrl: apiApps.webhookUrl })
         .from(apiApps)
         .where(eq(apiApps.id, cob.apiAppId));
-      if (app?.webhookUrl) {
+      const targetUrl = cob.webhookUrl ?? app?.webhookUrl;
+      if (targetUrl) {
         await enqueueWebhook(
           tx as unknown as DB,
           cob.apiAppId,
@@ -300,7 +303,7 @@ export async function processCobrancaWebhook(
             contraparte: ev.contraparte,
             paid_at: new Date().toISOString(),
           },
-          app.webhookUrl,
+          targetUrl,
         );
       }
     }
