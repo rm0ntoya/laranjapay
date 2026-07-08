@@ -715,3 +715,25 @@ export function passwordResetEmail(code: string): EmailContent {
     text: `Redefinição de senha — LaranjaPay.\n\nSeu código: ${code}\nExpira em 15 minutos.\n\nSe você não solicitou, ignore este email; sua senha continua a mesma.\n\n— LaranjaPay`,
   };
 }
+
+export function partnerAccountSetupEmail(name: string, setupUrl: string): EmailContent {
+  const subject = 'Sua conta LaranjaPay foi criada — defina sua senha';
+  const html = `
+    <div style="font-family:sans-serif;max-width:600px;margin:0 auto;padding:32px 24px">
+      <div style="background:#E25A12;width:56px;height:56px;border-radius:50%;display:flex;align-items:center;justify-content:center;margin-bottom:24px">
+        <span style="color:#fff;font-size:28px">🔐</span>
+      </div>
+      <h1 style="color:#1a1a1a;font-size:22px;margin:0 0 12px">Sua conta foi criada!</h1>
+      <p style="color:#555;font-size:16px;line-height:1.6">Olá ${name}! Uma conta LaranjaPay foi criada para você. Para acessá-la, defina sua senha e complete seu cadastro.</p>
+      <p style="color:#555;font-size:16px;line-height:1.6">Você já pode receber PIX; saques são liberados após a verificação de identidade.</p>
+      <a href="${setupUrl}"
+         style="display:inline-block;background:#E25A12;color:#fff;text-decoration:none;padding:14px 28px;border-radius:8px;font-weight:700;font-size:16px;margin-top:16px">
+        Definir senha e completar cadastro →
+      </a>
+      <p style="color:#999;font-size:12px;margin-top:24px">Este link expira em 7 dias. Se você não esperava este email, ignore-o.</p>
+      <p style="color:#999;font-size:12px;margin-top:32px">LaranjaPay · Pagamentos seguros</p>
+    </div>
+  `;
+  const text = `Sua conta LaranjaPay foi criada!\n\nOlá ${name}, uma conta LaranjaPay foi criada para você.\n\nPara acessá-la, defina sua senha e complete seu cadastro:\n${setupUrl}\n\nVocê já pode receber PIX; saques são liberados após a verificação de identidade.\n\nEste link expira em 7 dias. Se você não esperava este email, ignore-o.\n\n— LaranjaPay`;
+  return { subject, html, text };
+}
