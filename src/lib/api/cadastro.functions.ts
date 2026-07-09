@@ -50,3 +50,23 @@ export const getCadastroStatusFn = createServerFn({ method: 'GET' })
       kycStatus: u?.kycStatus ?? 'pending',
     };
   });
+
+/** Completa os dados de perfil (passo "Dados" do setup de conta criada via parceiro). */
+export const salvarPerfilFn = createServerFn({ method: 'POST' })
+  .middleware([authMiddleware])
+  .inputValidator(z.object({
+    whatsapp: z.string().min(10).max(30),
+    ramoAtuacao: z.string().min(1).max(80),
+    site: z.string().max(200).optional(),
+  }))
+  .handler(async ({ context, data }) => {
+    const { getDb } = await import('@/lib/server/db.server');
+    const { users } = await import('@/db/schema');
+    const { eq } = await import('drizzle-orm');
+    await getDb().update(users).set({
+      whatsapp: data.whatsapp.replace(/\D/g, ''),
+      ramoAtuacao: data.ramoAtuacao,
+      site: data.site ?? null,
+    }).where(eq(users.id, context.userId));
+    return { ok: true as const };
+  });
