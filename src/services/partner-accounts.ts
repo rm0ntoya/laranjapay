@@ -1,8 +1,9 @@
 import { randomBytes, createHash } from 'node:crypto';
 import { and, eq, gt, isNull, or } from 'drizzle-orm';
+import { z } from 'zod';
 import type { DB } from '@/db/client';
-import { users, contas, accountSetupTokens } from '@/db/schema';
-import { hashPassword } from '@/services/auth';
+import { users, contas, accountSetupTokens, type User } from '@/db/schema';
+import { hashPassword, isValidCNPJ } from '@/services/auth';
 import { createApp } from '@/services/api-apps';
 import { isValidCPF, normalizeCPF } from '@/domain/cpf';
 import { normalizeUsername, validateUsername } from '@/domain/username';
@@ -42,7 +43,8 @@ async function resolveUsername(db: DB, requested: string | undefined, email: str
   const candidate = validateUsername(base).ok ? base : `user${randomBytes(3).toString('hex')}`;
   const [clash] = await db.select({ id: users.id }).from(users).where(eq(users.username, candidate));
   if (!clash) return candidate;
-  return `${candidate.slice(0, 20)}${randomBytes(3).toString('hex')}`;
+  // slice(0, 14) + 6 chars hex = 20, dentro do limite de validateUsername (3-20).
+  return `${candidate.slice(0, 14)}${randomBytes(3).toString('hex')}`;
 }
 
 /**
@@ -58,9 +60,12 @@ export async function createPartnerAccount(db: DB, input: CreatePartnerAccountIn
 
   const docDigits = input.cpf.replace(/\D/g, '');
   const isCnpj = docDigits.length === 14;
-  if (!isCnpj && !isValidCPF(input.cpf)) throw new DomainError('CPF inválido', 'INVALID_CPF');
+  if (isCnpj ? !isValidCNPJ(docDigits) : !isValidCPF(input.cpf)) {
+    throw new DomainError('CPF/CNPJ inválido', 'INVALID_CPF');
+  }
   const cpf = isCnpj ? docDigits : normalizeCPF(input.cpf);
   const email = input.email.toLowerCase();
+  if (!z.string().email().safeParse(email).success) throw new DomainError('email inválido', 'INVALID_EMAIL');
   if (!input.fullName.trim()) throw new DomainError('nome completo é obrigatório', 'INVALID_NAME');
 
   const username = await resolveUsername(db, input.username, email);
@@ -74,36 +79,55 @@ export async function createPartnerAccount(db: DB, input: CreatePartnerAccountIn
   // fica não-logável até completeAccountSetup definir a senha real.
   const passwordHash = await hashPassword(randomBytes(32).toString('hex'));
 
-  const user = await db.transaction(async (tx) => {
-    const [u] = await tx.insert(users).values({
-      email, cpf, passwordHash, username,
-      fullName: input.fullName.trim(),
-      whatsapp: input.whatsapp,
-      createdByPartnerId: input.partnerUserId,
-    }).returning();
-    await tx.insert(contas).values({ userId: u.id });
-    return u;
-  });
-
-  // App de API do novo user — todos os scopes: o gate de KYC já impede cashout
-  // até o titular completar o setup (assertKycApproved em api-cashout/envio).
-  const appResult = await createApp(db, {
-    userId: user.id,
-    name: 'Integração (via parceiro)',
-    scopes: ['pix.receive', 'pix.send', 'balance.read', 'transactions.read', 'profile.read'],
-  });
-
   // Token de setup: só o hash SHA-256 vai pro banco. `setupToken` (claro) vive só
   // no escopo desta função — usado abaixo para montar o link do email e devolvido
   // no retorno apenas para permitir que os testes exerçam o fluxo completo (ver
   // comentário em CreatePartnerAccountResult sobre por que o endpoint HTTP não deve
   // repassar esse campo).
   const setupToken = randomBytes(32).toString('hex');
-  await db.insert(accountSetupTokens).values({
-    userId: user.id,
-    tokenHash: sha256(setupToken),
-    expiresAt: new Date(Date.now() + TOKEN_TTL_MS),
-  });
+
+  // TUDO numa única transação: insert de user+conta, createApp e insert do token de setup.
+  // createApp (api-apps.ts) faz um único db.insert sem abrir transação própria, então aceita
+  // `tx` no lugar de `db` sem risco de nested transaction — confirmado lendo o código-fonte.
+  // Isso evita o estado quebrado do Crítico 3: se createApp falhar (ex.: APP_ENCRYPTION_KEY
+  // ausente) ou o insert do token falhar, o rollback desfaz também o insert de user/conta —
+  // nenhuma linha "presa" com email/CPF ocupando o UNIQUE constraint sem app/token.
+  let user: User;
+  let appResult: Awaited<ReturnType<typeof createApp>>;
+  try {
+    ({ user, appResult } = await db.transaction(async (tx) => {
+      const [u] = await tx.insert(users).values({
+        email, cpf, passwordHash, username,
+        fullName: input.fullName.trim(),
+        whatsapp: input.whatsapp,
+        createdByPartnerId: input.partnerUserId,
+      }).returning();
+      await tx.insert(contas).values({ userId: u.id });
+
+      // App de API do novo user — todos os scopes: o gate de KYC já impede cashout
+      // até o titular completar o setup (assertKycApproved em api-cashout/envio).
+      const app = await createApp(tx, {
+        userId: u.id,
+        name: 'Integração (via parceiro)',
+        scopes: ['pix.receive', 'pix.send', 'balance.read', 'transactions.read', 'profile.read'],
+      });
+
+      await tx.insert(accountSetupTokens).values({
+        userId: u.id,
+        tokenHash: sha256(setupToken),
+        expiresAt: new Date(Date.now() + TOKEN_TTL_MS),
+      });
+
+      return { user: u, appResult: app };
+    }));
+  } catch (err) {
+    // race com outro createPartnerAccount concorrente: unique constraint do banco pega
+    // o que o SELECT acima perdeu — mesmo padrão de signup() em auth.ts.
+    if (err instanceof Error && 'code' in err && err.code === '23505') {
+      throw new ConflictError('email ou CPF já cadastrado');
+    }
+    throw err;
+  }
 
   // Email de setup, best-effort, fora da transação (mesmo padrão do welcome email em
   // signup(): falha de SMTP não pode derrubar a criação da conta).
@@ -137,17 +161,36 @@ export async function validateSetupToken(db: DB, token: string): Promise<{ userI
 
 export async function completeAccountSetup(db: DB, token: string, password: string): Promise<{ userId: string }> {
   if (password.length < 8) throw new DomainError('senha deve ter ao menos 8 caracteres', 'INVALID_PASSWORD');
-  const info = await validateSetupToken(db, token);
   const passwordHash = await hashPassword(password);
-  await db.transaction(async (tx) => {
+  const tokenHash = sha256(token);
+
+  // A checagem de single-use precisa ser atômica: o UPDATE condicional abaixo (WHERE
+  // usedAt IS NULL AND expiresAt > now) É a fonte de verdade de "token é válido", dentro
+  // da MESMA transação que atualiza a senha do user. `validateSetupToken` (usado por outra
+  // rota só para CONSULTAR, sem consumir) faz uma leitura separada fora de transação — usar
+  // seu resultado aqui para decidir se prossegue abriria uma janela de corrida: duas chamadas
+  // concorrentes com o mesmo token válido passariam ambas na leitura antes de qualquer commit
+  // de `usedAt`, e as duas prosseguiriam com a troca de senha (a última a commitar "vence"
+  // silenciosamente). Com o UPDATE condicional + `.returning()`, apenas a primeira chamada a
+  // commitar consegue afetar uma linha; a segunda recebe 0 linhas e falha.
+  const userId = await db.transaction(async (tx) => {
+    const [consumed] = await tx.update(accountSetupTokens)
+      .set({ usedAt: new Date() })
+      .where(and(
+        eq(accountSetupTokens.tokenHash, tokenHash),
+        isNull(accountSetupTokens.usedAt),
+        gt(accountSetupTokens.expiresAt, new Date()),
+      ))
+      .returning({ userId: accountSetupTokens.userId });
+    if (!consumed) throw new DomainError('link inválido ou expirado', 'INVALID_SETUP_TOKEN');
+
     await tx.update(users).set({
       passwordHash,
       emailVerified: true, // chegou pelo link enviado ao próprio email
       emailVerifiedAt: new Date(),
-    }).where(eq(users.id, info.userId));
-    await tx.update(accountSetupTokens)
-      .set({ usedAt: new Date() })
-      .where(eq(accountSetupTokens.tokenHash, sha256(token)));
+    }).where(eq(users.id, consumed.userId));
+
+    return consumed.userId;
   });
-  return { userId: info.userId };
+  return { userId };
 }

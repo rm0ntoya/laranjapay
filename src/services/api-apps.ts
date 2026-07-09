@@ -1,7 +1,7 @@
 import { eq, and, lt } from 'drizzle-orm';
 import { randomBytes } from 'node:crypto';
 import { argon2id, argon2Verify } from 'hash-wasm';
-import type { DB } from '@/db/client';
+import type { DB, AnyDb } from '@/db/client';
 import { apiApps, apiTokens, apiNonces, type ApiApp, type UseCase } from '@/db/schema';
 import { generateSecret, generateClientId, hashToken, encryptSigningKey } from '@/lib/api-signature';
 import { assertSafeWebhookUrl } from '@/lib/ssrf-guard';
@@ -36,7 +36,9 @@ export interface CreateAppResult {
 
 const VALID_SCOPES = new Set(['pix.receive', 'pix.send', 'balance.read', 'transactions.read', 'profile.read']);
 
-export async function createApp(db: DB, input: CreateAppInput): Promise<CreateAppResult> {
+/** Aceita AnyDb (DB ou tx em andamento) — não abre transação própria (um único INSERT),
+ *  então pode ser chamada de dentro da transação de outro caller (ex.: partner-accounts.ts). */
+export async function createApp(db: AnyDb, input: CreateAppInput): Promise<CreateAppResult> {
   if (!input.name.trim()) throw new DomainError('nome do aplicativo é obrigatório', 'INVALID_NAME');
   const invalidScopes = input.scopes.filter(s => !VALID_SCOPES.has(s));
   if (invalidScopes.length > 0) throw new DomainError(`scopes inválidos: ${invalidScopes.join(', ')}`, 'INVALID_SCOPE');

@@ -107,4 +107,21 @@ describe('setup token', () => {
     const r = await createPartnerAccount(testDb, { partnerUserId: partner.id, email: 'p@ex.com', cpf: CPF_OK, fullName: 'P' });
     await expect(completeAccountSetup(testDb, r.setupToken, '1234567')).rejects.toThrow();
   });
+
+  it('duas chamadas concorrentes com o mesmo token: só uma tem sucesso (single-use atômico)', async () => {
+    const { user: partner } = await createUser({});
+    await testDb.update(users).set({ partnerEnabled: true }).where(eq(users.id, partner.id));
+    const r = await createPartnerAccount(testDb, { partnerUserId: partner.id, email: 'concorrente@ex.com', cpf: CPF_OK, fullName: 'C' });
+
+    const results = await Promise.allSettled([
+      completeAccountSetup(testDb, r.setupToken, 'senhaForte123'),
+      completeAccountSetup(testDb, r.setupToken, 'outraSenha456'),
+    ]);
+
+    const fulfilled = results.filter((res) => res.status === 'fulfilled');
+    const rejected = results.filter((res) => res.status === 'rejected');
+    expect(fulfilled).toHaveLength(1);
+    expect(rejected).toHaveLength(1);
+    expect((rejected[0] as PromiseRejectedResult).reason).toMatchObject({ code: 'INVALID_SETUP_TOKEN' });
+  });
 });

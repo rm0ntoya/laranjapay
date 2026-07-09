@@ -37,7 +37,7 @@ const signupSchema = z.object({
 });
 
 /** Valida CNPJ (14 dígitos) pelos dígitos verificadores. */
-function isValidCNPJ(doc: string): boolean {
+export function isValidCNPJ(doc: string): boolean {
   const c = doc.replace(/\D/g, '');
   if (c.length !== 14 || /^(\d)\1{13}$/.test(c)) return false;
   const calc = (len: number) => {
