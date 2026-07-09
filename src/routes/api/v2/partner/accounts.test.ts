@@ -4,7 +4,7 @@ import { ensureMigrated, truncateAll, testDb } from '@/test/db';
 import { createUser } from '@/test/factories';
 import { createApp, issueToken } from '@/services/api-apps';
 import { users } from '@/db/schema';
-import { Route } from './accounts';
+import { Route, isKnownPartnerAccountValidationError } from './accounts';
 
 const handlers = Route.options.server!.handlers as unknown as {
   POST: (ctx: { request: Request }) => Promise<Response>;
@@ -106,5 +106,45 @@ describe('POST /api/v2/partner/accounts', () => {
     expect(second.status).toBe(409);
     const body = await second.json();
     expect(body.error).toBe('DUPLICATE_ACCOUNT');
+  });
+
+  // Achado importante (revisão): o catch genérico convertia QUALQUER DomainError em 422 com a
+  // mensagem crua, inclusive erros de configuração interna do servidor (ex.: createApp lançando
+  // DomainError('APP_ENCRYPTION_KEY não configurado', 'CONFIGURATION_ERROR') quando a env var
+  // está ausente) — vazando detalhe operacional interno para um chamador externo (parceiro).
+  // Fix: allowlist explícito de códigos de VALIDAÇÃO conhecidos; qualquer outro código relança
+  // (throw err) para o catch-all genérico de 500 do framework, que não expõe mensagem/detalhe.
+  it('não converte erro de configuração interna (CONFIGURATION_ERROR) em 422 — propaga em vez de vazar a mensagem crua', async () => {
+    const { token } = await setupCaller(true);
+    const original = process.env.APP_ENCRYPTION_KEY;
+    delete process.env.APP_ENCRYPTION_KEY; // simula createApp() sem a env var configurada
+    try {
+      // O handler deve relançar o erro (não devolver uma Response 422) — é o próprio framework,
+      // fora deste arquivo, quem converte isso num 500 genérico sem vazar detalhe nenhum.
+      await expect(
+        POST(req({ email: 'erro-config@ex.com', cpf: CPF_OK, full_name: 'Erro Config' }, token)),
+      ).rejects.toMatchObject({ code: 'CONFIGURATION_ERROR' });
+    } finally {
+      process.env.APP_ENCRYPTION_KEY = original;
+    }
+  });
+
+  describe('isKnownPartnerAccountValidationError (allowlist)', () => {
+    it('aceita exatamente os códigos de validação que createPartnerAccount lança', () => {
+      expect(isKnownPartnerAccountValidationError('PARTNER_NOT_ENABLED')).toBe(true);
+      expect(isKnownPartnerAccountValidationError('INVALID_CPF')).toBe(true);
+      expect(isKnownPartnerAccountValidationError('INVALID_EMAIL')).toBe(true);
+      expect(isKnownPartnerAccountValidationError('INVALID_NAME')).toBe(true);
+    });
+
+    it('rejeita códigos de erro interno/configuração e códigos não relacionados a este fluxo', () => {
+      expect(isKnownPartnerAccountValidationError('CONFIGURATION_ERROR')).toBe(false);
+      expect(isKnownPartnerAccountValidationError('INVALID_SCOPE')).toBe(false);
+      // INVALID_SETUP_TOKEN/INVALID_PASSWORD pertencem a outras funções do mesmo service
+      // (validateSetupToken/completeAccountSetup), não a createPartnerAccount — fora do escopo
+      // deste endpoint, então não pertencem a este allowlist.
+      expect(isKnownPartnerAccountValidationError('INVALID_SETUP_TOKEN')).toBe(false);
+      expect(isKnownPartnerAccountValidationError('INVALID_PASSWORD')).toBe(false);
+    });
   });
 });

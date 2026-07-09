@@ -3,6 +3,22 @@ import { verifyBearerToken } from '@/lib/api-auth';
 import { apiError, makeRequestId } from '@/lib/api-response';
 import { db } from '@/db/client';
 
+// Códigos de DomainError que createPartnerAccount (src/services/partner-accounts.ts) lança
+// por erro de VALIDAÇÃO DE INPUT do parceiro/titular — seguros de devolver como 422 com a
+// mensagem real. Qualquer outro código (ex.: CONFIGURATION_ERROR de createApp quando
+// APP_ENCRYPTION_KEY está ausente) é falha interna do servidor e NUNCA deve ser exposta a um
+// chamador externo — ver uso abaixo, onde o catch relança para o 500 genérico do framework.
+const KNOWN_PARTNER_ACCOUNT_VALIDATION_CODES = new Set([
+  'PARTNER_NOT_ENABLED',
+  'INVALID_CPF',
+  'INVALID_EMAIL',
+  'INVALID_NAME',
+]);
+
+export function isKnownPartnerAccountValidationError(code: string): boolean {
+  return KNOWN_PARTNER_ACCOUNT_VALIDATION_CODES.has(code);
+}
+
 export const Route = createFileRoute('/api/v2/partner/accounts')({
   server: {
     handlers: {
@@ -63,7 +79,15 @@ export const Route = createFileRoute('/api/v2/partner/accounts')({
         } catch (err) {
           // ConflictError extends DomainError — checar primeiro para não cair no ramo genérico.
           if (err instanceof ConflictError) return apiError('DUPLICATE_ACCOUNT', err.message, 409);
-          if (err instanceof DomainError) return apiError(err.code, err.message, 422);
+          // Allowlist explícito dos códigos de VALIDAÇÃO de input que createPartnerAccount
+          // realmente lança (confirmado lendo partner-accounts.ts) — seguros de expor ao
+          // parceiro chamador. Qualquer outro DomainError (ex.: CONFIGURATION_ERROR vindo de
+          // createApp quando APP_ENCRYPTION_KEY está ausente) é problema interno do nosso lado,
+          // não do parceiro: relança para cair no catch-all genérico de 500 do framework, que
+          // não vaza mensagem/detalhe nenhum a um chamador externo.
+          if (err instanceof DomainError && isKnownPartnerAccountValidationError(err.code)) {
+            return apiError(err.code, err.message, 422);
+          }
           throw err;
         }
       },
