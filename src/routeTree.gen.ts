@@ -100,6 +100,7 @@ import { Route as ApiV2TransactionsCashinRouteImport } from './routes/api/v2/tra
 import { Route as ApiV2SecurityPinStatusRouteImport } from './routes/api/v2/security/pin-status'
 import { Route as ApiV2SecurityPinRouteImport } from './routes/api/v2/security/pin'
 import { Route as ApiV2PixDecodeRouteImport } from './routes/api/v2/pix/decode'
+import { Route as ApiV2PartnerAccountsRouteImport } from './routes/api/v2/partner/accounts'
 import { Route as ApiV2OauthTokenRouteImport } from './routes/api/v2/oauth/token'
 import { Route as ApiV2FeesPreviewRouteImport } from './routes/api/v2/fees/preview'
 import { Route as ApiV2DevicesTokenRouteImport } from './routes/api/v2/devices/$token'
@@ -582,6 +583,11 @@ const ApiV2PixDecodeRoute = ApiV2PixDecodeRouteImport.update({
   path: '/api/v2/pix/decode',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiV2PartnerAccountsRoute = ApiV2PartnerAccountsRouteImport.update({
+  id: '/api/v2/partner/accounts',
+  path: '/api/v2/partner/accounts',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiV2OauthTokenRoute = ApiV2OauthTokenRouteImport.update({
   id: '/api/v2/oauth/token',
   path: '/api/v2/oauth/token',
@@ -788,6 +794,7 @@ export interface FileRoutesByFullPath {
   '/api/v2/devices/$token': typeof ApiV2DevicesTokenRoute
   '/api/v2/fees/preview': typeof ApiV2FeesPreviewRoute
   '/api/v2/oauth/token': typeof ApiV2OauthTokenRoute
+  '/api/v2/partner/accounts': typeof ApiV2PartnerAccountsRoute
   '/api/v2/pix/decode': typeof ApiV2PixDecodeRoute
   '/api/v2/security/pin': typeof ApiV2SecurityPinRoute
   '/api/v2/security/pin-status': typeof ApiV2SecurityPinStatusRoute
@@ -891,6 +898,7 @@ export interface FileRoutesByTo {
   '/api/v2/devices/$token': typeof ApiV2DevicesTokenRoute
   '/api/v2/fees/preview': typeof ApiV2FeesPreviewRoute
   '/api/v2/oauth/token': typeof ApiV2OauthTokenRoute
+  '/api/v2/partner/accounts': typeof ApiV2PartnerAccountsRoute
   '/api/v2/pix/decode': typeof ApiV2PixDecodeRoute
   '/api/v2/security/pin': typeof ApiV2SecurityPinRoute
   '/api/v2/security/pin-status': typeof ApiV2SecurityPinStatusRoute
@@ -1005,6 +1013,7 @@ export interface FileRoutesById {
   '/api/v2/devices/$token': typeof ApiV2DevicesTokenRoute
   '/api/v2/fees/preview': typeof ApiV2FeesPreviewRoute
   '/api/v2/oauth/token': typeof ApiV2OauthTokenRoute
+  '/api/v2/partner/accounts': typeof ApiV2PartnerAccountsRoute
   '/api/v2/pix/decode': typeof ApiV2PixDecodeRoute
   '/api/v2/security/pin': typeof ApiV2SecurityPinRoute
   '/api/v2/security/pin-status': typeof ApiV2SecurityPinStatusRoute
@@ -1120,6 +1129,7 @@ export interface FileRouteTypes {
     | '/api/v2/devices/$token'
     | '/api/v2/fees/preview'
     | '/api/v2/oauth/token'
+    | '/api/v2/partner/accounts'
     | '/api/v2/pix/decode'
     | '/api/v2/security/pin'
     | '/api/v2/security/pin-status'
@@ -1223,6 +1233,7 @@ export interface FileRouteTypes {
     | '/api/v2/devices/$token'
     | '/api/v2/fees/preview'
     | '/api/v2/oauth/token'
+    | '/api/v2/partner/accounts'
     | '/api/v2/pix/decode'
     | '/api/v2/security/pin'
     | '/api/v2/security/pin-status'
@@ -1336,6 +1347,7 @@ export interface FileRouteTypes {
     | '/api/v2/devices/$token'
     | '/api/v2/fees/preview'
     | '/api/v2/oauth/token'
+    | '/api/v2/partner/accounts'
     | '/api/v2/pix/decode'
     | '/api/v2/security/pin'
     | '/api/v2/security/pin-status'
@@ -1399,6 +1411,7 @@ export interface RootRouteChildren {
   ApiV2DevicesTokenRoute: typeof ApiV2DevicesTokenRoute
   ApiV2FeesPreviewRoute: typeof ApiV2FeesPreviewRoute
   ApiV2OauthTokenRoute: typeof ApiV2OauthTokenRoute
+  ApiV2PartnerAccountsRoute: typeof ApiV2PartnerAccountsRoute
   ApiV2PixDecodeRoute: typeof ApiV2PixDecodeRoute
   ApiV2SecurityPinRoute: typeof ApiV2SecurityPinRoute
   ApiV2SecurityPinStatusRoute: typeof ApiV2SecurityPinStatusRoute
@@ -2051,6 +2064,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiV2PixDecodeRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/v2/partner/accounts': {
+      id: '/api/v2/partner/accounts'
+      path: '/api/v2/partner/accounts'
+      fullPath: '/api/v2/partner/accounts'
+      preLoaderRoute: typeof ApiV2PartnerAccountsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/v2/oauth/token': {
       id: '/api/v2/oauth/token'
       path: '/api/v2/oauth/token'
@@ -2451,6 +2471,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiV2DevicesTokenRoute: ApiV2DevicesTokenRoute,
   ApiV2FeesPreviewRoute: ApiV2FeesPreviewRoute,
   ApiV2OauthTokenRoute: ApiV2OauthTokenRoute,
+  ApiV2PartnerAccountsRoute: ApiV2PartnerAccountsRoute,
   ApiV2PixDecodeRoute: ApiV2PixDecodeRoute,
   ApiV2SecurityPinRoute: ApiV2SecurityPinRoute,
   ApiV2SecurityPinStatusRoute: ApiV2SecurityPinStatusRoute,
