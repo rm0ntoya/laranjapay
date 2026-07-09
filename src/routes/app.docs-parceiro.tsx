@@ -101,9 +101,9 @@ const ERRORS: Array<{ status: string; code: string; desc: string }> = [
   { status: "401", code: "UNAUTHORIZED", desc: "Token inválido ou expirado." },
   { status: "403", code: "FORBIDDEN", desc: "Token de app mobile — não permitido nesse endpoint." },
   {
-    status: "422",
+    status: "400 ou 422",
     code: "MISSING_REQUIRED_FIELD",
-    desc: "Campo obrigatório ausente ou body inválido.",
+    desc: "400 se o body não for um JSON válido; 422 se o JSON é válido mas falta email, cpf ou full_name.",
   },
   {
     status: "422",
@@ -125,7 +125,7 @@ const ERRORS: Array<{ status: string; code: string; desc: string }> = [
   },
 ];
 
-const CURL_EXAMPLE = `curl -X POST https://laranjapay.com/api/v2/partner/accounts \\
+const CURL_EXAMPLE = `curl -X POST https://api.laranja.site/api/v2/partner/accounts \\
   -H "Authorization: Bearer {access_token}" \\
   -H "Content-Type: application/json" \\
   -d '{
@@ -239,7 +239,7 @@ function DocsParceiroPage() {
           <CodeBlock filename="request.sh">{CURL_EXAMPLE}</CodeBlock>
         </div>
 
-        <p className="mb-3 text-sm font-medium text-foreground/60">Resposta (201)</p>
+        <p className="mb-3 text-sm font-medium text-foreground/60">Resposta (200)</p>
         <CodeBlock filename="response.json">{RESPONSE_EXAMPLE}</CodeBlock>
       </section>
 
