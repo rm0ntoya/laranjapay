@@ -86,6 +86,7 @@ describe('POST /api/v2/partner/accounts', () => {
     expect(body.api_credentials.client_id).toBeTruthy();
     expect(body.api_credentials.client_secret).toBeTruthy();
     expect(body.api_credentials.signing_key).toBeTruthy();
+    expect(body.cashout_enabled).toBe(false);
     expect(body.request_id).toBeTruthy();
     expect(body.timestamp).toBeTruthy();
 

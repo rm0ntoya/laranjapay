@@ -43,8 +43,12 @@ export const Route = createFileRoute('/api/v2/partner/accounts')({
           return apiError('MISSING_REQUIRED_FIELD', 'Campos email, cpf e full_name são obrigatórios.', 422);
         }
 
+        // Chaveado pelo DONO da conta parceira (authed.app.userId), não pelo app individual
+        // (authed.app.id): qualquer usuário pode criar múltiplos apps de API livremente
+        // (self-service, sem limite de quantidade), então chavear por app.id permitiria a um
+        // parceiro malicioso multiplicar sua cota efetiva criando vários apps.
         const { checkRateLimit } = await import('@/lib/server/rate-limit');
-        if (!checkRateLimit(`partner-accounts:${authed.app.id}`, { limit: 30, windowMs: 3_600_000 })) {
+        if (!checkRateLimit(`partner-accounts:${authed.app.userId}`, { limit: 30, windowMs: 3_600_000 })) {
           return apiError('RATE_LIMITED', 'Limite de criação de contas atingido, tente mais tarde.', 429);
         }
 
@@ -62,6 +66,26 @@ export const Route = createFileRoute('/api/v2/partner/accounts')({
             whatsapp: typeof body.whatsapp === 'string' ? body.whatsapp : undefined,
           });
 
+          // Auditoria best-effort (registro de compliance de criação de conta via API) — nunca
+          // pode bloquear/atrasar a resposta ao parceiro nem falhar a criação já concluída.
+          void (async () => {
+            const { registrarAuditLog } = await import('@/services/admin/access');
+            const { clientIpFrom } = await import('@/lib/server/rate-limit');
+            await registrarAuditLog(db, {
+              adminUserId: authed.app.userId,
+              action: 'partner.account.create',
+              entityType: 'user',
+              entityId: r.userId,
+              newValue: {
+                email: r.email,
+                username: r.username,
+                apiAppId: authed.app.id,
+                ip: clientIpFrom(request.headers),
+                userAgent: request.headers.get('user-agent'),
+              },
+            });
+          })().catch((err) => console.error('[partner/accounts] audit log falhou', String(err)));
+
           // Resposta montada campo a campo (nunca spread do retorno do service) — `r` inclui
           // `setupToken` em claro, que NUNCA pode chegar a um cliente da API: o link de setup
           // já foi enviado por email ao titular da conta.
@@ -73,6 +97,7 @@ export const Route = createFileRoute('/api/v2/partner/accounts')({
               client_secret: r.app.clientSecret,
               signing_key: r.app.signingKey,
             },
+            cashout_enabled: false,
             request_id: makeRequestId(),
             timestamp: new Date().toISOString(),
           }), { status: 200, headers: { 'Content-Type': 'application/json' } });

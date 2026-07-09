@@ -121,7 +121,7 @@ const ERRORS: Array<{ status: string; code: string; desc: string }> = [
   {
     status: "429",
     code: "RATE_LIMITED",
-    desc: "Limite de 30 criações de conta por hora, por app, excedido.",
+    desc: "Limite de 30 criações de conta por hora, por conta parceira, excedido.",
   },
 ];
 
@@ -144,6 +144,7 @@ const RESPONSE_EXAMPLE = `{
     "client_secret": "...",
     "signing_key": "..."
   },
+  "cashout_enabled": false,
   "request_id": "req_...",
   "timestamp": "2026-07-09T14:30:00.000Z"
 }`;
