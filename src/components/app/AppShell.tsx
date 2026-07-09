@@ -31,11 +31,13 @@ import {
   MessageCircle,
   BellRing,
   Smartphone,
+  BookOpen,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { SidebarNavGroups, type SidebarNavGroup } from "@/components/ui/sidebar-nav";
 import { listarNotificacoesFn, marcarLidaFn } from "@/lib/api/notificacoes.functions";
 import { logoutFn } from "@/lib/api/auth.functions";
+import { getPartnerStatusFn } from "@/lib/api/partner.functions";
 import { useTheme } from "@/hooks/use-theme";
 import { useIdleTimeout, clearRememberMe } from "@/hooks/useIdleTimeout";
 import { VerificationBanner } from "@/components/app/VerificationBanner";
@@ -101,6 +103,7 @@ const PAGE_TITLES: Record<string, string> = {
   "/app/config/whatsapp": "Meu WhatsApp",
   "/app/config/seguranca": "Segurança",
   "/app/ajuda": "Ajuda",
+  "/app/docs-parceiro": "Documentação Parceiro",
 };
 
 function NotificationBell() {
@@ -193,6 +196,14 @@ function Shell({ children }: { children: ReactNode }) {
   const [managerOpen, setManagerOpen] = useState(false);
   const navigate = useNavigate();
 
+  const PARTNER_NAV_ITEM = { to: "/app/docs-parceiro", label: "Documentação Parceiro", icon: BookOpen };
+  const { data: partnerStatus } = useQuery({
+    queryKey: ["partner-status"],
+    queryFn: () => getPartnerStatusFn(),
+    staleTime: 5 * 60_000,
+  });
+  const partnerEnabled = partnerStatus?.enabled ?? false;
+
   const runAction = (action: NavAction) => (action === "send" ? openSend() : openReceive());
 
   const navGroups: SidebarNavGroup[] = [
@@ -212,7 +223,10 @@ function Shell({ children }: { children: ReactNode }) {
     },
     {
       heading: "Conta",
-      items: NAV.filter((n) => ["/app/api", "/app/config/lembretes", "/app/config/whatsapp", "/app/config/seguranca", "/app/ajuda"].includes(n.to)),
+      items: [
+        ...NAV.filter((n) => ["/app/api", "/app/config/lembretes", "/app/config/whatsapp", "/app/config/seguranca", "/app/ajuda"].includes(n.to)),
+        ...(partnerEnabled ? [PARTNER_NAV_ITEM] : []),
+      ],
     },
   ];
 
@@ -417,7 +431,10 @@ function Shell({ children }: { children: ReactNode }) {
               </button>
             </div>
             <div className="grid gap-1">
-              {NAV.filter((n) => ["/app/saque-automatico", "/app/links", "/app/cobrar-email", "/app/cobrar-whatsapp", "/app/produtos", "/app/meus-fluxos", "/app/relatorios", "/app/inscritos", "/app/contatos", "/app/conquistas", "/app/afiliados", "/app/api", "/app/config/lembretes", "/app/config/whatsapp", "/app/config/seguranca", "/app/ajuda"].includes(n.to)).map(
+              {[
+                ...NAV.filter((n) => ["/app/saque-automatico", "/app/links", "/app/cobrar-email", "/app/cobrar-whatsapp", "/app/produtos", "/app/meus-fluxos", "/app/relatorios", "/app/inscritos", "/app/contatos", "/app/conquistas", "/app/afiliados", "/app/api", "/app/config/lembretes", "/app/config/whatsapp", "/app/config/seguranca", "/app/ajuda"].includes(n.to)),
+                ...(partnerEnabled ? [PARTNER_NAV_ITEM] : []),
+              ].map(
                 ({ to, label, icon: Icon }) => (
                   <Link
                     key={to}

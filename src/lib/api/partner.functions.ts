@@ -1,6 +1,18 @@
 import { createServerFn } from '@tanstack/react-start';
 import { z } from 'zod';
 import { adminMiddleware } from './admin.functions';
+import { authMiddleware } from '@/lib/auth-middleware';
+
+/** Status do flag de parceiro do usuário logado (usado pelos shells para exibir/ocultar o menu). */
+export const getPartnerStatusFn = createServerFn({ method: 'GET' })
+  .middleware([authMiddleware])
+  .handler(async ({ context }) => {
+    const { getDb } = await import('@/lib/server/db.server');
+    const { users } = await import('@/db/schema');
+    const { eq } = await import('drizzle-orm');
+    const [u] = await getDb().select({ enabled: users.partnerEnabled }).from(users).where(eq(users.id, context.userId));
+    return { enabled: u?.enabled ?? false };
+  });
 
 export const setPartnerEnabledFn = createServerFn({ method: 'POST' })
   .middleware([adminMiddleware])
