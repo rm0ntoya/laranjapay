@@ -14,6 +14,7 @@ import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
 import { Route as PrivacidadeRouteImport } from './routes/privacidade'
 import { Route as McpRouteImport } from './routes/mcp'
 import { Route as DocsRouteImport } from './routes/docs'
+import { Route as ConfigurarContaRouteImport } from './routes/configurar-conta'
 import { Route as AuthRouteImport } from './routes/auth'
 import { Route as AppRouteImport } from './routes/app'
 import { Route as AdminRouteImport } from './routes/admin'
@@ -145,6 +146,11 @@ const McpRoute = McpRouteImport.update({
 const DocsRoute = DocsRouteImport.update({
   id: '/docs',
   path: '/docs',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ConfigurarContaRoute = ConfigurarContaRouteImport.update({
+  id: '/configurar-conta',
+  path: '/configurar-conta',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AuthRoute = AuthRouteImport.update({
@@ -699,6 +705,7 @@ export interface FileRoutesByFullPath {
   '/admin': typeof AdminRouteWithChildren
   '/app': typeof AppRouteWithChildren
   '/auth': typeof AuthRoute
+  '/configurar-conta': typeof ConfigurarContaRoute
   '/docs': typeof DocsRoute
   '/mcp': typeof McpRoute
   '/privacidade': typeof PrivacidadeRoute
@@ -811,6 +818,7 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/auth': typeof AuthRoute
+  '/configurar-conta': typeof ConfigurarContaRoute
   '/docs': typeof DocsRoute
   '/mcp': typeof McpRoute
   '/privacidade': typeof PrivacidadeRoute
@@ -918,6 +926,7 @@ export interface FileRoutesById {
   '/admin': typeof AdminRouteWithChildren
   '/app': typeof AppRouteWithChildren
   '/auth': typeof AuthRoute
+  '/configurar-conta': typeof ConfigurarContaRoute
   '/docs': typeof DocsRoute
   '/mcp': typeof McpRoute
   '/privacidade': typeof PrivacidadeRoute
@@ -1034,6 +1043,7 @@ export interface FileRouteTypes {
     | '/admin'
     | '/app'
     | '/auth'
+    | '/configurar-conta'
     | '/docs'
     | '/mcp'
     | '/privacidade'
@@ -1146,6 +1156,7 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/auth'
+    | '/configurar-conta'
     | '/docs'
     | '/mcp'
     | '/privacidade'
@@ -1252,6 +1263,7 @@ export interface FileRouteTypes {
     | '/admin'
     | '/app'
     | '/auth'
+    | '/configurar-conta'
     | '/docs'
     | '/mcp'
     | '/privacidade'
@@ -1367,6 +1379,7 @@ export interface RootRouteChildren {
   AdminRoute: typeof AdminRouteWithChildren
   AppRoute: typeof AppRouteWithChildren
   AuthRoute: typeof AuthRoute
+  ConfigurarContaRoute: typeof ConfigurarContaRoute
   DocsRoute: typeof DocsRoute
   McpRoute: typeof McpRoute
   PrivacidadeRoute: typeof PrivacidadeRoute
@@ -1460,6 +1473,13 @@ declare module '@tanstack/react-router' {
       path: '/docs'
       fullPath: '/docs'
       preLoaderRoute: typeof DocsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/configurar-conta': {
+      id: '/configurar-conta'
+      path: '/configurar-conta'
+      fullPath: '/configurar-conta'
+      preLoaderRoute: typeof ConfigurarContaRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/auth': {
@@ -2427,6 +2447,7 @@ const rootRouteChildren: RootRouteChildren = {
   AdminRoute: AdminRouteWithChildren,
   AppRoute: AppRouteWithChildren,
   AuthRoute: AuthRoute,
+  ConfigurarContaRoute: ConfigurarContaRoute,
   DocsRoute: DocsRoute,
   McpRoute: McpRoute,
   PrivacidadeRoute: PrivacidadeRoute,
