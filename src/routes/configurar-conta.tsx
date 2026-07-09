@@ -9,21 +9,18 @@ import {
   Eye,
   EyeOff,
   Globe,
-  Hash,
   Lock,
   MapPin,
   Phone,
   RotateCw,
   ShieldCheck,
 } from "lucide-react";
-import { FormField, inputCls } from "@/components/dashboard-v2/primitives/FormField";
 import { ButtonLoadingContent } from "@/components/ui/animated-loader";
 import { cn } from "@/lib/utils";
 import { formatWhatsapp } from "@/lib/masks";
 import { completeSetupFn, validateSetupTokenFn } from "@/lib/api/partner.functions";
 import { salvarEnderecoFn, salvarPerfilFn } from "@/lib/api/cadastro.functions";
 import laranjaLogo from "@/assets/laranajapay-logo.png";
-import laranjaIcon from "@/assets/laranajapay-icon.png";
 
 export const Route = createFileRoute("/configurar-conta")({
   validateSearch: (s: Record<string, unknown>) => ({
@@ -42,6 +39,39 @@ const RAMOS = [
   "Marketplace",
   "Outros",
 ] as const;
+
+/* ------------------------------------------------------------------ */
+/* Field / inputCls — mesmo vocabulário visual de AuthCard/RegisterWizard */
+/* ------------------------------------------------------------------ */
+
+const inputCls =
+  "h-11 w-full rounded-xl border border-border bg-background/60 pl-10 pr-3.5 text-sm text-foreground outline-none transition-[border-color,box-shadow] duration-300 placeholder:text-foreground/40 focus:border-lp-orange-light focus:shadow-glow-mint";
+
+function FormField({
+  label,
+  error,
+  hint,
+  children,
+}: {
+  label: string;
+  error?: string;
+  hint?: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <div>
+      <label className="mb-1.5 block text-[13px] font-medium text-foreground">{label}</label>
+      {children}
+      {error ? (
+        <p className="mt-1.5 flex items-center gap-1 text-xs text-destructive" role="alert">
+          {error}
+        </p>
+      ) : hint ? (
+        <p className="mt-1.5 text-xs text-foreground/50">{hint}</p>
+      ) : null}
+    </div>
+  );
+}
 
 function formatCep(value: string) {
   return value
@@ -73,10 +103,10 @@ function Stepper({ current }: { current: 1 | 2 | 3 }) {
             <div className="flex flex-col items-center gap-1.5">
               <div
                 className={cn(
-                  "flex h-8 w-8 items-center justify-center rounded-full border text-xs font-semibold transition-colors duration-200",
-                  done && "border-transparent bg-gradient-to-br from-[#FF6A00] to-[#FF8A1F] text-white",
-                  active && "border-[var(--lp2-orange)] bg-[var(--lp2-orange)]/10 text-[var(--lp2-orange)]",
-                  !done && !active && "border-[var(--lp2-border)] bg-[var(--lp2-bg-elevated)] text-[var(--lp2-text-faint)]",
+                  "flex h-8 w-8 items-center justify-center rounded-full border text-xs font-semibold transition-all duration-300",
+                  done && "border-transparent bg-gradient-brand text-primary-foreground shadow-soft",
+                  active && "border-lp-orange-light bg-lp-orange-light/10 text-lp-orange shadow-glow-mint",
+                  !done && !active && "border-border bg-background/60 text-foreground/40",
                 )}
                 aria-current={active ? "step" : undefined}
               >
@@ -85,16 +115,16 @@ function Stepper({ current }: { current: 1 | 2 | 3 }) {
               <span
                 className={cn(
                   "text-[10px] font-medium sm:text-[11px]",
-                  active ? "text-[var(--lp2-text)]" : "text-[var(--lp2-text-faint)]",
+                  active ? "text-foreground" : "text-foreground/40",
                 )}
               >
                 {label}
               </span>
             </div>
             {i < STEP_LABELS.length - 1 && (
-              <div className="mx-2 -mt-4 h-0.5 flex-1 overflow-hidden rounded-full bg-[var(--lp2-border)]">
+              <div className="mx-2 -mt-4 h-0.5 flex-1 overflow-hidden rounded-full bg-border">
                 <div
-                  className="h-full bg-gradient-to-r from-[#FF6A00] to-[#FF8A1F] transition-[width] duration-300"
+                  className="h-full bg-gradient-brand transition-[width] duration-300"
                   style={{ width: current > n ? "100%" : "0%" }}
                 />
               </div>
@@ -108,18 +138,18 @@ function Stepper({ current }: { current: 1 | 2 | 3 }) {
 
 function TokenInvalido() {
   return (
-    <div className="w-full max-w-[400px] text-center">
-      <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-[var(--lp2-danger-bg)]">
-        <ShieldCheck className="h-6 w-6 text-[var(--lp2-danger)]" strokeWidth={1.5} />
+    <div className="w-full max-w-md text-center">
+      <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-destructive/10">
+        <ShieldCheck className="h-6 w-6 text-destructive" strokeWidth={1.5} />
       </div>
-      <h2 className="font-sora text-2xl font-semibold text-[var(--lp2-text)]">Link inválido ou expirado</h2>
-      <p className="mt-2 text-sm text-[var(--lp2-text-muted)]">
+      <h2 className="text-2xl font-semibold text-foreground">Link inválido ou expirado</h2>
+      <p className="mt-2 text-sm text-foreground/60">
         Este link de configuração de conta não é mais válido. Solicite um novo link ou entre em contato com quem te
         convidou.
       </p>
       <a
         href="/auth"
-        className="mt-6 inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-br from-[#FF6A00] to-[#FF8A1F] text-sm font-semibold text-white shadow-soft transition-transform duration-150 active:scale-[0.96]"
+        className="mt-6 flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-gradient-brand text-sm font-semibold text-primary-foreground shadow-soft transition-transform hover:scale-[1.02]"
       >
         Ir para o login
       </a>
@@ -129,8 +159,8 @@ function TokenInvalido() {
 
 function TokenCarregando() {
   return (
-    <div className="flex w-full max-w-[400px] items-center justify-center py-16">
-      <RotateCw className="h-5 w-5 animate-spin text-[var(--lp2-text-faint)]" />
+    <div className="flex w-full max-w-md items-center justify-center py-16">
+      <RotateCw className="h-5 w-5 animate-spin text-foreground/40" />
     </div>
   );
 }
@@ -145,7 +175,7 @@ function EyeToggle({ shown, onClick }: { shown: boolean; onClick: () => void }) 
       type="button"
       onClick={onClick}
       aria-label={shown ? "Ocultar senha" : "Mostrar senha"}
-      className="absolute right-3 top-1/2 -translate-y-1/2 text-[var(--lp2-text-faint)] transition-colors hover:text-[var(--lp2-text)]"
+      className="absolute right-3 top-1/2 -translate-y-1/2 text-foreground/40 transition-colors hover:text-foreground"
     >
       {shown ? <EyeOff className="h-4 w-4" strokeWidth={1.5} /> : <Eye className="h-4 w-4" strokeWidth={1.5} />}
     </button>
@@ -193,15 +223,15 @@ function PassoSenha({
 
   return (
     <div>
-      <h2 className="font-sora text-2xl font-semibold text-[var(--lp2-text)]">Crie sua senha</h2>
-      <p className="mt-1 text-sm text-[var(--lp2-text-muted)]">
+      <h2 className="text-2xl font-semibold text-foreground">Crie sua senha</h2>
+      <p className="mt-1 text-sm text-foreground/60">
         {email ? `Bem-vindo(a)! Defina uma senha para ${email}.` : "Defina uma senha para acessar sua conta."}
       </p>
 
       <form onSubmit={handleSubmit} className="mt-6 space-y-4">
         <FormField label="Senha" hint="Mínimo de 8 caracteres">
           <div className="relative">
-            <Lock className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--lp2-text-faint)]" strokeWidth={1.5} />
+            <Lock className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-foreground/40" strokeWidth={1.5} />
             <input
               id="password"
               name="password"
@@ -209,7 +239,7 @@ function PassoSenha({
               autoComplete="new-password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              className={cn(inputCls, "pl-10 pr-10")}
+              className={cn(inputCls, "pr-10")}
               required
             />
             <EyeToggle shown={showPassword} onClick={() => setShowPassword((v) => !v)} />
@@ -218,7 +248,7 @@ function PassoSenha({
 
         <FormField label="Confirmar senha" error={confirmError ?? undefined}>
           <div className="relative">
-            <Lock className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--lp2-text-faint)]" strokeWidth={1.5} />
+            <Lock className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-foreground/40" strokeWidth={1.5} />
             <input
               id="confirmPassword"
               name="confirmPassword"
@@ -229,7 +259,7 @@ function PassoSenha({
                 setConfirm(e.target.value);
                 setConfirmError(null);
               }}
-              className={cn(inputCls, "pl-10")}
+              className={inputCls}
               required
             />
           </div>
@@ -238,7 +268,7 @@ function PassoSenha({
         <button
           type="submit"
           disabled={loading || !valid}
-          className="flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-br from-[#FF6A00] to-[#FF8A1F] text-sm font-semibold text-white shadow-soft transition-transform duration-150 active:scale-[0.96] disabled:cursor-not-allowed disabled:opacity-70 disabled:active:scale-100"
+          className="flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-gradient-brand text-sm font-semibold text-primary-foreground shadow-soft transition-transform hover:scale-[1.02] disabled:cursor-not-allowed disabled:opacity-70 disabled:hover:scale-100"
         >
           {loading ? (
             <ButtonLoadingContent text="Salvando" />
@@ -351,15 +381,15 @@ function PassoDados({ onDone }: { onDone: () => void }) {
 
   return (
     <div>
-      <h2 className="font-sora text-2xl font-semibold text-[var(--lp2-text)]">Seus dados</h2>
-      <p className="mt-1 text-sm text-[var(--lp2-text-muted)]">
+      <h2 className="text-2xl font-semibold text-foreground">Seus dados</h2>
+      <p className="mt-1 text-sm text-foreground/60">
         Usamos para validar sua conta e cumprir as normas de PLD.
       </p>
 
       <form onSubmit={handleSubmit} className="mt-6 space-y-4">
         <FormField label="WhatsApp">
           <div className="relative">
-            <Phone className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--lp2-text-faint)]" strokeWidth={1.5} />
+            <Phone className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-foreground/40" strokeWidth={1.5} />
             <input
               id="whatsapp"
               name="whatsapp"
@@ -369,7 +399,7 @@ function PassoDados({ onDone }: { onDone: () => void }) {
               placeholder="(11) 99999-9999"
               value={whatsapp}
               onChange={(e) => setWhatsapp(formatWhatsapp(e.target.value))}
-              className={cn(inputCls, "pl-10")}
+              className={inputCls}
               required
             />
           </div>
@@ -377,20 +407,20 @@ function PassoDados({ onDone }: { onDone: () => void }) {
 
         <FormField label="Ramo de atuação">
           <div className="relative">
-            <Briefcase className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--lp2-text-faint)]" strokeWidth={1.5} />
+            <Briefcase className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-foreground/40" strokeWidth={1.5} />
             <select
               id="ramo"
               name="ramo"
               value={ramo}
               onChange={(e) => setRamo(e.target.value)}
-              className={cn(inputCls, "appearance-none pl-10", ramo ? "" : "text-[var(--lp2-text-faint)]")}
+              className={cn(inputCls, "appearance-none", ramo ? "" : "text-foreground/40")}
               required
             >
               <option value="" disabled>
                 Selecione...
               </option>
               {RAMOS.map((r) => (
-                <option key={r} value={r} className="bg-[var(--lp2-bg-elevated)] text-[var(--lp2-text)]">
+                <option key={r} value={r} className="bg-card text-foreground">
                   {r}
                 </option>
               ))}
@@ -400,7 +430,7 @@ function PassoDados({ onDone }: { onDone: () => void }) {
 
         <FormField label="Site (opcional)">
           <div className="relative">
-            <Globe className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--lp2-text-faint)]" strokeWidth={1.5} />
+            <Globe className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-foreground/40" strokeWidth={1.5} />
             <input
               id="site"
               name="site"
@@ -409,14 +439,14 @@ function PassoDados({ onDone }: { onDone: () => void }) {
               placeholder="https://suaempresa.com"
               value={site}
               onChange={(e) => setSite(e.target.value)}
-              className={cn(inputCls, "pl-10")}
+              className={inputCls}
             />
           </div>
         </FormField>
 
         <FormField label="CEP" error={cepError ?? undefined} hint={cepError ? undefined : "Preenchemos o endereço automaticamente"}>
           <div className="relative">
-            <MapPin className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--lp2-text-faint)]" strokeWidth={1.5} />
+            <MapPin className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-foreground/40" strokeWidth={1.5} />
             <input
               id="cep"
               name="cep"
@@ -428,11 +458,11 @@ function PassoDados({ onDone }: { onDone: () => void }) {
                 setCepError(null);
               }}
               onBlur={lookupCep}
-              className={cn(inputCls, "pl-10 pr-10")}
+              className={cn(inputCls, "pr-10")}
               required
             />
             {cepLoading && (
-              <RotateCw className="pointer-events-none absolute right-3.5 top-1/2 h-4 w-4 -translate-y-1/2 animate-spin text-[var(--lp2-text-faint)]" />
+              <RotateCw className="pointer-events-none absolute right-3.5 top-1/2 h-4 w-4 -translate-y-1/2 animate-spin text-foreground/40" />
             )}
           </div>
         </FormField>
@@ -444,7 +474,7 @@ function PassoDados({ onDone }: { onDone: () => void }) {
             placeholder="Rua, avenida..."
             value={logradouro}
             onChange={(e) => setLogradouro(e.target.value)}
-            className={inputCls}
+            className={cn(inputCls, "pl-3.5")}
             required
           />
         </FormField>
@@ -458,7 +488,7 @@ function PassoDados({ onDone }: { onDone: () => void }) {
               placeholder="123"
               value={numero}
               onChange={(e) => setNumero(e.target.value)}
-              className={inputCls}
+              className={cn(inputCls, "pl-3.5")}
               required
             />
           </FormField>
@@ -469,7 +499,7 @@ function PassoDados({ onDone }: { onDone: () => void }) {
               placeholder="Apto, sala..."
               value={complemento}
               onChange={(e) => setComplemento(e.target.value)}
-              className={inputCls}
+              className={cn(inputCls, "pl-3.5")}
             />
           </FormField>
         </div>
@@ -481,7 +511,7 @@ function PassoDados({ onDone }: { onDone: () => void }) {
             placeholder="Bairro"
             value={bairro}
             onChange={(e) => setBairro(e.target.value)}
-            className={inputCls}
+            className={cn(inputCls, "pl-3.5")}
             required
           />
         </FormField>
@@ -494,7 +524,7 @@ function PassoDados({ onDone }: { onDone: () => void }) {
               placeholder="Cidade"
               value={cidade}
               onChange={(e) => setCidade(e.target.value)}
-              className={inputCls}
+              className={cn(inputCls, "pl-3.5")}
               required
             />
           </FormField>
@@ -505,7 +535,7 @@ function PassoDados({ onDone }: { onDone: () => void }) {
               placeholder="UF"
               value={uf}
               onChange={(e) => setUf(e.target.value.replace(/[^A-Za-z]/g, "").slice(0, 2).toUpperCase())}
-              className={cn(inputCls, "w-16 text-center")}
+              className={cn(inputCls, "w-16 pl-3.5 text-center")}
               required
             />
           </FormField>
@@ -514,7 +544,7 @@ function PassoDados({ onDone }: { onDone: () => void }) {
         <button
           type="submit"
           disabled={loading || !step2Valid}
-          className="flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-br from-[#FF6A00] to-[#FF8A1F] text-sm font-semibold text-white shadow-soft transition-transform duration-150 active:scale-[0.96] disabled:cursor-not-allowed disabled:opacity-70 disabled:active:scale-100"
+          className="flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-gradient-brand text-sm font-semibold text-primary-foreground shadow-soft transition-transform hover:scale-[1.02] disabled:cursor-not-allowed disabled:opacity-70 disabled:hover:scale-100"
         >
           {loading ? (
             <ButtonLoadingContent text="Salvando" />
@@ -539,12 +569,12 @@ function PassoVerificacao() {
 
   return (
     <div>
-      <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-[#FF6A00] to-[#FF8A1F] shadow-soft">
-        <ShieldCheck className="h-7 w-7 text-white" strokeWidth={1.5} />
+      <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-brand shadow-soft">
+        <ShieldCheck className="h-7 w-7 text-primary-foreground" strokeWidth={1.5} />
       </div>
 
-      <h2 className="font-sora mt-4 text-center text-2xl font-semibold text-[var(--lp2-text)]">Conta criada!</h2>
-      <p className="mt-2 text-center text-sm text-[var(--lp2-text-muted)]">
+      <h2 className="mt-4 text-center text-2xl font-semibold text-foreground">Conta criada!</h2>
+      <p className="mt-2 text-center text-sm text-foreground/60">
         Falta só a verificação de identidade. Sem ela, você pode receber PIX normalmente, mas não pode sacar.
       </p>
 
@@ -552,7 +582,7 @@ function PassoVerificacao() {
         <button
           type="button"
           onClick={() => navigate({ to: "/app" })}
-          className="flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-br from-[#FF6A00] to-[#FF8A1F] text-sm font-semibold text-white shadow-soft transition-transform duration-150 active:scale-[0.96]"
+          className="flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-gradient-brand text-sm font-semibold text-primary-foreground shadow-soft transition-transform hover:scale-[1.02]"
         >
           Verificar identidade agora
           <ArrowRight className="h-4 w-4" />
@@ -560,7 +590,7 @@ function PassoVerificacao() {
         <button
           type="button"
           onClick={() => navigate({ to: "/app" })}
-          className="w-full text-center text-sm text-[var(--lp2-text-muted)] transition-colors hover:text-[var(--lp2-text)]"
+          className="w-full text-center text-sm text-foreground/60 transition-colors hover:text-foreground"
         >
           Fazer depois
         </button>
@@ -587,49 +617,18 @@ function ConfigurarConta() {
   const tokenInvalid = token.length < 32 || info.isError;
 
   return (
-    <main className="min-h-screen bg-[var(--lp2-app-bg)] sm:grid sm:grid-cols-2">
-      {/* Painel brand — sempre dark, independente do tema global do app */}
-      <div className="dark relative flex h-[120px] shrink-0 flex-col justify-center overflow-hidden bg-[var(--lp2-bg)] px-6 sm:h-auto sm:min-h-screen sm:px-12 sm:py-12">
-        <div
-          className="lp2-grid-bg lp2-noise pointer-events-none absolute inset-0"
-          style={{ background: "var(--lp2-gradient-hero)" }}
-        />
-        <div
-          aria-hidden
-          className="pointer-events-none absolute -top-32 right-0 h-[500px] w-[500px]"
-          style={{ background: "var(--lp2-glow)" }}
-        />
-        <img
-          src={laranjaIcon}
-          alt=""
-          aria-hidden
-          className="pointer-events-none absolute -bottom-24 -right-24 w-[400px] opacity-[0.04]"
-        />
+    <main className="relative flex min-h-screen items-center justify-center overflow-hidden bg-background px-4 py-12">
+      {/* Brand background glows — mesmo padrão de AuthCard.tsx */}
+      <div className="pointer-events-none absolute inset-0" style={{ background: "var(--gradient-hero)" }} />
+      <div className="pointer-events-none absolute -left-32 top-1/4 h-96 w-96 rounded-full bg-lp-orange-light/20 blur-3xl" />
+      <div className="pointer-events-none absolute -right-32 bottom-1/4 h-96 w-96 rounded-full bg-lp-orange/20 blur-3xl" />
 
-        <div className="relative z-10 flex h-full flex-col sm:justify-between">
-          <a href="/" className="flex items-center gap-2">
-            <img src={laranjaLogo} alt="LaranjaPay" className="h-8 w-auto sm:h-10" />
+      <div className="relative z-10 w-full max-w-md">
+        <div className="rounded-3xl border border-border bg-card/80 p-8 shadow-elevated backdrop-blur-xl">
+          <a href="/" className="mb-6 flex items-center justify-center gap-2.5">
+            <img src={laranjaLogo} alt="LaranjaPay" className="h-14 w-auto" />
           </a>
 
-          <div className="hidden sm:block">
-            <h1
-              className="font-sora max-w-md text-[2.5rem] font-bold leading-[1.05] tracking-[-0.02em] text-white"
-              style={{ textWrap: "balance" }}
-            >
-              Sua conta já está criada. Falta pouco.
-            </h1>
-            <p className="mt-4 max-w-sm text-sm text-white/70">
-              Em poucos passos você define sua senha, completa seus dados e já pode começar a receber PIX.
-            </p>
-          </div>
-
-          <p className="mt-2 text-sm text-white/70 sm:hidden">Sua conta já está criada. Falta pouco.</p>
-        </div>
-      </div>
-
-      {/* Painel de formulário — tema normal do app */}
-      <div className="flex flex-1 items-center justify-center px-5 py-12 sm:px-8">
-        <div className="w-full max-w-[400px]">
           {tokenInvalid ? (
             <TokenInvalido />
           ) : info.isLoading ? (
