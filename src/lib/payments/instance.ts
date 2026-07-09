@@ -9,7 +9,7 @@ function buildGgpix(): PixProvider & TreasuryProvider {
   const apiKey = process.env.GGPIXAPI_API_KEY;
   if (!apiKey) return createMockGgpix();
   return createRealGgpix({
-    baseUrl: process.env.GGPIXAPI_BASE_URL ?? 'https://ggpixapi.com/api/v1',
+    baseUrl: process.env.GGPIXAPI_BASE_URL ?? 'https://ggatepixapi.com/api/v1',
     apiKey,
     webhookUrl: `${process.env.APP_URL}/api/webhook/ggpix/${process.env.GGPIXAPI_WEBHOOK_TOKEN}`,
     proxyUrl: process.env.FIXIE_URL,
