@@ -39,6 +39,7 @@ import { Route as AppInscritosRouteImport } from './routes/app.inscritos'
 import { Route as AppFluxosRouteImport } from './routes/app.fluxos'
 import { Route as AppExtratoRouteImport } from './routes/app.extrato'
 import { Route as AppEnviarRouteImport } from './routes/app.enviar'
+import { Route as AppDocsParceiroRouteImport } from './routes/app.docs-parceiro'
 import { Route as AppContatosRouteImport } from './routes/app.contatos'
 import { Route as AppConquistasRouteImport } from './routes/app.conquistas'
 import { Route as AppCobrarWhatsappRouteImport } from './routes/app.cobrar-whatsapp'
@@ -271,6 +272,11 @@ const AppExtratoRoute = AppExtratoRouteImport.update({
 const AppEnviarRoute = AppEnviarRouteImport.update({
   id: '/enviar',
   path: '/enviar',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppDocsParceiroRoute = AppDocsParceiroRouteImport.update({
+  id: '/docs-parceiro',
+  path: '/docs-parceiro',
   getParentRoute: () => AppRoute,
 } as any)
 const AppContatosRoute = AppContatosRouteImport.update({
@@ -729,6 +735,7 @@ export interface FileRoutesByFullPath {
   '/app/cobrar-whatsapp': typeof AppCobrarWhatsappRoute
   '/app/conquistas': typeof AppConquistasRoute
   '/app/contatos': typeof AppContatosRoute
+  '/app/docs-parceiro': typeof AppDocsParceiroRoute
   '/app/enviar': typeof AppEnviarRoute
   '/app/extrato': typeof AppExtratoRouteWithChildren
   '/app/fluxos': typeof AppFluxosRouteWithChildren
@@ -839,6 +846,7 @@ export interface FileRoutesByTo {
   '/app/cobrar-whatsapp': typeof AppCobrarWhatsappRoute
   '/app/conquistas': typeof AppConquistasRoute
   '/app/contatos': typeof AppContatosRoute
+  '/app/docs-parceiro': typeof AppDocsParceiroRoute
   '/app/enviar': typeof AppEnviarRoute
   '/app/inscritos': typeof AppInscritosRoute
   '/app/receber': typeof AppReceberRoute
@@ -950,6 +958,7 @@ export interface FileRoutesById {
   '/app/cobrar-whatsapp': typeof AppCobrarWhatsappRoute
   '/app/conquistas': typeof AppConquistasRoute
   '/app/contatos': typeof AppContatosRoute
+  '/app/docs-parceiro': typeof AppDocsParceiroRoute
   '/app/enviar': typeof AppEnviarRoute
   '/app/extrato': typeof AppExtratoRouteWithChildren
   '/app/fluxos': typeof AppFluxosRouteWithChildren
@@ -1067,6 +1076,7 @@ export interface FileRouteTypes {
     | '/app/cobrar-whatsapp'
     | '/app/conquistas'
     | '/app/contatos'
+    | '/app/docs-parceiro'
     | '/app/enviar'
     | '/app/extrato'
     | '/app/fluxos'
@@ -1177,6 +1187,7 @@ export interface FileRouteTypes {
     | '/app/cobrar-whatsapp'
     | '/app/conquistas'
     | '/app/contatos'
+    | '/app/docs-parceiro'
     | '/app/enviar'
     | '/app/inscritos'
     | '/app/receber'
@@ -1287,6 +1298,7 @@ export interface FileRouteTypes {
     | '/app/cobrar-whatsapp'
     | '/app/conquistas'
     | '/app/contatos'
+    | '/app/docs-parceiro'
     | '/app/enviar'
     | '/app/extrato'
     | '/app/fluxos'
@@ -1648,6 +1660,13 @@ declare module '@tanstack/react-router' {
       path: '/enviar'
       fullPath: '/app/enviar'
       preLoaderRoute: typeof AppEnviarRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/app/docs-parceiro': {
+      id: '/app/docs-parceiro'
+      path: '/docs-parceiro'
+      fullPath: '/app/docs-parceiro'
+      preLoaderRoute: typeof AppDocsParceiroRouteImport
       parentRoute: typeof AppRoute
     }
     '/app/contatos': {
@@ -2397,6 +2416,7 @@ interface AppRouteChildren {
   AppCobrarWhatsappRoute: typeof AppCobrarWhatsappRoute
   AppConquistasRoute: typeof AppConquistasRoute
   AppContatosRoute: typeof AppContatosRoute
+  AppDocsParceiroRoute: typeof AppDocsParceiroRoute
   AppEnviarRoute: typeof AppEnviarRoute
   AppExtratoRoute: typeof AppExtratoRouteWithChildren
   AppFluxosRoute: typeof AppFluxosRouteWithChildren
@@ -2423,6 +2443,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppCobrarWhatsappRoute: AppCobrarWhatsappRoute,
   AppConquistasRoute: AppConquistasRoute,
   AppContatosRoute: AppContatosRoute,
+  AppDocsParceiroRoute: AppDocsParceiroRoute,
   AppEnviarRoute: AppEnviarRoute,
   AppExtratoRoute: AppExtratoRouteWithChildren,
   AppFluxosRoute: AppFluxosRouteWithChildren,
