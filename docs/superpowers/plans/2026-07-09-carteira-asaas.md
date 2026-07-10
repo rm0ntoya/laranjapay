@@ -1721,6 +1721,101 @@ git commit -m "feat(asaas): resolução de customer com cache + Cliente Fixo"
 
 ---
 
+### Task 7b: Cobertura de teste — isolamento cross-owner + branch de erro
+
+> **Adicionada após revisão do Task 7.** O reviewer achou 2 lacunas de cobertura reais
+> (herdadas do brief, não erro do implementer): (1) nenhum teste prova que dois DONOS de
+> carteira diferentes com o MESMO CPF de pagador resolvem pra dois customers Asaas
+> DIFERENTES (a garantia central do cache ser escopado por `(owner_user_id, cpf_cnpj)` —
+> uma falha aqui vazaria dados de pagador entre contas LaranjaPay); (2) `ensureOwnAsaasCustomer`
+> tem um branch de erro (`ASAAS_CUSTOMER_UNAVAILABLE`) sem nenhum teste cobrindo.
+> Esta task só ADICIONA testes — nenhuma mudança de comportamento em `asaas-customer.ts`.
+>
+> **Nota sobre a 3ª lacuna do reviewer (corrida signup-vs-backfill):** o reviewer também
+> apontou que `ensureOwnAsaasCustomer` e `provisionAsaasCustomerOnSignup` fazem
+> check-then-create-then-update sem trava — duas chamadas concorrentes pro mesmo usuário
+> novo (ex.: signup + primeira cobrança quase simultâneos) podem criar 2 customers na
+> Asaas, com 1 órfão. Decisão do usuário (2026-07-10): **não é bug de dinheiro/segurança**
+> (nenhum dos dois ids é usado incorretamente — só um fica persistido e é o único usado
+> daí em diante; o órfão nunca é referenciado). Documentado aqui como limitação conhecida
+> de baixo risco, não corrigido nesta task — revisitar na revisão final do branch (Task 14)
+> se um SLA de zero-duplicação na Asaas se tornar necessário.
+
+**Files:**
+- Test: `src/services/asaas-customer.test.ts` (adicionar 2 casos ao arquivo existente — não criar arquivo novo)
+
+**Interfaces:**
+- Consumes: `ensureAsaasCustomer`, `ensureOwnAsaasCustomer` (Task 7, `src/services/asaas-customer.ts`) — sem mudança de assinatura.
+
+- [ ] **Step 1: Escrever os 2 testes novos** (adicionar aos describes existentes correspondentes no arquivo — usar a mesma factory `criarUsuario` e o mesmo `fakeClient()` já presentes no arquivo do Task 7)
+
+```ts
+describe('ensureAsaasCustomer', () => {
+  // ... casos existentes do Task 7 permanecem ...
+
+  it('isolamento cross-owner: mesmo cpf, donos diferentes, cada um com seu próprio customer', async () => {
+    const ownerA = await criarUsuario({ username: 'lojaA' });
+    const ownerB = await criarUsuario({ username: 'lojaB' });
+    const clientA = fakeClient();
+    clientA.create.mockResolvedValue('cus_a');
+    const clientB = fakeClient();
+    clientB.create.mockResolvedValue('cus_b');
+
+    const idA = await ensureAsaasCustomer(testDb, clientA, ownerA.id, PAYER);
+    const idB = await ensureAsaasCustomer(testDb, clientB, ownerB.id, PAYER);
+
+    expect(idA).toBe('cus_a');
+    expect(idB).toBe('cus_b');
+    expect(idA).not.toBe(idB);
+
+    const rows = await testDb.select().from(asaasCustomersTable).where(eq(asaasCustomersTable.cpfCnpj, '12345678909'));
+    expect(rows).toHaveLength(2);
+    expect(rows.map((r) => r.ownerUserId).sort()).toEqual([ownerA.id, ownerB.id].sort());
+    expect(clientA.create).toHaveBeenCalledWith(PAYER, 'lojaA', undefined);
+    expect(clientB.create).toHaveBeenCalledWith(PAYER, 'lojaB', undefined);
+  });
+});
+
+describe('ensureOwnAsaasCustomer (Cliente Fixo)', () => {
+  // ... casos existentes do Task 7 permanecem ...
+
+  it('erro do client (find e create falham) vira ASAAS_CUSTOMER_UNAVAILABLE, não grava coluna', async () => {
+    const u = await criarUsuario();
+    const client = fakeClient();
+    client.find.mockRejectedValue(new Error('asaas fora do ar'));
+    client.create.mockRejectedValue(new Error('asaas fora do ar'));
+
+    await expect(ensureOwnAsaasCustomer(testDb, client, u.id)).rejects.toMatchObject({
+      code: 'ASAAS_CUSTOMER_UNAVAILABLE',
+    });
+
+    const [row] = await testDb.select({ id: users.asaasCustomerId }).from(users).where(eq(users.id, u.id));
+    expect(row.id).toBeNull();
+  });
+});
+```
+
+> Adaptar exatamente ao nome real da factory/helpers já usados no arquivo (`criarUsuario`, `fakeClient`, `PAYER`) — não reintroduzir duplicatas se esses helpers já existem no topo do arquivo do Task 7. Se `PAYER.cpfCnpj` no arquivo já for `'12345678909'`, reusar a constante em vez de repetir o literal.
+
+- [ ] **Step 2: Rodar e ver falhar** (ou, no sandbox sem Postgres, documentar a tentativa + tracear manualmente, mesmo padrão das tasks anteriores)
+
+Run: `npx vitest run src/services/asaas-customer.test.ts -t "isolamento cross-owner|ASAAS_CUSTOMER_UNAVAILABLE"`
+Expected: se rodar contra DB real, os testes devem passar já com a implementação atual do Task 7 (nenhuma mudança de código é esperada — são testes de comportamento já existente). Se o sandbox não tiver Postgres, tracear manualmente: `ensureAsaasCustomer` filtra por `and(eq(ownerUserId,...), eq(cpfCnpj,...))` (linha ~71 do arquivo) — dois owners diferentes nunca colidem no cache nem no `client.find`/`client.create` (que recebem `groupName` distinto por dono); `ensureOwnAsaasCustomer` propaga qualquer erro do `try/catch` (linhas ~97-112) como `DomainError('...", 'ASAAS_CUSTOMER_UNAVAILABLE')` e nunca chega ao `db.update` seguinte.
+
+- [ ] **Step 3: Rodar suite completa do arquivo**
+
+Run: `npx vitest run src/services/asaas-customer.test.ts`
+Expected: PASS (15 testes — 13 do Task 7 + 2 novos), ou mesma limitação de sandbox documentada
+
+- [ ] **Step 4: Commit**
+
+```bash
+git add src/services/asaas-customer.test.ts
+git commit -m "test(asaas): cobertura de isolamento cross-owner + branch de erro do cliente fixo"
+```
+
+---
+
 ### Task 8: Hook de signup (provisão do customer próprio)
 
 **Files:**
