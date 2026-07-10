@@ -1,7 +1,14 @@
 import { describe, it, expect, beforeAll, beforeEach } from 'vitest';
 import { ensureMigrated, truncateAll, testDb } from '@/test/db';
 import { createUser } from '@/test/factories';
-import { isKycEnabled, setKycEnabled } from '@/services/platform-settings';
+import {
+  isKycEnabled,
+  setKycEnabled,
+  getWalletSettings,
+  setWalletSettings,
+  isWalletEnabled,
+  assertWalletEnabled,
+} from '@/services/platform-settings';
 import { assertVerified } from '@/services/verification';
 import { users } from '@/db/schema';
 import { eq } from 'drizzle-orm';
@@ -47,5 +54,53 @@ describe('platform settings — toggle de KYC', () => {
     const { user } = await createUser({ kycStatus: 'approved' });
     await testDb.update(users).set({ emailVerified: true }).where(eq(users.id, user.id));
     await expect(assertVerified(testDb, user.id)).resolves.toBeUndefined();
+  });
+});
+
+describe('wallet settings', () => {
+  beforeAll(async () => {
+    await ensureMigrated();
+  });
+  beforeEach(async () => {
+    await truncateAll();
+  });
+
+  it('sem linha global retorna defaults (onlyup/ggpix on, asaas off, cliente fixo on)', async () => {
+    expect(await getWalletSettings(testDb)).toEqual({
+      onlyupEnabled: true,
+      ggpixEnabled: true,
+      asaasEnabled: false,
+      asaasClienteFixoEnabled: true,
+    });
+  });
+
+  it('setWalletSettings faz upsert parcial sem tocar os outros campos', async () => {
+    await setWalletSettings(testDb, { asaasEnabled: true });
+    await setWalletSettings(testDb, { ggpixEnabled: false });
+    expect(await getWalletSettings(testDb)).toEqual({
+      onlyupEnabled: true,
+      ggpixEnabled: false,
+      asaasEnabled: true,
+      asaasClienteFixoEnabled: true,
+    });
+  });
+
+  it('isWalletEnabled reflete o toggle', async () => {
+    expect(await isWalletEnabled(testDb, 'asaas')).toBe(false);
+    await setWalletSettings(testDb, { asaasEnabled: true });
+    expect(await isWalletEnabled(testDb, 'asaas')).toBe(true);
+  });
+
+  it('assertWalletEnabled lança WALLET_DISABLED para carteira off', async () => {
+    await expect(assertWalletEnabled(testDb, 'asaas')).rejects.toMatchObject({
+      code: 'WALLET_DISABLED',
+    });
+    await setWalletSettings(testDb, { asaasEnabled: true });
+    await expect(assertWalletEnabled(testDb, 'asaas')).resolves.toBeUndefined();
+  });
+
+  it('assertWalletEnabled passa para onlyup/ggpix por default', async () => {
+    await expect(assertWalletEnabled(testDb, 'onlyup')).resolves.toBeUndefined();
+    await expect(assertWalletEnabled(testDb, 'ggpix')).resolves.toBeUndefined();
   });
 });
