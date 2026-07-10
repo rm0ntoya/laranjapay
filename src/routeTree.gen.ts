@@ -46,6 +46,7 @@ import { Route as AppConquistasRouteImport } from './routes/app.conquistas'
 import { Route as AppCobrarWhatsappRouteImport } from './routes/app.cobrar-whatsapp'
 import { Route as AppCobrarEmailRouteImport } from './routes/app.cobrar-email'
 import { Route as AppBotsRouteImport } from './routes/app.bots'
+import { Route as AppBoletosRouteImport } from './routes/app.boletos'
 import { Route as AppApiRouteImport } from './routes/app.api'
 import { Route as AppAjudaRouteImport } from './routes/app.ajuda'
 import { Route as AppAfiliadosRouteImport } from './routes/app.afiliados'
@@ -311,6 +312,11 @@ const AppCobrarEmailRoute = AppCobrarEmailRouteImport.update({
 const AppBotsRoute = AppBotsRouteImport.update({
   id: '/bots',
   path: '/bots',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppBoletosRoute = AppBoletosRouteImport.update({
+  id: '/boletos',
+  path: '/boletos',
   getParentRoute: () => AppRoute,
 } as any)
 const AppApiRoute = AppApiRouteImport.update({
@@ -755,6 +761,7 @@ export interface FileRoutesByFullPath {
   '/app/afiliados': typeof AppAfiliadosRoute
   '/app/ajuda': typeof AppAjudaRoute
   '/app/api': typeof AppApiRouteWithChildren
+  '/app/boletos': typeof AppBoletosRoute
   '/app/bots': typeof AppBotsRouteWithChildren
   '/app/cobrar-email': typeof AppCobrarEmailRoute
   '/app/cobrar-whatsapp': typeof AppCobrarWhatsappRoute
@@ -871,6 +878,7 @@ export interface FileRoutesByTo {
   '/app/afiliados': typeof AppAfiliadosRoute
   '/app/ajuda': typeof AppAjudaRoute
   '/app/api': typeof AppApiRouteWithChildren
+  '/app/boletos': typeof AppBoletosRoute
   '/app/cobrar-email': typeof AppCobrarEmailRoute
   '/app/cobrar-whatsapp': typeof AppCobrarWhatsappRoute
   '/app/conquistas': typeof AppConquistasRoute
@@ -986,6 +994,7 @@ export interface FileRoutesById {
   '/app/afiliados': typeof AppAfiliadosRoute
   '/app/ajuda': typeof AppAjudaRoute
   '/app/api': typeof AppApiRouteWithChildren
+  '/app/boletos': typeof AppBoletosRoute
   '/app/bots': typeof AppBotsRouteWithChildren
   '/app/cobrar-email': typeof AppCobrarEmailRoute
   '/app/cobrar-whatsapp': typeof AppCobrarWhatsappRoute
@@ -1108,6 +1117,7 @@ export interface FileRouteTypes {
     | '/app/afiliados'
     | '/app/ajuda'
     | '/app/api'
+    | '/app/boletos'
     | '/app/bots'
     | '/app/cobrar-email'
     | '/app/cobrar-whatsapp'
@@ -1224,6 +1234,7 @@ export interface FileRouteTypes {
     | '/app/afiliados'
     | '/app/ajuda'
     | '/app/api'
+    | '/app/boletos'
     | '/app/cobrar-email'
     | '/app/cobrar-whatsapp'
     | '/app/conquistas'
@@ -1338,6 +1349,7 @@ export interface FileRouteTypes {
     | '/app/afiliados'
     | '/app/ajuda'
     | '/app/api'
+    | '/app/boletos'
     | '/app/bots'
     | '/app/cobrar-email'
     | '/app/cobrar-whatsapp'
@@ -1759,6 +1771,13 @@ declare module '@tanstack/react-router' {
       path: '/bots'
       fullPath: '/app/bots'
       preLoaderRoute: typeof AppBotsRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/app/boletos': {
+      id: '/app/boletos'
+      path: '/boletos'
+      fullPath: '/app/boletos'
+      preLoaderRoute: typeof AppBoletosRouteImport
       parentRoute: typeof AppRoute
     }
     '/app/api': {
@@ -2491,6 +2510,7 @@ interface AppRouteChildren {
   AppAfiliadosRoute: typeof AppAfiliadosRoute
   AppAjudaRoute: typeof AppAjudaRoute
   AppApiRoute: typeof AppApiRouteWithChildren
+  AppBoletosRoute: typeof AppBoletosRoute
   AppBotsRoute: typeof AppBotsRouteWithChildren
   AppCobrarEmailRoute: typeof AppCobrarEmailRoute
   AppCobrarWhatsappRoute: typeof AppCobrarWhatsappRoute
@@ -2519,6 +2539,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppAfiliadosRoute: AppAfiliadosRoute,
   AppAjudaRoute: AppAjudaRoute,
   AppApiRoute: AppApiRouteWithChildren,
+  AppBoletosRoute: AppBoletosRoute,
   AppBotsRoute: AppBotsRouteWithChildren,
   AppCobrarEmailRoute: AppCobrarEmailRoute,
   AppCobrarWhatsappRoute: AppCobrarWhatsappRoute,
