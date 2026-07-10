@@ -8,6 +8,9 @@ export const users = pgTable('users', {
   id: uuid('id').defaultRandom().primaryKey(),
   email: text('email').notNull().unique(),
   cpf: text('cpf').notNull().unique(),          // normalizado (11 dígitos)
+  // Customer do próprio usuário na Asaas (cus_...), grupo ClienteLaranjaPay.
+  // Criado best-effort no signup; null = backfill lazy na primeira cobrança Asaas.
+  asaasCustomerId: text('asaas_customer_id'),
   passwordHash: text('password_hash').notNull(),
   fullName: text('full_name'),
   username: text('username').unique(),
