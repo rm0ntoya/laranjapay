@@ -100,15 +100,14 @@ export function createRealAsaas(cfg: RealAsaasConfig): PixProvider {
 
     async decode(copyPaste: string): Promise<DecodeResult> {
       const json = await http.post('/pix/qrCodes/decode', { payload: copyPaste });
-      // Resposta traz os dados do recebedor em `payment` (conferir na sandbox; se vier
-      // achatado na raiz, o fallback `json` cobre).
-      const p = (json.payment ?? json) as Record<string, unknown>;
+      const receiver = (json.receiver ?? {}) as Record<string, unknown>;
       return {
-        beneficiaryName: String(p.name ?? p.beneficiaryName ?? ''),
-        city: p.city != null ? String(p.city) : null,
-        amountCents: p.value != null ? toCents(p.value) : null,
-        pixKey: p.pixKey != null ? String(p.pixKey) : null,
-        institution: p.bankName != null ? String(p.bankName) : null,
+        beneficiaryName: String(receiver.name ?? ''),
+        // Asaas não retorna cidade do recebedor no decode — null é o valor honesto, não um gap nosso.
+        city: null,
+        amountCents: json.value != null ? toCents(json.value) : null,
+        pixKey: json.pixKey != null ? String(json.pixKey) : null,
+        institution: receiver.ispbName != null ? String(receiver.ispbName) : (receiver.name != null ? String(receiver.name) : null),
       };
     },
 

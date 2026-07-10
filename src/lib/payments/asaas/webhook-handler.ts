@@ -3,7 +3,10 @@ import { processCobrancaWebhook } from '@/services/cobranca';
 import { processTransferEvent } from '@/services/webhook';
 import { NotFoundError, DomainError } from '@/lib/errors';
 
-const PAID_EVENTS = new Set(['PAYMENT_RECEIVED', 'PAYMENT_CONFIRMED', 'PAYMENT_RECEIVED_IN_CASH']);
+/** Eventos que indicam cobrança liquidada (confirmado contra docs.asaas.com/docs/payment-events).
+ *  Pagamento em dinheiro NÃO tem evento próprio — dispara PAYMENT_RECEIVED normal, só com
+ *  billingType/status "RECEIVED_IN_CASH" dentro do objeto payment (já tratado em mapStatus). */
+const PAID_EVENTS = new Set(['PAYMENT_RECEIVED', 'PAYMENT_CONFIRMED']);
 const TRANSFER_DONE = new Set(['TRANSFER_DONE']);
 const TRANSFER_FAILED = new Set(['TRANSFER_FAILED', 'TRANSFER_CANCELLED']);
 

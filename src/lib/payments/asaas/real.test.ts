@@ -73,14 +73,22 @@ describe('asaas adapter (real)', () => {
     expect(await asaas.getBalance()).toEqual({ availableCents: 123456 });
   });
 
-  it('decode mapeia campos', async () => {
+  it('decode mapeia campos (formato real: receiver aninhado)', async () => {
     const fetchImpl = vi.fn().mockResolvedValueOnce(
-      jsonResponse(200, { payment: { name: 'Loja X', city: 'SAO PAULO', value: 10.5, pixKey: 'k@x.com' } }),
+      jsonResponse(200, {
+        payload: '000201...',
+        value: 10.5,
+        pixKey: 'k@x.com',
+        receiver: { name: 'Loja X', ispbName: 'Banco Exemplo', ispb: '00000000' },
+      }),
     );
     const asaas = createRealAsaas({ ...CFG, fetchImpl: fetchImpl as unknown as typeof fetch });
     const d = await asaas.decode('000201...');
     expect(d.beneficiaryName).toBe('Loja X');
+    expect(d.institution).toBe('Banco Exemplo');
     expect(d.amountCents).toBe(1050);
+    expect(d.pixKey).toBe('k@x.com');
+    expect(d.city).toBeNull(); // Asaas não retorna cidade no decode — null é a resposta correta
   });
 
   it('getTransaction por prefixo: pay_ consulta /payments, tra_ consulta /transfers', async () => {
