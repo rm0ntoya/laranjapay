@@ -1,11 +1,13 @@
 import { createServerFn } from '@tanstack/react-start';
 import { z } from 'zod';
 import { authMiddleware } from '@/lib/auth-middleware';
+import type { WalletId } from '@/lib/payments/types';
 
 /** Mínimos por carteira em centavos. */
-const WALLET_MIN_CENTS: Record<'onlyup' | 'ggpix', number> = {
+const WALLET_MIN_CENTS: Record<WalletId, number> = {
   onlyup: 500, // R$ 5,00
   ggpix: 500,  // R$ 5,00
+  asaas: 500,  // R$ 5,00
 };
 
 export const criarCobrancaFn = createServerFn({ method: 'POST' })
@@ -15,8 +17,14 @@ export const criarCobrancaFn = createServerFn({ method: 'POST' })
     descricao: z.string().max(140).optional(),
     payerName: z.string().max(140).optional(),
     payerDocument: z.string().max(20).optional(),
-    wallet: z.enum(['onlyup', 'ggpix']).optional().default('onlyup'),
+    wallet: z.enum(['onlyup', 'ggpix', 'asaas']).optional().default('onlyup'),
     feeMode: z.enum(['absorb', 'pass']).optional().default('absorb'),
+    asaasPayer: z.object({
+      name: z.string().min(1),
+      cpfCnpj: z.string().min(11),
+      email: z.string().email().optional(),
+      phone: z.string().optional(),
+    }).optional(),
   }))
   .handler(async ({ context, data }) => {
     const { getDb } = await import('@/lib/server/db.server');
@@ -42,6 +50,7 @@ export const criarCobrancaFn = createServerFn({ method: 'POST' })
       payerName: data.payerName,
       payerDocument: data.payerDocument,
       wallet,
+      asaasPayer: data.asaasPayer,
       feeMode: data.feeMode,
       postbackUrl: `${process.env.APP_URL}/api/webhook/ggpix`,
     });
@@ -94,7 +103,7 @@ export const calcularTaxaFn = createServerFn({ method: 'GET' })
   .middleware([authMiddleware])
   .inputValidator(z.object({
     valorReais: z.number().positive(),
-    wallet: z.enum(['onlyup', 'ggpix']).optional().default('onlyup'),
+    wallet: z.enum(['onlyup', 'ggpix', 'asaas']).optional().default('onlyup'),
     feeMode: z.enum(['absorb', 'pass']).optional().default('absorb'),
   }))
   .handler(async ({ context, data }) => {

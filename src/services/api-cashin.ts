@@ -1,6 +1,7 @@
 import { eq, and } from "drizzle-orm";
 import type { DB } from "@/db/client";
-import type { PixProvider } from "@/lib/payments/types";
+import type { PixProvider, WalletId } from "@/lib/payments/types";
+import type { AsaasPayerInput } from "@/services/asaas-customer";
 
 import { cobrancas, users, type Cobranca } from "@/db/schema";
 import { cashInFace, MIN_PIX_CENTS } from "@/domain/fee/fee-engine";
@@ -15,7 +16,9 @@ export interface ApiCashinInput {
   externalId?: string;
   descricao?: string;
   /** Carteira usada pro cash-in (fee config + provider). Default: onlyup. */
-  wallet?: 'onlyup' | 'ggpix';
+  wallet?: WalletId;
+  /** Só carteira Asaas: pagador informado (vence o Cliente Fixo). */
+  asaasPayer?: AsaasPayerInput;
   /** Webhook opcional enviado na requisição — sobrepõe o webhook_url do app só pra esta cobrança. */
   webhookUrl?: string;
 }
@@ -60,6 +63,15 @@ export async function handleApiCashin(
   }
 
   const wallet = input.wallet ?? "onlyup";
+  const { assertWalletEnabled } = await import("@/services/platform-settings");
+  await assertWalletEnabled(db, wallet);
+
+  let asaasCustomerId: string | undefined;
+  if (wallet === 'asaas') {
+    const { resolveAsaasCustomerId } = await import("@/services/asaas-customer");
+    const { asaasCustomers } = await import("@/lib/payments/instance");
+    asaasCustomerId = await resolveAsaasCustomerId(db, asaasCustomers, input.userId, input.asaasPayer);
+  }
 
   const { resolveFeeConfig } = await import("@/services/fee");
   const feeCfg = await resolveFeeConfig(db, input.userId, wallet);
@@ -95,6 +107,7 @@ export async function handleApiCashin(
     externalId: cob.id,
     description: input.descricao ?? "Cobrança LaranjaPay",
     payer: { name: user.fullName ?? "Cliente LaranjaPay", document: user.cpf },
+    ...(asaasCustomerId ? { asaasCustomerId } : {}),
   });
 
   const [updated] = await db

@@ -13,7 +13,7 @@ export const criarEnvioFn = createServerFn({ method: 'POST' })
     securityKey: z.string().length(6),
     totpToken: z.string().min(6).max(12).optional(),
     idempotencyKey: z.string().uuid(),
-    wallet: z.enum(['onlyup', 'ggpix']).optional().default('onlyup'),
+    wallet: z.enum(['onlyup', 'ggpix', 'asaas']).optional().default('onlyup'),
   }))
   .handler(async ({ context, data }) => {
     const { checkRateLimit } = await import('@/lib/server/rate-limit');
@@ -31,6 +31,9 @@ export const criarEnvioFn = createServerFn({ method: 'POST' })
 
     const { assert2FAIfEnabled } = await import('@/services/two-factor');
     await assert2FAIfEnabled(getDb(), context.userId, data.totpToken);
+
+    const { assertWalletEnabled } = await import('@/services/platform-settings');
+    await assertWalletEnabled(getDb(), data.wallet);
 
     const provider = getPixProvider(data.wallet);
     const r = await criarEnvio(getDb(), provider, {

@@ -1,6 +1,7 @@
 import { eq, and, sql } from "drizzle-orm";
 import type { DB } from "@/db/client";
-import type { PixProvider } from "@/lib/payments/types";
+import type { PixProvider, WalletId } from "@/lib/payments/types";
+import type { AsaasPayerInput } from "@/services/asaas-customer";
 import {
   cobrancas,
   transacoes,
@@ -43,8 +44,11 @@ export interface CriarCobrancaInput {
   /** Pagador informado (nem sempre é o dono da conta). Se ausente, usa os dados do usuário. */
   payerName?: string;
   payerDocument?: string;
-  /** Carteira de recebimento: 'onlyup' (padrão) ou 'ggpix'. */
-  wallet?: 'onlyup' | 'ggpix';
+  /** Carteira de recebimento: 'onlyup' (padrão), 'ggpix' ou 'asaas'. */
+  wallet?: WalletId;
+  /** Só carteira Asaas: pagador informado (vence o Cliente Fixo). Validação de
+   *  completude (name+cpfCnpj) é responsabilidade da borda (zod/route). */
+  asaasPayer?: AsaasPayerInput;
   /** absorb = taxa sai do recebível; pass = taxa somada ao QR (gross-up). */
   feeMode?: 'absorb' | 'pass';
   /** "Cobrar por Email": destinatário + customização de marca. Envio real acontece
@@ -119,6 +123,16 @@ export async function criarCobranca(
     recipientPhone = normalizePhone(input.recipientPhone);
   }
   const wallet = input.wallet ?? 'onlyup';
+  const { assertWalletEnabled } = await import("@/services/platform-settings");
+  await assertWalletEnabled(db, wallet);
+
+  let asaasCustomerId: string | undefined;
+  if (wallet === 'asaas') {
+    const { resolveAsaasCustomerId } = await import("@/services/asaas-customer");
+    const { asaasCustomers } = await import("@/lib/payments/instance");
+    asaasCustomerId = await resolveAsaasCustomerId(db, asaasCustomers, input.userId, input.asaasPayer);
+  }
+
   const feeMode = input.feeMode ?? 'absorb';
   const { resolveFeeConfig } = await import("@/services/fee");
   const feeCfg = await resolveFeeConfig(db, input.userId, wallet);
@@ -158,6 +172,7 @@ export async function criarCobranca(
     externalId: cob.id,
     description: input.descricao ?? "Cobrança LaranjaPay",
     payer,
+    ...(asaasCustomerId ? { asaasCustomerId } : {}),
   });
 
   const [updated] = await db

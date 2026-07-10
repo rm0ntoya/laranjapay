@@ -29,7 +29,14 @@ describe('criarEnvioFn resolve o provedor via getPixProvider(wallet)', () => {
 
     expect(src).not.toMatch(/\{\s*pix\s*\}\s*=\s*await import\(\s*['"]@\/lib\/payments\/instance['"]\s*\)/);
     expect(src).toMatch(/getPixProvider\s*\(\s*data\.wallet\s*\)/);
-    expect(src).toMatch(/wallet:\s*z\.enum\(\['onlyup',\s*'ggpix'\]\)\.optional\(\)\.default\(['"]onlyup['"]\)/);
+    expect(src).toMatch(/wallet:\s*z\.enum\(\['onlyup',\s*'ggpix',\s*'asaas'\]\)\.optional\(\)\.default\(['"]onlyup['"]\)/);
+  });
+
+  it('checa o toggle da carteira (assertWalletEnabled) antes de criar o envio', async () => {
+    const path = fileURLToPath(new URL('./envio.functions.ts', import.meta.url));
+    const src = await readFile(path, 'utf-8');
+
+    expect(src).toMatch(/assertWalletEnabled\s*\(\s*getDb\(\)\s*,\s*data\.wallet\s*\)/);
   });
 });
 
