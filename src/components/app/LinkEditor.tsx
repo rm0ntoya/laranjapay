@@ -8,10 +8,18 @@ import { listarOfertasAtivasFn } from "@/lib/api/product.functions";
 import { listarCuponsFn, criarCupomFn, excluirCupomFn } from "@/lib/api/coupon.functions";
 import { uploadAssetFn } from "@/lib/api/link-asset.functions";
 import type { CreatorPack } from "@/db/schema";
+import type { WalletId } from "@/lib/payments/types";
 
 type PriceMode = "fixed" | "open" | "offer";
 type FeeMode = "absorb" | "pass";
 type FieldMode = "off" | "optional" | "required";
+
+/** Nomes de exibição — nunca expomos o provedor real ao usuário final. */
+const WALLET_LABEL: Record<WalletId, string> = {
+  onlyup: "PIX Principal",
+  ggpix: "PIX Plus",
+  asaas: "PIX Turbo",
+};
 
 export interface LinkEditorInitial {
   id?: string;
@@ -24,6 +32,8 @@ export interface LinkEditorInitial {
   minReais?: string;
   maxReais?: string;
   feeMode?: FeeMode;
+  wallet?: WalletId;
+  acceptsBoleto?: boolean;
   bannerAssetId?: string | null;
   primaryColor?: string;
   accentColor?: string;
@@ -61,6 +71,12 @@ export function LinkEditor({
   const [min, setMin] = useState(initial.minReais ?? "");
   const [max, setMax] = useState(initial.maxReais ?? "");
   const [feeMode, setFeeMode] = useState<FeeMode>(initial.feeMode ?? "absorb");
+  const [wallet, setWallet] = useState<WalletId>(initial.wallet ?? "onlyup");
+  const [acceptsBoleto, setAcceptsBoleto] = useState(initial.acceptsBoleto ?? false);
+  const handleWalletChange = (w: WalletId) => {
+    setWallet(w);
+    if (w !== "asaas") setAcceptsBoleto(false);
+  };
   const [bannerAssetId, setBannerAssetId] = useState<string | null>(initial.bannerAssetId ?? null);
   const [primaryColor, setPrimaryColor] = useState(initial.primaryColor ?? "#10b981");
   const [accentColor, setAccentColor] = useState(initial.accentColor ?? "#0ea5e9");
@@ -122,6 +138,8 @@ export function LinkEditor({
           ? Math.max(...creatorPacks.map((p) => p.priceCents))
           : null,
     feeMode,
+    wallet,
+    acceptsBoleto: wallet === "asaas" ? acceptsBoleto : false,
     bannerAssetId,
     primaryColor,
     accentColor,
@@ -348,6 +366,40 @@ export function LinkEditor({
                 recebe o valor cheio. Desligado: a taxa sai do que você recebe.
               </span>
             </label>
+
+            <div className="space-y-2">
+              <p className="text-sm font-medium">Carteira de recebimento</p>
+              <div className="flex flex-wrap gap-2">
+                {(["onlyup", "ggpix", "asaas"] as WalletId[]).map((w) => (
+                  <button
+                    key={w}
+                    type="button"
+                    onClick={() => handleWalletChange(w)}
+                    className={
+                      wallet === w
+                        ? "rounded-lg border-2 border-primary px-3 py-2 text-sm font-medium"
+                        : "rounded-lg border border-border px-3 py-2 text-sm text-muted-foreground"
+                    }
+                  >
+                    {WALLET_LABEL[w]}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {wallet === "asaas" && (
+              <label className="flex items-center gap-3 rounded-xl border border-border p-3 text-sm">
+                <input
+                  type="checkbox"
+                  checked={acceptsBoleto}
+                  onChange={(e) => setAcceptsBoleto(e.target.checked)}
+                />
+                <span>
+                  <b>Aceitar pagamento por boleto.</b> O comprador poderá escolher pagar por
+                  boleto bancário além do PIX neste link.
+                </span>
+              </label>
+            )}
           </div>
         )}
 

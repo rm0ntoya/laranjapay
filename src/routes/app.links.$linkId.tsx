@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { LinkEditor } from "@/components/app/LinkEditor";
 import { getLinkFn } from "@/lib/api/payment-link.functions";
 import { centsToReais } from "@/adapters/money";
+import type { WalletId } from "@/lib/payments/types";
 
 export const Route = createFileRoute("/app/links/$linkId")({
   head: () => ({ meta: [{ title: "Editar link — LaranjaPay" }] }),
@@ -28,6 +29,8 @@ function EditarLink() {
         minReais: link.minAmountCents ? String(centsToReais(link.minAmountCents)) : "",
         maxReais: link.maxAmountCents ? String(centsToReais(link.maxAmountCents)) : "",
         feeMode: link.feeMode,
+        wallet: link.wallet as WalletId,
+        acceptsBoleto: link.acceptsBoleto ?? false,
         bannerAssetId: link.bannerAssetId,
         primaryColor: link.primaryColor,
         accentColor: link.accentColor,

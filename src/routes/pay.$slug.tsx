@@ -61,6 +61,8 @@ function CheckoutPage() {
   const [qrImage, setQrImage] = useState("");
   const [paid, setPaid] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [metodo, setMetodo] = useState<"pix" | "boleto">("pix");
+  const [boletoResult, setBoletoResult] = useState<{ boletoId: string; bankSlipUrl: string | null; invoiceUrl: string | null } | null>(null);
 
   useEffect(() => {
     if (!result?.qrCode) { setQrImage(""); return; }
@@ -74,13 +76,18 @@ function CheckoutPage() {
   const criar = useMutation({
     mutationFn: () => criarCheckoutCobrancaFn({ data: {
       slug,
+      method: metodo,
       payerName: payerName || undefined,
       payerEmail: payerEmail || undefined,
       payerCpf: payerCpf || undefined,
       amountCents: view?.priceMode === "open" && amount ? Math.round(parseFloat(amount.replace(",", ".")) * 100) : undefined,
       couponCode: coupon || undefined,
     } }),
-    onSuccess: (r) => { if (r.method === "boleto") return; setResult({ cobrancaId: r.cobrancaId, qrCode: r.qrCode, valor: r.valorExibicao }); pollStatus(r.cobrancaId); },
+    onSuccess: (r) => {
+      if (r.method === "boleto") { setBoletoResult({ boletoId: r.boletoId, bankSlipUrl: r.bankSlipUrl, invoiceUrl: r.invoiceUrl }); pollStatus(r.boletoId); return; }
+      setResult({ cobrancaId: r.cobrancaId, qrCode: r.qrCode, valor: r.valorExibicao });
+      pollStatus(r.cobrancaId);
+    },
   });
 
   const pollStatus = (cobrancaId: string) => {
@@ -124,9 +131,9 @@ function CheckoutPage() {
 
   // Default layout
   const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-  const nameOk = view.fields.name !== "required" || !!payerName.trim();
+  const nameOk = metodo === "boleto" ? !!payerName.trim() : (view.fields.name !== "required" || !!payerName.trim());
   const emailOk = view.fields.email !== "required" ? (!payerEmail || EMAIL_RE.test(payerEmail)) : (!!payerEmail && EMAIL_RE.test(payerEmail));
-  const cpfOk = view.fields.cpf !== "required" ? (!payerCpf || isValidCPF(payerCpf)) : (!!payerCpf && isValidCPF(payerCpf));
+  const cpfOk = metodo === "boleto" ? isValidCPF(payerCpf) : (view.fields.cpf !== "required" ? (!payerCpf || isValidCPF(payerCpf)) : (!!payerCpf && isValidCPF(payerCpf)));
   const amountOk = view.priceMode !== "open" || !!amount;
   const canSubmit = nameOk && emailOk && cpfOk && amountOk;
 
@@ -181,6 +188,23 @@ function CheckoutPage() {
               </p>
             </div>
           </div>
+        ) : boletoResult ? (
+          <div className="space-y-6">
+            <div>
+              <p className="font-bold leading-none" style={{ fontSize: "clamp(3rem, 10vw, 5rem)", fontFamily: "'Bebas Neue', sans-serif", letterSpacing: "-0.02em", color: "#0D0D0D" }}>{displayValue}</p>
+              <div className="mt-1 h-px" style={{ background: "rgba(13,13,13,0.12)" }} />
+              <p className="mt-2 text-base font-semibold">{view.title}</p>
+            </div>
+            <div className="space-y-3">
+              <p className="text-xs font-medium uppercase tracking-widest" style={{ color: "rgba(13,13,13,0.35)" }}>Boleto gerado</p>
+              <a href={boletoResult.bankSlipUrl ?? undefined} target="_blank" rel="noopener noreferrer" className="flex w-full items-center justify-center gap-2 rounded-xl py-4 text-sm font-bold transition-all" style={{ background: "#0D0D0D", color: GREEN }}>
+                📄 Baixar / ver boleto
+              </a>
+              <p className="flex items-center justify-center gap-2 text-xs" style={{ color: "rgba(13,13,13,0.35)" }}>
+                <Loader2 className="h-3 w-3 animate-spin" /> Aguardando pagamento do boleto
+              </p>
+            </div>
+          </div>
         ) : (
           <div className="space-y-8">
             <div>
@@ -189,11 +213,22 @@ function CheckoutPage() {
               <p className="mt-3 text-lg font-semibold tracking-tight">{view.title}</p>
               {view.description && <p className="mt-1 text-sm" style={{ color: "rgba(13,13,13,0.5)" }}>{view.description}</p>}
             </div>
-            <div className="flex items-center gap-2">
-              <div className="flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold" style={{ background: `${GREEN}18`, color: GREEN }}>
-                <QrCode className="h-3.5 w-3.5" /> PIX — Aprovação imediata
+            {view.acceptsBoleto ? (
+              <div className="flex gap-2">
+                <button type="button" onClick={() => setMetodo("pix")} className="flex flex-1 items-center justify-center gap-1.5 rounded-full px-3 py-2 text-xs font-semibold transition-all" style={{ background: metodo === "pix" ? `${GREEN}18` : "rgba(13,13,13,0.04)", color: metodo === "pix" ? GREEN : "rgba(13,13,13,0.4)", border: metodo === "pix" ? `1px solid ${GREEN}` : "1px solid transparent" }}>
+                  <QrCode className="h-3.5 w-3.5" /> PIX
+                </button>
+                <button type="button" onClick={() => setMetodo("boleto")} className="flex flex-1 items-center justify-center gap-1.5 rounded-full px-3 py-2 text-xs font-semibold transition-all" style={{ background: metodo === "boleto" ? `${GREEN}18` : "rgba(13,13,13,0.04)", color: metodo === "boleto" ? GREEN : "rgba(13,13,13,0.4)", border: metodo === "boleto" ? `1px solid ${GREEN}` : "1px solid transparent" }}>
+                  📄 Boleto
+                </button>
               </div>
-            </div>
+            ) : (
+              <div className="flex items-center gap-2">
+                <div className="flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold" style={{ background: `${GREEN}18`, color: GREEN }}>
+                  <QrCode className="h-3.5 w-3.5" /> PIX — Aprovação imediata
+                </div>
+              </div>
+            )}
             <div className="space-y-0">
               {view.priceMode === "open" && (
                 <div className="border-b py-3" style={{ borderColor: "rgba(13,13,13,0.12)" }}>
@@ -201,9 +236,9 @@ function CheckoutPage() {
                   <input id="checkout-amount" value={amount} onChange={(e) => setAmount(e.target.value)} inputMode="decimal" placeholder="R$ 0,00" className="w-full bg-transparent py-1 text-base font-medium outline-none placeholder:text-black/20" />
                 </div>
               )}
-              {view.fields.name !== "off" && (
+              {(view.fields.name !== "off" || metodo === "boleto") && (
                 <div className="border-b py-3" style={{ borderColor: "rgba(13,13,13,0.12)" }}>
-                  <p className="mb-1 text-xs font-medium uppercase tracking-widest" style={{ color: "rgba(13,13,13,0.35)" }}>Nome {view.fields.name !== "required" && <span className="normal-case tracking-normal text-black/30"> (opcional)</span>}</p>
+                  <p className="mb-1 text-xs font-medium uppercase tracking-widest" style={{ color: "rgba(13,13,13,0.35)" }}>Nome {view.fields.name !== "required" && metodo !== "boleto" && <span className="normal-case tracking-normal text-black/30"> (opcional)</span>}</p>
                   <input id="checkout-name" value={payerName} onChange={(e) => setPayerName(e.target.value)} placeholder="Seu nome completo" className="w-full bg-transparent py-1 text-base font-medium outline-none placeholder:text-black/20" />
                 </div>
               )}
@@ -213,9 +248,9 @@ function CheckoutPage() {
                   <input id="checkout-email" value={payerEmail} onChange={(e) => setPayerEmail(e.target.value)} type="email" placeholder="seu@email.com" className="w-full bg-transparent py-1 text-base font-medium outline-none placeholder:text-black/20" />
                 </div>
               )}
-              {view.fields.cpf !== "off" && (
+              {(view.fields.cpf !== "off" || metodo === "boleto") && (
                 <div className="border-b py-3" style={{ borderColor: "rgba(13,13,13,0.12)" }}>
-                  <p className="mb-1 text-xs font-medium uppercase tracking-widest" style={{ color: "rgba(13,13,13,0.35)" }}>CPF {view.fields.cpf !== "required" && <span className="normal-case tracking-normal text-black/30"> (opcional)</span>}</p>
+                  <p className="mb-1 text-xs font-medium uppercase tracking-widest" style={{ color: "rgba(13,13,13,0.35)" }}>CPF {view.fields.cpf !== "required" && metodo !== "boleto" && <span className="normal-case tracking-normal text-black/30"> (opcional)</span>}</p>
                   <input id="checkout-cpf" value={payerCpf} onChange={(e) => setPayerCpf(e.target.value)} placeholder="000.000.000-00" className="w-full bg-transparent py-1 text-base font-medium outline-none placeholder:text-black/20" />
                 </div>
               )}
@@ -228,10 +263,10 @@ function CheckoutPage() {
             {criar.isError && <p className="text-sm text-red-500">{(criar.error as { message?: string })?.message ?? "Não foi possível gerar o pagamento."}</p>}
             <div className="space-y-3">
               <button onClick={() => criar.mutate()} disabled={criar.isPending || !canSubmit} className="flex w-full items-center justify-center gap-2 rounded-xl py-4 text-sm font-bold tracking-wider uppercase transition-all disabled:opacity-50" style={{ background: "#0D0D0D", color: GREEN }}>
-                {criar.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : `Pagar ${displayValue !== "Você escolhe" ? displayValue : ""} com PIX`}
+                {criar.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : metodo === "boleto" ? `Gerar boleto ${displayValue !== "Você escolhe" ? displayValue : ""}` : `Pagar ${displayValue !== "Você escolhe" ? displayValue : ""} com PIX`}
               </button>
               <p className="flex items-center justify-center gap-1.5 text-xs" style={{ color: "rgba(13,13,13,0.3)" }}>
-                <Lock className="h-3 w-3" /> PIX via Banco Central · Dados criptografados
+                <Lock className="h-3 w-3" /> {metodo === "boleto" ? "Boleto bancário · Dados criptografados" : "PIX via Banco Central · Dados criptografados"}
               </p>
             </div>
           </div>
@@ -254,6 +289,7 @@ function FormalCheckout({ view }: { view: CheckoutView }) {
   const [qrImage, setQrImage] = useState("");
   const [paid, setPaid] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [boletoResult, setBoletoResult] = useState<{ boletoId: string; bankSlipUrl: string | null; invoiceUrl: string | null } | null>(null);
 
   useEffect(() => {
     if (!result?.qrCode) { setQrImage(""); return; }
@@ -276,19 +312,25 @@ function FormalCheckout({ view }: { view: CheckoutView }) {
   const criar = useMutation({
     mutationFn: () => criarCheckoutCobrancaFn({ data: {
       slug,
+      method: activeMethod === "boleto" ? "boleto" as const : "pix" as const,
       payerName: payerName || undefined,
       payerEmail: payerEmail || undefined,
       payerCpf: payerCpf || undefined,
       couponCode: coupon || undefined,
     } }),
-    onSuccess: (r) => { if (r.method === "boleto") return; setResult({ cobrancaId: r.cobrancaId, qrCode: r.qrCode, valor: r.valorExibicao }); pollStatus(r.cobrancaId); },
+    onSuccess: (r) => {
+      if (r.method === "boleto") { setBoletoResult({ boletoId: r.boletoId, bankSlipUrl: r.bankSlipUrl, invoiceUrl: r.invoiceUrl }); pollStatus(r.boletoId); return; }
+      setResult({ cobrancaId: r.cobrancaId, qrCode: r.qrCode, valor: r.valorExibicao });
+      pollStatus(r.cobrancaId);
+    },
   });
 
   const displayValue = view.priceMode === "fixed" && view.amountCents
     ? brl(view.amountCents / 100)
     : view.amountCents ? brl(view.amountCents / 100) : "—";
 
-  const nameOk = view.fields.name !== "required" || !!payerName.trim();
+  const nameOk = activeMethod === "boleto" ? !!payerName.trim() : (view.fields.name !== "required" || !!payerName.trim());
+  const cpfOk = activeMethod === "boleto" ? isValidCPF(payerCpf) : true;
 
   const inp: React.CSSProperties = {
     width: "100%", background: "#141414", border: "1.5px solid rgba(255,255,255,.08)",
@@ -299,7 +341,7 @@ function FormalCheckout({ view }: { view: CheckoutView }) {
   const tabMethods = [
     { id: "card" as const, label: "💳 Cartão" },
     { id: "pix" as const, label: "⚡ PIX" },
-    { id: "boleto" as const, label: "📄 Boleto" },
+    ...(view.acceptsBoleto ? [{ id: "boleto" as const, label: "📄 Boleto" }] : []),
   ];
 
   return (
@@ -355,6 +397,17 @@ function FormalCheckout({ view }: { view: CheckoutView }) {
                 <span style={{ fontSize: 12, fontWeight: 600, color: "#F97316" }}>Aguardando · {brl(result.valor)}</span>
               </div>
             </div>
+          ) : boletoResult ? (
+            <div style={{ textAlign: "center", paddingTop: 4 }}>
+              <div style={{ fontSize: 13, color: "rgba(255,255,255,.4)", marginBottom: 12 }}>Boleto gerado · {displayValue}</div>
+              <a href={boletoResult.bankSlipUrl ?? undefined} target="_blank" rel="noopener noreferrer" style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 8, background: ACCENT, color: "#fff", borderRadius: 10, padding: "12px 0", fontSize: 14, fontWeight: 700, textDecoration: "none", marginBottom: 12, fontFamily: FONT }}>
+                📄 Baixar / ver boleto
+              </a>
+              <div style={{ display: "inline-flex", alignItems: "center", gap: 7, background: "rgba(249,115,22,.07)", border: "1px solid rgba(249,115,22,.15)", borderRadius: 20, padding: "6px 14px" }}>
+                <div style={{ width: 7, height: 7, borderRadius: "50%", background: "#F97316", animation: "pixBlink 1.2s infinite" }} />
+                <span style={{ fontSize: 12, fontWeight: 600, color: "#F97316" }}>Aguardando pagamento do boleto</span>
+              </div>
+            </div>
           ) : (
             <>
               <div style={{ fontWeight: 700, fontSize: 16, marginBottom: 16 }}>Informações de Pagamento</div>
@@ -365,7 +418,7 @@ function FormalCheckout({ view }: { view: CheckoutView }) {
                   <label style={{ display: "block", fontSize: 11, fontWeight: 500, color: "rgba(255,255,255,.4)", marginBottom: 5 }}>E-mail</label>
                   <input value={payerEmail} onChange={e => setPayerEmail(e.target.value)} type="email" placeholder="seu@email.com" style={inp} />
                 </div>
-                {view.fields.cpf !== "off" ? (
+                {(view.fields.cpf !== "off" || activeMethod === "boleto") ? (
                   <div>
                     <label style={{ display: "block", fontSize: 11, fontWeight: 500, color: "rgba(255,255,255,.4)", marginBottom: 5 }}>CPF</label>
                     <input value={payerCpf} onChange={e => setPayerCpf(e.target.value)} placeholder="000.000.000-00" style={inp} />
@@ -373,10 +426,10 @@ function FormalCheckout({ view }: { view: CheckoutView }) {
                 ) : <div />}
               </div>
 
-              {view.fields.name !== "off" && (
+              {(view.fields.name !== "off" || activeMethod === "boleto") && (
                 <div style={{ marginBottom: 12 }}>
                   <label style={{ display: "block", fontSize: 11, fontWeight: 500, color: "rgba(255,255,255,.4)", marginBottom: 5 }}>
-                    Nome {view.fields.name !== "required" && <span style={{ fontWeight: 400, color: "rgba(255,255,255,.25)" }}>(opcional)</span>}
+                    Nome {view.fields.name !== "required" && activeMethod !== "boleto" && <span style={{ fontWeight: 400, color: "rgba(255,255,255,.25)" }}>(opcional)</span>}
                   </label>
                   <input value={payerName} onChange={e => setPayerName(e.target.value)} placeholder="Seu nome completo" style={inp} />
                 </div>
@@ -441,9 +494,9 @@ function FormalCheckout({ view }: { view: CheckoutView }) {
               {/* Submit */}
               <div style={{ marginTop: 16 }}>
                 {criar.isError && <p style={{ fontSize: 13, color: "#f87171", marginBottom: 8 }}>{(criar.error as { message?: string })?.message ?? "Não foi possível gerar o pagamento."}</p>}
-                {activeMethod === "pix" ? (
-                  <button onClick={() => criar.mutate()} disabled={criar.isPending || !nameOk} style={{ background: ACCENT, color: "#fff", borderRadius: 10, padding: 13, textAlign: "center", fontSize: 14, fontWeight: 700, cursor: "pointer", width: "100%", border: "none", opacity: (criar.isPending || !nameOk) ? 0.6 : 1, fontFamily: FONT }}>
-                    {criar.isPending ? "Aguarde…" : `Pagar ${displayValue} →`}
+                {activeMethod === "pix" || activeMethod === "boleto" ? (
+                  <button onClick={() => criar.mutate()} disabled={criar.isPending || !nameOk || !cpfOk} style={{ background: ACCENT, color: "#fff", borderRadius: 10, padding: 13, textAlign: "center", fontSize: 14, fontWeight: 700, cursor: "pointer", width: "100%", border: "none", opacity: (criar.isPending || !nameOk || !cpfOk) ? 0.6 : 1, fontFamily: FONT }}>
+                    {criar.isPending ? "Aguarde…" : activeMethod === "boleto" ? `Gerar boleto ${displayValue} →` : `Pagar ${displayValue} →`}
                   </button>
                 ) : (
                   <EmBreveBtn />
@@ -671,6 +724,7 @@ function CompletoCheckout({ view }: { view: CheckoutView }) {
   const [paid, setPaid] = useState(false);
   const [copied, setCopied] = useState(false);
   const [showSummary, setShowSummary] = useState(false);
+  const [boletoResult, setBoletoResult] = useState<{ boletoId: string; bankSlipUrl: string | null; invoiceUrl: string | null } | null>(null);
 
   useEffect(() => {
     if (!result?.qrCode) { setQrImage(""); return; }
@@ -693,19 +747,25 @@ function CompletoCheckout({ view }: { view: CheckoutView }) {
   const criar = useMutation({
     mutationFn: () => criarCheckoutCobrancaFn({ data: {
       slug,
+      method: activeTab === "boleto" ? "boleto" as const : "pix" as const,
       payerName: payerName || undefined,
       payerEmail: payerEmail || undefined,
       payerCpf: payerCpf || undefined,
       couponCode: coupon || undefined,
     } }),
-    onSuccess: (r) => { if (r.method === "boleto") return; setResult({ cobrancaId: r.cobrancaId, qrCode: r.qrCode, valor: r.valorExibicao }); pollStatus(r.cobrancaId); },
+    onSuccess: (r) => {
+      if (r.method === "boleto") { setBoletoResult({ boletoId: r.boletoId, bankSlipUrl: r.bankSlipUrl, invoiceUrl: r.invoiceUrl }); pollStatus(r.boletoId); return; }
+      setResult({ cobrancaId: r.cobrancaId, qrCode: r.qrCode, valor: r.valorExibicao });
+      pollStatus(r.cobrancaId);
+    },
   });
 
   const displayValue = view.priceMode === "fixed" && view.amountCents
     ? brl(view.amountCents / 100)
     : view.amountCents ? brl(view.amountCents / 100) : "—";
 
-  const nameOk = view.fields.name !== "required" || !!payerName.trim();
+  const nameOk = activeTab === "boleto" ? !!payerName.trim() : (view.fields.name !== "required" || !!payerName.trim());
+  const cpfOk = activeTab === "boleto" ? isValidCPF(payerCpf) : true;
 
   const inp: React.CSSProperties = {
     width: "100%", background: "#141414", border: "1.5px solid rgba(255,255,255,.08)",
@@ -719,7 +779,7 @@ function CompletoCheckout({ view }: { view: CheckoutView }) {
   const methods = [
     { id: "card" as const, icon: "💳", label: "Cartão" },
     { id: "pix" as const, icon: "⚡", label: "PIX" },
-    { id: "boleto" as const, icon: "📄", label: "Boleto" },
+    ...(view.acceptsBoleto ? [{ id: "boleto" as const, icon: "📄", label: "Boleto" }] : []),
     { id: "wallet" as const, icon: "💰", label: "Carteira" },
   ];
 
@@ -791,6 +851,17 @@ function CompletoCheckout({ view }: { view: CheckoutView }) {
             <div style={{ display: "inline-flex", alignItems: "center", gap: 7, background: "rgba(249,115,22,.07)", border: "1px solid rgba(249,115,22,.15)", borderRadius: 20, padding: "6px 14px" }}>
               <div style={{ width: 7, height: 7, borderRadius: "50%", background: "#F97316", animation: "pixBlink 1.2s infinite" }} />
               <span style={{ fontSize: 12, fontWeight: 600, color: "#F97316" }}>Aguardando · {brl(result.valor)}</span>
+            </div>
+          </div>
+        ) : boletoResult ? (
+          <div style={{ textAlign: "center", padding: "6px 0" }}>
+            <div style={{ fontSize: 13, color: "rgba(255,255,255,.4)", marginBottom: 12 }}>Boleto gerado · {displayValue}</div>
+            <a href={boletoResult.bankSlipUrl ?? undefined} target="_blank" rel="noopener noreferrer" style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 8, background: ACCENT, color: "#fff", borderRadius: 10, padding: "12px 0", fontSize: 14, fontWeight: 700, textDecoration: "none", marginBottom: 12, fontFamily: FONT }}>
+              📄 Baixar / ver boleto
+            </a>
+            <div style={{ display: "inline-flex", alignItems: "center", gap: 7, background: "rgba(249,115,22,.07)", border: "1px solid rgba(249,115,22,.15)", borderRadius: 20, padding: "6px 14px" }}>
+              <div style={{ width: 7, height: 7, borderRadius: "50%", background: "#F97316", animation: "pixBlink 1.2s infinite" }} />
+              <span style={{ fontSize: 12, fontWeight: 600, color: "#F97316" }}>Aguardando pagamento do boleto</span>
             </div>
           </div>
         ) : (
@@ -868,7 +939,16 @@ function CompletoCheckout({ view }: { view: CheckoutView }) {
 
             {/* Boleto */}
             {activeTab === "boleto" && (
-              <div style={{ textAlign: "center", padding: "6px 0" }}>
+              <div>
+                <div style={{ marginBottom: 10 }}>
+                  <label style={{ display: "block", fontSize: 11, fontWeight: 500, color: "rgba(255,255,255,.4)", marginBottom: 5 }}>Nome completo</label>
+                  <input value={payerName} onChange={e => setPayerName(e.target.value)} placeholder="João Silva" style={inp} />
+                </div>
+                <div style={{ marginBottom: 10 }}>
+                  <label style={{ display: "block", fontSize: 11, fontWeight: 500, color: "rgba(255,255,255,.4)", marginBottom: 5 }}>CPF</label>
+                  <input value={payerCpf} onChange={e => setPayerCpf(e.target.value)} placeholder="000.000.000-00" style={inp} />
+                </div>
+                <div style={{ textAlign: "center", padding: "6px 0" }}>
                 <div style={{ fontSize: 13, color: "rgba(255,255,255,.4)", marginBottom: 12 }}>Boleto gerado após confirmação</div>
                 <div style={{ background: "#fff", borderRadius: 10, padding: "14px 10px 10px", marginBottom: 12 }}>
                   <svg width="100%" height="48" viewBox="0 0 280 48" preserveAspectRatio="none">
@@ -876,6 +956,7 @@ function CompletoCheckout({ view }: { view: CheckoutView }) {
                     <path fill="#111" d="M6,0h2v48h-2zM10,0h1v48h-1zM13,0h3v48h-3zM18,0h1v48h-1zM21,0h2v48h-2zM25,0h1v48h-1zM28,0h3v48h-3zM33,0h2v48h-2zM37,0h1v48h-1zM40,0h2v48h-2zM44,0h3v48h-3zM49,0h1v48h-1zM52,0h2v48h-2zM56,0h1v48h-1zM59,0h3v48h-3zM64,0h2v48h-2zM68,0h1v48h-1zM71,0h2v48h-2zM75,0h3v48h-3zM80,0h1v48h-1zM83,0h2v48h-2zM87,0h1v48h-1zM90,0h3v48h-3zM95,0h2v48h-2zM99,0h1v48h-1zM102,0h2v48h-2zM106,0h3v48h-3zM111,0h1v48h-1zM114,0h2v48h-2zM118,0h1v48h-1zM121,0h3v48h-3zM126,0h2v48h-2zM130,0h1v48h-1zM133,0h2v48h-2zM137,0h3v48h-3zM142,0h1v48h-1zM145,0h2v48h-2zM149,0h1v48h-1zM152,0h3v48h-3zM157,0h2v48h-2zM161,0h1v48h-1zM164,0h2v48h-2zM168,0h3v48h-3zM173,0h1v48h-1zM176,0h2v48h-2zM180,0h1v48h-1zM183,0h3v48h-3zM188,0h2v48h-2zM192,0h1v48h-1zM195,0h2v48h-2zM199,0h3v48h-3zM204,0h1v48h-1zM207,0h2v48h-2zM211,0h1v48h-1zM214,0h3v48h-3zM219,0h2v48h-2zM223,0h1v48h-1zM226,0h2v48h-2zM230,0h3v48h-3zM235,0h1v48h-1zM238,0h2v48h-2zM242,0h1v48h-1zM245,0h3v48h-3zM250,0h2v48h-2zM254,0h1v48h-1zM257,0h2v48h-2zM261,0h3v48h-3zM266,0h2v48h-2zM270,0h1v48h-1zM273,0h3v48h-3z" />
                   </svg>
                   <div style={{ fontSize: 9, fontFamily: "monospace", color: "#555", marginTop: 5 }}>Boleto gerado após pagamento</div>
+                </div>
                 </div>
               </div>
             )}
@@ -909,9 +990,9 @@ function CompletoCheckout({ view }: { view: CheckoutView }) {
 
               <div style={{ display: "flex", gap: 10 }}>
                 <div style={{ flexShrink: 0, border: "1.5px solid rgba(255,255,255,.1)", borderRadius: 10, padding: "12px 18px", fontSize: 14, fontWeight: 600, color: "rgba(255,255,255,.5)", cursor: "default" }}>← Voltar</div>
-                {activeTab === "pix" ? (
-                  <button onClick={() => criar.mutate()} disabled={criar.isPending || !nameOk} style={{ flex: 1, background: ACCENT, color: "#fff", borderRadius: 10, padding: 12, textAlign: "center", fontSize: 14, fontWeight: 700, cursor: "pointer", border: "none", opacity: (criar.isPending || !nameOk) ? 0.6 : 1, fontFamily: FONT }}>
-                    {criar.isPending ? "Aguarde…" : "Confirmar Pagamento →"}
+                {activeTab === "pix" || activeTab === "boleto" ? (
+                  <button onClick={() => criar.mutate()} disabled={criar.isPending || !nameOk || !cpfOk} style={{ flex: 1, background: ACCENT, color: "#fff", borderRadius: 10, padding: 12, textAlign: "center", fontSize: 14, fontWeight: 700, cursor: "pointer", border: "none", opacity: (criar.isPending || !nameOk || !cpfOk) ? 0.6 : 1, fontFamily: FONT }}>
+                    {criar.isPending ? "Aguarde…" : activeTab === "boleto" ? "Gerar Boleto →" : "Confirmar Pagamento →"}
                   </button>
                 ) : (
                   <div style={{ flex: 1 }}><EmBreveBtn /></div>
