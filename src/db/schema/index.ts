@@ -52,3 +52,4 @@ export * from './account-setup-tokens';
 export * from './asaas-customers';
 export * from './provider-credentials';
 export * from './withdrawal-keys';
+export * from './boleto-cobrancas';

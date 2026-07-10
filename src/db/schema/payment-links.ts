@@ -3,6 +3,7 @@ import { users } from './users';
 import { offers } from './offers';
 import { linkAssets } from './link-assets';
 import { cobrancas } from './cobrancas';
+import { boletoCobrancas } from './boleto-cobrancas';
 
 export const priceMode = pgEnum('price_mode', ['fixed', 'open', 'offer']);
 export const feeMode = pgEnum('fee_mode', ['absorb', 'pass']);
@@ -42,6 +43,7 @@ export const paymentLinks = pgTable('payment_links', {
   deliveryContent: text('delivery_content'),
   deliveryEmailSubject: text('delivery_email_subject'),
   deliveryEmailBody: text('delivery_email_body'),
+  acceptsBoleto: boolean('accepts_boleto').notNull().default(false),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 }, (t) => ({
@@ -68,7 +70,8 @@ export const coupons = pgTable('coupons', {
 export const linkPayments = pgTable('link_payments', {
   id: uuid('id').defaultRandom().primaryKey(),
   paymentLinkId: uuid('payment_link_id').notNull().references(() => paymentLinks.id),
-  cobrancaId: uuid('cobranca_id').notNull().references(() => cobrancas.id).unique(),
+  cobrancaId: uuid('cobranca_id').references(() => cobrancas.id).unique(),
+  boletoCobrancaId: uuid('boleto_cobranca_id').references(() => boletoCobrancas.id),
   couponId: uuid('coupon_id').references(() => coupons.id),
   payerName: text('payer_name'),
   payerEmail: text('payer_email'),
