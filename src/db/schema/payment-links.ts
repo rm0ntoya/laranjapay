@@ -72,7 +72,7 @@ export const linkPayments = pgTable('link_payments', {
   id: uuid('id').defaultRandom().primaryKey(),
   paymentLinkId: uuid('payment_link_id').notNull().references(() => paymentLinks.id),
   cobrancaId: uuid('cobranca_id').references(() => cobrancas.id).unique(),
-  boletoCobrancaId: uuid('boleto_cobranca_id').references(() => boletoCobrancas.id),
+  boletoCobrancaId: uuid('boleto_cobranca_id').references(() => boletoCobrancas.id).unique(),
   couponId: uuid('coupon_id').references(() => coupons.id),
   payerName: text('payer_name'),
   payerEmail: text('payer_email'),

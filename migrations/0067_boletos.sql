@@ -45,6 +45,10 @@ ALTER TABLE payment_links ADD COLUMN IF NOT EXISTS accepts_boleto boolean NOT NU
 
 ALTER TABLE link_payments ALTER COLUMN cobranca_id DROP NOT NULL;
 ALTER TABLE link_payments ADD COLUMN IF NOT EXISTS boleto_cobranca_id uuid REFERENCES boleto_cobrancas(id);
+-- Invariante: no máx 1 link_payment por boleto (espelha a unique de cobranca_id).
+-- NULLs distintos no Postgres → linhas PIX (boleto_cobranca_id NULL) não colidem.
+CREATE UNIQUE INDEX IF NOT EXISTS link_payments_boleto_cobranca_id_uq
+  ON link_payments (boleto_cobranca_id) WHERE boleto_cobranca_id IS NOT NULL;
 
 -- Invariante: exatamente UM de (cobranca_id, boleto_cobranca_id) preenchido por linha.
 -- Guardado em DO block porque Postgres não suporta ADD CONSTRAINT IF NOT EXISTS.

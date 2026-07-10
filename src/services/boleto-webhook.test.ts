@@ -166,6 +166,24 @@ describe('processBoletoWebhook', () => {
     expect(saldo.asaas).toBe(0);
   });
 
+  it('evento PAID chegando num boleto JÁ cancelado → no-op, NUNCA credita (guard status canceled)', async () => {
+    const { user } = await createUser({ saldo: 0 });
+    const boleto = await novoBoleto(user.id);
+
+    // cancela primeiro (via webhook externo, ex: painel Asaas)
+    await processBoletoWebhook(testDb, { providerEventId: 'asaas-evt-cancel-3', externalId: boleto.id, event: 'PAYMENT_DELETED' });
+
+    // depois chega um PAYMENT_RECEIVED (providerEventId distinto) — não pode creditar
+    const result = await processBoletoWebhook(testDb, { providerEventId: 'asaas-evt-paid-after-cancel', externalId: boleto.id, event: 'PAYMENT_RECEIVED' });
+
+    expect(result.processed).toBe(true);
+    expect(result.creditedUserId).toBeUndefined();
+    const saldo = await getSaldoPorCarteira(testDb, user.id);
+    expect(saldo.asaas).toBe(0);
+    const [row] = await testDb.select().from(boletoCobrancas).where(eq(boletoCobrancas.id, boleto.id));
+    expect(row.status).toBe('canceled'); // continua cancelado, não vira paid
+  });
+
   it('boleto inexistente lança NotFoundError', async () => {
     const { user } = await createUser({ saldo: 0 });
     await expect(
