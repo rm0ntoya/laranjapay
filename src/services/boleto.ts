@@ -1,13 +1,24 @@
-import { and, eq, desc } from 'drizzle-orm';
+import { and, eq, desc, sql } from 'drizzle-orm';
 import type { DB } from '@/db/client';
 import type { AsaasBoletoClient } from '@/lib/payments/asaas/boleto';
 import type { AsaasCustomersClient } from '@/lib/payments/asaas/customers';
-import { boletoCobrancas, users, type BoletoCobranca } from '@/db/schema';
+import {
+  boletoCobrancas,
+  users,
+  webhookEventos,
+  linkPayments,
+  paymentLinks,
+  coupons,
+  transacoes,
+  type BoletoCobranca,
+} from '@/db/schema';
 import { cashInFace, fee } from '@/domain/fee/fee-engine';
+import { creditCashIn } from '@/services/ledger';
 import { NotFoundError, DomainError } from '@/lib/errors';
 
 export const MIN_BOLETO_CENTS = 500;
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export type BoletoStatusDerivado = 'a_vencer' | 'vencendo' | 'vencido' | 'pago' | 'cancelado';
 
@@ -233,4 +244,85 @@ export async function listBoletos(db: DB, userId: string, filtro: BoletoFiltro =
     pagoMesCents: rows.filter((r) => r.status === 'paid' && r.paidAt && r.paidAt >= monthStart).reduce((s, r) => s + r.valorCents, 0),
   };
   return { items, resumo };
+}
+
+export interface BoletoWebhookEvent {
+  providerEventId: string;
+  externalId: string;   // UUID puro (roteador já removeu o prefixo 'boleto:')
+  event: string;        // PAYMENT_RECEIVED | PAYMENT_CONFIRMED | PAYMENT_DELETED | ...
+  contraparte?: string;
+}
+
+const PAID_EVENTS = new Set(['PAYMENT_RECEIVED', 'PAYMENT_CONFIRMED']);
+const CANCEL_EVENTS = new Set(['PAYMENT_DELETED', 'PAYMENT_BANK_SLIP_CANCELLED']);
+
+export async function processBoletoWebhook(db: DB, ev: BoletoWebhookEvent): Promise<{ processed: boolean; creditedUserId?: string }> {
+  return db.transaction(async (tx) => {
+    const dedupe = await tx.insert(webhookEventos).values({ providerEventId: ev.providerEventId })
+      .onConflictDoNothing({ target: webhookEventos.providerEventId }).returning();
+    if (dedupe.length === 0) return { processed: false };
+
+    if (!UUID_RE.test(ev.externalId)) throw new NotFoundError('boleto não encontrado');
+    const [boleto] = await tx.select().from(boletoCobrancas).where(eq(boletoCobrancas.id, ev.externalId));
+    if (!boleto) throw new NotFoundError('boleto não encontrado');
+
+    if (CANCEL_EVENTS.has(ev.event)) {
+      if (boleto.status === 'pending') {
+        await tx.update(boletoCobrancas).set({ status: 'canceled', canceledAt: new Date() }).where(eq(boletoCobrancas.id, boleto.id));
+      }
+      return { processed: true };
+    }
+    if (!PAID_EVENTS.has(ev.event)) return { processed: true };
+    if (boleto.status === 'paid') return { processed: true };
+    if (boleto.status === 'canceled') return { processed: true }; // cancelado não credita
+
+    await creditCashIn(tx, {
+      userId: boleto.userId, idempotencyKey: boleto.id,
+      valorBaseCents: boleto.valorCents, taxaCents: boleto.taxaCents, custoGatewayCents: boleto.custoGatewayCents,
+      provider: 'asaas', contraparte: ev.contraparte ?? boleto.payerName, providerRef: ev.providerEventId,
+    });
+    const [createdTx] = await tx.select({ id: transacoes.id }).from(transacoes).where(eq(transacoes.idempotencyKey, boleto.id));
+    await tx.update(boletoCobrancas).set({ status: 'paid', paidAt: new Date(), transacaoId: createdTx.id }).where(eq(boletoCobrancas.id, boleto.id));
+
+    // bookkeeping de checkout (boleto veio de um Link de Pagamento)
+    const [lp] = await tx.select().from(linkPayments).where(eq(linkPayments.boletoCobrancaId, boleto.id));
+    if (lp && lp.status === 'pending') {
+      await tx.update(linkPayments).set({ status: 'paid' }).where(eq(linkPayments.id, lp.id));
+      await tx.update(paymentLinks).set({ usedCount: sql`${paymentLinks.usedCount} + 1` }).where(eq(paymentLinks.id, lp.paymentLinkId));
+      if (lp.couponId) await tx.update(coupons).set({ redeemedCount: sql`${coupons.redeemedCount} + 1` }).where(eq(coupons.id, lp.couponId));
+    }
+    return { processed: true, creditedUserId: boleto.userId };
+  });
+}
+
+/** Entrega pós-pagamento (best-effort, FORA da transação do webhook). Cobre boleto avulso
+ *  (entrega no próprio boleto) e boleto de checkout (entrega herdada do payment_link). */
+export async function fulfillBoletoDelivery(db: DB, boletoId: string): Promise<void> {
+  const boleto = await getBoletoById(db, boletoId);
+  if (!boleto || boleto.status !== 'paid' || boleto.deliverySentAt) return;
+
+  // 1) boleto de checkout → entrega do link
+  const [lp] = await db.select().from(linkPayments).where(eq(linkPayments.boletoCobrancaId, boletoId));
+  if (lp) {
+    const [link] = await db.select().from(paymentLinks).where(eq(paymentLinks.id, lp.paymentLinkId));
+    if (link?.hasDelivery && link.deliveryContent && lp.payerEmail) {
+      const { sendDeliveryEmail } = await import('@/lib/email/send');
+      await sendDeliveryEmail(lp.payerEmail, {
+        productName: link.title, buyerName: lp.payerName, deliveryContent: link.deliveryContent,
+        customSubject: link.deliveryEmailSubject, customBody: link.deliveryEmailBody,
+      });
+      await db.update(boletoCobrancas).set({ deliverySentAt: new Date() }).where(eq(boletoCobrancas.id, boletoId));
+    }
+    return;
+  }
+
+  // 2) boleto avulso → entrega própria
+  if (boleto.hasDelivery && boleto.deliveryContent && boleto.payerEmail) {
+    const { sendDeliveryEmail } = await import('@/lib/email/send');
+    await sendDeliveryEmail(boleto.payerEmail, {
+      productName: boleto.descricao ?? 'Boleto', buyerName: boleto.payerName, deliveryContent: boleto.deliveryContent,
+      customSubject: boleto.deliveryEmailSubject, customBody: boleto.deliveryEmailBody,
+    });
+    await db.update(boletoCobrancas).set({ deliverySentAt: new Date() }).where(eq(boletoCobrancas.id, boletoId));
+  }
 }
