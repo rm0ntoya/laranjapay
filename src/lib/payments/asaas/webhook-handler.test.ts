@@ -172,25 +172,6 @@ describe('handleAsaasWebhook', () => {
     expect(tx.estado).toBe('failed');
   });
 
-  it('externalReference "boleto:<uuid>" roteia pro processBoletoWebhook (não pro fluxo PIX)', async () => {
-    const boletoId = '11111111-1111-1111-1111-111111111111';
-    const res = await handleAsaasWebhook(
-      JSON.stringify({
-        id: 'evt_boleto_1',
-        event: 'PAYMENT_RECEIVED',
-        payment: { id: 'pay_boleto_1', externalReference: `boleto:${boletoId}` },
-      }),
-    );
-    expect(res.status).toBe(200);
-    expect(processBoletoWebhookMock).toHaveBeenCalledTimes(1);
-    expect(processBoletoWebhookMock).toHaveBeenCalledWith(expect.anything(), {
-      providerEventId: 'evt_boleto_1',
-      externalId: boletoId,
-      event: 'PAYMENT_RECEIVED',
-      contraparte: undefined,
-    });
-  });
-
   it('REGRESSÃO: externalReference puro (uuid, sem prefixo) segue pro fluxo PIX (cobrança), não pro boleto', async () => {
     const { user, cob } = await criarCobrancaPendente();
     const res = await handleAsaasWebhook(
@@ -220,5 +201,33 @@ describe('handleAsaasWebhook', () => {
       }),
     );
     expect(res.status).toBe(200);
+  });
+});
+
+// Roteamento por prefixo é lógica pura (parse de string + dispatch) — não toca o banco,
+// então roda num describe SEM ensureMigrated pra dar sinal real mesmo sem Postgres local.
+describe('handleAsaasWebhook — roteamento boleto (sem DB)', () => {
+  beforeEach(() => {
+    processBoletoWebhookMock.mockClear();
+    fulfillBoletoDeliveryMock.mockClear();
+  });
+
+  it('externalReference "boleto:<uuid>" roteia pro processBoletoWebhook com o UUID sem prefixo', async () => {
+    const boletoId = '11111111-1111-1111-1111-111111111111';
+    const res = await handleAsaasWebhook(
+      JSON.stringify({
+        id: 'evt_boleto_1',
+        event: 'PAYMENT_RECEIVED',
+        payment: { id: 'pay_boleto_1', externalReference: `boleto:${boletoId}` },
+      }),
+    );
+    expect(res.status).toBe(200);
+    expect(processBoletoWebhookMock).toHaveBeenCalledTimes(1);
+    expect(processBoletoWebhookMock).toHaveBeenCalledWith(expect.anything(), {
+      providerEventId: 'evt_boleto_1',
+      externalId: boletoId,
+      event: 'PAYMENT_RECEIVED',
+      contraparte: undefined,
+    });
   });
 });
