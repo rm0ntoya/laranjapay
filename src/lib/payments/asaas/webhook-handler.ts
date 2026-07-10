@@ -54,6 +54,41 @@ export async function handleAsaasWebhook(rawBody: string): Promise<Response> {
   console.log('[asaas-webhook]', { event, eventId, paymentId: payment?.id, transferId: transfer?.id });
 
   try {
+    const externalRef = String(payment?.externalReference ?? '');
+    if (externalRef.startsWith('boleto:')) {
+      const boletoId = externalRef.slice('boleto:'.length);
+      const providerEventId = eventId || `${String(payment?.id)}:${event}`;
+      try {
+        const { processBoletoWebhook } = await import('@/services/boleto');
+        const r = await processBoletoWebhook(db, {
+          providerEventId,
+          externalId: boletoId,
+          event,
+          contraparte: undefined,
+        });
+        if (r.creditedUserId) {
+          try {
+            const { getPix } = await import('@/lib/payments/instance');
+            const pix = await getPix();
+            const { maybeAutoWithdraw } = await import('@/services/auto-withdrawal');
+            await maybeAutoWithdraw(db, pix, r.creditedUserId);
+          } catch (e) {
+            console.error('[asaas-webhook/boleto] maybeAutoWithdraw falhou', e);
+          }
+          try {
+            const { fulfillBoletoDelivery } = await import('@/services/boleto');
+            await fulfillBoletoDelivery(db, boletoId);
+          } catch (e) {
+            console.error('[asaas-webhook/boleto] fulfillBoletoDelivery falhou', e);
+          }
+        }
+      } catch (err) {
+        if (!isNotFoundLikeError(err)) throw err;
+        console.error('[asaas-webhook/boleto] boleto não encontrado (ack mesmo assim)', err);
+      }
+      return OK();
+    }
+
     if (PAID_EVENTS.has(event) && payment?.externalReference) {
       const externalId = String(payment.externalReference);
       const providerEventId = eventId || `${String(payment.id)}:${event}`;

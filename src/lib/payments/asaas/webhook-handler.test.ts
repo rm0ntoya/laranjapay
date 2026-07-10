@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeAll, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeAll, beforeEach } from 'vitest';
 import { eq } from 'drizzle-orm';
 import { ensureMigrated, truncateAll, testDb } from '@/test/db';
 import { createUser } from '@/test/factories';
@@ -8,6 +8,13 @@ import { createMockAsaas } from '@/lib/payments/asaas/mock';
 import { setWalletSettings } from '@/services/platform-settings';
 import { getSaldo, debitCashOut } from '@/services/ledger';
 import { handleAsaasWebhook } from './webhook-handler';
+
+const processBoletoWebhookMock = vi.fn(async (..._args: unknown[]) => ({ processed: true, creditedUserId: undefined }));
+const fulfillBoletoDeliveryMock = vi.fn(async (..._args: unknown[]) => {});
+vi.mock('@/services/boleto', () => ({
+  processBoletoWebhook: (...args: unknown[]) => processBoletoWebhookMock(...args),
+  fulfillBoletoDelivery: (...args: unknown[]) => fulfillBoletoDeliveryMock(...args),
+}));
 
 const POSTBACK = 'https://app.example/api/webhooks/asaas/tok';
 
@@ -56,6 +63,8 @@ describe('handleAsaasWebhook', () => {
   });
   beforeEach(async () => {
     await truncateAll();
+    processBoletoWebhookMock.mockClear();
+    fulfillBoletoDeliveryMock.mockClear();
   });
 
   it('PAYMENT_RECEIVED liquida a cobrança (status paid + crédito)', async () => {
@@ -161,6 +170,42 @@ describe('handleAsaasWebhook', () => {
     expect(await getSaldo(testDb, user.id)).toBe(100_000); // devolvido
     const [tx] = await testDb.select().from(transacoes).where(eq(transacoes.id, transacaoId));
     expect(tx.estado).toBe('failed');
+  });
+
+  it('externalReference "boleto:<uuid>" roteia pro processBoletoWebhook (não pro fluxo PIX)', async () => {
+    const boletoId = '11111111-1111-1111-1111-111111111111';
+    const res = await handleAsaasWebhook(
+      JSON.stringify({
+        id: 'evt_boleto_1',
+        event: 'PAYMENT_RECEIVED',
+        payment: { id: 'pay_boleto_1', externalReference: `boleto:${boletoId}` },
+      }),
+    );
+    expect(res.status).toBe(200);
+    expect(processBoletoWebhookMock).toHaveBeenCalledTimes(1);
+    expect(processBoletoWebhookMock).toHaveBeenCalledWith(expect.anything(), {
+      providerEventId: 'evt_boleto_1',
+      externalId: boletoId,
+      event: 'PAYMENT_RECEIVED',
+      contraparte: undefined,
+    });
+  });
+
+  it('REGRESSÃO: externalReference puro (uuid, sem prefixo) segue pro fluxo PIX (cobrança), não pro boleto', async () => {
+    const { user, cob } = await criarCobrancaPendente();
+    const res = await handleAsaasWebhook(
+      JSON.stringify({
+        id: 'evt_pix_regression',
+        event: 'PAYMENT_RECEIVED',
+        payment: { id: 'pay_regression', externalReference: cob.id, netValue: cob.liquidoCents / 100 },
+      }),
+    );
+    expect(res.status).toBe(200);
+    expect(processBoletoWebhookMock).not.toHaveBeenCalled();
+
+    const [after] = await testDb.select().from(cobrancas).where(eq(cobrancas.id, cob.id));
+    expect(after.status).toBe('paid');
+    expect(await getSaldo(testDb, user.id)).toBe(cob.liquidoCents);
   });
 
   it('transação inexistente em TRANSFER_DONE → 200 (não deve escapar como 5xx)', async () => {
