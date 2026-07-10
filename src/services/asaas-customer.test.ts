@@ -106,6 +106,31 @@ describe('ensureAsaasCustomer', () => {
     const rows = await testDb.select().from(asaasCustomersTable).where(eq(asaasCustomersTable.ownerUserId, u.id));
     expect(rows).toHaveLength(1);
   });
+
+  it('isolamento cross-owner: mesmo cpf, donos diferentes, cada um com seu próprio customer', async () => {
+    const ownerA = await criarUsuario({ username: 'lojaA' });
+    const ownerB = await criarUsuario({ username: 'lojaB' });
+    const clientA = fakeClient();
+    clientA.create.mockResolvedValue('cus_a');
+    const clientB = fakeClient();
+    clientB.create.mockResolvedValue('cus_b');
+
+    const idA = await ensureAsaasCustomer(testDb, clientA, ownerA.id, PAYER);
+    const idB = await ensureAsaasCustomer(testDb, clientB, ownerB.id, PAYER);
+
+    expect(idA).toBe('cus_a');
+    expect(idB).toBe('cus_b');
+    expect(idA).not.toBe(idB);
+
+    const rows = await testDb
+      .select()
+      .from(asaasCustomersTable)
+      .where(eq(asaasCustomersTable.cpfCnpj, '12345678909'));
+    expect(rows).toHaveLength(2);
+    expect(rows.map((r) => r.ownerUserId).sort()).toEqual([ownerA.id, ownerB.id].sort());
+    expect(clientA.create).toHaveBeenCalledWith(PAYER, 'lojaA', undefined);
+    expect(clientB.create).toHaveBeenCalledWith(PAYER, 'lojaB', undefined);
+  });
 });
 
 describe('ensureOwnAsaasCustomer (Cliente Fixo)', () => {
@@ -135,6 +160,20 @@ describe('ensureOwnAsaasCustomer (Cliente Fixo)', () => {
     );
     const [row] = await testDb.select({ id: users.asaasCustomerId }).from(users).where(eq(users.id, u.id));
     expect(row.id).toBe('cus_created');
+  });
+
+  it('erro do client (find e create falham) vira ASAAS_CUSTOMER_UNAVAILABLE, não grava coluna', async () => {
+    const u = await criarUsuario();
+    const client = fakeClient();
+    client.find.mockRejectedValue(new Error('asaas fora do ar'));
+    client.create.mockRejectedValue(new Error('asaas fora do ar'));
+
+    await expect(ensureOwnAsaasCustomer(testDb, client, u.id)).rejects.toMatchObject({
+      code: 'ASAAS_CUSTOMER_UNAVAILABLE',
+    });
+
+    const [row] = await testDb.select({ id: users.asaasCustomerId }).from(users).where(eq(users.id, u.id));
+    expect(row.id).toBeNull();
   });
 });
 
