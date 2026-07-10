@@ -52,7 +52,6 @@ function toNumber(s: string): number {
 }
 
 type DiscountFineType = "FIXED" | "PERCENTAGE";
-interface DiscountState { on: boolean; value: string; type: DiscountFineType; days: string }
 interface InterestState { on: boolean; percent: string }
 interface FineState { on: boolean; value: string; type: DiscountFineType }
 
@@ -71,7 +70,6 @@ export function GerarBoleto({ onCreated }: { onCreated: () => void }) {
   const [dueDate, setDueDate] = useState(DEFAULT_DUE_DATE);
 
   const [advancedOpen, setAdvancedOpen] = useState(false);
-  const [discount, setDiscount] = useState<DiscountState>({ on: false, value: "", type: "FIXED", days: "0" });
   const [interest, setInterest] = useState<InterestState>({ on: false, percent: "" });
   const [fine, setFine] = useState<FineState>({ on: false, value: "", type: "FIXED" });
 
@@ -116,9 +114,6 @@ export function GerarBoleto({ onCreated }: { onCreated: () => void }) {
           valorReais: numericValor,
           descricao: descricao.trim() || undefined,
           dueDate,
-          discount: discount.on
-            ? { valueReais: toNumber(discount.value), type: discount.type, dueDateLimitDays: parseInt(discount.days || "0", 10) }
-            : undefined,
           interestPercent: interest.on ? toNumber(interest.percent) : undefined,
           fine: fine.on ? { valueReais: toNumber(fine.value), type: fine.type } : undefined,
           hasDelivery,
@@ -148,7 +143,6 @@ export function GerarBoleto({ onCreated }: { onCreated: () => void }) {
       e.payerEmail = "Email é obrigatório pra enviar ou entregar automaticamente.";
     }
     if (hasDelivery && !deliveryContent.trim()) e.deliveryContent = "Descreva o que será entregue.";
-    if (discount.on && !(toNumber(discount.value) > 0)) e.discountValue = "Informe o valor do desconto.";
     if (interest.on && !(toNumber(interest.percent) > 0 && toNumber(interest.percent) <= 100)) {
       e.interestPercent = "Informe um percentual entre 0 e 100.";
     }
@@ -304,47 +298,14 @@ export function GerarBoleto({ onCreated }: { onCreated: () => void }) {
         <div className="overflow-hidden rounded-3xl border border-border bg-card">
           <button type="button" onClick={() => setAdvancedOpen((v) => !v)} className="flex w-full items-center justify-between p-6 text-left">
             <div>
-              <p className="text-sm font-semibold text-foreground">Desconto e encargos</p>
-              <p className="text-xs text-muted-foreground">Opcional — desconto por antecipação, juros e multa por atraso</p>
+              <p className="text-sm font-semibold text-foreground">Encargos por atraso</p>
+              <p className="text-xs text-muted-foreground">Opcional — juros e multa por atraso</p>
             </div>
             <ChevronDown className={cn("h-5 w-5 shrink-0 text-muted-foreground transition-transform", advancedOpen && "rotate-180")} />
           </button>
 
           {advancedOpen && (
             <div className="space-y-5 border-t border-border p-6">
-              <div className="space-y-3">
-                <label className="flex items-center gap-3 rounded-xl border border-border p-3 text-sm">
-                  <input type="checkbox" checked={discount.on} onChange={(e) => setDiscount((s) => ({ ...s, on: e.target.checked }))} />
-                  <span className="font-medium text-foreground">Oferecer desconto por antecipação</span>
-                </label>
-                {discount.on && (
-                  <div className="grid gap-3 sm:grid-cols-3">
-                    <div>
-                      <label className="mb-1.5 block text-xs font-medium text-muted-foreground">Valor</label>
-                      <input inputMode="decimal" value={discount.value} onChange={(e) => setDiscount((s) => ({ ...s, value: e.target.value }))} placeholder="0,00" className={inputCls()} />
-                    </div>
-                    <div>
-                      <label className="mb-1.5 block text-xs font-medium text-muted-foreground">Tipo</label>
-                      <select value={discount.type} onChange={(e) => setDiscount((s) => ({ ...s, type: e.target.value as DiscountFineType }))} className={inputCls()}>
-                        <option value="FIXED">R$ fixo</option>
-                        <option value="PERCENTAGE">% percentual</option>
-                      </select>
-                    </div>
-                    <div>
-                      <label className="mb-1.5 block text-xs font-medium text-muted-foreground">Até X dias antes do vencimento</label>
-                      <input
-                        inputMode="numeric"
-                        value={discount.days}
-                        onChange={(e) => setDiscount((s) => ({ ...s, days: e.target.value.replace(/\D/g, "") }))}
-                        placeholder="0"
-                        className={inputCls()}
-                      />
-                    </div>
-                    {errors.discountValue && <p role="alert" className="text-xs text-destructive sm:col-span-3">{errors.discountValue}</p>}
-                  </div>
-                )}
-              </div>
-
               <div className="space-y-3">
                 <label className="flex items-center gap-3 rounded-xl border border-border p-3 text-sm">
                   <input type="checkbox" checked={interest.on} onChange={(e) => setInterest((s) => ({ ...s, on: e.target.checked }))} />
@@ -461,7 +422,6 @@ export function GerarBoleto({ onCreated }: { onCreated: () => void }) {
         payerName={payerName}
         numericValor={numericValor}
         dueDate={dueDate}
-        discount={discount}
         interest={interest}
         fine={fine}
         sendEmail={sendEmail}
@@ -475,7 +435,6 @@ function ResumoBoletoSidebar({
   payerName,
   numericValor,
   dueDate,
-  discount,
   interest,
   fine,
   sendEmail,
@@ -484,7 +443,6 @@ function ResumoBoletoSidebar({
   payerName: string;
   numericValor: number;
   dueDate: string;
-  discount: DiscountState;
   interest: InterestState;
   fine: FineState;
   sendEmail: boolean;
@@ -508,18 +466,8 @@ function ResumoBoletoSidebar({
             <span className="font-medium text-foreground">{dueDate ? formatDateBR(dueDate) : "—"}</span>
           </div>
 
-          {(discount.on || interest.on || fine.on) && (
+          {(interest.on || fine.on) && (
             <div className="space-y-2 border-t border-border pt-3">
-              {discount.on && (
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-muted-foreground">Desconto</span>
-                  <span className="text-right font-medium text-foreground">
-                    {toNumber(discount.value) > 0 ? (discount.type === "FIXED" ? formatBRL(toNumber(discount.value)) : `${discount.value}%`) : "—"}
-                    {" "}
-                    <span className="text-xs text-muted-foreground">até {discount.days || 0}d antes</span>
-                  </span>
-                </div>
-              )}
               {interest.on && (
                 <div className="flex items-center justify-between">
                   <span className="text-muted-foreground">Juros ao mês</span>

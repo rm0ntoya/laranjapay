@@ -10,7 +10,11 @@ const criarSchema = z.object({
   valorReais: z.number().positive(),
   descricao: z.string().max(500).optional(),
   dueDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
-  discount: z.object({ valueReais: z.number().positive(), type: z.enum(['FIXED', 'PERCENTAGE']), dueDateLimitDays: z.number().int().min(0) }).optional(),
+  // Desconto (pagamento antecipado) fica pra fase 2: como o v1 credita o valor de FACE
+  // travado na criação (sem reconciliar o valor efetivamente recebido do webhook — ver
+  // spec §15), um desconto faria o merchant ser creditado MAIS do que o pagador pagou,
+  // um dreno de fundos da plataforma. Juros/multa é o oposto (under-credita) e é seguro,
+  // então segue disponível. Reabrir desconto junto com a reconciliação de valor-recebido.
   interestPercent: z.number().positive().max(100).optional(),
   fine: z.object({ valueReais: z.number().positive(), type: z.enum(['FIXED', 'PERCENTAGE']) }).optional(),
   hasDelivery: z.boolean().optional(),
@@ -38,7 +42,7 @@ export const criarBoletoFn = createServerFn({ method: 'POST' }).middleware([auth
       userId: context.userId,
       payerName: data.payerName, payerCpfCnpj: data.payerCpfCnpj, payerEmail: data.payerEmail, payerPhone: data.payerPhone,
       valorCents: reaisToCents(data.valorReais), descricao: data.descricao, dueDate: data.dueDate,
-      discount: data.discount, interestPercent: data.interestPercent, fine: data.fine,
+      interestPercent: data.interestPercent, fine: data.fine,
       hasDelivery: data.hasDelivery, deliveryContent: data.deliveryContent,
       deliveryEmailSubject: data.deliveryEmailSubject, deliveryEmailBody: data.deliveryEmailBody,
       sendEmailOnCreate: data.sendEmailOnCreate,

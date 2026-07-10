@@ -47,7 +47,8 @@ export interface CriarBoletoInput {
   valorCents: number;
   descricao?: string;
   dueDate: string;
-  discount?: { valueReais: number; type: 'FIXED' | 'PERCENTAGE'; dueDateLimitDays: number };
+  // discount removido do v1 (dreno de fundos: crédito é sobre o face travado, sem
+  // reconciliar valor recebido — ver spec §15 e boleto.functions.ts). Fase 2.
   interestPercent?: number;
   fine?: { valueReais: number; type: 'FIXED' | 'PERCENTAGE' };
   hasDelivery?: boolean;
@@ -107,9 +108,7 @@ export async function criarBoleto(
     payerEmail: input.payerEmail ?? null, payerPhone: input.payerPhone ? normalizePhone(input.payerPhone) : null,
     valorCents: input.valorCents, taxaCents: feeCents, liquidoCents: netCreditCents, custoGatewayCents,
     descricao: input.descricao ?? null, dueDate: input.dueDate,
-    discountValue: input.discount ? String(input.discount.valueReais) : null,
-    discountType: input.discount?.type ?? null,
-    discountDueDateLimitDays: input.discount?.dueDateLimitDays ?? null,
+    // discount_* colunas mantidas no schema mas não preenchidas no v1 (feature adiada).
     interestPercent: input.interestPercent != null ? String(input.interestPercent) : null,
     fineValue: input.fine ? String(input.fine.valueReais) : null,
     fineType: input.fine?.type ?? null,
@@ -126,7 +125,6 @@ export async function criarBoleto(
     asaasResult = await boletoClient.create({
       asaasCustomerId, valueReais: input.valorCents / 100, dueDate: input.dueDate,
       externalReference: `boleto:${row.id}`, description: input.descricao,
-      discount: input.discount ? { value: input.discount.valueReais, dueDateLimitDays: input.discount.dueDateLimitDays, type: input.discount.type } : undefined,
       interest: input.interestPercent != null ? { value: input.interestPercent } : undefined,
       fine: input.fine ? { value: input.fine.valueReais, type: input.fine.type } : undefined,
     });
