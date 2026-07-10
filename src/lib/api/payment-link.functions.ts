@@ -2,7 +2,9 @@ import { createServerFn } from '@tanstack/react-start';
 import { z } from 'zod';
 import { authMiddleware } from '@/lib/auth-middleware';
 
-const baseLinkInput = {
+/** Exportado pra teste de contrato do schema (ver payment-link-schema.test.ts): garante
+ *  que `wallet` omitido não colapsa pra um default que sobrescreveria o valor no update. */
+export const baseLinkInput = {
   title: z.string().min(1).max(120),
   description: z.string().max(500).optional(),
   priceMode: z.enum(['fixed', 'open', 'offer']),
@@ -11,7 +13,12 @@ const baseLinkInput = {
   minAmountCents: z.number().int().positive().nullable().optional(),
   maxAmountCents: z.number().int().positive().nullable().optional(),
   feeMode: z.enum(['absorb', 'pass']).optional(),
-  wallet: z.enum(['onlyup', 'ggpix', 'asaas']).optional().default('onlyup'),
+  // SEM .default('onlyup'): o schema é compartilhado entre criar e atualizar. Com default,
+  // omitir wallet num update virava 'onlyup' e sobrescrevia o valor existente do link
+  // (quebrando links 'asaas'+acceptsBoleto no 1º edite). O default de criação fica no
+  // serviço (criarLink: `args.wallet ?? "onlyup"`); no update, `args.wallet ?? existing.wallet`
+  // preserva. Optional puro faz a chave sumir do parse quando omitida — que é o correto aqui.
+  wallet: z.enum(['onlyup', 'ggpix', 'asaas']).optional(),
   bannerAssetId: z.string().uuid().nullable().optional(),
   primaryColor: z.string().optional(),
   accentColor: z.string().optional(),

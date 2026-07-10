@@ -520,13 +520,13 @@ export async function criarBoletoCheckout(
     // boleto não existe sem documento do pagador: nome+CPF são sempre obrigatórios aqui,
     // independente do field mode configurado no link (que rege o checkout PIX).
     const boletoModes: EffectiveFieldModes = { ...modes, name: "required", cpf: "required" };
+    // name+cpf 'required' acima já garantem que validateCheckoutFields lança
+    // NAME_REQUIRED/CPF_REQUIRED se ausentes — não precisa de checagem manual redundante.
     const payer = validateCheckoutFields(boletoModes, {
       payerName: args.payerName,
       payerEmail: args.payerEmail,
       payerCpf: args.payerCpf,
     });
-    if (!payer.payerName || !payer.payerCpf)
-      throw new DomainError("nome e CPF são obrigatórios para boleto", "PAYER_DOC_REQUIRED");
 
     let offerPriceCents: number | null = l.amountCents;
     if (l.priceMode === "offer" && l.offerId) {
@@ -561,6 +561,16 @@ export async function criarBoletoCheckout(
     const base = baseBefore - discountCents;
     if (base <= 0) throw new DomainError("valor final inválido", "INVALID_AMOUNT");
 
+    // Respeita o feeMode do link (paridade com o checkout PIX): em 'pass', o pagador
+    // paga a taxa por cima — o face impresso no boleto é o gross-up (`cashInNet`), de modo
+    // que criarBoleto (cashInFace internamente) credite ~base ao merchant. Em 'absorb', o
+    // face é o próprio base e a taxa sai do recebível. Sem isto, boleto sempre cobrava só o
+    // base (absorb), gerando assimetria de preço vs PIX no mesmo link pass-mode.
+    const { resolveFeeConfig } = await import("@/services/fee");
+    const feeCfg = await resolveFeeConfig(tx, l.userId, "asaas");
+    const faceCents =
+      l.feeMode === "pass" ? cashInNet(base, feeCfg.cashIn).payerPaysCents : base;
+
     return {
       linkId: l.id,
       userId: l.userId,
@@ -568,7 +578,7 @@ export async function criarBoletoCheckout(
       payerName: payer.payerName as string,
       payerEmail: payer.payerEmail,
       payerCpf: payer.payerCpf as string,
-      valorCents: base,
+      valorCents: faceCents,
       discountCents,
       couponId,
     };
