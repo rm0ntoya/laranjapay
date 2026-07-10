@@ -18,6 +18,7 @@ import {
   ShieldCheck,
   ChevronLeft,
   Download,
+  Info,
 } from "lucide-react";
 import { toast } from "sonner";
 import { generateQrWithLogoDataUrl } from "@/lib/qrcode-with-logo";
@@ -975,6 +976,8 @@ function ReceiveModal({ open, onClose }: { open: boolean; onClose: () => void })
   const [descricao, setDescricao] = useState("");
   const [payerNome, setPayerNome] = useState("");
   const [payerDoc, setPayerDoc] = useState("");
+  const [payerEmail, setPayerEmail] = useState("");
+  const [payerPhone, setPayerPhone] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const [cobrancaId, setCobrancaId] = useState("");
@@ -1009,6 +1012,13 @@ function ReceiveModal({ open, onClose }: { open: boolean; onClose: () => void })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [walletsLoading, activeWallets, wallet]);
 
+  const walletMeta = activeWallets.find((w) => w.id === wallet);
+  // Asaas com Cliente Fixo ligado usa o próprio usuário como cliente — nada a
+  // coletar. Desligado, exige nome+CPF/CNPJ igual GGPix. OnlyUp nunca exige.
+  const asaasRequiresPayer = wallet === "asaas" && walletMeta?.clienteFixo === false;
+  const asaasHidesPayer = wallet === "asaas" && walletMeta?.clienteFixo === true;
+  const requerPagador = wallet === "ggpix" || asaasRequiresPayer;
+
   const numericValor = Number(valor.replace(/\D/g, "")) / 100;
 
   // Fee preview debounced
@@ -1042,6 +1052,8 @@ function ReceiveModal({ open, onClose }: { open: boolean; onClose: () => void })
     setDescricao("");
     setPayerNome("");
     setPayerDoc("");
+    setPayerEmail("");
+    setPayerPhone("");
     setError("");
     setCobrancaId("");
     setQrCode("");
@@ -1108,13 +1120,18 @@ function ReceiveModal({ open, onClose }: { open: boolean; onClose: () => void })
       setError(`Valor mínimo é ${formatBRL(minReais)}.`);
       return;
     }
-    if (!payerNome.trim()) {
-      setError("Informe o nome do pagador.");
-      return;
-    }
     const docDigits = payerDoc.replace(/\D/g, "");
-    if (docDigits.length !== 11 && docDigits.length !== 14) {
-      setError("Informe um CPF (11 dígitos) ou CNPJ (14 dígitos) válido.");
+    if (requerPagador) {
+      if (!payerNome.trim()) {
+        setError("Informe o nome do pagador.");
+        return;
+      }
+      if (docDigits.length !== 11 && docDigits.length !== 14) {
+        setError("Informe um CPF (11 dígitos) ou CNPJ (14 dígitos) válido.");
+        return;
+      }
+    } else if (docDigits && docDigits.length !== 11 && docDigits.length !== 14) {
+      setError("CPF deve ter 11 dígitos ou CNPJ 14 dígitos.");
       return;
     }
     setError("");
@@ -1128,14 +1145,26 @@ function ReceiveModal({ open, onClose }: { open: boolean; onClose: () => void })
           descricao: descricao || undefined,
           payerName: payerNome.trim(),
           payerDocument: docDigits,
+          ...(asaasRequiresPayer
+            ? {
+                asaasPayer: {
+                  name: payerNome.trim(),
+                  cpfCnpj: docDigits,
+                  email: payerEmail.trim() || undefined,
+                  phone: payerPhone.trim() || undefined,
+                },
+              }
+            : {}),
         },
       });
       setCobrancaId(cobranca.id);
       setQrCode(cobranca.qrCode ?? "");
       setStep("charge");
-    } catch {
+    } catch (err) {
       setError(
-        `Não foi possível gerar a cobrança. Verifique o valor mínimo (${formatBRL(WALLET_META[wallet].minReais)}) e tente novamente.`,
+        err instanceof Error && err.message
+          ? err.message
+          : `Não foi possível gerar a cobrança. Verifique o valor mínimo (${formatBRL(WALLET_META[wallet].minReais)}) e tente novamente.`,
       );
     } finally {
       setLoading(false);
@@ -1287,26 +1316,79 @@ function ReceiveModal({ open, onClose }: { open: boolean; onClose: () => void })
               )}
             </div>
 
-            {/* Dados do pagador */}
-            <div className="space-y-3">
-              <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Dados do pagador</p>
-              <input
-                value={payerNome}
-                onChange={(e) => setPayerNome(e.target.value)}
-                placeholder="Nome completo"
-                className={inputCls()}
-              />
-              <input
-                inputMode="numeric"
-                value={payerDoc}
-                onChange={(e) => setPayerDoc(e.target.value)}
-                placeholder="CPF ou CNPJ"
-                className={inputCls()}
-              />
+            {/* Dados do pagador — ocultos quando Asaas está com Cliente Fixo ligado: a
+                cobrança usa o próprio usuário como cliente, não há nada a coletar. */}
+            {asaasHidesPayer ? (
+              <div className="flex items-start gap-2.5 rounded-2xl border border-border bg-muted/20 p-4">
+                <Info className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
+                <p className="text-xs text-muted-foreground">
+                  Cliente Fixo está ativo pra essa carteira — a cobrança usa seus próprios dados
+                  como cliente, sem precisar identificar o pagador.
+                </p>
+              </div>
+            ) : (
+              <div className="space-y-3">
+                <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                  Dados do pagador
+                  {!requerPagador && <span className="normal-case font-normal"> (opcional)</span>}
+                </p>
+                <div>
+                  <label className="mb-1 block text-xs font-medium text-muted-foreground">Nome completo</label>
+                  <input
+                    value={payerNome}
+                    onChange={(e) => setPayerNome(e.target.value)}
+                    placeholder="Ex.: João Silva"
+                    className={inputCls()}
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-medium text-muted-foreground">CPF ou CNPJ</label>
+                  <input
+                    inputMode="numeric"
+                    value={payerDoc}
+                    onChange={(e) => setPayerDoc(e.target.value)}
+                    placeholder="Ex.: 000.000.000-00"
+                    className={inputCls()}
+                  />
+                </div>
+                {asaasRequiresPayer && (
+                  <div className="grid grid-cols-2 gap-3">
+                    <div>
+                      <label className="mb-1 block text-xs font-medium text-muted-foreground">
+                        Email <span className="font-normal">(opcional)</span>
+                      </label>
+                      <input
+                        type="email"
+                        value={payerEmail}
+                        onChange={(e) => setPayerEmail(e.target.value)}
+                        placeholder="pagador@email.com"
+                        className={inputCls()}
+                      />
+                    </div>
+                    <div>
+                      <label className="mb-1 block text-xs font-medium text-muted-foreground">
+                        Telefone <span className="font-normal">(opcional)</span>
+                      </label>
+                      <input
+                        value={payerPhone}
+                        onChange={(e) => setPayerPhone(e.target.value)}
+                        placeholder="(00) 00000-0000"
+                        className={inputCls()}
+                      />
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+
+            <div>
+              <label className="mb-1 block text-xs font-medium text-muted-foreground">
+                Descrição <span className="font-normal">(opcional)</span>
+              </label>
               <input
                 value={descricao}
                 onChange={(e) => setDescricao(e.target.value)}
-                placeholder="Descrição (opcional)"
+                placeholder="Ex.: Pedido #123"
                 className={inputCls()}
               />
             </div>
