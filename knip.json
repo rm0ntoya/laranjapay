@@ -1,0 +1,12 @@
+{
+  "entry": [
+    "src/routes/**/*.{ts,tsx}",
+    "src/server.ts",
+    "src/router.tsx",
+    "src/**/*.test.{ts,tsx}",
+    "scripts/**/*.ts",
+    "public/sw.js"
+  ],
+  "project": ["src/**/*.{ts,tsx}", "scripts/**/*.ts"],
+  "ignore": ["src/routeTree.gen.ts", "src/components/ui/**"]
+}
