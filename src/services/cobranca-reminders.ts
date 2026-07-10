@@ -672,7 +672,7 @@ export type AcceptBumpResult =
  *  de cobrancaId), mesmo cuidado documentado em sendReminder pro discountCobrancaId. */
 export async function acceptOrderBump(
   db: DB,
-  resolvePix: (wallet: WalletId) => PixProvider,
+  resolvePix: (wallet: WalletId) => Promise<PixProvider>,
   originalCobrancaId: string,
   configId: string,
 ): Promise<AcceptBumpResult> {
@@ -709,7 +709,7 @@ export async function acceptOrderBump(
   const combinedCents = live.valorBaseCents + (config.bumpAmountCents as number);
   const descricaoParts = [live.descricao, config.bumpTitle].filter((v): v is string => !!v && v.trim().length > 0);
   const wallet = walletFromProvider(live.provider);
-  const pix = resolvePix(wallet);
+  const pix = await resolvePix(wallet);
 
   const newCob = await criarCobranca(db, pix, {
     userId: live.userId,

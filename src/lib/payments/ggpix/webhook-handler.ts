@@ -39,7 +39,8 @@ export async function handleGgpixWebhook(rawBody: string): Promise<Response> {
         });
         // saque automático: varre o saldo se a regra do usuário estiver ativa (best-effort).
         if (r.creditedUserId) {
-          const { pix } = await import('@/lib/payments/instance');
+          const { getPix } = await import('@/lib/payments/instance');
+          const pix = await getPix();
           const { maybeAutoWithdraw } = await import('@/services/auto-withdrawal');
           await maybeAutoWithdraw(db, pix, r.creditedUserId);
         }

@@ -130,7 +130,8 @@ export async function criarCobranca(
   let asaasCustomerId: string | undefined;
   if (wallet === 'asaas') {
     const { resolveAsaasCustomerId } = await import("@/services/asaas-customer");
-    const { asaasCustomers } = await import("@/lib/payments/instance");
+    const { getAsaasCustomers } = await import("@/lib/payments/instance");
+    const asaasCustomers = await getAsaasCustomers();
     asaasCustomerId = await resolveAsaasCustomerId(db, asaasCustomers, input.userId, input.asaasPayer);
   }
 

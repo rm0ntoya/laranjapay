@@ -111,7 +111,8 @@ export const criarCheckoutCobrancaFn = createServerFn({ method: 'POST' })
   }))
   .handler(async ({ data }) => {
     const { getDb } = await import('@/lib/server/db.server');
-    const { pix } = await import('@/lib/payments/instance');
+    const { getPix } = await import('@/lib/payments/instance');
+    const pix = await getPix();
     const { criarCheckoutCobranca } = await import('@/services/payment-link');
     const { centsToReais } = await import('@/adapters/money');
     const r = await criarCheckoutCobranca(getDb(), pix, {

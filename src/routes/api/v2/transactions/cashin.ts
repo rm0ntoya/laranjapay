@@ -66,7 +66,7 @@ export const Route = createFileRoute('/api/v2/transactions/cashin')({
         const amountCents = Math.round(amount * 100);
         const { handleApiCashin } = await import('@/services/api-cashin');
         const { getPixProvider } = await import('@/lib/payments/instance');
-        const pix = getPixProvider(wallet);
+        const pix = await getPixProvider(wallet);
 
         try {
           const result = await handleApiCashin(db, pix, {

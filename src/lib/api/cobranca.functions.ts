@@ -42,7 +42,7 @@ export const criarCobrancaFn = createServerFn({ method: 'POST' })
       throw new Error(`Valor mínimo para esta carteira é R$ ${minReais}`);
     }
 
-    const pixProvider = getPixProvider(wallet);
+    const pixProvider = await getPixProvider(wallet);
     const cob = await criarCobranca(getDb(), pixProvider, {
       userId: context.userId,
       valorCents,
@@ -130,7 +130,8 @@ export const calcularTaxaFn = createServerFn({ method: 'GET' })
 export const getWalletBalancesFn = createServerFn({ method: 'GET' })
   .middleware([authMiddleware])
   .handler(async () => {
-    const { onlyup, ggpix } = await import('@/lib/payments/instance');
+    const { getOnlyup, getGgpix } = await import('@/lib/payments/instance');
+    const [onlyup, ggpix] = await Promise.all([getOnlyup(), getGgpix()]);
     const [onlyupBal, ggpixBal] = await Promise.allSettled([
       onlyup.getBalance(),
       ggpix.getBalance(),

@@ -44,7 +44,8 @@ async function iniciarCobranca(
   if (!plan) return;
   const { logEvent } = await import("./funnel-events.service");
   const { criarCarrinho, gerarPix } = await import("./funnel-sales.service");
-  const { pix } = await import("@/lib/payments/instance");
+  const { getPix } = await import("@/lib/payments/instance");
+  const pix = await getPix();
   const items: SaleItem[] = [planItem(plan)];
   if (opts.withBump) {
     const bump = bumpForPlan(ctx, plan);
@@ -276,7 +277,8 @@ export async function handleFunnelEvent(
         payload: { packId },
       });
       const { criarCarrinho, gerarPix } = await import("./funnel-sales.service");
-      const { pix } = await import("@/lib/payments/instance");
+      const { getPix } = await import("@/lib/payments/instance");
+      const pix = await getPix();
       const items: SaleItem[] = [
         { id: pack.id, type: "pack", name: pack.name, priceCents: pack.priceCents, quantity: 1 },
       ];
@@ -391,7 +393,8 @@ export async function handleFunnelEvent(
         payload: { sequenceId: seqId },
       });
       const { criarCarrinho, gerarPix } = await import("./funnel-sales.service");
-      const { pix } = await import("@/lib/payments/instance");
+      const { getPix } = await import("@/lib/payments/instance");
+      const pix = await getPix();
       const subtotalCents = items.reduce((s, it) => s + it.priceCents * it.quantity, 0);
       const discountCents = applyDiscount(subtotalCents, {
         discountType: seq.discountType,
@@ -458,7 +461,8 @@ export async function handleFunnelEvent(
         payload: { sequenceId: seqId },
       });
       const { criarCarrinho, gerarPix } = await import("./funnel-sales.service");
-      const { pix } = await import("@/lib/payments/instance");
+      const { getPix } = await import("@/lib/payments/instance");
+      const pix = await getPix();
       const subtotalCents = items.reduce((s, it) => s + it.priceCents * it.quantity, 0);
       const discountCents = applyDiscount(subtotalCents, {
         discountType: seq.discountType,
@@ -518,7 +522,8 @@ export async function handleFunnelEvent(
       const plan = findPlanById(cfg, sub.planId);
       if (!plan) return;
       const { criarCarrinho, gerarPix } = await import("./funnel-sales.service");
-      const { pix } = await import("@/lib/payments/instance");
+      const { getPix } = await import("@/lib/payments/instance");
+      const pix = await getPix();
       const discountCents = cfg.subscription.renewalDiscountEnabled
         ? applyDiscount(plan.priceCents, {
             discountType: "percentage",

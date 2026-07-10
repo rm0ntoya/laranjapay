@@ -35,7 +35,7 @@ export const criarEnvioFn = createServerFn({ method: 'POST' })
     const { assertWalletEnabled } = await import('@/services/platform-settings');
     await assertWalletEnabled(getDb(), data.wallet);
 
-    const provider = getPixProvider(data.wallet);
+    const provider = await getPixProvider(data.wallet);
     const r = await criarEnvio(getDb(), provider, {
       userId: context.userId,
       amountCents: reaisToCents(data.valorReais),

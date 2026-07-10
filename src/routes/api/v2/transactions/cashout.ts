@@ -89,7 +89,7 @@ export const Route = createFileRoute('/api/v2/transactions/cashout')({
         const { DomainError } = await import('@/lib/errors');
         const { handleApiCashout } = await import('@/services/api-cashout');
         const { getPixProvider } = await import('@/lib/payments/instance');
-        const pix = getPixProvider(wallet);
+        const pix = await getPixProvider(wallet);
 
         const { assertWalletEnabled } = await import('@/services/platform-settings');
         try {

@@ -676,7 +676,7 @@ describe('acceptOrderBump', () => {
   });
   afterAll(() => { global.fetch = originalFetch; });
 
-  const resolvePix = () => createMockGgpix();
+  const resolvePix = async () => createMockGgpix();
 
   async function setupSentReminderWithBump(overrides: { valorCents?: number; bumpAmountCents?: number } = {}) {
     const { user } = await createUser({ saldo: 0 });
@@ -704,7 +704,7 @@ describe('acceptOrderBump', () => {
     await sendReminder(testDb, createMockAsaas(), cob, config, target!, cob.id);
 
     const asaasProvider = createMockAsaas();
-    const resolvePixSpy = vi.fn().mockReturnValue(asaasProvider);
+    const resolvePixSpy = vi.fn().mockResolvedValue(asaasProvider);
 
     const result = await acceptOrderBump(testDb, resolvePixSpy, cob.id, config.id);
     expect(result.ok).toBe(true);

@@ -9,7 +9,8 @@ async function audit(context: { adminUserId: string; ip: string; userAgent: stri
 }
 
 export const getTreasuryConfigFn = createServerFn({ method: 'GET' }).middleware([adminMiddleware]).handler(async () => {
-  const { treasury } = await import('@/lib/payments/instance');
+  const { getTreasury } = await import('@/lib/payments/instance');
+  const treasury = await getTreasury();
   try {
     return await treasury.cryptoConfig();
   } catch {
@@ -18,7 +19,8 @@ export const getTreasuryConfigFn = createServerFn({ method: 'GET' }).middleware(
 });
 
 export const getTreasuryWalletsFn = createServerFn({ method: 'GET' }).middleware([adminMiddleware]).handler(async () => {
-  const { treasury } = await import('@/lib/payments/instance');
+  const { getTreasury } = await import('@/lib/payments/instance');
+  const treasury = await getTreasury();
   try {
     return await treasury.cryptoWallets();
   } catch {
@@ -29,7 +31,8 @@ export const getTreasuryWalletsFn = createServerFn({ method: 'GET' }).middleware
 export const quoteTreasuryFn = createServerFn({ method: 'GET' }).middleware([adminMiddleware])
   .inputValidator(z.object({ amountBRLCents: z.number().int().positive() }))
   .handler(async ({ data }) => {
-    const { treasury } = await import('@/lib/payments/instance');
+    const { getTreasury } = await import('@/lib/payments/instance');
+    const treasury = await getTreasury();
     return await treasury.cryptoQuote(data.amountBRLCents);
   });
 
@@ -41,7 +44,8 @@ export const criarTreasuryWithdrawFn = createServerFn({ method: 'POST' }).middle
   }))
   .handler(async ({ context, data }) => {
     const { getDb } = await import('@/lib/server/db.server');
-    const { treasury } = await import('@/lib/payments/instance');
+    const { getTreasury } = await import('@/lib/payments/instance');
+    const treasury = await getTreasury();
     const { criarTreasuryWithdraw } = await import('@/services/treasury');
     const row = await criarTreasuryWithdraw(getDb(), treasury, {
       amountBRLCents: data.amountBRLCents,
@@ -57,7 +61,8 @@ export const refreshTreasuryWithdrawFn = createServerFn({ method: 'POST' }).midd
   .inputValidator(z.object({ id: z.string().uuid() }))
   .handler(async ({ data }) => {
     const { getDb } = await import('@/lib/server/db.server');
-    const { treasury } = await import('@/lib/payments/instance');
+    const { getTreasury } = await import('@/lib/payments/instance');
+    const treasury = await getTreasury();
     const { refreshTreasuryWithdrawStatus } = await import('@/services/treasury');
     return await refreshTreasuryWithdrawStatus(getDb(), treasury, data.id);
   });

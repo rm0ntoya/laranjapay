@@ -1,3 +1,4 @@
+import { db } from '@/db/client';
 import type { PixProvider, TreasuryProvider, WalletId } from './types';
 import { createRealGgpix } from './ggpix/real';
 import { createMockGgpix } from './ggpix/mock';
@@ -7,16 +8,30 @@ import { createOnlyUpAuth } from './onlyup/auth';
 import { createRealAsaas } from './asaas/real';
 import { createMockAsaas, createMockAsaasCustomers } from './asaas/mock';
 import { createAsaasCustomers, type AsaasCustomersClient } from './asaas/customers';
+import { getCredential } from '@/services/provider-credentials';
 
-function buildGgpix(): PixProvider & TreasuryProvider {
-  const apiKey = process.env.GGPIXAPI_API_KEY;
+const CACHE_TTL_MS = 60_000;
+interface Cached<T> { value: T; expiresAt: number; }
+
+async function buildGgpix(): Promise<PixProvider & TreasuryProvider> {
+  const apiKey = await getCredential(db, 'ggpix', 'API_KEY');
   if (!apiKey) return createMockGgpix();
+  const baseUrl = (await getCredential(db, 'ggpix', 'BASE_URL')) ?? 'https://ggatepixapi.com/api/v1';
+  const webhookToken = await getCredential(db, 'ggpix', 'WEBHOOK_TOKEN');
   return createRealGgpix({
-    baseUrl: process.env.GGPIXAPI_BASE_URL ?? 'https://ggatepixapi.com/api/v1',
+    baseUrl,
     apiKey,
-    webhookUrl: `${process.env.APP_URL}/api/webhook/ggpix/${process.env.GGPIXAPI_WEBHOOK_TOKEN}`,
+    webhookUrl: `${process.env.APP_URL}/api/webhook/ggpix/${webhookToken}`,
     proxyUrl: process.env.FIXIE_URL,
   });
+}
+
+let ggpixCache: Cached<PixProvider & TreasuryProvider> | null = null;
+export async function getGgpix(): Promise<PixProvider & TreasuryProvider> {
+  if (ggpixCache && ggpixCache.expiresAt > Date.now()) return ggpixCache.value;
+  const value = await buildGgpix();
+  ggpixCache = { value, expiresAt: Date.now() + CACHE_TTL_MS };
+  return value;
 }
 
 /**
@@ -89,40 +104,53 @@ function buildOnlyUp(): PixProvider {
   });
 }
 
+// OnlyUp fica fora do escopo de credencial-por-banco (certificado PFX/mTLS — spec §9).
+// Constrói 1x no module load, igual sempre foi; só o wrapper vira async pra manter uma
+// assinatura uniforme com getGgpix/getAsaas em getPixProvider.
+const onlyupInstance: PixProvider = buildOnlyUp();
+export async function getOnlyup(): Promise<PixProvider> {
+  return onlyupInstance;
+}
+
 const ASAAS_DEFAULT_BASE_URL = 'https://api.asaas.com/v3';
 
-function asaasConfig(): { baseUrl: string; apiKey: string } | null {
-  const apiKey = process.env.ASAAS_API_KEY;
+async function asaasConfig(): Promise<{ baseUrl: string; apiKey: string } | null> {
+  const apiKey = await getCredential(db, 'asaas', 'API_KEY');
   if (!apiKey) return null;
-  return { baseUrl: process.env.ASAAS_BASE_URL ?? ASAAS_DEFAULT_BASE_URL, apiKey };
+  const baseUrl = (await getCredential(db, 'asaas', 'BASE_URL')) ?? ASAAS_DEFAULT_BASE_URL;
+  return { baseUrl, apiKey };
 }
 
-function buildAsaas(): PixProvider {
-  const cfg = asaasConfig();
-  if (!cfg) return createMockAsaas();
-  return createRealAsaas(cfg);
+let asaasCache: Cached<PixProvider> | null = null;
+export async function getAsaas(): Promise<PixProvider> {
+  if (asaasCache && asaasCache.expiresAt > Date.now()) return asaasCache.value;
+  const cfg = await asaasConfig();
+  const value = cfg ? createRealAsaas(cfg) : createMockAsaas();
+  asaasCache = { value, expiresAt: Date.now() + CACHE_TTL_MS };
+  return value;
 }
 
-function buildAsaasCustomers(): AsaasCustomersClient {
-  const cfg = asaasConfig();
-  if (!cfg) return createMockAsaasCustomers();
-  return createAsaasCustomers(cfg);
-}
-
-export const ggpix: PixProvider & TreasuryProvider = buildGgpix();
-export const onlyup: PixProvider = buildOnlyUp();
-export const asaas: PixProvider = buildAsaas();
-
+let asaasCustomersCache: Cached<AsaasCustomersClient> | null = null;
 /** Client de customers Asaas (real ou mock in-memory). Usado por src/services/asaas-customer.ts. */
-export const asaasCustomers: AsaasCustomersClient = buildAsaasCustomers();
+export async function getAsaasCustomers(): Promise<AsaasCustomersClient> {
+  if (asaasCustomersCache && asaasCustomersCache.expiresAt > Date.now()) return asaasCustomersCache.value;
+  const cfg = await asaasConfig();
+  const value = cfg ? createAsaasCustomers(cfg) : createMockAsaasCustomers();
+  asaasCustomersCache = { value, expiresAt: Date.now() + CACHE_TTL_MS };
+  return value;
+}
 
 /** Provedor PIX ativo — OnlyUp (cash-in). */
-export const pix: PixProvider = onlyup;
+export async function getPix(): Promise<PixProvider> {
+  return getOnlyup();
+}
 
-export const treasury: TreasuryProvider = ggpix;
+export async function getTreasury(): Promise<TreasuryProvider> {
+  return getGgpix();
+}
 
-export function getPixProvider(name: WalletId): PixProvider {
-  if (name === 'ggpix') return ggpix;
-  if (name === 'asaas') return asaas;
-  return onlyup;
+export async function getPixProvider(name: WalletId): Promise<PixProvider> {
+  if (name === 'ggpix') return getGgpix();
+  if (name === 'asaas') return getAsaas();
+  return getOnlyup();
 }

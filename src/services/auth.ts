@@ -105,7 +105,8 @@ export async function signup(db: DB, input: z.infer<typeof signupSchema>): Promi
   // Customer Asaas do próprio usuário (Cliente Fixo) — best-effort, nunca segura o signup.
   try {
     const { provisionAsaasCustomerOnSignup } = await import('@/services/asaas-customer');
-    const { asaasCustomers } = await import('@/lib/payments/instance');
+    const { getAsaasCustomers } = await import('@/lib/payments/instance');
+    const asaasCustomers = await getAsaasCustomers();
     await provisionAsaasCustomerOnSignup(db, asaasCustomers, {
       id: user.id,
       fullName: user.fullName,

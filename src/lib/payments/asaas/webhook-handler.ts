@@ -65,7 +65,8 @@ export async function handleAsaasWebhook(rawBody: string): Promise<Response> {
       // Paridade com o webhook do ggpix: saque automático + retomadas best-effort.
       if (r.creditedUserId) {
         try {
-          const { pix } = await import('@/lib/payments/instance');
+          const { getPix } = await import('@/lib/payments/instance');
+          const pix = await getPix();
           const { maybeAutoWithdraw } = await import('@/services/auto-withdrawal');
           await maybeAutoWithdraw(db, pix, r.creditedUserId);
         } catch (e) {

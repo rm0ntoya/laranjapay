@@ -93,7 +93,7 @@ export async function criarCobrancaPorEmail(
 
   const wallet = args.wallet;
   const valorCents = reaisToCents(args.valorReais);
-  const pixProvider = getPixProvider(wallet);
+  const pixProvider = await getPixProvider(wallet);
 
   const cob = await criarCobranca(db, pixProvider, {
     userId,
@@ -184,7 +184,7 @@ export async function criarCobrancaPorWhatsapp(
   const wallet = args.wallet;
   const valorCents = reaisToCents(args.valorReais);
   const phoneDigits = args.recipientPhone.replace(/\D/g, '');
-  const pixProvider = getPixProvider(wallet);
+  const pixProvider = await getPixProvider(wallet);
 
   // Resolve qual sessão vai enviar (número próprio do usuário vs. plataforma) e
   // calcula o fee adicional correspondente ANTES de criar a cobrança, pra já

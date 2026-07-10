@@ -42,7 +42,7 @@ export const consultarPagadorFn = createServerFn({ method: 'GET' }).middleware([
     if (!tx.providerRef) throw new DomainError('transação sem referência no provedor', 'NO_PROVIDER_REF');
     const { getPixProvider } = await import('@/lib/payments/instance');
     const { walletFromProvider } = await import('@/lib/payments/types');
-    const provider = getPixProvider(walletFromProvider(tx.provider));
+    const provider = await getPixProvider(walletFromProvider(tx.provider));
     const detail = await provider.getTransaction(tx.providerRef);
     return { counterparty: detail.counterparty, status: detail.status, paidAt: detail.paidAt, endToEndId: detail.endToEndId };
   });

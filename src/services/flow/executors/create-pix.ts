@@ -26,7 +26,8 @@ export const createPixExecutor: NodeExecutor = {
       // sem produto/valor válido não dá pra cobrar — encerra com erro de fluxo
       return { kind: "end" };
     }
-    const { pix } = await import("@/lib/payments/instance");
+    const { getPix } = await import("@/lib/payments/instance");
+    const pix = await getPix();
     const { criarCobranca } = await import("@/services/cobranca");
     const cob = await criarCobranca(ctx.db, pix, {
       userId: ctx.userId,

@@ -34,7 +34,8 @@ beforeEach(async () => {
 
 describe("funnel-sales.service", () => {
   it("cria carrinho com total correto e gera PIX idempotente no pagamento", async () => {
-    const { pix } = await import("@/lib/payments/instance");
+    const { getPix } = await import("@/lib/payments/instance");
+    const pix = await getPix();
     const sale = await criarCarrinho(testDb, {
       userId,
       funnelId,
