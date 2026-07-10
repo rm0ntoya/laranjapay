@@ -78,6 +78,7 @@ function Taxas() {
   const globalFields = useFeeFields(data?.global);
   const onlyupFields = useFeeFields(data?.wallets?.onlyup ?? data?.global);
   const ggpixFields = useFeeFields(data?.wallets?.ggpix ?? data?.global);
+  const asaasFields = useFeeFields(data?.wallets?.asaas ?? data?.global);
 
   const salvarGlobal = useMutation({
     mutationFn: () => setTaxaGlobalFn({ data: globalFields.toConfig() }),
@@ -94,6 +95,12 @@ function Taxas() {
   const salvarGgpix = useMutation({
     mutationFn: () => setWalletFeeConfigFn({ data: { wallet: 'ggpix', ...ggpixFields.toConfig() } }),
     onSuccess: () => { toast.success('Taxas PIX Plus atualizadas'); qc.invalidateQueries({ queryKey: ['admin-taxas'] }); },
+    onError: (e) => toast.error((e as { message?: string })?.message ?? 'Falha'),
+  });
+
+  const salvarAsaas = useMutation({
+    mutationFn: () => setWalletFeeConfigFn({ data: { wallet: 'asaas', ...asaasFields.toConfig() } }),
+    onSuccess: () => { toast.success('Taxas Asaas atualizadas'); qc.invalidateQueries({ queryKey: ['admin-taxas'] }); },
     onError: (e) => toast.error((e as { message?: string })?.message ?? 'Falha'),
   });
 
@@ -127,6 +134,16 @@ function Taxas() {
         <FeeSection title="PIX Plus" fields={ggpixFields} />
         <button onClick={() => salvarGgpix.mutate()} disabled={salvarGgpix.isPending} className="rounded-xl bg-gradient-brand px-5 py-2.5 text-sm font-semibold text-primary-foreground disabled:opacity-60">
           {salvarGgpix.isPending ? 'Salvando...' : 'Salvar taxas PIX Plus'}
+        </button>
+        <p className="text-xs text-muted-foreground">Mínimo de cobrança: R$ 5,00.</p>
+      </section>
+
+      {/* Asaas */}
+      <section className="space-y-4">
+        <h2 className="text-base font-semibold text-foreground">Taxas — Asaas</h2>
+        <FeeSection title="Asaas" fields={asaasFields} />
+        <button onClick={() => salvarAsaas.mutate()} disabled={salvarAsaas.isPending} className="rounded-xl bg-gradient-brand px-5 py-2.5 text-sm font-semibold text-primary-foreground disabled:opacity-60">
+          {salvarAsaas.isPending ? 'Salvando...' : 'Salvar taxas Asaas'}
         </button>
         <p className="text-xs text-muted-foreground">Mínimo de cobrança: R$ 5,00.</p>
       </section>

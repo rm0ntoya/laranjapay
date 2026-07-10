@@ -15,12 +15,13 @@ export const getTaxasFn = createServerFn({ method: 'GET' }).middleware([adminMid
   const { getDb } = await import('@/lib/server/db.server');
   const { getGlobalFeeConfig, getWalletFeeConfig } = await import('@/services/fee');
   const db = getDb();
-  const [global, onlyup, ggpix] = await Promise.all([
+  const [global, onlyup, ggpix, asaas] = await Promise.all([
     getGlobalFeeConfig(db),
     getWalletFeeConfig(db, 'onlyup'),
     getWalletFeeConfig(db, 'ggpix'),
+    getWalletFeeConfig(db, 'asaas'),
   ]);
-  return { global, wallets: { onlyup, ggpix } };
+  return { global, wallets: { onlyup, ggpix, asaas } };
 });
 
 export const setTaxaGlobalFn = createServerFn({ method: 'POST' }).middleware([adminMiddleware]).inputValidator(config)
@@ -43,7 +44,7 @@ const patch = z.object({
   supplierCashOutFixedCents: z.number().int().min(0).nullable().optional(),
 });
 
-const walletSchema = z.object({ userId: z.string().uuid(), wallet: z.enum(['onlyup', 'ggpix']) });
+const walletSchema = z.object({ userId: z.string().uuid(), wallet: z.enum(['onlyup', 'ggpix', 'asaas']) });
 
 export const getUserFeesFn = createServerFn({ method: 'GET' }).middleware([adminMiddleware]).inputValidator(walletSchema)
   .handler(async ({ data }) => {
@@ -72,7 +73,7 @@ export const clearUserFeesFn = createServerFn({ method: 'POST' }).middleware([ad
   });
 
 export const getWalletFeeConfigFn = createServerFn({ method: 'GET' }).middleware([adminMiddleware])
-  .inputValidator(z.object({ wallet: z.enum(['onlyup', 'ggpix']) }))
+  .inputValidator(z.object({ wallet: z.enum(['onlyup', 'ggpix', 'asaas']) }))
   .handler(async ({ data }) => {
     const { getDb } = await import('@/lib/server/db.server');
     const { getWalletFeeConfig, getGlobalFeeConfig } = await import('@/services/fee');
@@ -81,7 +82,7 @@ export const getWalletFeeConfigFn = createServerFn({ method: 'GET' }).middleware
   });
 
 export const setWalletFeeConfigFn = createServerFn({ method: 'POST' }).middleware([adminMiddleware])
-  .inputValidator(z.object({ wallet: z.enum(['onlyup', 'ggpix']) }).and(config))
+  .inputValidator(z.object({ wallet: z.enum(['onlyup', 'ggpix', 'asaas']) }).and(config))
   .handler(async ({ context, data }) => {
     const { wallet, ...cfg } = data;
     const { getDb } = await import('@/lib/server/db.server');
