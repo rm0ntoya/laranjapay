@@ -71,6 +71,43 @@ function Dashboard() {
     } as const,
   ] as const;
 
+  // compact=true (banner de carteira única): sem o span especial pro item ímpar —
+  // o grid-cols-5 do sm: pra cima já acomoda os 5 numa linha só.
+  const renderQuickActions = (compact: boolean) =>
+    quickActions.map((action, i) => {
+      const Icon = action.icon;
+      const isDisabled = "disabled" in action && action.disabled;
+      const isLoneLast = !compact && i === quickActions.length - 1 && quickActions.length % 2 === 1;
+      const cardCls = cn(
+        "flex rounded-2xl border border-border bg-card p-4 text-left transition-[transform,box-shadow]",
+        isLoneLast ? "col-span-2 flex-row items-center gap-4" : "flex-col items-start justify-between gap-6",
+        isDisabled ? "cursor-not-allowed opacity-50" : "hover:-translate-y-0.5 hover:shadow-soft active:scale-[0.96]",
+      );
+      const inner = (
+        <>
+          <span className={`grid h-11 w-11 shrink-0 place-items-center rounded-xl ${action.tint}`}>
+            <Icon className="h-5 w-5" />
+          </span>
+          <span className="text-sm font-semibold text-foreground">{action.label}</span>
+        </>
+      );
+      return "to" in action ? (
+        <Link key={action.label} to={action.to} className={cardCls}>
+          {inner}
+        </Link>
+      ) : (
+        <button
+          key={action.label}
+          onClick={action.onClick}
+          disabled={isDisabled}
+          title={isDisabled ? "Configure sua chave PIX primeiro" : undefined}
+          className={cardCls}
+        >
+          {inner}
+        </button>
+      );
+    });
+
   const statCards = [
     { label: "Recebido hoje", value: formatBRL(statsHoje.recebidoHoje), icon: ArrowDownLeft, sub: "Cash-in de hoje" },
     { label: "Enviado hoje", value: formatBRL(statsHoje.enviadoHoje), icon: ArrowUpRight, sub: "Cash-out de hoje" },
@@ -90,29 +127,29 @@ function Dashboard() {
 
       <PrimeirosPassos />
 
-      <div className="grid gap-4 lg:grid-cols-[1.4fr_1fr]">
-        {/* Hero de saldo */}
-        <div className="relative overflow-hidden rounded-3xl bg-gradient-brand p-6 text-primary-foreground shadow-glow-mint sm:p-7">
-          <div className="absolute -right-10 -top-10 h-40 w-40 rounded-full bg-primary-foreground/10 blur-2xl" />
-          <div className="relative">
-            <div className="flex items-center justify-between">
-              <p className="text-sm text-primary-foreground/80">Saldo disponível</p>
-              <button
-                onClick={() => setHidden((v) => !v)}
-                aria-label={hidden ? "Mostrar saldo" : "Ocultar saldo"}
-                className="relative grid h-9 w-9 place-items-center rounded-full bg-primary-foreground/15 text-primary-foreground transition-colors after:absolute after:-inset-1 hover:bg-primary-foreground/25"
-              >
-                {hidden ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-              </button>
-            </div>
+      {showWalletBreakdown ? (
+        <div className="grid gap-4 lg:grid-cols-[1.4fr_1fr]">
+          {/* Hero de saldo — com breakdown por carteira */}
+          <div className="relative overflow-hidden rounded-3xl bg-gradient-brand p-6 text-primary-foreground shadow-glow-mint sm:p-7">
+            <div className="absolute -right-10 -top-10 h-40 w-40 rounded-full bg-primary-foreground/10 blur-2xl" />
+            <div className="relative">
+              <div className="flex items-center justify-between">
+                <p className="text-sm text-primary-foreground/80">Saldo disponível</p>
+                <button
+                  onClick={() => setHidden((v) => !v)}
+                  aria-label={hidden ? "Mostrar saldo" : "Ocultar saldo"}
+                  className="relative grid h-9 w-9 place-items-center rounded-full bg-primary-foreground/15 text-primary-foreground transition-colors after:absolute after:-inset-1 hover:bg-primary-foreground/25"
+                >
+                  {hidden ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                </button>
+              </div>
 
-            <p className="mt-2 text-4xl font-bold tabular-nums sm:text-5xl">
-              {hidden ? "R$ ••••••" : formatBRL(user.saldo)}
-            </p>
+              <p className="mt-2 text-4xl font-bold tabular-nums sm:text-5xl">
+                {hidden ? "R$ ••••••" : formatBRL(user.saldo)}
+              </p>
 
-            <VariacaoDia hidden={hidden} variacaoDia={variacaoDia} />
+              <VariacaoDia hidden={hidden} variacaoDia={variacaoDia} />
 
-            {showWalletBreakdown && (
               <div className={cn("mt-5 grid gap-3", WALLET_GRID_COLS[relevantWallets.length] ?? "grid-cols-3")}>
                 {relevantWallets.map((key) => (
                   <div key={key} className="min-w-0 rounded-2xl bg-primary-foreground/10 px-4 py-3">
@@ -123,47 +160,39 @@ function Dashboard() {
                   </div>
                 ))}
               </div>
-            )}
+            </div>
           </div>
-        </div>
 
-        {/* Ações rápidas */}
-        <div className="grid grid-cols-2 gap-3">
-          {quickActions.map((action, i) => {
-            const Icon = action.icon;
-            const isDisabled = "disabled" in action && action.disabled;
-            const isLoneLast = i === quickActions.length - 1 && quickActions.length % 2 === 1;
-            const cardCls = cn(
-              "flex rounded-2xl border border-border bg-card p-4 text-left transition-[transform,box-shadow]",
-              isLoneLast ? "col-span-2 flex-row items-center gap-4" : "flex-col items-start justify-between gap-6",
-              isDisabled ? "cursor-not-allowed opacity-50" : "hover:-translate-y-0.5 hover:shadow-soft active:scale-[0.96]",
-            );
-            const inner = (
-              <>
-                <span className={`grid h-11 w-11 shrink-0 place-items-center rounded-xl ${action.tint}`}>
-                  <Icon className="h-5 w-5" />
-                </span>
-                <span className="text-sm font-semibold text-foreground">{action.label}</span>
-              </>
-            );
-            return "to" in action ? (
-              <Link key={action.label} to={action.to} className={cardCls}>
-                {inner}
-              </Link>
-            ) : (
-              <button
-                key={action.label}
-                onClick={action.onClick}
-                disabled={isDisabled}
-                title={isDisabled ? "Configure sua chave PIX primeiro" : undefined}
-                className={cardCls}
-              >
-                {inner}
-              </button>
-            );
-          })}
+          <div className="grid grid-cols-2 gap-3">{renderQuickActions(false)}</div>
         </div>
-      </div>
+      ) : (
+        <div className="space-y-4">
+          {/* Hero de saldo — banner compacto, uma carteira só (ou nenhuma) relevante */}
+          <div className="relative overflow-hidden rounded-3xl bg-gradient-brand px-6 py-5 text-primary-foreground shadow-glow-mint sm:px-7">
+            <div className="absolute -right-10 -top-10 h-32 w-32 rounded-full bg-primary-foreground/10 blur-2xl" />
+            <div className="relative flex flex-wrap items-center justify-between gap-4">
+              <div>
+                <div className="flex items-center gap-2">
+                  <p className="text-sm text-primary-foreground/80">Saldo disponível</p>
+                  <button
+                    onClick={() => setHidden((v) => !v)}
+                    aria-label={hidden ? "Mostrar saldo" : "Ocultar saldo"}
+                    className="relative grid h-7 w-7 place-items-center rounded-full bg-primary-foreground/15 text-primary-foreground transition-colors after:absolute after:-inset-1 hover:bg-primary-foreground/25"
+                  >
+                    {hidden ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
+                  </button>
+                </div>
+                <p className="mt-1 text-3xl font-bold tabular-nums sm:text-4xl">
+                  {hidden ? "R$ ••••••" : formatBRL(user.saldo)}
+                </p>
+              </div>
+              <VariacaoDia hidden={hidden} variacaoDia={variacaoDia} />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">{renderQuickActions(true)}</div>
+        </div>
+      )}
 
       {/* Stat cards */}
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
