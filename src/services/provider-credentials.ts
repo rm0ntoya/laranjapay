@@ -39,11 +39,14 @@ export function invalidateCredentialCache(provider: Provider, keyName: string): 
 
 /** Banco vence sobre env var. Cache de 60s por (provider, keyName) — evita 1 SELECT por
  *  chamada de adapter sem exigir redeploy pra propagar uma troca feita no admin.
- *  Só cacheia resultado DEFINIDO (DB ou env var presente): resultado "ausente" nunca é
- *  cacheado, pra não travar 60s um adapter que checa a credencial antes dela existir
- *  (ex.: primeiro setCredential do admin, ou env var setada após o processo já ter
- *  resolvido "ausente" uma vez). Efeito colateral desejável: cada leitura "ausente" custa
- *  1 SELECT a mais, mas esse caso é raro (config incompleta) — não é o caminho quente. */
+ *  Cacheia TODO resultado, inclusive "ausente" (undefined): env vars são estáticas pro
+ *  tempo de vida do processo em Node/Vercel — nunca "aparecem" depois de ausentes (a
+ *  única forma de isso mudar em runtime é via stub de teste). O webhook do GGPix
+ *  (rota api/webhook/ggpix.$token) chama getCredential direto, sem camada de memoização
+ *  por fora, então uma credencial genuinamente não configurada (config incompleta) sem
+ *  cache negativo pagaria 1 SELECT a mais por chamada, em TODA requisição de webhook
+ *  recebida enquanto a config estiver incompleta — exatamente o caminho quente que esse
+ *  cache existe pra evitar. */
 export async function getCredential(db: DB, provider: Provider, keyName: string): Promise<string | undefined> {
   const key = cacheKey(provider, keyName);
   const cached = cache.get(key);
@@ -53,10 +56,15 @@ export async function getCredential(db: DB, provider: Provider, keyName: string)
     .where(and(eq(providerCredentials.provider, provider), eq(providerCredentials.keyName, keyName)));
 
   const value = row ? decryptSecret(row.valueEncrypted) : process.env[ENV_VAR_MAP[provider][keyName]];
-  if (value !== undefined) {
-    cache.set(key, { value, expiresAt: Date.now() + CACHE_TTL_MS });
-  }
+  cache.set(key, { value, expiresAt: Date.now() + CACHE_TTL_MS });
   return value;
+}
+
+/** Limpa todo o cache — uso exclusivo de testes (module-level Map não é resetado por
+ *  truncateAll()/vi.unstubAllEnvs(), então cada teste que dependa de estado fresco de
+ *  credencial precisa chamar isto explicitamente). */
+export function clearCredentialCacheForTests(): void {
+  cache.clear();
 }
 
 export async function setCredential(

@@ -7,6 +7,7 @@ import {
   setCredential,
   clearCredential,
   listCredentials,
+  clearCredentialCacheForTests,
 } from './provider-credentials';
 
 describe('provider-credentials', () => {
@@ -21,6 +22,7 @@ describe('provider-credentials', () => {
   beforeEach(async () => {
     await truncateAll();
     vi.unstubAllEnvs();
+    clearCredentialCacheForTests();
   });
   afterEach(() => {
     vi.unstubAllEnvs();
