@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeAll, beforeEach } from 'vitest';
 import { testDb, ensureMigrated, truncateAll } from '@/test/db';
 import { createUser } from '@/test/factories';
-import { setGlobalFeeConfig, getGlobalFeeConfig, setUserFees, clearUserFees, resolveFeeConfig, setWalletFeeConfig } from './fee';
+import { setGlobalFeeConfig, getGlobalFeeConfig, setUserFees, clearUserFees, resolveFeeConfig, setWalletFeeConfig, getTempPixKeyFeeSchedule, setTempPixKeyFeeSchedule } from './fee';
 import { DEFAULT_FEE_CONFIG } from '@/domain/fee/fee-config';
 
 describe('fee service', () => {
@@ -98,5 +98,31 @@ describe('supplier fee (margem)', () => {
     expect(cfg.supplierCashIn.percentBps).toBe(300);     // override
     expect(cfg.supplierCashOut.percentBps).toBe(350);    // global
     expect(cfg.cashIn.percentBps).toBe(450);             // global cliente
+  });
+});
+
+describe('temp pix key fee schedule', () => {
+  beforeAll(async () => { await ensureMigrated(); });
+  beforeEach(async () => { await truncateAll(); });
+
+  it('sem configuração salva, cai no default do produto (2% + R$0,50)', async () => {
+    expect(await getTempPixKeyFeeSchedule(testDb)).toEqual(DEFAULT_FEE_CONFIG.cashIn);
+  });
+
+  it('setTempPixKeyFeeSchedule grava e getTempPixKeyFeeSchedule reflete', async () => {
+    await setTempPixKeyFeeSchedule(testDb, { percentBps: 300, fixedCents: 100 });
+    expect(await getTempPixKeyFeeSchedule(testDb)).toEqual({ percentBps: 300, fixedCents: 100 });
+  });
+
+  it('setTempPixKeyFeeSchedule rejeita percentBps/fixedCents inválidos (reusa validarSchedule)', async () => {
+    await expect(setTempPixKeyFeeSchedule(testDb, { percentBps: -1, fixedCents: 0 })).rejects.toMatchObject({ code: 'INVALID_FEE' });
+    await expect(setTempPixKeyFeeSchedule(testDb, { percentBps: 0, fixedCents: -1 })).rejects.toMatchObject({ code: 'INVALID_FEE' });
+  });
+
+  it('não interfere no fee_config global nem no de outras carteiras (id isolado)', async () => {
+    await setTempPixKeyFeeSchedule(testDb, { percentBps: 999, fixedCents: 999 });
+    const { getGlobalFeeConfig, getWalletFeeConfig } = await import('./fee');
+    expect((await getGlobalFeeConfig(testDb)).cashIn).toEqual(DEFAULT_FEE_CONFIG.cashIn);
+    expect(await getWalletFeeConfig(testDb, 'asaas')).toBeNull();
   });
 });

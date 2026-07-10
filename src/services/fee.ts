@@ -1,7 +1,7 @@
 import { eq, and } from 'drizzle-orm';
 import type { DB } from '@/db/client';
 import { feeConfig, userFees } from '@/db/schema';
-import { DEFAULT_FEE_CONFIG, type FeeConfig } from '@/domain/fee/fee-config';
+import { DEFAULT_FEE_CONFIG, type FeeConfig, type FeeSchedule } from '@/domain/fee/fee-config';
 import { DomainError } from '@/lib/errors';
 import type { WalletId } from '@/lib/payments/types';
 
@@ -150,4 +150,38 @@ export async function resolveFeeConfig(db: AnyDb, userId: string, wallet: Wallet
       fixedCents: ov.supplierCashOutFixedCents ?? globalBase.supplierCashOut.fixedCents,
     },
   };
+}
+
+const TEMP_PIX_KEY_FEE_ID = 'temp_pix_key';
+
+/** Schedule DEDICADO da chave Pix temporária — não é o cash-in da carteira Asaas normal
+ *  (spec §21, decisão: repassar ao usuário com tarifa própria, configurável em Admin → Taxas).
+ *  Sem linha configurada ainda, cai no default do produto (mesmo DEFAULT_FEE_CONFIG.cashIn
+ *  usado por getGlobalFeeConfig) — nunca fica em 0/0 "por acidente" antes do admin mexer. */
+export async function getTempPixKeyFeeSchedule(db: AnyDb): Promise<FeeSchedule> {
+  const [r] = await db.select({
+    percentBps: feeConfig.cashInPercentBps,
+    fixedCents: feeConfig.cashInFixedCents,
+  }).from(feeConfig).where(eq(feeConfig.id, TEMP_PIX_KEY_FEE_ID));
+  return r ?? DEFAULT_FEE_CONFIG.cashIn;
+}
+
+/** cashOut/supplier* não fazem sentido pra esta feature (só recebimento, sem saque nem
+ *  custo de fornecedor estimado — o custo real da Asaas vem direto de transaction.chargedFeeValue,
+ *  não de um schedule) — gravados como 0 pra satisfazer as colunas NOT NULL de fee_config. */
+export async function setTempPixKeyFeeSchedule(db: AnyDb, schedule: FeeSchedule): Promise<void> {
+  validarSchedule(schedule.percentBps, schedule.fixedCents);
+  const values = {
+    id: TEMP_PIX_KEY_FEE_ID,
+    cashInPercentBps: schedule.percentBps,
+    cashInFixedCents: schedule.fixedCents,
+    cashOutPercentBps: 0,
+    cashOutFixedCents: 0,
+    supplierCashInPercentBps: 0,
+    supplierCashInFixedCents: 0,
+    supplierCashOutPercentBps: 0,
+    supplierCashOutFixedCents: 0,
+    updatedAt: new Date(),
+  };
+  await db.insert(feeConfig).values(values).onConflictDoUpdate({ target: feeConfig.id, set: values });
 }

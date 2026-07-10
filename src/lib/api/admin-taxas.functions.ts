@@ -91,3 +91,20 @@ export const setWalletFeeConfigFn = createServerFn({ method: 'POST' }).middlewar
     await audit(context, 'admin.fees.wallet', wallet);
     return { ok: true as const };
   });
+
+export const getTempPixKeyFeeScheduleFn = createServerFn({ method: 'GET' }).middleware([adminMiddleware])
+  .handler(async () => {
+    const { getDb } = await import('@/lib/server/db.server');
+    const { getTempPixKeyFeeSchedule } = await import('@/services/fee');
+    return getTempPixKeyFeeSchedule(getDb());
+  });
+
+export const setTempPixKeyFeeScheduleFn = createServerFn({ method: 'POST' }).middleware([adminMiddleware])
+  .inputValidator(schedule)
+  .handler(async ({ context, data }) => {
+    const { getDb } = await import('@/lib/server/db.server');
+    const { setTempPixKeyFeeSchedule } = await import('@/services/fee');
+    await setTempPixKeyFeeSchedule(getDb(), data);
+    await audit(context, 'admin.fees.temp_pix_key', 'temp_pix_key');
+    return { ok: true as const };
+  });
