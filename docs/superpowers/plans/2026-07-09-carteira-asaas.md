@@ -3006,3 +3006,151 @@ Expected: tsc limpo; testes existentes passam sem regressão (ou mesma limitaç�
 git add src/lib/payments/types.ts src/services/cobranca-reminders.ts src/services/cobranca-reminders.test.ts src/routes/api/cron/cobranca-reminders.ts src/lib/api/admin-transacoes.functions.ts src/routes/api/v2/balance.ts src/services/cobranca.ts
 git commit -m "fix(asaas): centraliza mapeamento provider->WalletId (walletFromProvider) e fecha remanescentes do bug de roteamento + paridade da API v2 balance"
 ```
+
+---
+
+### Task 14c: Corrige payload real da Asaas — decode() e evento de webhook incorreto
+
+> **Adicionada a pedido do usuário ("passe um pente fino... olhe como eles enviam as
+> respostas pra ter certeza que está tudo certo").** Comparei minha implementação linha a
+> linha contra o schema OpenAPI real da Asaas (via MCP) e a documentação oficial de
+> webhooks — achei 2 divergências reais entre o que assumi no design e o que a Asaas
+> realmente envia:
+>
+> 1. **`webhook-handler.ts` lista um evento que não existe.** `PAID_EVENTS` inclui
+>    `'PAYMENT_RECEIVED_IN_CASH'` como se fosse um nome de EVENTO — não é. A lista real de
+>    eventos de webhook da Asaas (confirmada via `docs.asaas.com/docs/payment-events`) não
+>    tem esse evento; `RECEIVED_IN_CASH` é um valor de STATUS do pagamento (campo
+>    `payment.status`), e pagamento em dinheiro dispara o evento normal `PAYMENT_RECEIVED`
+>    (só com `billingType: "RECEIVED_IN_CASH"` dentro do objeto `payment`). Inofensivo (a
+>    string nunca bate com nada, então nunca teria efeito) mas incorreto e confunde quem ler
+>    o código depois — meu adapter `real.ts`'s `mapStatus` já trata `RECEIVED_IN_CASH`
+>    corretamente como valor de STATUS (não mexer nisso), só a entrada errada no Set de
+>    EVENTOS do webhook-handler precisa sair.
+>
+> 2. **`decode()` em `real.ts` lê campos no lugar errado — bug real, não cosmético.**
+>    Implementei assumindo que a resposta de `POST /v3/pix/qrCodes/decode` traria
+>    `name`/`bankName` no nível raiz. O schema real (`PixQrCodeDecodeResponseDTO`,
+>    confirmado via MCP) não tem esses campos no raiz — o nome/instituição do recebedor
+>    ficam aninhados em `receiver: { name, ispbName, ispb, tradingName, cpfCnpj,
+>    personType, accountType }`. Resultado: hoje `beneficiaryName` e `institution` SEMPRE
+>    voltam vazio/null pra qualquer decode via Asaas — quebra a tela de confirmação
+>    "Enviando pra: [nome]" no fluxo de Enviar com copia-e-cola. `amountCents` (`value`,
+>    raiz) e `pixKey` (raiz) já estavam certos, não mexer nesses. `city` genuinamente não
+>    existe na resposta da Asaas (nem aninhado) — `null` já é a resposta certa/honesta pra
+>    esse campo, não é bug.
+>
+> Verificado também (sem achado, confere): `pixQrCode` (`payload`/`encodedImage`),
+> `finance/balance` (`balance`), `customers` create/find (já validado na fase de design),
+> status de pagamento/transferência no `mapStatus`, e `transfer.externalReference` (campo
+> real e documentado em `TransferSaveRequestDTO`/`TransferGetResponseDTO` — o exemplo JSON
+> da doc de webhook só omite por ser um exemplo ilustrativo reaproveitado, não indica que o
+> campo não é enviado).
+
+**Files:**
+- Modify: `src/lib/payments/asaas/webhook-handler.ts`
+- Modify: `src/lib/payments/asaas/real.ts`
+- Test: `src/lib/payments/asaas/real.test.ts` (atualizar/adicionar caso de `decode` com a resposta real da Asaas)
+
+**Interfaces:** nenhuma mudança de assinatura — só correção de mapeamento de campos internos.
+
+- [ ] **Step 1: Atualizar o teste de `decode` em `real.test.ts`** com a resposta REAL da Asaas (schema `PixQrCodeDecodeResponseDTO` confirmado via MCP):
+
+```ts
+it('decode mapeia campos (formato real: receiver aninhado)', async () => {
+  const fetchImpl = vi.fn().mockResolvedValueOnce(
+    jsonResponse(200, {
+      payload: '000201...',
+      value: 10.5,
+      pixKey: 'k@x.com',
+      receiver: { name: 'Loja X', ispbName: 'Banco Exemplo', ispb: '00000000' },
+    }),
+  );
+  const asaas = createRealAsaas({ ...CFG, fetchImpl: fetchImpl as unknown as typeof fetch });
+  const d = await asaas.decode('000201...');
+  expect(d.beneficiaryName).toBe('Loja X');
+  expect(d.institution).toBe('Banco Exemplo');
+  expect(d.amountCents).toBe(1050);
+  expect(d.pixKey).toBe('k@x.com');
+  expect(d.city).toBeNull(); // Asaas não retorna cidade no decode — null é a resposta correta
+});
+```
+
+> Isso SUBSTITUI o teste de `decode` existente (que assumia `payment: {...}` aninhado errado
+> e `name`/`bankName` no raiz) — remover o antigo, não deixar os dois.
+
+- [ ] **Step 2: Rodar e ver falhar**
+
+Run: `npx vitest run src/lib/payments/asaas/real.test.ts -t "decode"`
+Expected: FAIL — `beneficiaryName`/`institution` vêm `''`/`null` com a implementação atual
+
+- [ ] **Step 3: Corrigir `decode()` em `real.ts`**
+
+Trocar:
+
+```ts
+    async decode(copyPaste: string): Promise<DecodeResult> {
+      const json = await http.post('/pix/qrCodes/decode', { payload: copyPaste });
+      // Resposta traz os dados do recebedor em `payment` (conferir na sandbox; se vier
+      // achatado na raiz, o fallback `json` cobre).
+      const p = (json.payment ?? json) as Record<string, unknown>;
+      return {
+        beneficiaryName: String(p.name ?? p.beneficiaryName ?? ''),
+        city: p.city != null ? String(p.city) : null,
+        amountCents: p.value != null ? toCents(p.value) : null,
+        pixKey: p.pixKey != null ? String(p.pixKey) : null,
+        institution: p.bankName != null ? String(p.bankName) : null,
+      };
+    },
+```
+
+por (campos confirmados contra `PixQrCodeDecodeResponseDTO` real — `receiver` aninhado, `value`/`pixKey` no raiz, sem `city`):
+
+```ts
+    async decode(copyPaste: string): Promise<DecodeResult> {
+      const json = await http.post('/pix/qrCodes/decode', { payload: copyPaste });
+      const receiver = (json.receiver ?? {}) as Record<string, unknown>;
+      return {
+        beneficiaryName: String(receiver.name ?? ''),
+        // Asaas não retorna cidade do recebedor no decode — null é o valor honesto, não um gap nosso.
+        city: null,
+        amountCents: json.value != null ? toCents(json.value) : null,
+        pixKey: json.pixKey != null ? String(json.pixKey) : null,
+        institution: receiver.ispbName != null ? String(receiver.ispbName) : (receiver.name != null ? String(receiver.name) : null),
+      };
+    },
+```
+
+- [ ] **Step 4: Rodar e ver passar**
+
+Run: `npx vitest run src/lib/payments/asaas/real.test.ts`
+Expected: PASS (todos os 8 casos, incluindo o de decode atualizado)
+
+- [ ] **Step 5: Corrigir `webhook-handler.ts`**
+
+Trocar:
+
+```ts
+const PAID_EVENTS = new Set(['PAYMENT_RECEIVED', 'PAYMENT_CONFIRMED', 'PAYMENT_RECEIVED_IN_CASH']);
+```
+
+por (remove a entrada que não é um evento real da Asaas — `RECEIVED_IN_CASH` é status, não evento; pagamento em dinheiro já dispara `PAYMENT_RECEIVED` normalmente):
+
+```ts
+/** Eventos que indicam cobrança liquidada (confirmado contra docs.asaas.com/docs/payment-events).
+ *  Pagamento em dinheiro NÃO tem evento próprio — dispara PAYMENT_RECEIVED normal, só com
+ *  billingType/status "RECEIVED_IN_CASH" dentro do objeto payment (já tratado em mapStatus). */
+const PAID_EVENTS = new Set(['PAYMENT_RECEIVED', 'PAYMENT_CONFIRMED']);
+```
+
+- [ ] **Step 6: Typecheck + regressão do webhook**
+
+Run: `npx tsc --noEmit && npx vitest run src/lib/payments/asaas`
+Expected: tsc limpo; todos os testes de `src/lib/payments/asaas` passam (customers, real, webhook-handler)
+
+- [ ] **Step 7: Commit**
+
+```bash
+git add src/lib/payments/asaas/webhook-handler.ts src/lib/payments/asaas/real.ts src/lib/payments/asaas/real.test.ts
+git commit -m "fix(asaas): corrige decode() (receiver aninhado, não raiz) e remove evento de webhook inexistente, verificado contra schema OpenAPI real da Asaas"
+```
