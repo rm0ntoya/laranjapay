@@ -263,7 +263,7 @@ export async function processCobrancaWebhook(
       valorBaseCents: cob.valorBaseCents,
       taxaCents: cob.taxaCents,
       custoGatewayCents: cob.custoGatewayCents,
-      provider: cob.provider === 'ggpix' ? 'ggpix' : 'onlyup',
+      provider: cob.provider === 'ggpix' ? 'ggpix' : cob.provider === 'asaas' ? 'asaas' : 'onlyup',
       contraparte: ev.contraparte,
       providerRef: ev.providerEventId,
     });

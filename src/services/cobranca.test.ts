@@ -3,7 +3,7 @@ import { eq } from 'drizzle-orm';
 import { ensureMigrated, truncateAll, testDb } from '@/test/db';
 import { createUser } from '@/test/factories';
 import { cobrancas } from '@/db/schema';
-import { getSaldo } from '@/services/ledger';
+import { getSaldo, getSaldoPorCarteira } from '@/services/ledger';
 import { criarCobranca, getCobranca, getCobrancaById, processCobrancaWebhook, notifyCobrancaPaid } from './cobranca';
 import { registerPushToken } from '@/services/push';
 import { createMockGgpix } from '@/lib/payments/ggpix/mock';
@@ -338,6 +338,26 @@ describe('processCobrancaWebhook', () => {
   it('throws NotFoundError when externalId does not match any cobrança', async () => {
     await expect(processCobrancaWebhook(testDb, { providerEventId: 'bspay-evt-4', externalId: 'does-not-exist', status: 'PAID' }))
       .rejects.toBeInstanceOf(NotFoundError);
+  });
+
+  it('credita saldoAsaasCents (não saldoOnlyupCents) pra cobrança provider=asaas (Task 11b — bug de roteamento no ternário de 2 vias)', async () => {
+    const { user } = await createUser({ saldo: 0 });
+    await setWalletSettings(testDb, { asaasEnabled: true });
+    const fakeAsaas = createMockAsaas();
+    const cob = await criarCobranca(testDb, fakeAsaas, {
+      userId: user.id, valorCents: 10000, postbackUrl: POSTBACK, wallet: 'asaas',
+      asaasPayer: { name: 'Pagador Asaas', cpfCnpj: '12345678909' },
+    });
+
+    const result = await processCobrancaWebhook(testDb, {
+      providerEventId: 'asaas-evt-1', externalId: cob.id, status: 'PAID',
+    });
+    expect(result.processed).toBe(true);
+
+    const saldo = await getSaldoPorCarteira(testDb, user.id);
+    expect(saldo.asaas).toBe(9750);
+    expect(saldo.onlyup).toBe(0);
+    expect(saldo.ggpix).toBe(0);
   });
 });
 
