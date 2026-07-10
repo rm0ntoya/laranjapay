@@ -15,9 +15,12 @@ export type BoletoStatusDerivado = 'a_vencer' | 'vencendo' | 'vencido' | 'pago' 
 export function deriveBoletoStatus(row: Pick<BoletoCobranca, 'status' | 'dueDate'>, today = new Date()): BoletoStatusDerivado {
   if (row.status === 'paid') return 'pago';
   if (row.status === 'canceled') return 'cancelado';
+  // Ambos os instantes construídos a partir de datas YYYY-MM-DD com offset EXPLÍCITO
+  // (-03:00), nunca reparse via TZ do host — o dia "hoje" é o dia-calendário em SP, não
+  // no fuso do processo. (toLocaleString('en-CA') já dá o YYYY-MM-DD local de SP.)
+  const todayISOSP = today.toLocaleString('en-CA', { timeZone: 'America/Sao_Paulo' }).slice(0, 10);
   const due = new Date(row.dueDate + 'T00:00:00-03:00');
-  const todaySP = new Date(today.toLocaleString('en-US', { timeZone: 'America/Sao_Paulo' }));
-  todaySP.setHours(0, 0, 0, 0);
+  const todaySP = new Date(todayISOSP + 'T00:00:00-03:00');
   const days = Math.round((due.getTime() - todaySP.getTime()) / 86_400_000);
   if (days < 0) return 'vencido';
   if (days <= 3) return 'vencendo';

@@ -355,4 +355,17 @@ describe('deriveBoletoStatus (pure, sem DB)', () => {
     const today = new Date('2026-07-10T12:00:00-03:00');
     expect(deriveBoletoStatus({ status: 'pending', dueDate: '2026-08-10' }, today)).toBe('a_vencer');
   });
+
+  // Regressão: o dia "hoje" tem que ser o dia-CALENDÁRIO em São Paulo, não o dia UTC
+  // nem o do fuso do host. Instante 02:30Z = 23:30 do dia ANTERIOR em SP (-03:00).
+  // due em +3 dias-calendário-SP deve dar 'vencendo' independente do TZ do processo.
+  it('usa o dia-calendário de São Paulo, não o instante UTC/host (boundary de meia-noite)', () => {
+    const today = new Date('2026-07-10T02:30:00Z'); // = 2026-07-09 23:30 em SP
+    // hoje-SP = 09/07; due 12/07 = +3 dias → vencendo
+    expect(deriveBoletoStatus({ status: 'pending', dueDate: '2026-07-12' }, today)).toBe('vencendo');
+    // due 13/07 = +4 dias → a_vencer
+    expect(deriveBoletoStatus({ status: 'pending', dueDate: '2026-07-13' }, today)).toBe('a_vencer');
+    // due 08/07 = -1 dia → vencido
+    expect(deriveBoletoStatus({ status: 'pending', dueDate: '2026-07-08' }, today)).toBe('vencido');
+  });
 });
