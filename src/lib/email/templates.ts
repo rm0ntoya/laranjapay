@@ -683,6 +683,207 @@ export function cobrancaThankYouEmail(args: {
   return { subject, html, text };
 }
 
+interface BoletoEmailLayoutOpts {
+  preheader: string;
+  title: string;
+  merchantName: string;
+  valorReais: string;
+  descricao?: string | null;
+  dueDateBR: string;
+  bankSlipUrl: string;
+  identificationField?: string | null;
+  primaryColor: string;
+  accentColor: string;
+  /** Bloco HTML extra (linhas de <table>), inserido dentro do card, depois da
+   *  linha digitável e antes do rodapé. Usado pelo aviso de juros/multa do lembrete. */
+  extraBlockHtml?: string;
+}
+
+/** Layout específico de boleto enviado por email — valor + vencimento + CTA de
+ *  pagamento + linha digitável. Segue os mesmos padrões visuais de `cobrancaEmailShell`
+ *  (marca, card com barra gradiente, tabelas, estilos inline). */
+function boletoEmailShell(o: BoletoEmailLayoutOpts): string {
+  const year = new Date().getFullYear();
+  const font = "'Segoe UI',Roboto,Helvetica,Arial,sans-serif";
+  return `<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="x-apple-disable-message-reformatting">
+<meta name="color-scheme" content="light">
+<title>${o.title}</title>
+</head>
+<body style="margin:0;padding:0;background:${BG};">
+<div style="display:none;max-height:0;overflow:hidden;opacity:0;color:${BG};font-size:1px;line-height:1px;">${o.preheader}</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${BG};">
+  <tr><td align="center" style="padding:40px 16px;">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;width:100%;">
+
+      <!-- marca -->
+      <tr><td style="padding:0 4px 20px;">
+        <table role="presentation" cellpadding="0" cellspacing="0"><tr>
+          <td style="vertical-align:middle;">
+            <span style="display:inline-block;width:30px;height:30px;border-radius:9px;background:${o.primaryColor};color:#fff;text-align:center;line-height:30px;font-family:Arial,sans-serif;font-weight:800;font-size:16px;">L</span>
+          </td>
+          <td style="vertical-align:middle;padding-left:10px;font-family:${font};font-size:18px;font-weight:700;letter-spacing:-0.3px;color:${INK};">LaranjaPay</td>
+        </tr></table>
+      </td></tr>
+
+      <!-- card -->
+      <tr><td style="background:#ffffff;border:1px solid ${LINE};border-radius:18px;overflow:hidden;">
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
+          <tr><td style="height:4px;background:linear-gradient(90deg,${o.primaryColor},${o.accentColor});font-size:0;line-height:0;">&nbsp;</td></tr>
+          <tr><td style="padding:36px 40px 4px;">
+            <p style="margin:0 0 4px;font-family:${font};font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:1px;color:${MUTED};">${o.merchantName}</p>
+            <h1 style="margin:0;font-family:${font};font-size:22px;line-height:1.3;font-weight:700;letter-spacing:-0.4px;color:${INK};">${o.title}</h1>
+          </td></tr>
+          ${o.descricao ? `<tr><td style="padding:10px 40px 0;"><p style="margin:0;font-family:${font};font-size:14px;line-height:1.6;color:${MUTED};">${o.descricao}</p></td></tr>` : ''}
+
+          <!-- valor -->
+          <tr><td style="padding:24px 40px 4px;">
+            <table role="presentation" cellpadding="0" cellspacing="0" width="100%"><tr>
+              <td align="center" style="background:${o.primaryColor}0D;border:1px solid ${o.primaryColor}33;border-radius:14px;padding:22px 16px;">
+                <p style="margin:0 0 4px;font-family:${font};font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:1.2px;color:${o.accentColor};">Valor do boleto</p>
+                <span style="font-family:${font};font-size:36px;font-weight:800;color:${INK};letter-spacing:-0.5px;">R$ ${o.valorReais}</span>
+              </td>
+            </tr></table>
+          </td></tr>
+
+          <!-- vencimento -->
+          <tr><td align="center" style="padding:18px 40px 4px;">
+            <p style="margin:0;font-family:${font};font-size:14px;color:${INK};">Vencimento: <strong>${o.dueDateBR}</strong></p>
+          </td></tr>
+
+          <!-- cta -->
+          <tr><td align="center" style="padding:26px 40px 8px;">
+            <table role="presentation" cellpadding="0" cellspacing="0" width="100%"><tr>
+              <td align="center" style="border-radius:12px;background:linear-gradient(90deg,${o.primaryColor},${o.accentColor});">
+                <a href="${o.bankSlipUrl}" style="display:block;padding:15px 28px;font-family:${font};font-size:15px;font-weight:700;color:#fff;text-decoration:none;">Ver / pagar boleto →</a>
+              </td>
+            </tr></table>
+          </td></tr>
+
+          ${o.identificationField ? `<!-- linha digitável -->
+          <tr><td style="padding:20px 40px 4px;">
+            <p style="margin:0 0 8px;font-family:${font};font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:1px;color:${MUTED};">Linha digitável (copie e cole no seu banco)</p>
+            <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>
+              <td style="background:${BG};border:1px solid ${LINE};border-radius:10px;padding:14px 16px;">
+                <span style="font-family:'SF Mono',Menlo,Consolas,monospace;font-size:11px;line-height:1.5;color:${INK};word-break:break-all;">${o.identificationField}</span>
+              </td>
+            </tr></table>
+          </td></tr>` : ''}
+
+          ${o.extraBlockHtml ?? ''}
+
+          <tr><td style="padding:8px 40px 32px;font-size:0;line-height:0;">&nbsp;</td></tr>
+        </table>
+      </td></tr>
+
+      <!-- rodapé -->
+      <tr><td style="padding:24px 24px 0;text-align:center;">
+        <p style="margin:0 0 6px;font-family:${font};font-size:12px;line-height:1.6;color:${MUTED};">
+          Precisa de ajuda? Fale com a gente em <a href="mailto:${SUPPORT}" style="color:${ORANGE_DARK};text-decoration:none;font-weight:600;">${SUPPORT}</a>
+        </p>
+        <p style="margin:0;font-family:${font};font-size:11px;line-height:1.6;color:#9AA0A6;">
+          © ${year} LaranjaPay · Intermediadora de pagamentos<br>
+          Você recebeu este email porque ${o.merchantName} emitiu um boleto pra este endereço.
+        </p>
+      </td></tr>
+
+    </table>
+  </td></tr>
+</table>
+</body>
+</html>`;
+}
+
+/** Email enviado na criação (ou reenvio) de um boleto — valor, vencimento, CTA
+ *  pro PDF/link do boleto e linha digitável pra copiar no banco. */
+export function boletoEmailTemplate(args: {
+  valorReais: string;
+  descricao?: string | null;
+  dueDateBR: string;
+  bankSlipUrl: string;
+  identificationField?: string | null;
+  merchantName: string;
+}): EmailContent {
+  const subject = `Boleto de R$ ${args.valorReais} — vence em ${args.dueDateBR}`;
+  const html = boletoEmailShell({
+    preheader: `Você recebeu um boleto de R$ ${args.valorReais}, vencimento em ${args.dueDateBR}.`,
+    title: 'Você recebeu um boleto',
+    merchantName: args.merchantName,
+    valorReais: args.valorReais,
+    descricao: args.descricao,
+    dueDateBR: args.dueDateBR,
+    bankSlipUrl: args.bankSlipUrl,
+    identificationField: args.identificationField,
+    primaryColor: ORANGE,
+    accentColor: ORANGE_DARK,
+  });
+  const text = `Você recebeu um boleto de R$ ${args.valorReais}.
+
+${args.descricao ? `${args.descricao}\n\n` : ''}Vencimento: ${args.dueDateBR}
+
+Pague pelo link: ${args.bankSlipUrl}
+${args.identificationField ? `\nLinha digitável: ${args.identificationField}\n` : ''}
+— LaranjaPay`;
+  return { subject, html, text };
+}
+
+/** Email de lembrete de boleto pendente — mesma marca/estrutura de `boletoEmailTemplate`,
+ *  disparado antes do vencimento (`before`), no dia do vencimento (`due`) ou depois
+ *  (`overdue`, com aviso de juros/multa quando `hasInterestOrFine`). */
+export function boletoReminderEmail(args: {
+  kind: 'before' | 'due' | 'overdue';
+  valorReais: string;
+  descricao?: string | null;
+  dueDateBR: string;
+  bankSlipUrl: string;
+  identificationField?: string | null;
+  merchantName: string;
+  hasInterestOrFine: boolean;
+}): EmailContent {
+  const titleByKind: Record<'before' | 'due' | 'overdue', string> = {
+    before: 'Seu boleto vence em 3 dias',
+    due: 'Seu boleto vence hoje',
+    overdue: 'Seu boleto está vencido',
+  };
+  const title = titleByKind[args.kind];
+  const subject = title;
+  const showEncargosWarning = args.kind === 'overdue' && args.hasInterestOrFine;
+  const extraBlockHtml = showEncargosWarning
+    ? `<tr><td style="padding:20px 40px 4px;">
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#FFF7F2;border:1px solid ${ORANGE}55;border-radius:10px;">
+          <tr><td style="padding:14px 16px;">
+            <p style="margin:0;font-family:'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:13px;line-height:1.6;color:${ORANGE_DARK};font-weight:600;">⚠️ Juros e multa podem ser aplicados ao valor.</p>
+          </td></tr>
+        </table>
+      </td></tr>`
+    : '';
+  const html = boletoEmailShell({
+    preheader: `${title} — R$ ${args.valorReais}, vencimento em ${args.dueDateBR}.`,
+    title,
+    merchantName: args.merchantName,
+    valorReais: args.valorReais,
+    descricao: args.descricao,
+    dueDateBR: args.dueDateBR,
+    bankSlipUrl: args.bankSlipUrl,
+    identificationField: args.identificationField,
+    primaryColor: ORANGE,
+    accentColor: ORANGE_DARK,
+    extraBlockHtml,
+  });
+  const text = `${title}
+
+Valor: R$ ${args.valorReais}
+Vencimento: ${args.dueDateBR}
+${args.descricao ? `${args.descricao}\n\n` : ''}${showEncargosWarning ? 'Juros e multa podem ser aplicados ao valor.\n\n' : ''}Pague pelo link: ${args.bankSlipUrl}
+${args.identificationField ? `\nLinha digitável: ${args.identificationField}\n` : ''}
+— LaranjaPay`;
+  return { subject, html, text };
+}
+
 export function accountDeactivatedEmail(name: string): EmailContent {
   const subject = 'Sua conta foi desativada — LaranjaPay';
   const html = `
