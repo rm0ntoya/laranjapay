@@ -27,7 +27,7 @@ export function createAsaasHttp(cfg: AsaasHttpConfig) {
   const doFetch = cfg.fetchImpl ?? fetch;
   const headers = { access_token: cfg.apiKey, 'content-type': 'application/json' };
 
-  async function run(method: 'GET' | 'POST', path: string, body?: unknown): Promise<Record<string, unknown>> {
+  async function run(method: 'GET' | 'POST' | 'DELETE', path: string, body?: unknown): Promise<Record<string, unknown>> {
     const res = await doFetch(`${cfg.baseUrl}${path}`, {
       method,
       headers,
@@ -45,6 +45,7 @@ export function createAsaasHttp(cfg: AsaasHttpConfig) {
   return {
     get: (path: string) => run('GET', path),
     post: (path: string, body: unknown) => run('POST', path, body),
+    del: (path: string) => run('DELETE', path),
   };
 }
 
