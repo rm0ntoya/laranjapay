@@ -2752,6 +2752,61 @@ git commit -m "feat(asaas): taxas por carteira asaas no admin"
 
 ---
 
+### Task 13b: Override de taxa por usuário — habilita carteira Asaas
+
+> **Adicionada após revisão do Task 13.** O implementer achou que
+> `src/routes/admin.usuarios.$userId.tsx` (tela de dossiê/override do usuário, tab "Taxa
+> especial por carteira") ainda tem `useState<'onlyup' | 'ggpix'>` e só 2 botões de aba —
+> Asaas não pode receber override de taxa por usuário via UI (a taxa GLOBAL do Asaas, criada
+> na Task 13, funciona normalmente; só falta a exceção por usuário). Investigação confirmou:
+> `getUserFeesFn`/`setUserFeesFn`/`clearUserFeesFn` (server functions já existentes) e o
+> serviço `fee.ts` já aceitam qualquer `WalletId` desde a Task 3 — é 100% lacuna de UI, fix
+> mecânico (widen do state + 1 botão), sem mudança de backend.
+
+**Files:**
+- Modify: `src/routes/admin.usuarios.$userId.tsx`
+
+**Interfaces:**
+- Consumes: `WalletId` (`src/lib/payments/types.ts`), `getUserFeesFn`/`setUserFeesFn`/`clearUserFeesFn` (já aceitam qualquer `WalletId`, sem mudança).
+
+- [ ] **Step 1: Widen o state e a UI**
+
+Trocar:
+
+```ts
+const [feeWallet, setFeeWallet] = useState<'onlyup' | 'ggpix'>('onlyup');
+```
+
+por (adicionar import `import type { WalletId } from '@/lib/payments/types';` no topo do arquivo):
+
+```ts
+const [feeWallet, setFeeWallet] = useState<WalletId>('onlyup');
+```
+
+E adicionar o 3º botão de aba, mesmo padrão dos 2 existentes (linha ~186-187):
+
+```tsx
+            <button onClick={() => setFeeWallet('onlyup')} className={`px-3 py-1.5 ${feeWallet === 'onlyup' ? 'bg-lp-orange text-primary-foreground' : 'bg-transparent text-muted-foreground'}`}>PIX Principal</button>
+            <button onClick={() => setFeeWallet('ggpix')} className={`px-3 py-1.5 ${feeWallet === 'ggpix' ? 'bg-lp-orange text-primary-foreground' : 'bg-transparent text-muted-foreground'}`}>PIX Plus</button>
+            <button onClick={() => setFeeWallet('asaas')} className={`px-3 py-1.5 ${feeWallet === 'asaas' ? 'bg-lp-orange text-primary-foreground' : 'bg-transparent text-muted-foreground'}`}>Asaas</button>
+```
+
+> Label "Asaas" (não "PIX ..."), mesmo padrão já usado em `wallets.functions.ts` (Task 12) e `admin.taxas.tsx` (Task 13).
+
+- [ ] **Step 2: Typecheck**
+
+Run: `npx tsc --noEmit`
+Expected: limpo — `feeWallet` flui sem mudança pra `getUserFeesFn`/`salvarFee.mutate`/`limparFee.mutate`, que já aceitam `WalletId` (nenhuma outra alteração necessária no arquivo).
+
+- [ ] **Step 3: Commit**
+
+```bash
+git add src/routes/admin.usuarios.\$userId.tsx
+git commit -m "feat(asaas): habilita override de taxa por usuário na carteira asaas"
+```
+
+---
+
 ### Task 14: Validação final
 
 **Files:** nenhum novo.
