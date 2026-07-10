@@ -1,0 +1,103 @@
+import { and, eq } from 'drizzle-orm';
+import type { DB } from '@/db/client';
+import { providerCredentials } from '@/db/schema';
+import { encryptSecret, decryptSecret, maskToken } from '@/lib/crypto/secret-box';
+
+export type Provider = 'asaas' | 'ggpix' | 'didit';
+
+export const ENV_VAR_MAP: Record<Provider, Record<string, string>> = {
+  asaas: {
+    API_KEY: 'ASAAS_API_KEY',
+    WEBHOOK_TOKEN: 'ASAAS_WEBHOOK_TOKEN',
+    BASE_URL: 'ASAAS_BASE_URL',
+  },
+  ggpix: {
+    API_KEY: 'GGPIXAPI_API_KEY',
+    WEBHOOK_TOKEN: 'GGPIXAPI_WEBHOOK_TOKEN',
+    WEBHOOK_BEARER_TOKEN: 'GGPIXAPI_WEBHOOK_BEARER_TOKEN',
+    WEBHOOK_HMAC_SECRET: 'GGPIXAPI_WEBHOOK_HMAC_SECRET',
+    BASE_URL: 'GGPIXAPI_BASE_URL',
+  },
+  didit: {
+    API_KEY: 'DIDIT_API_KEY',
+    WEBHOOK_SECRET: 'DIDIT_WEBHOOK_SECRET',
+  },
+};
+
+const CACHE_TTL_MS = 60_000;
+const cache = new Map<string, { value: string | undefined; expiresAt: number }>();
+
+function cacheKey(provider: Provider, keyName: string): string {
+  return `${provider}:${keyName}`;
+}
+
+/** Exportado só pra uso interno de setCredential/clearCredential, mas exposto pra teste
+ *  poder inspecionar isolamento de cache sem esperar o TTL. */
+export function invalidateCredentialCache(provider: Provider, keyName: string): void {
+  cache.delete(cacheKey(provider, keyName));
+}
+
+/** Banco vence sobre env var. Cache de 60s por (provider, keyName) — evita 1 SELECT por
+ *  chamada de adapter sem exigir redeploy pra propagar uma troca feita no admin.
+ *  Só cacheia resultado DEFINIDO (DB ou env var presente): resultado "ausente" nunca é
+ *  cacheado, pra não travar 60s um adapter que checa a credencial antes dela existir
+ *  (ex.: primeiro setCredential do admin, ou env var setada após o processo já ter
+ *  resolvido "ausente" uma vez). Efeito colateral desejável: cada leitura "ausente" custa
+ *  1 SELECT a mais, mas esse caso é raro (config incompleta) — não é o caminho quente. */
+export async function getCredential(db: DB, provider: Provider, keyName: string): Promise<string | undefined> {
+  const key = cacheKey(provider, keyName);
+  const cached = cache.get(key);
+  if (cached && cached.expiresAt > Date.now()) return cached.value;
+
+  const [row] = await db.select().from(providerCredentials)
+    .where(and(eq(providerCredentials.provider, provider), eq(providerCredentials.keyName, keyName)));
+
+  const value = row ? decryptSecret(row.valueEncrypted) : process.env[ENV_VAR_MAP[provider][keyName]];
+  if (value !== undefined) {
+    cache.set(key, { value, expiresAt: Date.now() + CACHE_TTL_MS });
+  }
+  return value;
+}
+
+export async function setCredential(
+  db: DB, provider: Provider, keyName: string, value: string, updatedBy?: string,
+): Promise<void> {
+  const values = {
+    provider, keyName, valueEncrypted: encryptSecret(value),
+    updatedAt: new Date(), updatedBy: updatedBy ?? null,
+  };
+  await db.insert(providerCredentials).values(values)
+    .onConflictDoUpdate({ target: [providerCredentials.provider, providerCredentials.keyName], set: values });
+  invalidateCredentialCache(provider, keyName);
+}
+
+export async function clearCredential(db: DB, provider: Provider, keyName: string): Promise<void> {
+  await db.delete(providerCredentials)
+    .where(and(eq(providerCredentials.provider, provider), eq(providerCredentials.keyName, keyName)));
+  invalidateCredentialCache(provider, keyName);
+}
+
+export interface CredentialInfo {
+  masked: string | null;
+  source: 'db' | 'env' | 'none';
+}
+
+/** Não usa o cache de getCredential (precisa saber a ORIGEM, não só o valor resolvido). */
+export async function listCredentials(db: DB, provider: Provider): Promise<Record<string, CredentialInfo>> {
+  const rows = await db.select().from(providerCredentials).where(eq(providerCredentials.provider, provider));
+  const byKey = new Map(rows.map((r) => [r.keyName, r]));
+
+  const result: Record<string, CredentialInfo> = {};
+  for (const keyName of Object.keys(ENV_VAR_MAP[provider])) {
+    const row = byKey.get(keyName);
+    if (row) {
+      result[keyName] = { masked: maskToken(decryptSecret(row.valueEncrypted)), source: 'db' };
+      continue;
+    }
+    const envValue = process.env[ENV_VAR_MAP[provider][keyName]];
+    result[keyName] = envValue
+      ? { masked: maskToken(envValue), source: 'env' }
+      : { masked: null, source: 'none' };
+  }
+  return result;
+}
