@@ -76,19 +76,28 @@ export const Route = createFileRoute('/api/v2/transactions/cashout')({
           return apiError('MISSING_REQUIRED_FIELD', 'name (nome do destinatário) é obrigatório.', 400);
         }
 
-        let publicWallet: 'principal' | 'secundaria' = 'principal';
+        let publicWallet: 'principal' | 'secundaria' | 'terciaria' = 'principal';
         if (walletInput !== undefined) {
-          if (walletInput !== 'principal' && walletInput !== 'secundaria') {
-            return apiError('INVALID_WALLET', 'wallet deve ser principal ou secundaria.', 422);
+          if (walletInput !== 'principal' && walletInput !== 'secundaria' && walletInput !== 'terciaria') {
+            return apiError('INVALID_WALLET', 'wallet deve ser principal, secundaria ou terciaria.', 422);
           }
           publicWallet = walletInput;
         }
-        const wallet: 'onlyup' | 'ggpix' = publicWallet === 'secundaria' ? 'ggpix' : 'onlyup';
+        const wallet: 'onlyup' | 'ggpix' | 'asaas' =
+          publicWallet === 'secundaria' ? 'ggpix' : publicWallet === 'terciaria' ? 'asaas' : 'onlyup';
 
         const { DomainError } = await import('@/lib/errors');
         const { handleApiCashout } = await import('@/services/api-cashout');
         const { getPixProvider } = await import('@/lib/payments/instance');
         const pix = getPixProvider(wallet);
+
+        const { assertWalletEnabled } = await import('@/services/platform-settings');
+        try {
+          await assertWalletEnabled(db, wallet);
+        } catch (err) {
+          if (err instanceof DomainError) return apiError(err.code, err.message, 422);
+          throw err;
+        }
 
         try {
           const result = await handleApiCashout(db, pix, {
