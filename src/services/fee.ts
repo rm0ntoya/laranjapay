@@ -3,6 +3,7 @@ import type { DB } from '@/db/client';
 import { feeConfig, userFees } from '@/db/schema';
 import { DEFAULT_FEE_CONFIG, type FeeConfig } from '@/domain/fee/fee-config';
 import { DomainError } from '@/lib/errors';
+import type { WalletId } from '@/lib/payments/types';
 
 export type AnyDb = DB | Parameters<Parameters<DB['transaction']>[0]>[0];
 
@@ -63,7 +64,7 @@ export interface UserFeesPatch {
   supplierCashOutFixedCents?: number | null;
 }
 
-export async function getUserFees(db: AnyDb, userId: string, wallet: 'onlyup' | 'ggpix'): Promise<UserFeesPatch | null> {
+export async function getUserFees(db: AnyDb, userId: string, wallet: WalletId): Promise<UserFeesPatch | null> {
   const [r] = await db.select().from(userFees).where(and(eq(userFees.userId, userId), eq(userFees.wallet, wallet)));
   if (!r) return null;
   return {
@@ -78,7 +79,7 @@ export async function getUserFees(db: AnyDb, userId: string, wallet: 'onlyup' | 
   };
 }
 
-export async function setUserFees(db: AnyDb, userId: string, wallet: 'onlyup' | 'ggpix', patch: UserFeesPatch): Promise<void> {
+export async function setUserFees(db: AnyDb, userId: string, wallet: WalletId, patch: UserFeesPatch): Promise<void> {
   for (const [k, v] of Object.entries(patch)) {
     if (v != null && (!Number.isInteger(v) || v < 0 || (k.includes('Percent') && v >= 10000))) {
       throw new DomainError('valor de taxa inválido', 'INVALID_FEE');
@@ -91,11 +92,11 @@ export async function setUserFees(db: AnyDb, userId: string, wallet: 'onlyup' | 
     .onConflictDoUpdate({ target: [userFees.userId, userFees.wallet], set: { ...patch, updatedAt: new Date() } });
 }
 
-export async function clearUserFees(db: AnyDb, userId: string, wallet: 'onlyup' | 'ggpix'): Promise<void> {
+export async function clearUserFees(db: AnyDb, userId: string, wallet: WalletId): Promise<void> {
   await db.delete(userFees).where(and(eq(userFees.userId, userId), eq(userFees.wallet, wallet)));
 }
 
-export async function getWalletFeeConfig(db: AnyDb, wallet: 'onlyup' | 'ggpix'): Promise<FeeConfig | null> {
+export async function getWalletFeeConfig(db: AnyDb, wallet: WalletId): Promise<FeeConfig | null> {
   const [r] = await db.select().from(feeConfig).where(eq(feeConfig.id, wallet));
   if (!r) return null;
   return {
@@ -106,7 +107,7 @@ export async function getWalletFeeConfig(db: AnyDb, wallet: 'onlyup' | 'ggpix'):
   };
 }
 
-export async function setWalletFeeConfig(db: AnyDb, wallet: 'onlyup' | 'ggpix', config: FeeConfig): Promise<void> {
+export async function setWalletFeeConfig(db: AnyDb, wallet: WalletId, config: FeeConfig): Promise<void> {
   assertMargemPositiva(config);
   validarSchedule(config.cashIn.percentBps, config.cashIn.fixedCents);
   validarSchedule(config.cashOut.percentBps, config.cashOut.fixedCents);
@@ -127,7 +128,7 @@ export async function setWalletFeeConfig(db: AnyDb, wallet: 'onlyup' | 'ggpix', 
   await db.insert(feeConfig).values(values).onConflictDoUpdate({ target: feeConfig.id, set: values });
 }
 
-export async function resolveFeeConfig(db: AnyDb, userId: string, wallet: 'onlyup' | 'ggpix' = 'onlyup'): Promise<FeeConfig> {
+export async function resolveFeeConfig(db: AnyDb, userId: string, wallet: WalletId = 'onlyup'): Promise<FeeConfig> {
   const globalBase = (await getWalletFeeConfig(db, wallet)) ?? await getGlobalFeeConfig(db);
   const ov = await getUserFees(db, userId, wallet);
   if (!ov) return globalBase;

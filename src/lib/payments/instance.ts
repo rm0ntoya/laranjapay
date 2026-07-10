@@ -1,4 +1,4 @@
-import type { PixProvider, TreasuryProvider } from './types';
+import type { PixProvider, TreasuryProvider, WalletId } from './types';
 import { createRealGgpix } from './ggpix/real';
 import { createMockGgpix } from './ggpix/mock';
 import { createRealOnlyUp } from './onlyup/real';
@@ -94,6 +94,10 @@ export const pix: PixProvider = onlyup;
 
 export const treasury: TreasuryProvider = ggpix;
 
-export function getPixProvider(name: 'onlyup' | 'ggpix'): PixProvider {
-  return name === 'ggpix' ? ggpix : onlyup;
+export function getPixProvider(name: WalletId): PixProvider {
+  if (name === 'ggpix') return ggpix;
+  // 'asaas' passa a resolver de verdade na Task 6 (buildAsaas). Até lá, lança
+  // pra ninguém usar sem querer.
+  if (name === 'asaas') throw new Error('asaas: provider ainda não configurado');
+  return onlyup;
 }

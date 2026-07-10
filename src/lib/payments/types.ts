@@ -8,11 +8,16 @@
 export type PixKeyType = 'CPF' | 'CNPJ' | 'EMAIL' | 'PHONE' | 'EVP' | 'COPIAECOLA';
 export type TxStatus = 'pending' | 'paid' | 'failed' | 'canceled';
 
+export type WalletId = 'onlyup' | 'ggpix' | 'asaas';
+
 export interface CashInInput {
   amountCents: number;
   externalId: string;
   description: string;
   payer: { name: string; document: string; email?: string; phone?: string };
+  /** Só carteira Asaas: id do customer (cus_...) já resolvido pelo serviço.
+   *  OnlyUp/GGPix ignoram. Adapter Asaas exige (lança se ausente). */
+  asaasCustomerId?: string;
 }
 export interface CashInResult {
   providerRef: string;
@@ -60,7 +65,7 @@ export interface ProviderTx {
 }
 
 export interface PixProvider {
-  providerName: 'onlyup' | 'ggpix';
+  providerName: WalletId;
   cashIn(i: CashInInput): Promise<CashInResult>;
   cashOut(i: CashOutInput): Promise<CashOutResult>;
   getBalance(): Promise<BalanceResult>;
