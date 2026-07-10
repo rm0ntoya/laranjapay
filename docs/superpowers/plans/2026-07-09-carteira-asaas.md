@@ -2504,6 +2504,97 @@ git commit -m "feat(asaas): webhook de pagamento e transferência"
 
 ---
 
+### Task 11b: Corrige mapeamento de provider em processCobrancaWebhook (bug pré-existente)
+
+> **Adicionada após revisão do Task 11.** O implementer do Task 11, ao rastrear
+> `processCobrancaWebhook` (chamado pelo novo webhook Asaas), achou um bug real e AO VIVO em
+> `src/services/cobranca.ts:266`: `provider: cob.provider === 'ggpix' ? 'ggpix' : 'onlyup'`.
+> Esse ternário de 2 vias antecede toda a feature Asaas (existia desde antes da migration 0061)
+> e nunca foi generalizado. Resultado: uma cobrança criada com `provider: 'asaas'` (Task 9 já
+> grava isso certo em `cobrancas.provider`), ao ser liquidada pelo webhook, credita
+> `creditCashIn` com `provider: 'onlyup'` — o dinheiro vai pro saldo ERRADO
+> (`saldoOnlyupCents` em vez de `saldoAsaasCents`, ambos existentes desde a Task 3b). Efeito:
+> saldo total bate (ninguém percebe no extrato consolidado), mas o valor recebido via Asaas fica
+> preso no saldo OnlyUp — o saque específico da carteira Asaas nunca teria fundos, mesmo com
+> cobranças pagas. Bug de roteamento de dinheiro real, silencioso, decisão: corrigir agora
+> (mesma categoria de severidade do gap achado no Task 3 — ver Task 3b).
+>
+> Confirmado que `processPaymentEvent` (função irmã, também em `src/services/webhook.ts`) tem
+> o mesmo tipo 2-way (`provider?: 'onlyup' | 'ggpix'`), mas **não tem nenhum chamador** em
+> `src/` fora de si mesma — código morto, fora de escopo, não mexer.
+
+**Files:**
+- Modify: `src/services/cobranca.ts`
+- Test: `src/services/cobranca.test.ts` (adicionar caso ao describe existente do webhook — ler o arquivo pra achar a factory de cobrança pendente já usada pelos testes de `processCobrancaWebhook`)
+
+**Interfaces:**
+- Consumes: `WalletId` (`src/lib/payments/types.ts`), `getSaldoPorCarteira` (`src/services/ledger.ts`, Task 3b).
+- Produces: nenhuma interface nova — só corrige o valor passado pro `provider` de `creditCashIn` dentro de `processCobrancaWebhook`.
+
+- [ ] **Step 1: Escrever teste que falha** (adicionar ao describe de `processCobrancaWebhook` em `src/services/cobranca.test.ts` — usar a mesma factory de cobrança pendente que os testes existentes de onlyup/ggpix já usam, só trocando `provider: 'asaas'`)
+
+```ts
+it('processCobrancaWebhook credita saldoAsaasCents (não saldoOnlyupCents) pra cobrança provider=asaas', async () => {
+  const u = await criarUsuario(); // factory já existente no arquivo
+  const [cob] = await testDb.insert(cobrancas).values({
+    userId: u.id, valorBaseCents: 10_000, taxaCents: 500, liquidoCents: 9_500,
+    custoGatewayCents: 100, provider: 'asaas', status: 'pending',
+    expiresAt: new Date(Date.now() + 30 * 60 * 1000),
+  }).returning();
+
+  await processCobrancaWebhook(testDb, {
+    providerEventId: 'evt-asaas-1', externalId: cob.id, status: 'PAID',
+  });
+
+  const saldo = await getSaldoPorCarteira(testDb, u.id);
+  expect(saldo.asaas).toBe(9_500);
+  expect(saldo.onlyup).toBe(0);
+  expect(saldo.ggpix).toBe(0);
+});
+```
+
+> Adaptar aos nomes reais das colunas obrigatórias de `cobrancas` (`descricao`, etc. — conferir o insert de outros testes do mesmo describe no arquivo) e ao import de `getSaldoPorCarteira` (`@/services/ledger`).
+
+- [ ] **Step 2: Rodar e ver falhar**
+
+Run: `npx vitest run src/services/cobranca.test.ts -t "saldoAsaasCents"`
+Expected: FAIL — `saldo.asaas` é `0`, `saldo.onlyup` é `9500` (bug reproduzido)
+
+- [ ] **Step 3: Corrigir `src/services/cobranca.ts`**
+
+Trocar (linha ~266):
+
+```ts
+      provider: cob.provider === 'ggpix' ? 'ggpix' : 'onlyup',
+```
+
+por:
+
+```ts
+      provider: cob.provider === 'ggpix' ? 'ggpix' : cob.provider === 'asaas' ? 'asaas' : 'onlyup',
+```
+
+> Import de `WalletId` não é necessário aqui — `creditCashIn`'s `provider` já é tipado via `Wallet` (alias de `WalletId` desde a Task 3b) em `src/services/ledger.ts`; o ternário 3-way garante que o valor passado é sempre um dos 3 literais válidos independente do tipo `text` solto de `cob.provider`.
+
+- [ ] **Step 4: Rodar e ver passar**
+
+Run: `npx vitest run src/services/cobranca.test.ts`
+Expected: PASS (todos, incluindo o novo + os pré-existentes de onlyup/ggpix — nenhuma regressão)
+
+- [ ] **Step 5: Typecheck + regressão do módulo de ledger**
+
+Run: `npx tsc --noEmit && npx vitest run src/services/ledger.test.ts`
+Expected: ambos limpos/passando (sem mudança de comportamento em `ledger.ts`, só o chamador em `cobranca.ts` corrigido)
+
+- [ ] **Step 6: Commit**
+
+```bash
+git add src/services/cobranca.ts src/services/cobranca.test.ts
+git commit -m "fix(cobranca): processCobrancaWebhook credita a carteira certa (asaas não caía mais em onlyup)"
+```
+
+---
+
 ### Task 12: Admin — card Carteiras + server functions
 
 **Files:**
