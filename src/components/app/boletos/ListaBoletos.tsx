@@ -44,7 +44,7 @@ function maskCpfCnpj(digits: string) {
   return d.length > 11 ? `**.***.***/****-${last2}` : `***.***.***-${last2}`;
 }
 
-export function ListaBoletos() {
+export function ListaBoletos({ onGerar }: { onGerar?: () => void } = {}) {
   const [filtro, setFiltro] = useState<BoletoFiltro>("todos");
   const [selectedId, setSelectedId] = useState<string | null>(null);
 
@@ -106,6 +106,19 @@ export function ListaBoletos() {
           <EmptyState
             title="Gere seu primeiro boleto"
             description="Assim que você emitir uma cobrança por boleto, ela aparece aqui com valor, vencimento e ações de acompanhamento."
+            {...(onGerar
+              ? {
+                  action: (
+                    <button
+                      type="button"
+                      onClick={onGerar}
+                      className="rounded-full bg-gradient-brand px-4 py-2 text-sm font-semibold text-primary-foreground transition-[transform,box-shadow] hover:shadow-soft active:scale-[0.96]"
+                    >
+                      Gerar seu primeiro boleto
+                    </button>
+                  ),
+                }
+              : {})}
           />
         ) : (
           <EmptyState

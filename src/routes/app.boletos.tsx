@@ -44,7 +44,7 @@ function Boletos() {
         {tab === "gerar" ? (
           <GerarBoleto onCreated={() => setTab("lista")} />
         ) : (
-          <ListaBoletos />
+          <ListaBoletos onGerar={() => setTab("gerar")} />
         )}
       </div>
     </div>
