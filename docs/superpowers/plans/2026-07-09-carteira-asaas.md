@@ -406,6 +406,243 @@ git commit -m "feat(asaas): tipo WalletId + asaasCustomerId na porta PixProvider
 
 ---
 
+### Task 3b: Saldo segregado por carteira Asaas (ledger.ts + migration 0064)
+
+> **Adicionada após revisão do Task 3.** O plano original não previu que `contas` já segrega
+> saldo por carteira em colunas dedicadas (`saldoOnlyupCents`/`saldoGgpixCents`), com CHECK
+> constraint `saldo_wallets_sum_total` garantindo `onlyup + ggpix = saldoDisponivelCents`, e que
+> `src/services/ledger.ts` (`creditCashIn`, `debitCashOut`, `reverseCashOut`, `getSaldoPorCarteira`)
+> resolve a carteira certa via ternário `args.provider === 'onlyup' ? ... : ...` — hardwired pra
+> exatamente 2 carteiras. Sem uma coluna `saldoAsaasCents` e sem generalizar esses ternários,
+> cash-in/cash-out via Asaas ou creditaria/debitaria a coluna errada (ggpix) ou violaria a CHECK
+> constraint. Esta task fecha o gap antes de qualquer task posterior mexer com dinheiro de verdade.
+
+**Files:**
+- Modify: `src/db/schema/contas.ts`
+- Create: `migrations/0064_saldo_asaas.sql`
+- Modify: `src/services/ledger.ts`
+- Test: `src/services/ledger.test.ts` (adicionar casos — ler o arquivo antes pra seguir setup/factories existentes)
+
+**Interfaces:**
+- Consumes: `WalletId` (Task 3, `src/lib/payments/types.ts`).
+- Produces:
+  - `contas.saldoAsaasCents` (bigint, default 0, CHECK >= 0)
+  - CHECK constraint `saldo_wallets_sum_total` passa a exigir `onlyup + ggpix + asaas = saldoDisponivelCents`
+  - `ledger.ts`: `export type Wallet = WalletId` (ou substituir todo uso de `Wallet` por `WalletId` importado — escolher UMA forma e aplicar consistentemente); `getSaldoPorCarteira` retorna `Record<WalletId, number>` incluindo `asaas`; `creditCashIn`/`debitCashOut`/`reverseCashOut` resolvem a coluna certa das 3 via lookup (não ternário binário)
+
+- [ ] **Step 1: Escrever testes que falham** (adicionar ao `src/services/ledger.test.ts` existente — reusar as factories/helpers de usuário e conta já usados pelos testes de onlyup/ggpix no arquivo)
+
+```ts
+describe('ledger com carteira asaas', () => {
+  it('creditCashIn credita saldoAsaasCents e saldoDisponivelCents, não mexe nas outras', async () => {
+    const u = await criarUsuarioComConta(); // helper do arquivo
+    await creditCashIn(testDb, {
+      userId: u.id, idempotencyKey: 'k1', valorBaseCents: 10_000, taxaCents: 500,
+      custoGatewayCents: 100, provider: 'asaas',
+    });
+    const saldo = await getSaldoPorCarteira(testDb, u.id);
+    expect(saldo).toEqual({ onlyup: 0, ggpix: 0, asaas: 9_500 });
+    expect(await getSaldo(testDb, u.id)).toBe(9_500);
+  });
+
+  it('debitCashOut só saca do saldo asaas se a carteira for asaas (isolamento entre carteiras)', async () => {
+    const u = await criarUsuarioComConta();
+    await creditCashIn(testDb, {
+      userId: u.id, idempotencyKey: 'k1', valorBaseCents: 10_000, taxaCents: 0,
+      custoGatewayCents: 0, provider: 'onlyup',
+    });
+    // saldo asaas é 0 — débito via asaas deve falhar mesmo com saldo total > 0
+    await expect(
+      debitCashOut(testDb, {
+        userId: u.id, idempotencyKey: 'k2', amountCents: 1_000, taxaCents: 0,
+        custoGatewayCents: 0, provider: 'asaas',
+      }),
+    ).rejects.toThrow();
+  });
+
+  it('debitCashOut debita saldoAsaasCents quando há saldo suficiente na carteira asaas', async () => {
+    const u = await criarUsuarioComConta();
+    await creditCashIn(testDb, {
+      userId: u.id, idempotencyKey: 'k1', valorBaseCents: 10_000, taxaCents: 0,
+      custoGatewayCents: 0, provider: 'asaas',
+    });
+    await debitCashOut(testDb, {
+      userId: u.id, idempotencyKey: 'k2', amountCents: 3_000, taxaCents: 0,
+      custoGatewayCents: 0, provider: 'asaas',
+    });
+    const saldo = await getSaldoPorCarteira(testDb, u.id);
+    expect(saldo.asaas).toBe(7_000);
+    expect(saldo.onlyup).toBe(0);
+    expect(saldo.ggpix).toBe(0);
+  });
+
+  it('reverseCashOut devolve ao saldoAsaasCents quando transacoes.provider é asaas', async () => {
+    const u = await criarUsuarioComConta();
+    await creditCashIn(testDb, {
+      userId: u.id, idempotencyKey: 'k1', valorBaseCents: 10_000, taxaCents: 0,
+      custoGatewayCents: 0, provider: 'asaas',
+    });
+    const { transacaoId } = await debitCashOut(testDb, {
+      userId: u.id, idempotencyKey: 'k2', amountCents: 4_000, taxaCents: 0,
+      custoGatewayCents: 0, provider: 'asaas',
+    });
+    await reverseCashOut(testDb, transacaoId);
+    const saldo = await getSaldoPorCarteira(testDb, u.id);
+    expect(saldo.asaas).toBe(10_000);
+  });
+});
+```
+
+> Adaptar nomes de helpers (`criarUsuarioComConta` etc.) ao que já existe em `ledger.test.ts` — ler o arquivo primeiro. Se os testes de onlyup/ggpix usam outro padrão de setup (ex.: inserir `contas` manualmente), seguir o mesmo padrão em vez do pseudocódigo acima.
+
+- [ ] **Step 2: Rodar e ver falhar**
+
+Run: `npx vitest run src/services/ledger.test.ts -t "asaas"`
+Expected: FAIL — `provider: 'asaas'` não compila contra `Wallet = 'onlyup' | 'ggpix'`, ou (após ajuste de tipo) falha em runtime por falta da coluna/lookup
+
+- [ ] **Step 3: Migration 0064 — `migrations/0064_saldo_asaas.sql`**
+
+```sql
+ALTER TABLE contas ADD COLUMN IF NOT EXISTS saldo_asaas_cents bigint NOT NULL DEFAULT 0;
+
+ALTER TABLE contas DROP CONSTRAINT IF EXISTS saldo_wallets_sum_total;
+
+ALTER TABLE contas ADD CONSTRAINT saldo_wallets_sum_total
+  CHECK (saldo_onlyup_cents + saldo_ggpix_cents + saldo_asaas_cents = saldo_disponivel_cents);
+
+ALTER TABLE contas ADD CONSTRAINT saldo_asaas_non_negative CHECK (saldo_asaas_cents >= 0);
+```
+
+Registrar no journal (`migrations/meta/_journal.json`) seguindo EXATAMENTE o padrão usado pela entrada `0063_asaas_wallet` (Task 1) — mesma estrutura idx/version/when/tag/breakpoints, idx sequencial, `when` maior que o da entrada anterior.
+
+- [ ] **Step 4: Atualizar `src/db/schema/contas.ts`**
+
+```ts
+export const contas = pgTable('contas', {
+  id: uuid('id').defaultRandom().primaryKey(),
+  userId: uuid('user_id').notNull().references(() => users.id).unique(),
+  saldoDisponivelCents: bigint('saldo_disponivel_cents', { mode: 'number' }).notNull().default(0),
+  saldoOnlyupCents: bigint('saldo_onlyup_cents', { mode: 'number' }).notNull().default(0),
+  saldoGgpixCents: bigint('saldo_ggpix_cents', { mode: 'number' }).notNull().default(0),
+  saldoAsaasCents: bigint('saldo_asaas_cents', { mode: 'number' }).notNull().default(0),
+  saldoALiberarCents: bigint('saldo_a_liberar_cents', { mode: 'number' }).notNull().default(0),
+  dailyLimitCents: bigint('daily_limit_cents', { mode: 'number' }).notNull().default(500000),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+}, (t) => ({
+  saldoNonNegative: check('saldo_disponivel_non_negative', sql`${t.saldoDisponivelCents} >= 0`),
+  saldoOnlyupNonNegative: check('saldo_onlyup_non_negative', sql`${t.saldoOnlyupCents} >= 0`),
+  saldoGgpixNonNegative: check('saldo_ggpix_non_negative', sql`${t.saldoGgpixCents} >= 0`),
+  saldoAsaasNonNegative: check('saldo_asaas_non_negative', sql`${t.saldoAsaasCents} >= 0`),
+  saldoSumMatchesTotal: check('saldo_wallets_sum_total', sql`${t.saldoOnlyupCents} + ${t.saldoGgpixCents} + ${t.saldoAsaasCents} = ${t.saldoDisponivelCents}`),
+  aLiberarNonNegative: check('saldo_a_liberar_non_negative', sql`${t.saldoALiberarCents} >= 0`),
+}));
+```
+
+> Nomes exatos de constraint (`saldo_asaas_non_negative`, `saldo_wallets_sum_total` redefinida) devem bater 1:1 entre este arquivo e a migration do Step 3 — Drizzle não gera a migration aqui (é manual, mesmo padrão da Task 1), então divergência entre schema.ts e o SQL real não seria pega pelo typecheck.
+
+- [ ] **Step 5: Generalizar `src/services/ledger.ts`**
+
+Trocar `export type Wallet = 'onlyup' | 'ggpix';` por:
+
+```ts
+import type { WalletId } from '@/lib/payments/types';
+export type Wallet = WalletId;
+```
+
+(Mantém o nome `Wallet` pra não forçar rename em todos os call sites já existentes — só o tipo subjacente muda.)
+
+`getSaldoPorCarteira`:
+
+```ts
+export async function getSaldoPorCarteira(db: AnyDb, userId: string): Promise<Record<Wallet, number>> {
+  const [c] = await db.select({
+    onlyup: contas.saldoOnlyupCents, ggpix: contas.saldoGgpixCents, asaas: contas.saldoAsaasCents,
+  }).from(contas).where(eq(contas.userId, userId));
+  return { onlyup: c?.onlyup ?? 0, ggpix: c?.ggpix ?? 0, asaas: c?.asaas ?? 0 };
+}
+```
+
+Helper interno pra resolver a coluna certa (substitui os 4 ternários binários espalhados no arquivo):
+
+```ts
+const WALLET_BALANCE_COLUMN = {
+  onlyup: contas.saldoOnlyupCents,
+  ggpix: contas.saldoGgpixCents,
+  asaas: contas.saldoAsaasCents,
+} as const;
+```
+
+Em `creditCashIn`, trocar o bloco:
+
+```ts
+        ...(args.provider === 'onlyup'
+          ? { saldoOnlyupCents: sql`${contas.saldoOnlyupCents} + ${liquido}` }
+          : { saldoGgpixCents: sql`${contas.saldoGgpixCents} + ${liquido}` }),
+```
+
+por:
+
+```ts
+        ...(args.provider === 'onlyup'
+          ? { saldoOnlyupCents: sql`${contas.saldoOnlyupCents} + ${liquido}` }
+          : args.provider === 'ggpix'
+            ? { saldoGgpixCents: sql`${contas.saldoGgpixCents} + ${liquido}` }
+            : { saldoAsaasCents: sql`${contas.saldoAsaasCents} + ${liquido}` }),
+```
+
+Em `debitCashOut`, trocar `walletFilter`:
+
+```ts
+    const walletFilter =
+      args.provider === 'onlyup' ? gte(contas.saldoOnlyupCents, total)
+      : args.provider === 'ggpix' ? gte(contas.saldoGgpixCents, total)
+      : gte(contas.saldoAsaasCents, total);
+```
+
+e o bloco de update análogo ao de `creditCashIn` (mesmo padrão 3-way acima, com `dsql` no lugar de `sql` e `- total` no lugar de `+ liquido`).
+
+Em `reverseCashOut`, trocar:
+
+```ts
+        ...(t.provider === 'ggpix'
+          ? { saldoGgpixCents: dsql`${contas.saldoGgpixCents} + ${total}` }
+          : { saldoOnlyupCents: dsql`${contas.saldoOnlyupCents} + ${total}` }),
+```
+
+por:
+
+```ts
+        ...(t.provider === 'ggpix'
+          ? { saldoGgpixCents: dsql`${contas.saldoGgpixCents} + ${total}` }
+          : t.provider === 'asaas'
+            ? { saldoAsaasCents: dsql`${contas.saldoAsaasCents} + ${total}` }
+            : { saldoOnlyupCents: dsql`${contas.saldoOnlyupCents} + ${total}` }),
+```
+
+> `t.provider` vem de `transacoes.provider` (coluna `text`, não tipada como `WalletId` no schema) — confirmar que o valor gravado em `creditCashIn`/`debitCashOut` (`args.provider`) já é sempre um `WalletId` válido (é, via `CreditCashInArgs.provider: Wallet`), então o `t.provider === 'asaas'` runtime check é seguro mesmo sem tipagem estrita na leitura.
+
+- [ ] **Step 6: Rodar e ver passar**
+
+Run: `npx vitest run src/services/ledger.test.ts`
+Expected: PASS (todos, incluindo os 4 novos + os pré-existentes de onlyup/ggpix intactos — nenhuma regressão nos ternários antigos)
+
+- [ ] **Step 7: Typecheck + regressão dos 3 call sites afetados**
+
+Run: `npx tsc --noEmit`
+Expected: limpo — isso deve resolver os 3 erros que a Task 3 reportou como fora de escopo (`src/services/api-cashout.ts`, `src/services/auto-withdrawal.ts`, `src/services/envio.ts`), já que `Wallet` e `WalletId` agora são o mesmo tipo.
+
+Run: `npx vitest run src/services/api-cashout.test.ts src/services/auto-withdrawal.test.ts src/services/envio.test.ts`
+Expected: PASS (regressão — nenhum desses arquivos foi editado nesta task, só o tipo de que dependem)
+
+- [ ] **Step 8: Commit**
+
+```bash
+git add src/db/schema/contas.ts migrations/0064_saldo_asaas.sql src/services/ledger.ts src/services/ledger.test.ts
+git commit -m "feat(asaas): saldo segregado por carteira (migration 0064) + generaliza ledger.ts pra 3 carteiras"
+```
+
+---
+
 ### Task 4: Cliente HTTP Asaas + módulo de customers (real)
 
 **Files:**
