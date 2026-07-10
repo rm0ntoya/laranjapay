@@ -1,0 +1,116 @@
+import { db } from '@/db/client';
+import { processCobrancaWebhook } from '@/services/cobranca';
+import { processTransferEvent } from '@/services/webhook';
+import { NotFoundError, DomainError } from '@/lib/errors';
+
+const PAID_EVENTS = new Set(['PAYMENT_RECEIVED', 'PAYMENT_CONFIRMED', 'PAYMENT_RECEIVED_IN_CASH']);
+const TRANSFER_DONE = new Set(['TRANSFER_DONE']);
+const TRANSFER_FAILED = new Set(['TRANSFER_FAILED', 'TRANSFER_CANCELLED']);
+
+const OK = () =>
+  new Response(JSON.stringify({ ok: true }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+
+/** true se o erro representa "registro referenciado não existe" — cobrança ou transação
+ *  desconhecida (webhook de teste/retry da Asaas). Esses NUNCA devem virar 5xx: a Asaas
+ *  pausa a fila de entrega após respostas repetidas fora de 200.
+ *
+ *  NOTA: processCobrancaWebhook lança NotFoundError, mas processTransferEvent lança um
+ *  DomainError('transação não encontrada', 'TRANSACAO_NOT_FOUND') "cru" (não é instanceof
+ *  NotFoundError — NotFoundError é uma subclasse de DomainError, não o contrário). Checar só
+ *  `instanceof NotFoundError` deixaria esse caso escapar como exceção não tratada. */
+function isNotFoundLikeError(err: unknown): boolean {
+  if (err instanceof NotFoundError) return true;
+  if (err instanceof DomainError && err.code === 'TRANSACAO_NOT_FOUND') return true;
+  return false;
+}
+
+/**
+ * Processa webhook Asaas (já autenticado na rota). Sempre 200 quando o request é
+ * autêntico — a Asaas PAUSA a fila de webhooks após erros repetidos, então evento
+ * desconhecido/cobrança/transação inexistente é ack + log, nunca 4xx/5xx.
+ *
+ * Dedupe: providerEventId = id do evento (evt_...), com fallback sintético
+ * `${id do payment/transfer}:${event}` para o caso raro de a Asaas não mandar `id`.
+ * PK de webhook_eventos.provider_event_id já descarta retries. PAYMENT_RECEIVED e
+ * PAYMENT_CONFIRMED têm evt ids diferentes, mas processCobrancaWebhook é idempotente
+ * por cobrança já paga (mesmo pipeline do ggpix) — não credita duas vezes.
+ */
+export async function handleAsaasWebhook(rawBody: string): Promise<Response> {
+  let ev: Record<string, unknown>;
+  try {
+    ev = JSON.parse(rawBody) as Record<string, unknown>;
+  } catch {
+    console.error('[asaas-webhook] corpo não-JSON', { preview: rawBody.slice(0, 120) });
+    return OK();
+  }
+
+  const event = String(ev.event ?? '');
+  const eventId = String(ev.id ?? '');
+  const payment = (ev.payment ?? null) as Record<string, unknown> | null;
+  const transfer = (ev.transfer ?? null) as Record<string, unknown> | null;
+  console.log('[asaas-webhook]', { event, eventId, paymentId: payment?.id, transferId: transfer?.id });
+
+  try {
+    if (PAID_EVENTS.has(event) && payment?.externalReference) {
+      const externalId = String(payment.externalReference);
+      const providerEventId = eventId || `${String(payment.id)}:${event}`;
+      const r = await processCobrancaWebhook(db, {
+        providerEventId,
+        externalId,
+        status: 'PAID',
+      });
+      // Paridade com o webhook do ggpix: saque automático + retomadas best-effort.
+      if (r.creditedUserId) {
+        try {
+          const { pix } = await import('@/lib/payments/instance');
+          const { maybeAutoWithdraw } = await import('@/services/auto-withdrawal');
+          await maybeAutoWithdraw(db, pix, r.creditedUserId);
+        } catch (e) {
+          console.error('[asaas-webhook] maybeAutoWithdraw falhou', e);
+        }
+        // retoma fluxo do bot parado em wait_payment, se a cobrança veio de um fluxo.
+        try {
+          const { resumeAfterPayment } = await import('@/services/flow/resume-payment');
+          await resumeAfterPayment(db, externalId);
+        } catch (e) {
+          console.error('[asaas-webhook] resumeAfterPayment falhou', e);
+        }
+        // entrega da venda do funil, se a cobrança veio de um funil. Nunca quebra o ack.
+        try {
+          const { fulfillPaidSale } = await import('@/services/funnels/funnel-fulfillment.service');
+          await fulfillPaidSale(db, externalId);
+        } catch (e) {
+          console.error('[asaas-webhook] fulfillPaidSale falhou', e);
+        }
+        // entrega de link de pagamento com digital delivery. Nunca quebra o ack.
+        try {
+          const { sendDeliveryIfEnabled } = await import('@/services/payment-link');
+          await sendDeliveryIfEnabled(db, externalId);
+        } catch (e) {
+          console.error('[asaas-webhook] sendDeliveryIfEnabled falhou', e);
+        }
+        // mensagem de agradecimento do lembrete de cobrança, se configurada. Nunca quebra o ack.
+        try {
+          const { notifyCobrancaPaid } = await import('@/services/cobranca');
+          await notifyCobrancaPaid(db, externalId);
+        } catch (e) {
+          console.error('[asaas-webhook] notifyCobrancaPaid falhou', e);
+        }
+      }
+    } else if ((TRANSFER_DONE.has(event) || TRANSFER_FAILED.has(event)) && transfer?.externalReference) {
+      await processTransferEvent(db, {
+        providerEventId: eventId || `${String(transfer.id)}:${event}`,
+        transacaoId: String(transfer.externalReference),
+        status: TRANSFER_DONE.has(event) ? 'success' : 'failed',
+        providerRef: transfer.id ? String(transfer.id) : undefined,
+      });
+    }
+    // demais eventos: ack silencioso (já logado acima)
+  } catch (err) {
+    // cobrança/transação desconhecida (teste/retry) — ack mesmo assim.
+    if (!isNotFoundLikeError(err)) throw err;
+    console.error('[asaas-webhook] registro referenciado não encontrado (ack mesmo assim)', err);
+  }
+
+  return OK();
+}
