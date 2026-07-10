@@ -194,7 +194,7 @@ function inputCls() {
 
 /* ----------------------------- Send modal ----------------------------- */
 
-type SendStep = "form" | "confirm" | "key" | "totp" | "loading" | "success";
+type SendStep = "wallet" | "details" | "confirm" | "key" | "totp" | "loading" | "success";
 
 interface EnvioResultado {
   transacaoId: string;
@@ -230,7 +230,7 @@ export function buildSacarAgoraPayload(
 }
 
 function SendModal({ open, onClose }: { open: boolean; onClose: () => void }) {
-  const [step, setStep] = useState<SendStep>("form");
+  const [step, setStep] = useState<SendStep>("wallet");
   const [valor, setValor] = useState(100);
   const [custom, setCustom] = useState("");
   const [nome, setNome] = useState("");
@@ -257,10 +257,18 @@ function SendModal({ open, onClose }: { open: boolean; onClose: () => void }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [walletsLoading, activeWallets, wallet]);
 
+  // Só 1 carteira disponível pra enviar: nem mostra a etapa de escolha, pula
+  // direto pro formulário de valor/destinatário.
+  useEffect(() => {
+    if (step !== "wallet" || walletsLoading || activeWallets.length !== 1) return;
+    setWallet(activeWallets[0].id as ReceiveWallet);
+    setStep("details");
+  }, [step, walletsLoading, activeWallets]);
+
   const tipoChave = chave.trim() ? detectPixKeyType(chave) : "random";
 
   const reset = useCallback(() => {
-    setStep("form");
+    setStep("wallet");
     setValor(100);
     setCustom("");
     setNome("");
@@ -378,57 +386,61 @@ function SendModal({ open, onClose }: { open: boolean; onClose: () => void }) {
 
   return (
     <Modal open={open} onClose={close}>
-      {step === "form" && (
+      {step === "wallet" && (
         <>
           <ModalHeader
             icon={<ArrowUpRight className="h-5 w-5 text-primary-foreground" />}
             title="Enviar dinheiro"
-            subtitle="Transferência instantânea"
+            subtitle="De qual carteira?"
             onClose={close}
             tint="bg-gradient-brand"
           />
-          <div>
-            <label className="mb-2 block text-sm font-medium text-foreground">Carteira de envio</label>
-            {walletsLoading ? (
-              <div className="grid grid-cols-2 gap-3">
-                <div className="h-[3.75rem] animate-pulse rounded-2xl bg-muted/40" />
-                <div className="h-[3.75rem] animate-pulse rounded-2xl bg-muted/40" />
-              </div>
-            ) : activeWallets.length === 0 ? (
-              <p className="rounded-2xl border border-border bg-muted/20 p-4 text-sm text-muted-foreground">
-                Nenhuma carteira de envio está ativa no momento.
-              </p>
-            ) : (
-              <div className="grid grid-cols-2 gap-3">
-                {activeWallets.map((aw) => {
-                  const w = aw.id as ReceiveWallet;
-                  const m = WALLET_META[w];
-                  const active = wallet === w;
-                  return (
-                    <button
-                      key={w}
-                      type="button"
-                      onClick={() => setWallet(w)}
-                      className={cn(
-                        "relative flex flex-col gap-1.5 rounded-2xl border-2 p-3 text-left transition-[border-color,background-color,transform] active:scale-[0.96]",
-                        active
-                          ? cn("border-current bg-gradient-to-br", m.color, m.gradient)
-                          : "border-border bg-card hover:border-muted-foreground/30",
-                      )}
-                    >
-                      <span className="text-lg">{m.emoji}</span>
-                      <p className={cn("text-sm font-bold", active ? "text-current" : "text-foreground")}>{m.label}</p>
-                      {aw.enabled === false && (
-                        <span className="absolute right-2 top-2 rounded-full bg-muted px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider text-muted-foreground">
-                          Só saque
-                        </span>
-                      )}
-                    </button>
-                  );
-                })}
-              </div>
-            )}
-          </div>
+          {walletsLoading ? (
+            <div className="grid grid-cols-2 gap-3">
+              <div className="h-[3.75rem] animate-pulse rounded-2xl bg-muted/40" />
+              <div className="h-[3.75rem] animate-pulse rounded-2xl bg-muted/40" />
+            </div>
+          ) : activeWallets.length === 0 ? (
+            <p className="rounded-2xl border border-border bg-muted/20 p-4 text-sm text-muted-foreground">
+              Nenhuma carteira de envio está ativa no momento.
+            </p>
+          ) : (
+            <div className="grid grid-cols-2 gap-3">
+              {activeWallets.map((aw) => {
+                const w = aw.id as ReceiveWallet;
+                const m = WALLET_META[w];
+                return (
+                  <button
+                    key={w}
+                    type="button"
+                    onClick={() => { setWallet(w); setStep("details"); }}
+                    className="relative flex flex-col gap-1.5 rounded-2xl border-2 border-border bg-card p-3 text-left transition-[border-color,background-color,transform] hover:border-muted-foreground/30 active:scale-[0.96]"
+                  >
+                    <span className="text-lg">{m.emoji}</span>
+                    <p className="text-sm font-bold text-foreground">{m.label}</p>
+                    {aw.enabled === false && (
+                      <span className="absolute right-2 top-2 rounded-full bg-muted px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider text-muted-foreground">
+                        Só saque
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </>
+      )}
+
+      {step === "details" && (
+        <>
+          <ModalHeader
+            icon={<ArrowUpRight className="h-5 w-5 text-primary-foreground" />}
+            title="Enviar dinheiro"
+            subtitle={WALLET_META[wallet].label}
+            {...(activeWallets.length > 1 ? { onBack: () => setStep("wallet") } : {})}
+            onClose={close}
+            tint="bg-gradient-brand"
+          />
           <div className="space-y-4">
             <div>
               <label className="mb-2 block text-sm font-medium text-foreground">Valor</label>
@@ -528,7 +540,7 @@ function SendModal({ open, onClose }: { open: boolean; onClose: () => void }) {
             icon={null}
             title="Confirmar transferência"
             subtitle="Revise os dados"
-            onBack={() => setStep("form")}
+            onBack={() => setStep("details")}
             onClose={close}
             tint="bg-gradient-brand"
           />
@@ -921,7 +933,7 @@ export function SacarAgoraModal({
 
 /* ----------------------------- Receive modal ----------------------------- */
 
-type ReceiveStep = "form" | "charge" | "success";
+type ReceiveStep = "wallet" | "amount" | "payer" | "charge" | "success";
 
 function PseudoQR({ seed }: { seed: string }) {
   const size = 21;
@@ -969,7 +981,7 @@ type ReceiveWallet = keyof typeof WALLET_META;
 type FeePreview = { payerPaysReais: number; feeReais: number; netCreditReais: number };
 
 function ReceiveModal({ open, onClose }: { open: boolean; onClose: () => void }) {
-  const [step, setStep] = useState<ReceiveStep>("form");
+  const [step, setStep] = useState<ReceiveStep>("wallet");
   const [wallet, setWallet] = useState<ReceiveWallet>("asaas");
   const [feeMode, setFeeMode] = useState<"absorb" | "pass">("absorb");
   const [valor, setValor] = useState("");
@@ -1012,6 +1024,14 @@ function ReceiveModal({ open, onClose }: { open: boolean; onClose: () => void })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [walletsLoading, activeWallets, wallet]);
 
+  // Só 1 carteira ativa pra receber: nem mostra a etapa de escolha, pula
+  // direto pro valor.
+  useEffect(() => {
+    if (step !== "wallet" || walletsLoading || activeWallets.length !== 1) return;
+    setWallet(activeWallets[0].id as ReceiveWallet);
+    setStep("amount");
+  }, [step, walletsLoading, activeWallets]);
+
   const walletMeta = activeWallets.find((w) => w.id === wallet);
   // Asaas com Cliente Fixo ligado usa o próprio usuário como cliente — nada a
   // coletar. Desligado, exige nome+CPF/CNPJ igual GGPix. OnlyUp nunca exige.
@@ -1045,7 +1065,7 @@ function ReceiveModal({ open, onClose }: { open: boolean; onClose: () => void })
   }, []);
 
   const reset = useCallback(() => {
-    setStep("form");
+    setStep("wallet");
     setWallet("asaas");
     setFeeMode("absorb");
     setValor("");
@@ -1185,9 +1205,8 @@ function ReceiveModal({ open, onClose }: { open: boolean; onClose: () => void })
 
   return (
     <Modal open={open} onClose={close}>
-      {step === "form" && (
+      {step === "wallet" && (
         <>
-          {/* Header compacto */}
           <div className="flex items-start justify-between p-5 pb-0">
             <div className="flex items-center gap-3">
               <div className="grid h-10 w-10 place-items-center rounded-xl bg-success/15">
@@ -1195,7 +1214,7 @@ function ReceiveModal({ open, onClose }: { open: boolean; onClose: () => void })
               </div>
               <div>
                 <h2 className="text-lg font-bold tracking-tight text-foreground">Receber via PIX</h2>
-                <p className="text-xs text-muted-foreground">Gere uma cobrança instantânea</p>
+                <p className="text-xs text-muted-foreground">De qual carteira?</p>
               </div>
             </div>
             <button onClick={close} className="grid h-8 w-8 place-items-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground transition-colors">
@@ -1203,8 +1222,7 @@ function ReceiveModal({ open, onClose }: { open: boolean; onClose: () => void })
             </button>
           </div>
 
-          <div className="space-y-5 p-5">
-            {/* Wallet selector */}
+          <div className="p-5">
             {walletsLoading ? (
               <div className="grid grid-cols-2 gap-3">
                 <div className="h-[4.75rem] animate-pulse rounded-2xl bg-muted/40" />
@@ -1219,41 +1237,57 @@ function ReceiveModal({ open, onClose }: { open: boolean; onClose: () => void })
                 {activeWallets.map((aw) => {
                   const w = aw.id as ReceiveWallet;
                   const m = WALLET_META[w];
-                  const active = wallet === w;
                   const feeStr = walletFees ? walletFees[w].percentStr + walletFees[w].fixedStr : null;
                   return (
                     <button
                       key={w}
                       type="button"
-                      onClick={() => { setWallet(w); setError(""); setFeePreview(null); }}
-                      className={cn(
-                        "relative flex flex-col gap-2 rounded-2xl border-2 p-4 text-left transition-[border-color,background-color,transform] active:scale-[0.96]",
-                        active
-                          ? cn("border-current bg-gradient-to-br", m.color, m.gradient)
-                          : "border-border bg-card hover:border-muted-foreground/30",
-                      )}
+                      onClick={() => { setWallet(w); setError(""); setFeePreview(null); setStep("amount"); }}
+                      className="relative flex flex-col gap-2 rounded-2xl border-2 border-border bg-card p-4 text-left transition-[border-color,background-color,transform] hover:border-muted-foreground/30 active:scale-[0.96]"
                     >
-                      {active && (
-                        <span className="absolute right-2 top-2 flex h-5 items-center rounded-full bg-current/15 px-1.5 text-[10px] font-bold uppercase tracking-wider">
-                          {m.badge}
-                        </span>
-                      )}
                       <span className="text-xl">{m.emoji}</span>
                       <div>
-                        <p className={cn("text-sm font-bold", active ? "text-current" : "text-foreground")}>{m.label}</p>
-                        <p className={cn("text-xs", active ? "text-current/70" : "text-muted-foreground")}>
-                          {feeStr ?? `mín. ${formatBRL(m.minReais)}`}
-                        </p>
+                        <p className="text-sm font-bold text-foreground">{m.label}</p>
+                        <p className="text-xs text-muted-foreground">{feeStr ?? `mín. ${formatBRL(m.minReais)}`}</p>
                       </div>
                     </button>
                   );
                 })}
               </div>
             )}
+          </div>
+        </>
+      )}
 
-            {/* Valor + fee mode toggle em bloco integrado */}
+      {step === "amount" && (
+        <>
+          <div className="flex items-start justify-between p-5 pb-0">
+            <div className="flex items-center gap-3">
+              {activeWallets.length > 1 ? (
+                <button
+                  onClick={() => setStep("wallet")}
+                  aria-label="Voltar"
+                  className="relative grid h-10 w-10 place-items-center rounded-xl text-foreground hover:bg-muted"
+                >
+                  <ChevronLeft className="h-5 w-5" />
+                </button>
+              ) : (
+                <div className="grid h-10 w-10 place-items-center rounded-xl bg-success/15">
+                  <ArrowDownLeft className="h-5 w-5 text-success" />
+                </div>
+              )}
+              <div>
+                <h2 className="text-lg font-bold tracking-tight text-foreground">Receber via PIX</h2>
+                <p className="text-xs text-muted-foreground">{WALLET_META[wallet].label}</p>
+              </div>
+            </div>
+            <button onClick={close} className="grid h-8 w-8 place-items-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground transition-colors">
+              <X className="h-4 w-4" />
+            </button>
+          </div>
+
+          <div className="space-y-5 p-5">
             <div className="rounded-2xl border border-border bg-muted/20 p-4 space-y-4">
-              {/* Input valor */}
               <div>
                 <label className="mb-2 block text-xs font-semibold uppercase tracking-wider text-muted-foreground">Valor a cobrar</label>
                 <div className="flex items-baseline gap-2">
@@ -1269,7 +1303,6 @@ function ReceiveModal({ open, onClose }: { open: boolean; onClose: () => void })
                 {error && <p role="alert" className="mt-1 text-xs text-destructive">{error}</p>}
               </div>
 
-              {/* Fee mode toggle */}
               <div className="flex items-center justify-between border-t border-border/50 pt-3">
                 <div className="min-w-0">
                   <p className="text-sm font-medium text-foreground">Repassar taxa ao pagador</p>
@@ -1288,7 +1321,6 @@ function ReceiveModal({ open, onClose }: { open: boolean; onClose: () => void })
                 </button>
               </div>
 
-              {/* Fee preview */}
               {(feePreview || feeLoading) && numericValor >= WALLET_META[wallet].minReais && (
                 <div className="rounded-xl bg-background border border-border/60 px-3 py-2.5">
                   {feeLoading ? (
@@ -1316,6 +1348,46 @@ function ReceiveModal({ open, onClose }: { open: boolean; onClose: () => void })
               )}
             </div>
 
+            <button
+              onClick={() => {
+                if (numericValor < WALLET_META[wallet].minReais) {
+                  setError(`Valor mínimo é ${formatBRL(WALLET_META[wallet].minReais)}.`);
+                  return;
+                }
+                setError("");
+                setStep("payer");
+              }}
+              className="flex h-13 w-full items-center justify-center gap-2 rounded-2xl bg-gradient-brand text-sm font-bold text-primary-foreground shadow-glow-mint transition-all hover:opacity-90"
+              style={{ height: "3.25rem" }}
+            >
+              Continuar
+            </button>
+          </div>
+        </>
+      )}
+
+      {step === "payer" && (
+        <>
+          <div className="flex items-start justify-between p-5 pb-0">
+            <div className="flex items-center gap-3">
+              <button
+                onClick={() => setStep("amount")}
+                aria-label="Voltar"
+                className="relative grid h-10 w-10 place-items-center rounded-xl text-foreground hover:bg-muted"
+              >
+                <ChevronLeft className="h-5 w-5" />
+              </button>
+              <div>
+                <h2 className="text-lg font-bold tracking-tight text-foreground">Receber via PIX</h2>
+                <p className="text-xs text-muted-foreground">{formatBRL(numericValor)}</p>
+              </div>
+            </div>
+            <button onClick={close} className="grid h-8 w-8 place-items-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground transition-colors">
+              <X className="h-4 w-4" />
+            </button>
+          </div>
+
+          <div className="space-y-5 p-5">
             {/* Dados do pagador — ocultos quando Asaas está com Cliente Fixo ligado: a
                 cobrança usa o próprio usuário como cliente, não há nada a coletar. */}
             {asaasHidesPayer ? (
@@ -1392,6 +1464,8 @@ function ReceiveModal({ open, onClose }: { open: boolean; onClose: () => void })
                 className={inputCls()}
               />
             </div>
+
+            {error && <p role="alert" className="text-xs text-destructive">{error}</p>}
 
             <button
               onClick={gerar}

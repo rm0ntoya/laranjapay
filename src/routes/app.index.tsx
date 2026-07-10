@@ -50,7 +50,7 @@ function Dashboard() {
   const [hoje, setHoje] = useState("");
   const [range, setRange] = useState<"7" | "30">("7");
   const [sacarOpen, setSacarOpen] = useState(false);
-  const { openSend, openReceive } = useTransfer();
+  const { openReceive } = useTransfer();
   const recent = transacoes.slice(0, 5);
 
   useEffect(() => {
@@ -58,8 +58,8 @@ function Dashboard() {
   }, []);
 
   const quickActions = [
-    { onClick: openReceive, label: "Receber", icon: ArrowDownLeft, tint: "bg-success/15 text-success" },
-    { onClick: openSend, label: "Enviar", icon: ArrowUpRight, tint: "bg-gradient-brand text-primary-foreground" },
+    { to: "/app/receber", label: "Receber", icon: ArrowDownLeft, tint: "bg-success/15 text-success" },
+    { to: "/app/enviar", label: "Enviar", icon: ArrowUpRight, tint: "bg-gradient-brand text-primary-foreground" },
     { to: "/app/cobrar-email", label: "Cobrar", icon: Receipt, tint: "bg-lp-orange/15 text-lp-orange-deep" },
     { to: "/app/links", label: "Link", icon: Link2, tint: "bg-lp-orange-light/20 text-lp-orange-deep" },
     {
