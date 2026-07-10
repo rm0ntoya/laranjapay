@@ -191,7 +191,7 @@ function Sacar() {
 
   if (keysLoading || previewLoading) {
     return (
-      <div className="mx-auto max-w-2xl">
+      <div className="mx-auto max-w-4xl">
         <PageHeader title="Sacar" subtitle="Transfira seu saldo pra uma chave PIX." />
         <div className="mt-6 space-y-3 rounded-3xl border border-border bg-card p-6">
           <SkeletonBlock variant="line" width="40%" height="1rem" />
@@ -204,7 +204,7 @@ function Sacar() {
 
   if (walletsComSaldo.length === 0) {
     return (
-      <div className="mx-auto max-w-2xl">
+      <div className="mx-auto max-w-4xl">
         <PageHeader title="Sacar" subtitle="Transfira seu saldo pra uma chave PIX." />
         <div className="mt-6">
           <EmptyState
@@ -217,10 +217,11 @@ function Sacar() {
   }
 
   return (
-    <div className="mx-auto max-w-2xl">
+    <div className="mx-auto max-w-4xl">
       <PageHeader title="Sacar" subtitle="Transfira seu saldo pra uma chave PIX." />
 
-      <div className="mt-6 rounded-3xl border border-border bg-card p-6">
+      <div className="mt-6 grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px] lg:items-start">
+      <div className="mx-auto w-full max-w-md rounded-3xl border border-border bg-card p-6 lg:mx-0 lg:max-w-none">
         <div className="mb-5 flex items-center gap-3">
           {step !== "keys" && step !== "success" ? (
             <button
@@ -570,6 +571,61 @@ function Sacar() {
             </div>
           </div>
         )}
+      </div>
+
+      <ResumoSaqueSidebar
+        walletsComSaldo={walletsComSaldo}
+        totalTudoReais={totalTudoReais}
+        selectedKey={selectedKey}
+        scope={scope}
+      />
+      </div>
+    </div>
+  );
+}
+
+function ResumoSaqueSidebar({
+  walletsComSaldo,
+  totalTudoReais,
+  selectedKey,
+  scope,
+}: {
+  walletsComSaldo: Array<{ wallet: WalletId; saldoReais: number; maxSacavelReais: number; feeReais: number }>;
+  totalTudoReais: number;
+  selectedKey: { label: string | null; recipientName: string; pixKey: string } | undefined;
+  scope: Scope;
+}) {
+  return (
+    <div className="hidden lg:block">
+      <div className="sticky top-6 rounded-3xl border border-border bg-card p-6">
+        <p className="mb-4 text-sm font-semibold text-foreground">Disponível pra saque</p>
+        <div className="space-y-2.5 text-sm">
+          {walletsComSaldo.map((l) => (
+            <div key={l.wallet} className="flex items-center justify-between gap-2">
+              <span className="text-muted-foreground">{WALLET_LABEL[l.wallet]}</span>
+              <span className="tabular-nums font-medium text-foreground">{formatBRL(l.maxSacavelReais)}</span>
+            </div>
+          ))}
+          <div className="flex items-center justify-between border-t border-border pt-2.5">
+            <span className="font-medium text-foreground">Total</span>
+            <span className="text-lg font-bold tabular-nums text-foreground">{formatBRL(totalTudoReais)}</span>
+          </div>
+        </div>
+
+        <div className="mt-5 space-y-2.5 border-t border-border pt-5 text-sm">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-muted-foreground">Carteira</span>
+            <span className="font-medium text-foreground">{scope === "all" ? "Todas" : WALLET_LABEL[scope]}</span>
+          </div>
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-muted-foreground">Chave de destino</span>
+            {selectedKey ? (
+              <span className="truncate font-medium text-foreground">{selectedKey.label || selectedKey.recipientName}</span>
+            ) : (
+              <span className="text-muted-foreground">—</span>
+            )}
+          </div>
+        </div>
       </div>
     </div>
   );
