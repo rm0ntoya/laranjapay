@@ -86,6 +86,17 @@ export function GerarBoleto({ onCreated }: { onCreated: () => void }) {
 
   const numericValor = Number(valor.replace(/\D/g, "")) / 100;
 
+  // Validade leve pro disabled do botão (as mesmas 6 regras de validate(), sem setar estado).
+  const docDigits = payerCpfCnpj.replace(/\D/g, "");
+  const emailOk = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(payerEmail.trim());
+  const formValid =
+    payerName.trim().length >= 3 &&
+    (docDigits.length === 11 || docDigits.length === 14) &&
+    numericValor >= 5 &&
+    !!dueDate && dueDate >= TODAY_ISO &&
+    (!(sendEmail || hasDelivery) || emailOk) &&
+    (!hasDelivery || deliveryContent.trim().length > 0);
+
   // Busca a linha digitável (não vem no retorno da criação) só depois de gerar o
   // boleto, pra permitir "Copiar linha digitável" no card de sucesso.
   const { data: successBoleto } = useQuery({
@@ -433,7 +444,7 @@ export function GerarBoleto({ onCreated }: { onCreated: () => void }) {
 
         <button
           onClick={handleSubmit}
-          disabled={mutation.isPending}
+          disabled={mutation.isPending || !formValid}
           className="flex h-13 w-full items-center justify-center gap-2 rounded-xl bg-gradient-brand text-sm font-semibold text-primary-foreground disabled:opacity-60"
         >
           {mutation.isPending ? (
