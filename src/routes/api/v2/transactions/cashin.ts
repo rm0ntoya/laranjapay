@@ -44,7 +44,7 @@ export const Route = createFileRoute('/api/v2/transactions/cashin')({
         if (payerResult.payer && wallet !== 'asaas') {
           return apiError(
             'INVALID_WALLET_FOR_PAYER',
-            'O objeto payer só é aceito com wallet terciaria (Asaas).',
+            'O objeto payer só é aceito com wallet terciaria.',
             422,
           );
         }

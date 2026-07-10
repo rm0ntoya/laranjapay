@@ -21,14 +21,13 @@ export const Route = createFileRoute("/app/receber")({
 
 type Wallet = WalletId;
 
-/** Nomes de exibição — nunca expomos o provedor real ao usuário (Asaas é exceção
- *  deliberada, ver task-12 brief). Fallback local usado onde a lista de carteiras
- *  ativas (`getActiveWalletsFn`) ainda não chegou; a seleção em si usa label/mínimo
- *  vindos da fn. */
+/** Nomes de exibição — nunca expomos o provedor real ao usuário final. Fallback
+ *  local usado onde a lista de carteiras ativas (`getActiveWalletsFn`) ainda não
+ *  chegou; a seleção em si usa label/mínimo vindos da fn. */
 const WALLET_LABEL: Record<Wallet, string> = {
   onlyup: 'PIX Principal',
   ggpix: 'PIX Plus',
-  asaas: 'Asaas',
+  asaas: 'PIX Turbo',
 };
 
 const WALLET_MIN_REAIS: Record<Wallet, number> = {
@@ -209,6 +208,15 @@ function ResumoCobranca({
               pagador (nome e CPF/CNPJ).
             </p>
           </div>
+          <div className="flex items-start gap-2.5">
+            <span className="mt-0.5 grid h-6 w-6 shrink-0 place-items-center rounded-lg bg-emerald-500/15 text-emerald-500">
+              <Landmark className="h-3.5 w-3.5" />
+            </span>
+            <p>
+              <span className="font-semibold text-foreground">{WALLET_LABEL.asaas}</span> — carteira principal;
+              identificação do pagador conforme Cliente Fixo configurado.
+            </p>
+          </div>
         </div>
       </div>
     </div>
@@ -217,7 +225,7 @@ function ResumoCobranca({
 
 function Receber() {
   const [step, setStep] = useState<"form" | "charge">("form");
-  const [wallet, setWallet] = useState<Wallet>('onlyup');
+  const [wallet, setWallet] = useState<Wallet>('asaas');
   const [feeMode, setFeeMode] = useState<'absorb' | 'pass'>('absorb');
   const [valor, setValor] = useState("");
   const [descricao, setDescricao] = useState("");

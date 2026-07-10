@@ -84,7 +84,15 @@ function Configuracoes() {
 
         <div className="divide-y divide-border rounded-xl border border-border">
           <div className="flex items-center justify-between gap-4 px-4 py-3">
-            <p className="text-sm font-medium text-foreground">OnlyUp (Principal)</p>
+            <p className="text-sm font-medium text-foreground">Asaas (Principal)</p>
+            <Switch
+              checked={!!data?.wallets?.asaasEnabled}
+              disabled={isLoading || walletToggle.isPending}
+              onCheckedChange={(v) => walletToggle.mutate({ asaasEnabled: v })}
+            />
+          </div>
+          <div className="flex items-center justify-between gap-4 px-4 py-3">
+            <p className="text-sm font-medium text-foreground">OnlyUp (Secundária)</p>
             <Switch
               checked={!!data?.wallets?.onlyupEnabled}
               disabled={isLoading || walletToggle.isPending}
@@ -92,19 +100,11 @@ function Configuracoes() {
             />
           </div>
           <div className="flex items-center justify-between gap-4 px-4 py-3">
-            <p className="text-sm font-medium text-foreground">GGPix (Secundária)</p>
+            <p className="text-sm font-medium text-foreground">GGPix (Terciária)</p>
             <Switch
               checked={!!data?.wallets?.ggpixEnabled}
               disabled={isLoading || walletToggle.isPending}
               onCheckedChange={(v) => walletToggle.mutate({ ggpixEnabled: v })}
-            />
-          </div>
-          <div className="flex items-center justify-between gap-4 px-4 py-3">
-            <p className="text-sm font-medium text-foreground">Asaas (Terciária)</p>
-            <Switch
-              checked={!!data?.wallets?.asaasEnabled}
-              disabled={isLoading || walletToggle.isPending}
-              onCheckedChange={(v) => walletToggle.mutate({ asaasEnabled: v })}
             />
           </div>
           <div className="flex items-center justify-between gap-4 px-4 py-3">

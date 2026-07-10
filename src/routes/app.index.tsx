@@ -35,7 +35,7 @@ export const Route = createFileRoute("/app/")({
   errorComponent: DashboardError,
 });
 
-const WALLET_LABELS = { onlyup: "PIX Principal", ggpix: "PIX Plus", asaas: "Asaas" } as const;
+const WALLET_LABELS = { asaas: "PIX Turbo", onlyup: "PIX Principal", ggpix: "PIX Plus" } as const;
 
 function Dashboard() {
   const { user, saldoPorCarteira, variacaoDia, statsHoje, trend, transacoes, autoWithdraw } = Route.useLoaderData();

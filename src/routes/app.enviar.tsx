@@ -153,7 +153,7 @@ function WalletSelector({
 
 function Enviar() {
   const [step, setStep] = useState(1);
-  const [wallet, setWallet] = useState<WalletId>('onlyup');
+  const [wallet, setWallet] = useState<WalletId>('asaas');
   const [chave, setChave] = useState("");
   const [valor, setValor] = useState("");
   const [mensagem, setMensagem] = useState("");

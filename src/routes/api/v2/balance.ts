@@ -9,7 +9,7 @@ import { getSaldoPorCarteira } from '@/services/ledger';
 const WALLET_LABELS = {
   principal: 'PIX Principal',
   secundaria: 'PIX Plus',
-  terciaria: 'Asaas',
+  terciaria: 'PIX Turbo',
 } as const;
 
 export const Route = createFileRoute('/api/v2/balance')({
