@@ -97,6 +97,15 @@ d2('signup', () => {
       username: 'novo_user2', fullName: 'Novo Usuário 2',
     })).resolves.toBeDefined();
   });
+
+  i2('signup provisiona customer Asaas best-effort (coluna preenchida com mock client)', async () => {
+    const u = await signup(testDb, {
+      email: 'asaas-signup@x.com', cpf: '52998224725', password: 'senha-forte-123',
+      username: 'asaassignup', fullName: 'Novo Usuário',
+    });
+    const [row] = await testDb.select({ asaasCustomerId: users.asaasCustomerId }).from(users).where(eq(users.id, u.id));
+    expect(row.asaasCustomerId).toMatch(/^cus_/);
+  });
 });
 
 d2('login', () => {
