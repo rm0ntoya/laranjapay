@@ -11,7 +11,7 @@ const baseLinkInput = {
   minAmountCents: z.number().int().positive().nullable().optional(),
   maxAmountCents: z.number().int().positive().nullable().optional(),
   feeMode: z.enum(['absorb', 'pass']).optional(),
-  wallet: z.enum(['onlyup', 'ggpix']).optional().default('onlyup'),
+  wallet: z.enum(['onlyup', 'ggpix', 'asaas']).optional().default('onlyup'),
   bannerAssetId: z.string().uuid().nullable().optional(),
   primaryColor: z.string().optional(),
   accentColor: z.string().optional(),
@@ -27,6 +27,7 @@ const baseLinkInput = {
   deliveryContent: z.string().max(2000).nullable().optional(),
   deliveryEmailSubject: z.string().max(200).nullable().optional(),
   deliveryEmailBody: z.string().max(5000).nullable().optional(),
+  acceptsBoleto: z.boolean().optional(),
 };
 
 export const listarLinksFn = createServerFn({ method: 'GET' })
@@ -103,6 +104,7 @@ export const getCheckoutFn = createServerFn({ method: 'GET' })
 export const criarCheckoutCobrancaFn = createServerFn({ method: 'POST' })
   .inputValidator(z.object({
     slug: z.string().min(1).max(64),
+    method: z.enum(['pix', 'boleto']).optional().default('pix'),
     payerName: z.string().max(120).optional(),
     payerEmail: z.string().max(160).optional(),
     payerCpf: z.string().max(20).optional(),
@@ -111,11 +113,33 @@ export const criarCheckoutCobrancaFn = createServerFn({ method: 'POST' })
   }))
   .handler(async ({ data }) => {
     const { getDb } = await import('@/lib/server/db.server');
+    const db = getDb();
+
+    if (data.method === 'boleto') {
+      const { DomainError } = await import('@/lib/errors');
+      if (!data.payerName?.trim() || !data.payerCpf?.trim()) {
+        throw new DomainError('nome e CPF são obrigatórios para boleto', 'PAYER_DOC_REQUIRED');
+      }
+      const { getAsaasBoleto, getAsaasCustomers } = await import('@/lib/payments/instance');
+      const [boletoClient, customersClient] = await Promise.all([getAsaasBoleto(), getAsaasCustomers()]);
+      const { criarBoletoCheckout } = await import('@/services/payment-link');
+      const r = await criarBoletoCheckout(db, boletoClient, customersClient, {
+        slug: data.slug,
+        payerName: data.payerName,
+        payerEmail: data.payerEmail,
+        payerCpf: data.payerCpf,
+        amountCents: data.amountCents,
+        couponCode: data.couponCode,
+        postbackUrl: `${process.env.APP_URL}/api/webhook/ggpix`,
+      });
+      return { method: 'boleto' as const, boletoId: r.boletoId, bankSlipUrl: r.bankSlipUrl, invoiceUrl: r.invoiceUrl };
+    }
+
     const { getPix } = await import('@/lib/payments/instance');
     const pix = await getPix();
     const { criarCheckoutCobranca } = await import('@/services/payment-link');
     const { centsToReais } = await import('@/adapters/money');
-    const r = await criarCheckoutCobranca(getDb(), pix, {
+    const r = await criarCheckoutCobranca(db, pix, {
       slug: data.slug,
       payerName: data.payerName,
       payerEmail: data.payerEmail,
@@ -124,7 +148,7 @@ export const criarCheckoutCobrancaFn = createServerFn({ method: 'POST' })
       couponCode: data.couponCode,
       postbackUrl: `${process.env.APP_URL}/api/webhook/ggpix`,
     });
-    return { cobrancaId: r.cobrancaId, qrCode: r.qrCode, valorExibicao: centsToReais(r.valorExibicaoCents) };
+    return { method: 'pix' as const, cobrancaId: r.cobrancaId, qrCode: r.qrCode, valorExibicao: centsToReais(r.valorExibicaoCents) };
   });
 
 export const getCheckoutStatusFn = createServerFn({ method: 'GET' })

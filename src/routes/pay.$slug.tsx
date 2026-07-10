@@ -80,7 +80,7 @@ function CheckoutPage() {
       amountCents: view?.priceMode === "open" && amount ? Math.round(parseFloat(amount.replace(",", ".")) * 100) : undefined,
       couponCode: coupon || undefined,
     } }),
-    onSuccess: (r) => { setResult({ cobrancaId: r.cobrancaId, qrCode: r.qrCode, valor: r.valorExibicao }); pollStatus(r.cobrancaId); },
+    onSuccess: (r) => { if (r.method === "boleto") return; setResult({ cobrancaId: r.cobrancaId, qrCode: r.qrCode, valor: r.valorExibicao }); pollStatus(r.cobrancaId); },
   });
 
   const pollStatus = (cobrancaId: string) => {
@@ -281,7 +281,7 @@ function FormalCheckout({ view }: { view: CheckoutView }) {
       payerCpf: payerCpf || undefined,
       couponCode: coupon || undefined,
     } }),
-    onSuccess: (r) => { setResult({ cobrancaId: r.cobrancaId, qrCode: r.qrCode, valor: r.valorExibicao }); pollStatus(r.cobrancaId); },
+    onSuccess: (r) => { if (r.method === "boleto") return; setResult({ cobrancaId: r.cobrancaId, qrCode: r.qrCode, valor: r.valorExibicao }); pollStatus(r.cobrancaId); },
   });
 
   const displayValue = view.priceMode === "fixed" && view.amountCents
@@ -523,7 +523,7 @@ function SimplesCheckout({ view }: { view: CheckoutView }) {
       payerEmail: payerEmail || undefined,
       payerCpf: payerCpf || undefined,
     } }),
-    onSuccess: (r) => { setResult({ cobrancaId: r.cobrancaId, qrCode: r.qrCode, valor: r.valorExibicao }); pollStatus(r.cobrancaId); },
+    onSuccess: (r) => { if (r.method === "boleto") return; setResult({ cobrancaId: r.cobrancaId, qrCode: r.qrCode, valor: r.valorExibicao }); pollStatus(r.cobrancaId); },
   });
 
   const displayValue = view.amountCents ? brl(view.amountCents / 100) : "—";
@@ -698,7 +698,7 @@ function CompletoCheckout({ view }: { view: CheckoutView }) {
       payerCpf: payerCpf || undefined,
       couponCode: coupon || undefined,
     } }),
-    onSuccess: (r) => { setResult({ cobrancaId: r.cobrancaId, qrCode: r.qrCode, valor: r.valorExibicao }); pollStatus(r.cobrancaId); },
+    onSuccess: (r) => { if (r.method === "boleto") return; setResult({ cobrancaId: r.cobrancaId, qrCode: r.qrCode, valor: r.valorExibicao }); pollStatus(r.cobrancaId); },
   });
 
   const displayValue = view.priceMode === "fixed" && view.amountCents
@@ -984,6 +984,7 @@ function CreatorCheckout({
       amountCents: selectedPack?.priceCents,
     } }),
     onSuccess: (r) => {
+      if (r.method === "boleto") return;
       setResult({ cobrancaId: r.cobrancaId, qrCode: r.qrCode, valor: r.valorExibicao });
       pollStatus(r.cobrancaId);
     },

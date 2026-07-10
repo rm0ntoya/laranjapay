@@ -1,11 +1,14 @@
 import { eq, and, desc, sql, count } from "drizzle-orm";
 import type { DB } from "@/db/client";
-import type { PixProvider } from "@/lib/payments/types";
+import type { PixProvider, WalletId } from "@/lib/payments/types";
+import type { AsaasBoletoClient } from "@/lib/payments/asaas/boleto";
+import type { AsaasCustomersClient } from "@/lib/payments/asaas/customers";
 import {
   paymentLinks,
   products,
   offers,
   cobrancas,
+  boletoCobrancas,
   linkPayments,
   users,
   linkSubscribers,
@@ -22,9 +25,11 @@ import { cashInFace, cashInNet, fee, MIN_PIX_CENTS } from "@/domain/fee/fee-engi
 import { validateCoupon } from "@/services/coupon";
 import { DomainError, NotFoundError } from "@/lib/errors";
 import { resolveCheckoutBySlug } from "@/services/checkout-resolver";
+import { criarBoleto } from "@/services/boleto";
 import {
   effectiveFieldModes,
   validateCheckoutFields,
+  type EffectiveFieldModes,
   type FieldMode,
 } from "@/domain/checkout-fields";
 
@@ -38,6 +43,7 @@ export interface CriarLinkArgs {
   minAmountCents?: number | null;
   maxAmountCents?: number | null;
   feeMode?: "absorb" | "pass";
+  wallet?: WalletId;
   bannerAssetId?: string | null;
   primaryColor?: string;
   accentColor?: string;
@@ -53,6 +59,7 @@ export interface CriarLinkArgs {
   deliveryContent?: string | null;
   deliveryEmailSubject?: string | null;
   deliveryEmailBody?: string | null;
+  acceptsBoleto?: boolean;
 }
 
 function validatePricing(args: CriarLinkArgs): void {
@@ -84,10 +91,18 @@ function validateColors(args: { primaryColor?: string; accentColor?: string }): 
     throw new DomainError("cor de destaque inválida", "INVALID_COLOR");
 }
 
+/** Boleto no checkout do link só é possível na carteira Asaas (única que emite boleto). */
+function validateAcceptsBoleto(args: { acceptsBoleto?: boolean; wallet?: WalletId }): void {
+  if (args.acceptsBoleto === true && args.wallet !== "asaas") {
+    throw new DomainError("aceitar boleto exige a carteira PIX Turbo", "BOLETO_REQUIRES_ASAAS");
+  }
+}
+
 export async function criarLink(db: DB, args: CriarLinkArgs): Promise<PaymentLink> {
   if (!args.title.trim()) throw new DomainError("título obrigatório", "INVALID_TITLE");
   validatePricing(args);
   validateColors(args);
+  validateAcceptsBoleto(args);
   if (args.priceMode === "offer" && args.offerId) {
     const [o] = await db
       .select({ id: offers.id })
@@ -112,6 +127,7 @@ export async function criarLink(db: DB, args: CriarLinkArgs): Promise<PaymentLin
           minAmountCents: args.minAmountCents ?? null,
           maxAmountCents: args.maxAmountCents ?? null,
           feeMode: args.feeMode ?? "absorb",
+          wallet: args.wallet ?? "onlyup",
           bannerAssetId: args.bannerAssetId ?? null,
           primaryColor: args.primaryColor ?? "#10b981",
           accentColor: args.accentColor ?? "#0ea5e9",
@@ -127,6 +143,7 @@ export async function criarLink(db: DB, args: CriarLinkArgs): Promise<PaymentLin
           deliveryContent: args.deliveryContent ?? null,
           deliveryEmailSubject: args.deliveryEmailSubject ?? null,
           deliveryEmailBody: args.deliveryEmailBody ?? null,
+          acceptsBoleto: args.acceptsBoleto ?? false,
         })
         .returning();
       return row;
@@ -174,6 +191,7 @@ export async function atualizarLink(db: DB, args: AtualizarLinkArgs): Promise<Pa
   validateColors(args);
   const merged = { ...existing, ...args } as CriarLinkArgs;
   validatePricing(merged);
+  validateAcceptsBoleto(merged);
   const [row] = await db
     .update(paymentLinks)
     .set({
@@ -187,6 +205,7 @@ export async function atualizarLink(db: DB, args: AtualizarLinkArgs): Promise<Pa
       maxAmountCents:
         args.maxAmountCents === undefined ? existing.maxAmountCents : args.maxAmountCents,
       feeMode: args.feeMode ?? existing.feeMode,
+      wallet: args.wallet ?? existing.wallet,
       bannerAssetId: args.bannerAssetId === undefined ? existing.bannerAssetId : args.bannerAssetId,
       primaryColor: args.primaryColor ?? existing.primaryColor,
       accentColor: args.accentColor ?? existing.accentColor,
@@ -202,6 +221,7 @@ export async function atualizarLink(db: DB, args: AtualizarLinkArgs): Promise<Pa
       deliveryContent: args.deliveryContent === undefined ? existing.deliveryContent : args.deliveryContent,
       deliveryEmailSubject: args.deliveryEmailSubject === undefined ? existing.deliveryEmailSubject : args.deliveryEmailSubject,
       deliveryEmailBody: args.deliveryEmailBody === undefined ? existing.deliveryEmailBody : args.deliveryEmailBody,
+      acceptsBoleto: args.acceptsBoleto === undefined ? existing.acceptsBoleto : args.acceptsBoleto,
       updatedAt: new Date(),
     })
     .where(eq(paymentLinks.id, args.id))
@@ -250,6 +270,7 @@ export interface CheckoutView {
   hasDelivery: boolean;
   avatarAssetId: string | null;
   subscriberCount: number;
+  acceptsBoleto: boolean;
 }
 
 /** Dados públicos do checkout. NÃO expõe userId nem custo interno. */
@@ -303,6 +324,7 @@ export async function getCheckoutView(db: DB, slug: string): Promise<CheckoutVie
     hasDelivery: l.hasDelivery ?? false,
     avatarAssetId: userRow?.avatarAssetId ?? null,
     subscriberCount: Number(countRow?.cnt ?? 0),
+    acceptsBoleto: l.acceptsBoleto,
   };
 }
 
@@ -453,6 +475,136 @@ export async function criarCheckoutCobranca(
   };
 }
 
+/** Vencimento padrão do boleto de checkout: hoje + 3 dias, dia-calendário de São Paulo
+ *  (mesma técnica TZ-safe usada em boleto.ts — evita reparse via fuso do host). */
+function dueDatePlus3DaysSaoPaulo(): string {
+  const todayISOSP = new Date().toLocaleString("en-CA", { timeZone: "America/Sao_Paulo" }).slice(0, 10);
+  const due = new Date(todayISOSP + "T00:00:00-03:00");
+  due.setUTCDate(due.getUTCDate() + 3);
+  return due.toISOString().slice(0, 10);
+}
+
+export interface CheckoutBoletoResult {
+  boletoId: string;
+  bankSlipUrl: string | null;
+  invoiceUrl: string | null;
+}
+
+/** Cria o boleto de um checkout. Análogo a `criarCheckoutCobranca`: revalida link
+ *  (status/validade/maxUses/acceptsBoleto), resolve preço + cupom, mas delega a emissão
+ *  em si (fee, cliente Asaas, insert em boleto_cobrancas) pra `criarBoleto`. Boleto NÃO
+ *  carrega entrega (hasDelivery:false) — a entrega do checkout é herdada do link por
+ *  `fulfillBoletoDelivery` no momento do pagamento. */
+export async function criarBoletoCheckout(
+  db: DB,
+  boletoClient: AsaasBoletoClient,
+  customersClient: AsaasCustomersClient,
+  args: CriarCheckoutArgs,
+): Promise<CheckoutBoletoResult> {
+  const computed = await db.transaction(async (tx) => {
+    const [l] = await tx.select().from(paymentLinks).where(eq(paymentLinks.slug, args.slug));
+    if (!l) throw new NotFoundError("link não encontrado");
+    if (l.status !== "active") throw new DomainError("link indisponível", "LINK_PAUSED");
+    if (l.expiresAt && l.expiresAt.getTime() <= Date.now())
+      throw new DomainError("link expirado", "LINK_EXPIRED");
+    if (l.maxUses != null && l.usedCount >= l.maxUses)
+      throw new DomainError("link esgotado", "LINK_EXHAUSTED");
+    if (!l.acceptsBoleto) throw new DomainError("link não aceita boleto", "BOLETO_NOT_ACCEPTED");
+
+    const modes = effectiveFieldModes({
+      nameFieldMode: l.nameFieldMode,
+      emailFieldMode: l.emailFieldMode,
+      cpfFieldMode: l.cpfFieldMode,
+      hasDigitalDelivery: false,
+    });
+    // boleto não existe sem documento do pagador: nome+CPF são sempre obrigatórios aqui,
+    // independente do field mode configurado no link (que rege o checkout PIX).
+    const boletoModes: EffectiveFieldModes = { ...modes, name: "required", cpf: "required" };
+    const payer = validateCheckoutFields(boletoModes, {
+      payerName: args.payerName,
+      payerEmail: args.payerEmail,
+      payerCpf: args.payerCpf,
+    });
+    if (!payer.payerName || !payer.payerCpf)
+      throw new DomainError("nome e CPF são obrigatórios para boleto", "PAYER_DOC_REQUIRED");
+
+    let offerPriceCents: number | null = l.amountCents;
+    if (l.priceMode === "offer" && l.offerId) {
+      const [o] = await tx
+        .select({ price: offers.priceCents, isActive: offers.isActive })
+        .from(offers)
+        .where(eq(offers.id, l.offerId));
+      if (!o || !o.isActive) throw new DomainError("oferta indisponível", "OFFER_INACTIVE");
+      offerPriceCents = o.price ?? null;
+    }
+    const baseBefore = resolveBasePriceCents({
+      priceMode: l.priceMode,
+      amountCents: l.amountCents,
+      offerPriceCents,
+      buyerAmountCents: args.amountCents,
+      minAmountCents: l.minAmountCents,
+      maxAmountCents: l.maxAmountCents,
+    });
+
+    let discountCents = 0;
+    let couponId: string | null = null;
+    if (args.couponCode && args.couponCode.trim()) {
+      const v = await validateCoupon(tx, {
+        userId: l.userId,
+        paymentLinkId: l.id,
+        code: args.couponCode,
+        baseCents: baseBefore,
+      });
+      discountCents = v.discountCents;
+      couponId = v.coupon.id;
+    }
+    const base = baseBefore - discountCents;
+    if (base <= 0) throw new DomainError("valor final inválido", "INVALID_AMOUNT");
+
+    return {
+      linkId: l.id,
+      userId: l.userId,
+      title: l.title,
+      payerName: payer.payerName as string,
+      payerEmail: payer.payerEmail,
+      payerCpf: payer.payerCpf as string,
+      valorCents: base,
+      discountCents,
+      couponId,
+    };
+  });
+
+  // Emissão fora da transação (chamadas externas: cliente Asaas + boletoClient.create).
+  const boleto = await criarBoleto(db, boletoClient, customersClient, {
+    userId: computed.userId,
+    payerName: computed.payerName,
+    payerCpfCnpj: computed.payerCpf,
+    payerEmail: computed.payerEmail ?? undefined,
+    valorCents: computed.valorCents,
+    descricao: computed.title,
+    dueDate: dueDatePlus3DaysSaoPaulo(),
+    sendEmailOnCreate: false,
+    hasDelivery: false,
+  });
+
+  await db.insert(linkPayments).values({
+    paymentLinkId: computed.linkId,
+    boletoCobrancaId: boleto.id,
+    couponId: computed.couponId,
+    payerName: computed.payerName,
+    payerEmail: computed.payerEmail,
+    payerCpf: computed.payerCpf,
+    grossAmountCents: computed.valorCents,
+    discountCents: computed.discountCents,
+  });
+
+  return {
+    boletoId: boleto.id,
+    bankSlipUrl: boleto.bankSlipUrl,
+    invoiceUrl: boleto.invoiceUrl,
+  };
+}
+
 export async function sendDeliveryIfEnabled(db: DB, cobrancaId: string): Promise<void> {
   const row = await db
     .select({
@@ -482,12 +634,22 @@ export async function sendDeliveryIfEnabled(db: DB, cobrancaId: string): Promise
   });
 }
 
-export async function getCheckoutStatus(db: DB, cobrancaId: string): Promise<{ status: string }> {
-  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(cobrancaId))
+/** Status do checkout pra polling. Aceita tanto o id de uma cobrança PIX quanto o id de
+ *  um boleto — o caller (front) usa o mesmo id retornado na criação, sem saber o método. */
+export async function getCheckoutStatus(db: DB, chargeId: string): Promise<{ status: string }> {
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(chargeId))
     return { status: "not_found" };
   const [c] = await db
     .select({ status: cobrancas.status })
     .from(cobrancas)
-    .where(eq(cobrancas.id, cobrancaId));
-  return { status: c?.status ?? "not_found" };
+    .where(eq(cobrancas.id, chargeId));
+  if (c) return { status: c.status };
+
+  const [b] = await db
+    .select({ status: boletoCobrancas.status })
+    .from(boletoCobrancas)
+    .where(eq(boletoCobrancas.id, chargeId));
+  if (b) return { status: b.status };
+
+  return { status: "not_found" };
 }
