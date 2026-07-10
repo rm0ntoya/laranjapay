@@ -35,7 +35,7 @@ export const Route = createFileRoute("/app/")({
   errorComponent: DashboardError,
 });
 
-const WALLET_LABELS = { onlyup: "PIX Principal", ggpix: "PIX Plus" } as const;
+const WALLET_LABELS = { onlyup: "PIX Principal", ggpix: "PIX Plus", asaas: "Asaas" } as const;
 
 function Dashboard() {
   const { user, saldoPorCarteira, variacaoDia, statsHoje, trend, transacoes, autoWithdraw } = Route.useLoaderData();
@@ -105,7 +105,7 @@ function Dashboard() {
 
             <VariacaoDia hidden={hidden} variacaoDia={variacaoDia} />
 
-            <div className="mt-5 grid grid-cols-2 gap-3">
+            <div className="mt-5 grid grid-cols-3 gap-3">
               {(Object.keys(WALLET_LABELS) as Array<keyof typeof WALLET_LABELS>).map((key) => (
                 <div key={key} className="min-w-0 rounded-2xl bg-primary-foreground/10 px-4 py-3">
                   <p className="truncate text-xs text-primary-foreground/70">{WALLET_LABELS[key]}</p>

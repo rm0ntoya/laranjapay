@@ -126,6 +126,7 @@ export const getDashboardFn = createServerFn({ method: 'GET' })
       saldoPorCarteira: {
         onlyup: centsToReais(porCarteiraCents.onlyup),
         ggpix: centsToReais(porCarteiraCents.ggpix),
+        asaas: centsToReais(porCarteiraCents.asaas),
       },
       variacaoDia: {
         valor: centsToReais(variacaoHojeCents),
