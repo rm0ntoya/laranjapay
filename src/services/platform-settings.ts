@@ -1,4 +1,4 @@
-import { eq } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import type { DB } from '@/db/client';
 import { platformSettings } from '@/db/schema';
 import { DomainError } from '@/lib/errors';
@@ -71,4 +71,39 @@ export async function assertWalletEnabled(db: DB, wallet: 'onlyup' | 'ggpix' | '
   if (!(await isWalletEnabled(db, wallet))) {
     throw new DomainError('Esta carteira está temporariamente indisponível.', 'WALLET_DISABLED');
   }
+}
+
+/** Sem linha 'global' ainda = desativado por padrão. */
+export async function isTempPixKeyEnabled(db: DB): Promise<boolean> {
+  const [r] = await db.select({ v: platformSettings.tempPixKeyEnabled }).from(platformSettings).where(eq(platformSettings.id, 'global'));
+  return r?.v ?? false;
+}
+
+export async function setTempPixKeyEnabled(db: DB, enabled: boolean): Promise<void> {
+  const values = { id: 'global' as const, tempPixKeyEnabled: enabled, updatedAt: new Date() };
+  await db.insert(platformSettings).values(values)
+    .onConflictDoUpdate({ target: platformSettings.id, set: { tempPixKeyEnabled: enabled, updatedAt: new Date() } });
+}
+
+export async function assertTempPixKeyEnabled(db: DB): Promise<void> {
+  if (!(await isTempPixKeyEnabled(db))) {
+    throw new DomainError('A chave Pix temporária está temporariamente indisponível.', 'TEMP_PIX_KEY_DISABLED');
+  }
+}
+
+/** CAS atômico: só "ganha" o slot de criação se a última tentativa foi há mais de
+ *  `intervalSeconds`, ou nunca houve tentativa. Sem lock distribuído no repo — este
+ *  UPDATE condicional (via ON CONFLICT ... WHERE) é o substituto, mesmo espírito do
+ *  UPDATE condicional de `debitCashOut` em ledger.ts. */
+export async function tryClaimTempPixKeyCreateSlot(db: DB, intervalSeconds: number): Promise<boolean> {
+  const rows = await db.execute(sql`
+    INSERT INTO platform_settings (id, temp_pix_key_last_create_attempt_at, updated_at)
+    VALUES ('global', now(), now())
+    ON CONFLICT (id) DO UPDATE
+      SET temp_pix_key_last_create_attempt_at = now(), updated_at = now()
+      WHERE platform_settings.temp_pix_key_last_create_attempt_at IS NULL
+         OR platform_settings.temp_pix_key_last_create_attempt_at <= now() - (${intervalSeconds} || ' seconds')::interval
+    RETURNING id
+  `) as unknown as Array<{ id: string }>;
+  return rows.length > 0;
 }

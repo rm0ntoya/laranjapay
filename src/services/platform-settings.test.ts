@@ -104,3 +104,45 @@ describe('wallet settings', () => {
     await expect(assertWalletEnabled(testDb, 'ggpix')).resolves.toBeUndefined();
   });
 });
+
+describe('chave pix temporária — toggle e rate-limit', () => {
+  beforeAll(async () => { await ensureMigrated(); });
+  beforeEach(async () => { await truncateAll(); });
+
+  it('sem configuração salva, vem desativado por padrão', async () => {
+    const { isTempPixKeyEnabled } = await import('@/services/platform-settings');
+    expect(await isTempPixKeyEnabled(testDb)).toBe(false);
+  });
+
+  it('setTempPixKeyEnabled liga e desliga a flag', async () => {
+    const { isTempPixKeyEnabled, setTempPixKeyEnabled } = await import('@/services/platform-settings');
+    await setTempPixKeyEnabled(testDb, true);
+    expect(await isTempPixKeyEnabled(testDb)).toBe(true);
+    await setTempPixKeyEnabled(testDb, false);
+    expect(await isTempPixKeyEnabled(testDb)).toBe(false);
+  });
+
+  it('assertTempPixKeyEnabled lança TEMP_PIX_KEY_DISABLED quando desligado', async () => {
+    const { assertTempPixKeyEnabled, setTempPixKeyEnabled } = await import('@/services/platform-settings');
+    await expect(assertTempPixKeyEnabled(testDb)).rejects.toMatchObject({ code: 'TEMP_PIX_KEY_DISABLED' });
+    await setTempPixKeyEnabled(testDb, true);
+    await expect(assertTempPixKeyEnabled(testDb)).resolves.toBeUndefined();
+  });
+
+  it('tryClaimTempPixKeyCreateSlot: primeira chamada sempre ganha (sem linha global ainda)', async () => {
+    const { tryClaimTempPixKeyCreateSlot } = await import('@/services/platform-settings');
+    expect(await tryClaimTempPixKeyCreateSlot(testDb, 65)).toBe(true);
+  });
+
+  it('tryClaimTempPixKeyCreateSlot: segunda chamada dentro do intervalo perde', async () => {
+    const { tryClaimTempPixKeyCreateSlot } = await import('@/services/platform-settings');
+    expect(await tryClaimTempPixKeyCreateSlot(testDb, 65)).toBe(true);
+    expect(await tryClaimTempPixKeyCreateSlot(testDb, 65)).toBe(false);
+  });
+
+  it('tryClaimTempPixKeyCreateSlot: com intervalo 0 sempre ganha (regressão de teste, simula tempo passado)', async () => {
+    const { tryClaimTempPixKeyCreateSlot } = await import('@/services/platform-settings');
+    expect(await tryClaimTempPixKeyCreateSlot(testDb, 65)).toBe(true);
+    expect(await tryClaimTempPixKeyCreateSlot(testDb, 0)).toBe(true);
+  });
+});
