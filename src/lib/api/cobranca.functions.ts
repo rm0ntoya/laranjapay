@@ -161,9 +161,10 @@ export const getWalletFeesFn = createServerFn({ method: 'GET' })
     const { resolveFeeConfig } = await import('@/services/fee');
     const { centsToReais } = await import('@/adapters/money');
     const db = getDb();
-    const [onlyupCfg, ggpixCfg] = await Promise.all([
+    const [onlyupCfg, ggpixCfg, asaasCfg] = await Promise.all([
       resolveFeeConfig(db, context.userId, 'onlyup'),
       resolveFeeConfig(db, context.userId, 'ggpix'),
+      resolveFeeConfig(db, context.userId, 'asaas'),
     ]);
     const fmt = (cfg: typeof onlyupCfg) => ({
       percentBps: cfg.cashIn.percentBps,
@@ -171,7 +172,7 @@ export const getWalletFeesFn = createServerFn({ method: 'GET' })
       percentStr: `${(cfg.cashIn.percentBps / 100).toFixed(cfg.cashIn.percentBps % 100 === 0 ? 0 : 2)}%`,
       fixedStr: cfg.cashIn.fixedCents > 0 ? ` + R$ ${centsToReais(cfg.cashIn.fixedCents).toFixed(2).replace('.', ',')}` : '',
     });
-    return { onlyup: fmt(onlyupCfg), ggpix: fmt(ggpixCfg) };
+    return { onlyup: fmt(onlyupCfg), ggpix: fmt(ggpixCfg), asaas: fmt(asaasCfg) };
   });
 
 /** Cálculo de taxa público (sem auth) — usa taxa do PIX Principal (onlyup). Landing page. */

@@ -36,9 +36,12 @@ export const Route = createFileRoute("/app/")({
 });
 
 const WALLET_LABELS = { asaas: "PIX Turbo", onlyup: "PIX Principal", ggpix: "PIX Plus" } as const;
+const WALLET_GRID_COLS: Record<number, string> = { 1: "grid-cols-1", 2: "grid-cols-2", 3: "grid-cols-3" };
 
 function Dashboard() {
-  const { user, saldoPorCarteira, variacaoDia, statsHoje, trend, transacoes, autoWithdraw } = Route.useLoaderData();
+  const { user, saldoPorCarteira, walletsEnabled, variacaoDia, statsHoje, trend, transacoes, autoWithdraw } = Route.useLoaderData();
+  const visibleWallets = (Object.keys(WALLET_LABELS) as Array<keyof typeof WALLET_LABELS>)
+    .filter((key) => walletsEnabled[key]);
   const [hidden, setHidden] = useState(false);
   const [hoje, setHoje] = useState("");
   const [range, setRange] = useState<"7" | "30">("7");
@@ -105,8 +108,8 @@ function Dashboard() {
 
             <VariacaoDia hidden={hidden} variacaoDia={variacaoDia} />
 
-            <div className="mt-5 grid grid-cols-3 gap-3">
-              {(Object.keys(WALLET_LABELS) as Array<keyof typeof WALLET_LABELS>).map((key) => (
+            <div className={cn("mt-5 grid gap-3", WALLET_GRID_COLS[visibleWallets.length] ?? "grid-cols-3")}>
+              {visibleWallets.map((key) => (
                 <div key={key} className="min-w-0 rounded-2xl bg-primary-foreground/10 px-4 py-3">
                   <p className="truncate text-xs text-primary-foreground/70">{WALLET_LABELS[key]}</p>
                   <p className="mt-1 truncate text-lg font-semibold tabular-nums">

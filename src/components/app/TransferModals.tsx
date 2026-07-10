@@ -30,6 +30,7 @@ import {
   calcularTaxaFn,
   getWalletFeesFn,
 } from "@/lib/api/cobranca.functions";
+import { getActiveWalletsFn } from "@/lib/api/wallets.functions";
 import { criarEnvioFn } from "@/lib/api/envio.functions";
 import { status2faFn } from "@/lib/api/two-factor.functions";
 import { SecurityKeypad } from "@/components/security/SecurityKeypad";
@@ -239,7 +240,21 @@ function SendModal({ open, onClose }: { open: boolean; onClose: () => void }) {
   const [resultado, setResultado] = useState<EnvioResultado | null>(null);
   const [baixando, setBaixando] = useState(false);
   const idempRef = useRef<string | null>(null);
-  const [wallet, setWallet] = useState<"onlyup" | "ggpix">("onlyup");
+  const [wallet, setWallet] = useState<ReceiveWallet>("asaas");
+
+  const { data: activeWalletsData, isLoading: walletsLoading } = useQuery({
+    queryKey: ["active-wallets"],
+    queryFn: () => getActiveWalletsFn(),
+  });
+  const activeWallets = activeWalletsData ?? [];
+
+  useEffect(() => {
+    if (walletsLoading || activeWallets.length === 0) return;
+    if (!activeWallets.some((w) => w.id === wallet)) {
+      setWallet(activeWallets[0].id as ReceiveWallet);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [walletsLoading, activeWallets, wallet]);
 
   const tipoChave = chave.trim() ? detectPixKeyType(chave) : "random";
 
@@ -255,7 +270,7 @@ function SendModal({ open, onClose }: { open: boolean; onClose: () => void }) {
     setResultado(null);
     setBaixando(false);
     idempRef.current = null;
-    setWallet("onlyup");
+    setWallet("asaas");
   }, []);
 
   const close = useCallback(() => {
@@ -373,37 +388,40 @@ function SendModal({ open, onClose }: { open: boolean; onClose: () => void }) {
           />
           <div>
             <label className="mb-2 block text-sm font-medium text-foreground">Carteira de envio</label>
-            <div className="grid grid-cols-2 gap-3">
-              {(Object.keys(WALLET_META) as (keyof typeof WALLET_META)[]).map((w) => {
-                const m = WALLET_META[w];
-                const disabled = false; // Ambas as carteiras suportam saque agora.
-                const active = wallet === w;
-                return (
-                  <button
-                    key={w}
-                    type="button"
-                    disabled={disabled}
-                    onClick={() => !disabled && setWallet(w)}
-                    className={cn(
-                      "relative flex flex-col gap-1.5 rounded-2xl border-2 p-3 text-left transition-[border-color,background-color,transform] active:scale-[0.96]",
-                      disabled
-                        ? "cursor-not-allowed border-border bg-muted/30 opacity-50"
-                        : active
+            {walletsLoading ? (
+              <div className="grid grid-cols-2 gap-3">
+                <div className="h-[3.75rem] animate-pulse rounded-2xl bg-muted/40" />
+                <div className="h-[3.75rem] animate-pulse rounded-2xl bg-muted/40" />
+              </div>
+            ) : activeWallets.length === 0 ? (
+              <p className="rounded-2xl border border-border bg-muted/20 p-4 text-sm text-muted-foreground">
+                Nenhuma carteira de envio está ativa no momento.
+              </p>
+            ) : (
+              <div className="grid grid-cols-2 gap-3">
+                {activeWallets.map((aw) => {
+                  const w = aw.id as ReceiveWallet;
+                  const m = WALLET_META[w];
+                  const active = wallet === w;
+                  return (
+                    <button
+                      key={w}
+                      type="button"
+                      onClick={() => setWallet(w)}
+                      className={cn(
+                        "relative flex flex-col gap-1.5 rounded-2xl border-2 p-3 text-left transition-[border-color,background-color,transform] active:scale-[0.96]",
+                        active
                           ? cn("border-current bg-gradient-to-br", m.color, m.gradient)
                           : "border-border bg-card hover:border-muted-foreground/30",
-                    )}
-                  >
-                    {disabled && (
-                      <span className="absolute right-2 top-2 rounded-full bg-muted px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
-                        Em breve
-                      </span>
-                    )}
-                    <span className="text-lg">{m.emoji}</span>
-                    <p className={cn("text-sm font-bold", active && !disabled ? "text-current" : "text-foreground")}>{m.label}</p>
-                  </button>
-                );
-              })}
-            </div>
+                      )}
+                    >
+                      <span className="text-lg">{m.emoji}</span>
+                      <p className={cn("text-sm font-bold", active ? "text-current" : "text-foreground")}>{m.label}</p>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
           </div>
           <div className="space-y-4">
             <div>
@@ -936,6 +954,7 @@ function PseudoQR({ seed }: { seed: string }) {
 }
 
 const WALLET_META = {
+  asaas:  { label: "PIX Turbo",     emoji: "🚀", minReais: 5, badge: "Principal", color: "border-emerald-500 bg-emerald-500/8 text-emerald-500", gradient: "from-emerald-500/10 to-teal-500/5" },
   onlyup: { label: "PIX Principal", emoji: "⚡", minReais: 5, badge: "Padrão", color: "border-lp-orange bg-lp-orange/8 text-lp-orange", gradient: "from-orange-500/10 to-amber-500/5" },
   ggpix:  { label: "PIX Plus",      emoji: "💎", minReais: 5, badge: "Premium", color: "border-sky-500 bg-sky-500/8 text-sky-500", gradient: "from-sky-500/10 to-cyan-500/5" },
 } as const;
@@ -945,7 +964,7 @@ type FeePreview = { payerPaysReais: number; feeReais: number; netCreditReais: nu
 
 function ReceiveModal({ open, onClose }: { open: boolean; onClose: () => void }) {
   const [step, setStep] = useState<ReceiveStep>("form");
-  const [wallet, setWallet] = useState<ReceiveWallet>("onlyup");
+  const [wallet, setWallet] = useState<ReceiveWallet>("asaas");
   const [feeMode, setFeeMode] = useState<"absorb" | "pass">("absorb");
   const [valor, setValor] = useState("");
   const [descricao, setDescricao] = useState("");
@@ -968,6 +987,22 @@ function ReceiveModal({ open, onClose }: { open: boolean; onClose: () => void })
     staleTime: 5 * 60_000,
     retry: false,
   });
+
+  const { data: activeWalletsData, isLoading: walletsLoading } = useQuery({
+    queryKey: ["active-wallets"],
+    queryFn: () => getActiveWalletsFn(),
+  });
+  const activeWallets = activeWalletsData ?? [];
+
+  // Se a carteira selecionada não está mais ativa (ou ainda não chegou a lista
+  // real), troca pra primeira ativa assim que a fn responder.
+  useEffect(() => {
+    if (walletsLoading || activeWallets.length === 0) return;
+    if (!activeWallets.some((w) => w.id === wallet)) {
+      setWallet(activeWallets[0].id as ReceiveWallet);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [walletsLoading, activeWallets, wallet]);
 
   const numericValor = Number(valor.replace(/\D/g, "")) / 100;
 
@@ -996,7 +1031,7 @@ function ReceiveModal({ open, onClose }: { open: boolean; onClose: () => void })
 
   const reset = useCallback(() => {
     setStep("form");
-    setWallet("onlyup");
+    setWallet("asaas");
     setFeeMode("absorb");
     setValor("");
     setDescricao("");
@@ -1136,39 +1171,51 @@ function ReceiveModal({ open, onClose }: { open: boolean; onClose: () => void })
 
           <div className="space-y-5 p-5">
             {/* Wallet selector */}
-            <div className="grid grid-cols-2 gap-3">
-              {(Object.keys(WALLET_META) as ReceiveWallet[]).map((w) => {
-                const m = WALLET_META[w];
-                const active = wallet === w;
-                const feeStr = walletFees ? walletFees[w].percentStr + walletFees[w].fixedStr : null;
-                return (
-                  <button
-                    key={w}
-                    type="button"
-                    onClick={() => { setWallet(w); setError(""); setFeePreview(null); }}
-                    className={cn(
-                      "relative flex flex-col gap-2 rounded-2xl border-2 p-4 text-left transition-[border-color,background-color,transform] active:scale-[0.96]",
-                      active
-                        ? cn("border-current bg-gradient-to-br", m.color, m.gradient)
-                        : "border-border bg-card hover:border-muted-foreground/30",
-                    )}
-                  >
-                    {active && (
-                      <span className="absolute right-2 top-2 flex h-5 items-center rounded-full bg-current/15 px-1.5 text-[10px] font-bold uppercase tracking-wider">
-                        {m.badge}
-                      </span>
-                    )}
-                    <span className="text-xl">{m.emoji}</span>
-                    <div>
-                      <p className={cn("text-sm font-bold", active ? "text-current" : "text-foreground")}>{m.label}</p>
-                      <p className={cn("text-xs", active ? "text-current/70" : "text-muted-foreground")}>
-                        {feeStr ?? `mín. ${formatBRL(m.minReais)}`}
-                      </p>
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
+            {walletsLoading ? (
+              <div className="grid grid-cols-2 gap-3">
+                <div className="h-[4.75rem] animate-pulse rounded-2xl bg-muted/40" />
+                <div className="h-[4.75rem] animate-pulse rounded-2xl bg-muted/40" />
+              </div>
+            ) : activeWallets.length === 0 ? (
+              <p className="rounded-2xl border border-border bg-muted/20 p-4 text-sm text-muted-foreground">
+                Nenhuma carteira de recebimento está ativa no momento.
+              </p>
+            ) : (
+              <div className="grid grid-cols-2 gap-3">
+                {activeWallets.map((aw) => {
+                  const w = aw.id as ReceiveWallet;
+                  const m = WALLET_META[w];
+                  const active = wallet === w;
+                  const feeStr = walletFees ? walletFees[w].percentStr + walletFees[w].fixedStr : null;
+                  return (
+                    <button
+                      key={w}
+                      type="button"
+                      onClick={() => { setWallet(w); setError(""); setFeePreview(null); }}
+                      className={cn(
+                        "relative flex flex-col gap-2 rounded-2xl border-2 p-4 text-left transition-[border-color,background-color,transform] active:scale-[0.96]",
+                        active
+                          ? cn("border-current bg-gradient-to-br", m.color, m.gradient)
+                          : "border-border bg-card hover:border-muted-foreground/30",
+                      )}
+                    >
+                      {active && (
+                        <span className="absolute right-2 top-2 flex h-5 items-center rounded-full bg-current/15 px-1.5 text-[10px] font-bold uppercase tracking-wider">
+                          {m.badge}
+                        </span>
+                      )}
+                      <span className="text-xl">{m.emoji}</span>
+                      <div>
+                        <p className={cn("text-sm font-bold", active ? "text-current" : "text-foreground")}>{m.label}</p>
+                        <p className={cn("text-xs", active ? "text-current/70" : "text-muted-foreground")}>
+                          {feeStr ?? `mín. ${formatBRL(m.minReais)}`}
+                        </p>
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
 
             {/* Valor + fee mode toggle em bloco integrado */}
             <div className="rounded-2xl border border-border bg-muted/20 p-4 space-y-4">
