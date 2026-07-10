@@ -1238,3 +1238,124 @@ a este código — se aparecer um erro DIFERENTE desse, investigar antes de segu
 ```bash
 git add -A && git commit -m "chore(config-provedores): ajustes finais"
 ```
+
+---
+
+### Task 8b: Fecha gaps da revisão final — webhooks Asaas/Didit + nav do admin
+
+> **Adicionada após a revisão final do feature.** A própria spec (§5) pedia migrar "Rotas de
+> webhook Asaas/Didit (se tiverem verificação de segredo por env var direta) — mesma troca,
+> mesmo padrão fail-closed", mas o plano (Task 5) só cobriu GGPix — gap meu, não do
+> implementer. Resultado real: `ENV_VAR_MAP` já lista `asaas.WEBHOOK_TOKEN` e
+> `didit.WEBHOOK_SECRET`, então a UI do Task 7 mostra os dois como editáveis, o admin salva
+> e recebe toast de sucesso — mas as rotas (`asaas.$token.ts`, `didit.ts`) continuam lendo
+> `process.env` direto, então o valor salvo nunca é usado. Pior cenário: admin roda o token
+> na Asaas, atualiza a UI, mas a rota valida contra o env var velho -> todo webhook Asaas
+> passa a dar 403. Fix: migrar as 2 rotas pro mesmo padrão já usado no GGPix (Task 5).
+>
+> Segundo achado: a tela nova (`admin.integracoes.tsx`, Task 7) nunca foi linkada no menu
+> do admin (`AdminShell.tsx`) — só acessível digitando a URL direto. Fix: 1 linha no array
+> de nav.
+
+**Files:**
+- Modify: `src/routes/api/webhook/asaas.$token.ts`
+- Modify: `src/routes/api/webhook/didit.ts`
+- Modify: `src/components/admin/AdminShell.tsx`
+- Test: `src/routes/api/webhook/asaas.$token.test.ts` (se já existir teste da rota, estender;
+  senão criar novo, mesmo molde de `src/routes/api/webhook/ggpix.$token.test.ts`, Task 5)
+- Test: `src/routes/api/webhook/didit.test.ts` (já existe — ler e adaptar; ver nota abaixo)
+
+**Interfaces:**
+- Consumes: `getCredential` (`@/services/provider-credentials`, já existe e aprovado).
+
+- [ ] **Step 1: Migrar `src/routes/api/webhook/asaas.$token.ts`**
+
+Trocar:
+```ts
+        const expected = process.env.ASAAS_WEBHOOK_TOKEN;
+```
+por:
+```ts
+        const { getDb } = await import("@/lib/server/db.server");
+        const { getCredential } = await import("@/services/provider-credentials");
+        const db = getDb();
+
+        const expected = await getCredential(db, "asaas", "WEBHOOK_TOKEN");
+```
+
+(Mesmo padrão de `getDb()` já usado no GGPix — Task 5 — não `@/db/client` direto, já que este
+arquivo é um request handler.) O resto da lógica (`safeEqual`, comparação de path token e do
+header `asaas-access-token`) fica byte-a-byte igual — só a fonte de `expected` muda.
+
+- [ ] **Step 2: Migrar `src/routes/api/webhook/didit.ts`**
+
+Este arquivo já importa `db` de `@/db/client` no topo (padrão diferente do GGPix — usado
+aqui porque `processKycWebhook` também precisa de `db`). Trocar:
+```ts
+        const valid = verifyWebhookSignature({
+          rawBody,
+          signature,
+          timestamp,
+          secret: process.env.DIDIT_WEBHOOK_SECRET!,
+        });
+```
+por:
+```ts
+        const { getCredential } = await import("@/services/provider-credentials");
+        const secret = await getCredential(db, "didit", "WEBHOOK_SECRET");
+
+        const valid = !!secret && verifyWebhookSignature({
+          rawBody, signature, timestamp, secret,
+        });
+```
+
+> Nota: o código original usa `process.env.DIDIT_WEBHOOK_SECRET!` (non-null assertion) —
+> comportamento herdado assumia que a env var SEMPRE existe. Com `getCredential`, o valor
+> pode genuinamente ser `undefined` (nem banco nem env configurados) — por isso o `!!secret
+> &&` explícito, que preserva fail-closed (sem segredo configurado, `valid` vira `false`,
+> webhook rejeitado com 401, igual ao comportamento de hoje se a env var estivesse vazia e
+> `verifyWebhookSignature` recebesse string vazia).
+
+- [ ] **Step 3: Adicionar item de nav em `src/components/admin/AdminShell.tsx`**
+
+Adicionar ao array de nav (mesma posição relativa, junto de "Configurações" — usar o ícone
+`KeyRound` já usado em `admin.integracoes.tsx`, Task 7):
+
+```ts
+  { to: '/admin/integracoes', label: 'Integrações', icon: KeyRound, enabled: true },
+```
+
+Adicionar `KeyRound` ao import de `lucide-react` no topo do arquivo, se ainda não estiver
+importado.
+
+- [ ] **Step 4: Testes das 2 rotas**
+
+Pra `didit.ts`: ler `src/routes/api/webhook/didit.test.ts` (já existe, usa `Route.options
+.server.handlers.POST` + `SECRET = process.env.DIDIT_WEBHOOK_SECRET!` no topo do arquivo de
+teste). Adicionar mock de `getCredential` (mesmo padrão do `ggpix.$token.test.ts`, Task 5)
+retornando esse mesmo `SECRET`, garantindo que os testes existentes continuem passando com a
+nova fonte de credencial. Adicionar 1 caso novo: `getCredential` retorna `undefined` ->
+webhook rejeita (401), mesmo com uma assinatura válida calculada localmente (prova fail-closed
+quando nem banco nem env têm o segredo).
+
+Pra `asaas.$token.ts`: se não existir teste, criar `asaas.$token.test.ts` seguindo o molde
+exato de `ggpix.$token.test.ts` (Task 5) — mock `getCredential`/`getDb`/`handleAsaasWebhook`,
+casos: token ausente -> 401; token do path errado -> 403 (nota: Asaas usa 403, não 401, pra
+falha de auth — confirmar no código atual antes de escrever a asserção); token certo + header
+`asaas-access-token` certo -> chama `handleAsaasWebhook`; header errado -> 403.
+
+- [ ] **Step 5: Typecheck + rodar os testes novos/ajustados**
+
+Run: `npx tsc --noEmit`
+Expected: `No errors found`
+
+Run: `npx vitest run src/routes/api/webhook/asaas.\$token.test.ts src/routes/api/webhook/didit.test.ts`
+Expected: PASS (todos, incluindo os novos casos — testes mockam `getCredential`, não
+precisam de banco real, devem passar ao vivo de verdade)
+
+- [ ] **Step 6: Commit**
+
+```bash
+git add src/routes/api/webhook/asaas.\$token.ts src/routes/api/webhook/didit.ts src/routes/api/webhook/asaas.\$token.test.ts src/routes/api/webhook/didit.test.ts src/components/admin/AdminShell.tsx
+git commit -m "fix(config-provedores): migra webhooks Asaas/Didit pra getCredential (spec §5 cobria os 2, plano só migrou GGPix) + adiciona link de nav pra tela de integrações"
+```
