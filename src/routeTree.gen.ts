@@ -55,6 +55,7 @@ import { Route as AdminTesourariaRouteImport } from './routes/admin.tesouraria'
 import { Route as AdminTaxasWhatsappRouteImport } from './routes/admin.taxas-whatsapp'
 import { Route as AdminTaxasRouteImport } from './routes/admin.taxas'
 import { Route as AdminNotificacoesTesteRouteImport } from './routes/admin.notificacoes-teste'
+import { Route as AdminIntegracoesRouteImport } from './routes/admin.integracoes'
 import { Route as AdminEnvioEmMassaRouteImport } from './routes/admin.envio-em-massa'
 import { Route as AdminConfiguracoesRouteImport } from './routes/admin.configuracoes'
 import { Route as AdminAfiliadosRouteImport } from './routes/admin.afiliados'
@@ -353,6 +354,11 @@ const AdminTaxasRoute = AdminTaxasRouteImport.update({
 const AdminNotificacoesTesteRoute = AdminNotificacoesTesteRouteImport.update({
   id: '/notificacoes-teste',
   path: '/notificacoes-teste',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminIntegracoesRoute = AdminIntegracoesRouteImport.update({
+  id: '/integracoes',
+  path: '/integracoes',
   getParentRoute: () => AdminRoute,
 } as any)
 const AdminEnvioEmMassaRoute = AdminEnvioEmMassaRouteImport.update({
@@ -726,6 +732,7 @@ export interface FileRoutesByFullPath {
   '/admin/afiliados': typeof AdminAfiliadosRouteWithChildren
   '/admin/configuracoes': typeof AdminConfiguracoesRoute
   '/admin/envio-em-massa': typeof AdminEnvioEmMassaRoute
+  '/admin/integracoes': typeof AdminIntegracoesRoute
   '/admin/notificacoes-teste': typeof AdminNotificacoesTesteRoute
   '/admin/taxas': typeof AdminTaxasRoute
   '/admin/taxas-whatsapp': typeof AdminTaxasWhatsappRoute
@@ -840,6 +847,7 @@ export interface FileRoutesByTo {
   '/termos': typeof TermosRoute
   '/admin/configuracoes': typeof AdminConfiguracoesRoute
   '/admin/envio-em-massa': typeof AdminEnvioEmMassaRoute
+  '/admin/integracoes': typeof AdminIntegracoesRoute
   '/admin/notificacoes-teste': typeof AdminNotificacoesTesteRoute
   '/admin/taxas': typeof AdminTaxasRoute
   '/admin/taxas-whatsapp': typeof AdminTaxasWhatsappRoute
@@ -951,6 +959,7 @@ export interface FileRoutesById {
   '/admin/afiliados': typeof AdminAfiliadosRouteWithChildren
   '/admin/configuracoes': typeof AdminConfiguracoesRoute
   '/admin/envio-em-massa': typeof AdminEnvioEmMassaRoute
+  '/admin/integracoes': typeof AdminIntegracoesRoute
   '/admin/notificacoes-teste': typeof AdminNotificacoesTesteRoute
   '/admin/taxas': typeof AdminTaxasRoute
   '/admin/taxas-whatsapp': typeof AdminTaxasWhatsappRoute
@@ -1070,6 +1079,7 @@ export interface FileRouteTypes {
     | '/admin/afiliados'
     | '/admin/configuracoes'
     | '/admin/envio-em-massa'
+    | '/admin/integracoes'
     | '/admin/notificacoes-teste'
     | '/admin/taxas'
     | '/admin/taxas-whatsapp'
@@ -1184,6 +1194,7 @@ export interface FileRouteTypes {
     | '/termos'
     | '/admin/configuracoes'
     | '/admin/envio-em-massa'
+    | '/admin/integracoes'
     | '/admin/notificacoes-teste'
     | '/admin/taxas'
     | '/admin/taxas-whatsapp'
@@ -1294,6 +1305,7 @@ export interface FileRouteTypes {
     | '/admin/afiliados'
     | '/admin/configuracoes'
     | '/admin/envio-em-massa'
+    | '/admin/integracoes'
     | '/admin/notificacoes-teste'
     | '/admin/taxas'
     | '/admin/taxas-whatsapp'
@@ -1785,6 +1797,13 @@ declare module '@tanstack/react-router' {
       path: '/notificacoes-teste'
       fullPath: '/admin/notificacoes-teste'
       preLoaderRoute: typeof AdminNotificacoesTesteRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/integracoes': {
+      id: '/admin/integracoes'
+      path: '/integracoes'
+      fullPath: '/admin/integracoes'
+      preLoaderRoute: typeof AdminIntegracoesRouteImport
       parentRoute: typeof AdminRoute
     }
     '/admin/envio-em-massa': {
@@ -2305,6 +2324,7 @@ interface AdminRouteChildren {
   AdminAfiliadosRoute: typeof AdminAfiliadosRouteWithChildren
   AdminConfiguracoesRoute: typeof AdminConfiguracoesRoute
   AdminEnvioEmMassaRoute: typeof AdminEnvioEmMassaRoute
+  AdminIntegracoesRoute: typeof AdminIntegracoesRoute
   AdminNotificacoesTesteRoute: typeof AdminNotificacoesTesteRoute
   AdminTaxasRoute: typeof AdminTaxasRoute
   AdminTaxasWhatsappRoute: typeof AdminTaxasWhatsappRoute
@@ -2319,6 +2339,7 @@ const AdminRouteChildren: AdminRouteChildren = {
   AdminAfiliadosRoute: AdminAfiliadosRouteWithChildren,
   AdminConfiguracoesRoute: AdminConfiguracoesRoute,
   AdminEnvioEmMassaRoute: AdminEnvioEmMassaRoute,
+  AdminIntegracoesRoute: AdminIntegracoesRoute,
   AdminNotificacoesTesteRoute: AdminNotificacoesTesteRoute,
   AdminTaxasRoute: AdminTaxasRoute,
   AdminTaxasWhatsappRoute: AdminTaxasWhatsappRoute,
