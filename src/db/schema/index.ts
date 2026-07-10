@@ -50,3 +50,4 @@ export * from './web-push-subscriptions';
 export * from './vendedores-destaque';
 export * from './account-setup-tokens';
 export * from './asaas-customers';
+export * from './provider-credentials';

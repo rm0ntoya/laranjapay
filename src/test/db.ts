@@ -27,7 +27,7 @@ export async function truncateAll() {
   await testDb.execute(sql`
     TRUNCATE TABLE
       audit_log, webhook_eventos, verification_codes,
-      treasury_withdrawals, asaas_customers,
+      treasury_withdrawals, asaas_customers, provider_credentials,
       ledger_entries, transacoes,
       contatos, tickets, notificacoes, security_keys, contas, users,
       user_fees, fee_config,
