@@ -94,7 +94,7 @@ function CheckoutPage() {
     const iv = setInterval(async () => {
       const s = await getCheckoutStatusFn({ data: { cobrancaId } });
       if (s.status === "paid") { setPaid(true); clearInterval(iv); }
-      if (s.status === "expired" || s.status === "not_found") clearInterval(iv);
+      if (s.status === "expired" || s.status === "not_found" || s.status === "canceled") clearInterval(iv);
     }, 3000);
     setTimeout(() => clearInterval(iv), 30 * 60 * 1000);
   };
@@ -304,7 +304,7 @@ function FormalCheckout({ view }: { view: CheckoutView }) {
     const iv = setInterval(async () => {
       const s = await getCheckoutStatusFn({ data: { cobrancaId } });
       if (s.status === "paid") { setPaid(true); clearInterval(iv); }
-      if (s.status === "expired" || s.status === "not_found") clearInterval(iv);
+      if (s.status === "expired" || s.status === "not_found" || s.status === "canceled") clearInterval(iv);
     }, 3000);
     setTimeout(() => clearInterval(iv), 30 * 60 * 1000);
   };
@@ -564,7 +564,7 @@ function SimplesCheckout({ view }: { view: CheckoutView }) {
     const iv = setInterval(async () => {
       const s = await getCheckoutStatusFn({ data: { cobrancaId } });
       if (s.status === "paid") { setPaid(true); clearInterval(iv); }
-      if (s.status === "expired" || s.status === "not_found") clearInterval(iv);
+      if (s.status === "expired" || s.status === "not_found" || s.status === "canceled") clearInterval(iv);
     }, 3000);
     setTimeout(() => clearInterval(iv), 30 * 60 * 1000);
   };
@@ -739,7 +739,7 @@ function CompletoCheckout({ view }: { view: CheckoutView }) {
     const iv = setInterval(async () => {
       const s = await getCheckoutStatusFn({ data: { cobrancaId } });
       if (s.status === "paid") { setPaid(true); clearInterval(iv); }
-      if (s.status === "expired" || s.status === "not_found") clearInterval(iv);
+      if (s.status === "expired" || s.status === "not_found" || s.status === "canceled") clearInterval(iv);
     }, 3000);
     setTimeout(() => clearInterval(iv), 30 * 60 * 1000);
   };
@@ -1052,7 +1052,7 @@ function CreatorCheckout({
     const iv = setInterval(async () => {
       const s = await getCheckoutStatusFn({ data: { cobrancaId } });
       if (s.status === "paid") { setPaid(true); clearInterval(iv); }
-      if (s.status === "expired" || s.status === "not_found") clearInterval(iv);
+      if (s.status === "expired" || s.status === "not_found" || s.status === "canceled") clearInterval(iv);
     }, 3000);
     setTimeout(() => clearInterval(iv), 30 * 60 * 1000);
   };

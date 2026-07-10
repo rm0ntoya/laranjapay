@@ -119,6 +119,13 @@ export function LinkEditor({
 
   const effectivePriceMode: PriceMode = checkoutTemplate === "creator" ? "open" : priceMode;
 
+  // Só estes modelos de checkout renderizam a opção de boleto pro comprador
+  // (simples/creator não têm seletor de método). Boleto exige carteira asaas E um
+  // desses modelos — senão o toggle não teria efeito no checkout (era um no-op silencioso).
+  const BOLETO_TEMPLATES = ["formal", "completo"] as const;
+  const templateSuportaBoleto = (BOLETO_TEMPLATES as readonly string[]).includes(checkoutTemplate);
+  const boletoDisponivel = wallet === "asaas" && templateSuportaBoleto;
+
   const buildPayload = () => ({
     title,
     description: description || undefined,
@@ -139,7 +146,7 @@ export function LinkEditor({
           : null,
     feeMode,
     wallet,
-    acceptsBoleto: wallet === "asaas" ? acceptsBoleto : false,
+    acceptsBoleto: boletoDisponivel ? acceptsBoleto : false,
     bannerAssetId,
     primaryColor,
     accentColor,
@@ -387,7 +394,7 @@ export function LinkEditor({
               </div>
             </div>
 
-            {wallet === "asaas" && (
+            {boletoDisponivel && (
               <label className="flex items-center gap-3 rounded-xl border border-border p-3 text-sm">
                 <input
                   type="checkbox"
@@ -399,6 +406,12 @@ export function LinkEditor({
                   boleto bancário além do PIX neste link.
                 </span>
               </label>
+            )}
+            {wallet === "asaas" && !templateSuportaBoleto && (
+              <p className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-xs text-amber-700 dark:text-amber-400">
+                O boleto está disponível apenas nos modelos de checkout <b>Formal</b> e{" "}
+                <b>Completo</b> (aba Modelo). Troque o modelo para oferecer boleto neste link.
+              </p>
             )}
           </div>
         )}
