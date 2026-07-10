@@ -6,10 +6,11 @@ import { createRealOnlyUp } from './onlyup/real';
 import { createMockOnlyUp } from './onlyup/mock';
 import { createOnlyUpAuth } from './onlyup/auth';
 import { createRealAsaas } from './asaas/real';
-import { createMockAsaas, createMockAsaasCustomers } from './asaas/mock';
+import { createMockAsaas, createMockAsaasCustomers, createMockAsaasAddressKeys } from './asaas/mock';
 import { createAsaasCustomers, type AsaasCustomersClient } from './asaas/customers';
 import { createAsaasBoleto, type AsaasBoletoClient } from './asaas/boleto';
 import { createMockAsaasBoleto } from './asaas/boleto.mock';
+import { createAsaasAddressKeys, type AsaasAddressKeysClient } from './asaas/address-keys';
 import { getCredential } from '@/services/provider-credentials';
 
 const CACHE_TTL_MS = 60_000;
@@ -149,6 +150,16 @@ export async function getAsaasBoleto(): Promise<AsaasBoletoClient> {
   const cfg = await asaasConfig();
   const value = cfg ? createAsaasBoleto(cfg) : createMockAsaasBoleto();
   asaasBoletoCache = { value, expiresAt: Date.now() + CACHE_TTL_MS };
+  return value;
+}
+
+let asaasAddressKeysCache: Cached<AsaasAddressKeysClient> | null = null;
+/** Client de address-keys (Pix EVP pooled) + pix-transactions Asaas (real ou mock in-memory). */
+export async function getAsaasAddressKeys(): Promise<AsaasAddressKeysClient> {
+  if (asaasAddressKeysCache && asaasAddressKeysCache.expiresAt > Date.now()) return asaasAddressKeysCache.value;
+  const cfg = await asaasConfig();
+  const value = cfg ? createAsaasAddressKeys(cfg) : createMockAsaasAddressKeys();
+  asaasAddressKeysCache = { value, expiresAt: Date.now() + CACHE_TTL_MS };
   return value;
 }
 

@@ -1,5 +1,6 @@
 import type { PixProvider } from '../types';
 import type { AsaasCustomersClient, AsaasPayer } from './customers';
+import type { AsaasAddressKeysClient, AsaasAddressKey } from './address-keys';
 
 /** Mock determinístico do adapter Asaas. Sem rede. Usado quando ASAAS_API_KEY não está definido. */
 export function createMockAsaas(): PixProvider {
@@ -63,6 +64,42 @@ export function createMockAsaasCustomers(): AsaasCustomersClient {
       if (filter.externalReference) return byExtRef.get(filter.externalReference) ?? null;
       if (filter.cpfCnpj) return byKey.get(`${filter.groupName ?? ''}:${filter.cpfCnpj}`) ?? null;
       return null;
+    },
+  };
+}
+
+/** Mock in-memory: cada create() gera uma EVP já ACTIVE (sem esperar ativação). */
+export function createMockAsaasAddressKeys(): AsaasAddressKeysClient {
+  let seq = 0;
+  const store = new Map<string, AsaasAddressKey>();
+  return {
+    async create() {
+      seq += 1;
+      const key: AsaasAddressKey = {
+        id: `addr_mock${seq}`, key: `evp-mock-${seq}`, type: 'EVP', status: 'ACTIVE',
+        canBeDeleted: true, cannotBeDeletedReason: null,
+      };
+      store.set(key.id, key);
+      return key;
+    },
+    async get(providerKeyId) {
+      const k = store.get(providerKeyId);
+      if (!k) throw new Error(`asaas mock: address key ${providerKeyId} não encontrada`);
+      return k;
+    },
+    async list() {
+      return Array.from(store.values());
+    },
+    async delete(providerKeyId) {
+      const k = store.get(providerKeyId);
+      if (k) store.set(providerKeyId, { ...k, status: 'DELETED' });
+      return { status: 'DELETED' };
+    },
+    async getPixTransaction(id) {
+      return {
+        id, endToEndIdentifier: `E-mock-${id}`, value: 50, effectiveDate: new Date().toISOString(),
+        status: 'DONE', type: 'CREDIT', originType: 'ADDRESS_KEY', addressKey: null, chargedFeeValue: 1.99,
+      };
     },
   };
 }
