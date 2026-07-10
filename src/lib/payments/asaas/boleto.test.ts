@@ -67,7 +67,7 @@ describe('createAsaasBoleto.getIdentificationField', () => {
 });
 
 describe('createAsaasBoleto.cancel', () => {
-  it('chama DELETE /payments/{id} e não lança em 404', async () => {
+  it('chama DELETE /payments/{id} no caminho feliz (200)', async () => {
     const calls: string[] = [];
     const fetchImpl = vi.fn(async (url: string, init?: RequestInit) => {
       calls.push(`${init?.method} ${new URL(String(url)).pathname}`);
@@ -76,5 +76,21 @@ describe('createAsaasBoleto.cancel', () => {
     const client = createAsaasBoleto(cfg(fetchImpl));
     await client.cancel('pay_1');
     expect(calls).toContain('DELETE /v3/payments/pay_1');
+  });
+
+  it('tolera 404 (boleto já removido na Asaas) — resolve sem lançar', async () => {
+    const fetchImpl = vi.fn(async () =>
+      new Response('Not found', { status: 404, headers: { 'content-type': 'text/plain' } }),
+    ) as unknown as typeof fetch;
+    const client = createAsaasBoleto(cfg(fetchImpl));
+    await expect(client.cancel('pay_gone')).resolves.toBeUndefined();
+  });
+
+  it('re-lança em erros que não são 404 (ex: 500)', async () => {
+    const fetchImpl = vi.fn(async () =>
+      new Response(JSON.stringify({ errors: [{ description: 'boom' }] }), { status: 500, headers: { 'content-type': 'application/json' } }),
+    ) as unknown as typeof fetch;
+    const client = createAsaasBoleto(cfg(fetchImpl));
+    await expect(client.cancel('pay_1')).rejects.toThrow(/500/);
   });
 });
