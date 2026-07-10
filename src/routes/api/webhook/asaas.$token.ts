@@ -28,7 +28,11 @@ export const Route = createFileRoute("/api/webhook/asaas/$token")({
             headers: { "Content-Type": "application/json" },
           });
 
-        const expected = process.env.ASAAS_WEBHOOK_TOKEN;
+        const { getDb } = await import("@/lib/server/db.server");
+        const { getCredential } = await import("@/services/provider-credentials");
+        const db = getDb();
+
+        const expected = await getCredential(db, "asaas", "WEBHOOK_TOKEN");
         if (!expected || !safeEqual(params.token, expected)) return unauthorized("unauthorized");
 
         const headerToken = request.headers.get("asaas-access-token") ?? "";
