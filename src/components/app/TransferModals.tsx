@@ -1290,17 +1290,38 @@ function ReceiveModal({ open, onClose }: { open: boolean; onClose: () => void })
             <div className="rounded-2xl border border-border bg-muted/20 p-4 space-y-4">
               <div>
                 <label className="mb-2 block text-xs font-semibold uppercase tracking-wider text-muted-foreground">Valor a cobrar</label>
-                <div className="flex items-baseline gap-2">
-                  <span className="text-2xl font-bold text-muted-foreground">R$</span>
+                <div className="flex min-w-0 items-baseline gap-2">
+                  <span className="shrink-0 text-2xl font-bold text-muted-foreground">R$</span>
                   <input
                     inputMode="numeric"
                     value={valor}
                     onChange={(e) => handleValor(e.target.value)}
                     placeholder="0,00"
-                    className="flex-1 bg-transparent text-4xl font-black tabular-nums text-foreground outline-none placeholder:text-muted-foreground/30"
+                    className="min-w-0 flex-1 bg-transparent text-4xl font-black tabular-nums text-foreground outline-none placeholder:text-muted-foreground/30"
                   />
                 </div>
                 {error && <p role="alert" className="mt-1 text-xs text-destructive">{error}</p>}
+              </div>
+
+              <div className="grid grid-cols-3 gap-2 border-t border-border/50 pt-4">
+                {PRESETS.map((v) => {
+                  const active = numericValor === v;
+                  return (
+                    <button
+                      key={v}
+                      type="button"
+                      onClick={() => setValor(formatBRL(v).replace("R$", "").trim())}
+                      className={cn(
+                        "h-9 rounded-xl border text-xs font-semibold tabular-nums transition-colors",
+                        active
+                          ? "border-transparent bg-gradient-brand text-primary-foreground"
+                          : "border-border bg-background text-foreground hover:bg-muted",
+                      )}
+                    >
+                      {formatBRL(v)}
+                    </button>
+                  );
+                })}
               </div>
 
               <div className="flex items-center justify-between border-t border-border/50 pt-3">
