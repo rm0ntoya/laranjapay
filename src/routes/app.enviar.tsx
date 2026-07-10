@@ -5,7 +5,7 @@ import { ArrowLeft, ArrowUpRight, Check, CheckCircle2, Loader2, Zap, Gem, Landma
 import { formatBRL, user, contatos, initials, avatarTint } from "@/lib/mock-data";
 import { cn } from "@/lib/utils";
 import { criarEnvioFn } from "@/lib/api/envio.functions";
-import { getActiveWalletsFn } from "@/lib/api/wallets.functions";
+import { getSendableWalletsFn } from "@/lib/api/wallets.functions";
 import type { WalletId } from "@/lib/payments/types";
 import { SecurityKeypad } from "@/components/security/SecurityKeypad";
 import { SkeletonBlock } from "@/components/ui-pro/SkeletonBlock";
@@ -118,7 +118,7 @@ function WalletSelector({
   selected,
   onSelect,
 }: {
-  wallets: Array<{ id: WalletId; label: string }>;
+  wallets: Array<{ id: WalletId; label: string; enabled?: boolean }>;
   selected: WalletId;
   onSelect: (id: WalletId) => void;
 }) {
@@ -143,6 +143,11 @@ function WalletSelector({
             >
               <Icon className="h-4 w-4" />
               {w.label}
+              {w.enabled === false && (
+                <span className="rounded-full bg-muted px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+                  Só saque
+                </span>
+              )}
             </button>
           );
         })}
@@ -165,19 +170,20 @@ function Enviar() {
   const idempotencyKeyRef = useRef<string | null>(null);
 
   const { data: activeWalletsData, isLoading: walletsLoading } = useQuery({
-    queryKey: ['active-wallets'],
-    queryFn: () => getActiveWalletsFn(),
+    queryKey: ['sendable-wallets'],
+    queryFn: () => getSendableWalletsFn(),
   });
   const activeWallets = activeWalletsData ?? [];
   const walletMeta = activeWallets.find((w) => w.id === wallet);
 
-  // Se a carteira selecionada sumiu da lista de ativas (admin desligou no meio do
-  // fluxo), reseta pra primeira ativa.
+  // Se a carteira selecionada sumiu da lista (admin desligou e não tinha saldo, ou
+  // saldo zerou), reseta pra primeira habilitada; se nenhuma habilitada (só
+  // desativada-com-saldo sobrando), usa a primeira da lista mesmo assim.
   useEffect(() => {
     if (walletsLoading) return;
     if (activeWallets.length === 0) return;
     if (!activeWallets.some((w) => w.id === wallet)) {
-      setWallet(activeWallets[0].id);
+      setWallet((activeWallets.find((w) => w.enabled) ?? activeWallets[0]).id);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [walletsLoading, activeWallets, wallet]);

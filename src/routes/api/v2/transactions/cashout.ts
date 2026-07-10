@@ -91,14 +91,10 @@ export const Route = createFileRoute('/api/v2/transactions/cashout')({
         const { getPixProvider } = await import('@/lib/payments/instance');
         const pix = await getPixProvider(wallet);
 
-        const { assertWalletEnabled } = await import('@/services/platform-settings');
-        try {
-          await assertWalletEnabled(db, wallet);
-        } catch (err) {
-          if (err instanceof DomainError) return apiError(err.code, err.message, 422);
-          throw err;
-        }
-
+        // Sem assertWalletEnabled aqui de propósito: o toggle de carteira só bloqueia
+        // entrada de dinheiro novo (cash-in), nunca saída — saldo que já está numa
+        // carteira desativada continua sacável. debitCashOut (ledger.ts) já impede
+        // overdraft por carteira via WHERE saldo_<x>_cents >= total no UPDATE.
         try {
           const result = await handleApiCashout(db, pix, {
             userId: authed.app.userId,

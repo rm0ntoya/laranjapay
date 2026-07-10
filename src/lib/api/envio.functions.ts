@@ -32,9 +32,10 @@ export const criarEnvioFn = createServerFn({ method: 'POST' })
     const { assert2FAIfEnabled } = await import('@/services/two-factor');
     await assert2FAIfEnabled(getDb(), context.userId, data.totpToken);
 
-    const { assertWalletEnabled } = await import('@/services/platform-settings');
-    await assertWalletEnabled(getDb(), data.wallet);
-
+    // Sem assertWalletEnabled aqui de propósito: o toggle de carteira só bloqueia
+    // entrada de dinheiro novo (cash-in), nunca saída — saldo que já está numa
+    // carteira desativada continua sacável. debitCashOut (ledger.ts) já impede
+    // overdraft por carteira via WHERE saldo_<x>_cents >= total no UPDATE.
     const provider = await getPixProvider(data.wallet);
     const r = await criarEnvio(getDb(), provider, {
       userId: context.userId,

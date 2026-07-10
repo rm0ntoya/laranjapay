@@ -17,15 +17,16 @@ const WALLET_MIN_CENTS: Record<WalletId, number> = {
   asaas: 500,  // R$ 5,00
 };
 
-/** Carteiras ativas pra montar o seletor de Receber/Enviar. Fonte de verdade do toggle
- *  continua sendo o assert do servidor (`assertWalletEnabled`) — isto aqui é só UI. */
+/** Carteiras ativas pra montar o seletor de Receber. Só carteira habilitada entra — não
+ *  faz sentido gerar cobrança numa carteira desativada mesmo que tenha saldo antigo nela.
+ *  Fonte de verdade do toggle continua sendo o assert do servidor (`assertWalletEnabled`
+ *  no lado de cash-in) — isto aqui é só UI. */
 export const getActiveWalletsFn = createServerFn({ method: 'GET' }).middleware([authMiddleware])
   .handler(async () => {
     const { getDb } = await import('@/lib/server/db.server');
     const { getWalletSettings } = await import('@/services/platform-settings');
     const s = await getWalletSettings(getDb());
-    // Asaas primeiro: carteira principal — ordem decide o default do seletor
-    // (primeira ativa da lista) em Receber/Enviar.
+    // Asaas primeiro: carteira principal — ordem decide o default do seletor.
     const all: Array<{ id: WalletId; enabled: boolean; clienteFixo?: boolean }> = [
       { id: 'asaas', enabled: s.asaasEnabled, clienteFixo: s.asaasClienteFixoEnabled },
       { id: 'onlyup', enabled: s.onlyupEnabled },
@@ -38,5 +39,35 @@ export const getActiveWalletsFn = createServerFn({ method: 'GET' }).middleware([
         label: WALLET_LABELS[w.id],
         minCents: WALLET_MIN_CENTS[w.id],
         ...(w.id === 'asaas' ? { clienteFixo: w.clienteFixo } : {}),
+      }));
+  });
+
+/** Carteiras pra montar o seletor de Enviar/Sacar: habilitada OU com saldo parado nela
+ *  (desativar uma carteira bloqueia dinheiro novo entrando, mas o que já está lá continua
+ *  sacável — ver comentário em `assertWalletEnabled`). Carteira desativada-mas-com-saldo
+ *  vem com `enabled: false` pra UI marcar "só pra saque". */
+export const getSendableWalletsFn = createServerFn({ method: 'GET' }).middleware([authMiddleware])
+  .handler(async ({ context }) => {
+    const { getDb } = await import('@/lib/server/db.server');
+    const { getWalletSettings } = await import('@/services/platform-settings');
+    const { getSaldoPorCarteira } = await import('@/services/ledger');
+    const db = getDb();
+    const [s, saldos] = await Promise.all([
+      getWalletSettings(db),
+      getSaldoPorCarteira(db, context.userId),
+    ]);
+    const all: Array<{ id: WalletId; enabled: boolean; saldoCents: number }> = [
+      { id: 'asaas', enabled: s.asaasEnabled, saldoCents: saldos.asaas },
+      { id: 'onlyup', enabled: s.onlyupEnabled, saldoCents: saldos.onlyup },
+      { id: 'ggpix', enabled: s.ggpixEnabled, saldoCents: saldos.ggpix },
+    ];
+    return all
+      .filter((w) => w.enabled || w.saldoCents > 0)
+      .map((w) => ({
+        id: w.id,
+        label: WALLET_LABELS[w.id],
+        minCents: WALLET_MIN_CENTS[w.id],
+        enabled: w.enabled,
+        saldoCents: w.saldoCents,
       }));
   });

@@ -63,7 +63,10 @@ export async function isWalletEnabled(db: DB, wallet: 'onlyup' | 'ggpix' | 'asaa
   return s.asaasEnabled;
 }
 
-/** Choke point do toggle: chamado por TODO caminho que cria cobrança/saque novo. */
+/** Choke point do toggle: chamado só pelos caminhos de cash-IN (cobrança/depósito novo).
+ *  Cash-out (enviar/sacar/cashout v2) nunca chama isto — desativar carteira bloqueia
+ *  dinheiro novo entrando, não saldo que já está lá; debitCashOut (ledger.ts) segue
+ *  garantindo que não dá pra sacar mais do que a carteira específica tem. */
 export async function assertWalletEnabled(db: DB, wallet: 'onlyup' | 'ggpix' | 'asaas'): Promise<void> {
   if (!(await isWalletEnabled(db, wallet))) {
     throw new DomainError('Esta carteira está temporariamente indisponível.', 'WALLET_DISABLED');

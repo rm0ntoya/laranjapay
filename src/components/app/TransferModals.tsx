@@ -30,7 +30,7 @@ import {
   calcularTaxaFn,
   getWalletFeesFn,
 } from "@/lib/api/cobranca.functions";
-import { getActiveWalletsFn } from "@/lib/api/wallets.functions";
+import { getActiveWalletsFn, getSendableWalletsFn } from "@/lib/api/wallets.functions";
 import { criarEnvioFn } from "@/lib/api/envio.functions";
 import { status2faFn } from "@/lib/api/two-factor.functions";
 import { SecurityKeypad } from "@/components/security/SecurityKeypad";
@@ -243,15 +243,15 @@ function SendModal({ open, onClose }: { open: boolean; onClose: () => void }) {
   const [wallet, setWallet] = useState<ReceiveWallet>("asaas");
 
   const { data: activeWalletsData, isLoading: walletsLoading } = useQuery({
-    queryKey: ["active-wallets"],
-    queryFn: () => getActiveWalletsFn(),
+    queryKey: ["sendable-wallets"],
+    queryFn: () => getSendableWalletsFn(),
   });
   const activeWallets = activeWalletsData ?? [];
 
   useEffect(() => {
     if (walletsLoading || activeWallets.length === 0) return;
     if (!activeWallets.some((w) => w.id === wallet)) {
-      setWallet(activeWallets[0].id as ReceiveWallet);
+      setWallet((activeWallets.find((w) => w.enabled) ?? activeWallets[0]).id as ReceiveWallet);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [walletsLoading, activeWallets, wallet]);
@@ -417,6 +417,11 @@ function SendModal({ open, onClose }: { open: boolean; onClose: () => void }) {
                     >
                       <span className="text-lg">{m.emoji}</span>
                       <p className={cn("text-sm font-bold", active ? "text-current" : "text-foreground")}>{m.label}</p>
+                      {aw.enabled === false && (
+                        <span className="absolute right-2 top-2 rounded-full bg-muted px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider text-muted-foreground">
+                          Só saque
+                        </span>
+                      )}
                     </button>
                   );
                 })}
