@@ -86,6 +86,7 @@ const PAGE_TITLES: Record<string, string> = {
   "/app": "Início",
   "/app/receber": "Receber",
   "/app/enviar": "Enviar",
+  "/app/sacar": "Sacar",
   "/app/saque-automatico": "Saque Automático",
   "/app/transferir": "Transferir",
   "/app/links": "Link de pagamento",

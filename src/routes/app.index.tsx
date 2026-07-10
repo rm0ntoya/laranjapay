@@ -14,7 +14,7 @@ import {
 import { formatBRL, formatDateLong } from "@/lib/mock-data";
 import { cn } from "@/lib/utils";
 import { TransactionRow } from "@/components/app/TransactionRow";
-import { useTransfer, SacarAgoraModal } from "@/components/app/TransferModals";
+import { useTransfer } from "@/components/app/TransferModals";
 import { PrimeirosPassos } from "@/components/app/PrimeirosPassos";
 import { AutoWithdrawWidget } from "@/components/app/AutoWithdrawWidget";
 import { TopVendedoresCard } from "@/components/app/TopVendedoresCard";
@@ -49,7 +49,6 @@ function Dashboard() {
   const [hidden, setHidden] = useState(false);
   const [hoje, setHoje] = useState("");
   const [range, setRange] = useState<"7" | "30">("7");
-  const [sacarOpen, setSacarOpen] = useState(false);
   const { openReceive } = useTransfer();
   const recent = transacoes.slice(0, 5);
 
@@ -62,13 +61,7 @@ function Dashboard() {
     { to: "/app/enviar", label: "Enviar", icon: ArrowUpRight, tint: "bg-gradient-brand text-primary-foreground" },
     { to: "/app/cobrar-email", label: "Cobrar", icon: Receipt, tint: "bg-lp-orange/15 text-lp-orange-deep" },
     { to: "/app/links", label: "Link", icon: Link2, tint: "bg-lp-orange-light/20 text-lp-orange-deep" },
-    {
-      onClick: () => autoWithdraw && setSacarOpen(true),
-      label: "Sacar agora",
-      icon: ArrowDownRight,
-      tint: "bg-success/15 text-success",
-      disabled: !autoWithdraw,
-    } as const,
+    { to: "/app/sacar", label: "Sacar", icon: ArrowDownRight, tint: "bg-success/15 text-success" },
   ] as const;
 
   // compact=true (banner de carteira única): sem o span especial pro item ímpar —
@@ -76,35 +69,18 @@ function Dashboard() {
   const renderQuickActions = (compact: boolean) =>
     quickActions.map((action, i) => {
       const Icon = action.icon;
-      const isDisabled = "disabled" in action && action.disabled;
       const isLoneLast = !compact && i === quickActions.length - 1 && quickActions.length % 2 === 1;
       const cardCls = cn(
-        "flex rounded-2xl border border-border bg-card p-4 text-left transition-[transform,box-shadow]",
+        "flex rounded-2xl border border-border bg-card p-4 text-left transition-[transform,box-shadow] hover:-translate-y-0.5 hover:shadow-soft active:scale-[0.96]",
         isLoneLast ? "col-span-2 flex-row items-center gap-4" : "flex-col items-start justify-between gap-6",
-        isDisabled ? "cursor-not-allowed opacity-50" : "hover:-translate-y-0.5 hover:shadow-soft active:scale-[0.96]",
       );
-      const inner = (
-        <>
+      return (
+        <Link key={action.label} to={action.to} className={cardCls}>
           <span className={`grid h-11 w-11 shrink-0 place-items-center rounded-xl ${action.tint}`}>
             <Icon className="h-5 w-5" />
           </span>
           <span className="text-sm font-semibold text-foreground">{action.label}</span>
-        </>
-      );
-      return "to" in action ? (
-        <Link key={action.label} to={action.to} className={cardCls}>
-          {inner}
         </Link>
-      ) : (
-        <button
-          key={action.label}
-          onClick={action.onClick}
-          disabled={isDisabled}
-          title={isDisabled ? "Configure sua chave PIX primeiro" : undefined}
-          className={cardCls}
-        >
-          {inner}
-        </button>
       );
     });
 
@@ -266,9 +242,6 @@ function Dashboard() {
 
       <TopVendedoresCard />
 
-      {autoWithdraw && (
-        <SacarAgoraModal open={sacarOpen} onClose={() => setSacarOpen(false)} autoWithdraw={autoWithdraw} />
-      )}
       <WebPushOptIn />
     </div>
   );
