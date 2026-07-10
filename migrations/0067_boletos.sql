@@ -45,3 +45,13 @@ ALTER TABLE payment_links ADD COLUMN IF NOT EXISTS accepts_boleto boolean NOT NU
 
 ALTER TABLE link_payments ALTER COLUMN cobranca_id DROP NOT NULL;
 ALTER TABLE link_payments ADD COLUMN IF NOT EXISTS boleto_cobranca_id uuid REFERENCES boleto_cobrancas(id);
+
+-- Invariante: exatamente UM de (cobranca_id, boleto_cobranca_id) preenchido por linha.
+-- Guardado em DO block porque Postgres não suporta ADD CONSTRAINT IF NOT EXISTS.
+DO $$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'link_payments_one_charge_chk') THEN
+    ALTER TABLE link_payments ADD CONSTRAINT link_payments_one_charge_chk
+      CHECK ((cobranca_id IS NOT NULL) <> (boleto_cobranca_id IS NOT NULL));
+  END IF;
+END $$;

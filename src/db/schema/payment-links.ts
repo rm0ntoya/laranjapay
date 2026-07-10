@@ -1,4 +1,5 @@
-import { pgTable, uuid, text, bigint, integer, boolean, timestamp, pgEnum, index, unique } from 'drizzle-orm/pg-core';
+import { pgTable, uuid, text, bigint, integer, boolean, timestamp, pgEnum, index, unique, check } from 'drizzle-orm/pg-core';
+import { sql } from 'drizzle-orm';
 import { users } from './users';
 import { offers } from './offers';
 import { linkAssets } from './link-assets';
@@ -82,6 +83,8 @@ export const linkPayments = pgTable('link_payments', {
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 }, (t) => ({
   byLink: index('link_payments_link_idx').on(t.paymentLinkId, t.createdAt),
+  // Invariante: exatamente um de (cobrancaId, boletoCobrancaId) preenchido por linha.
+  oneCharge: check('link_payments_one_charge_chk', sql`(${t.cobrancaId} IS NOT NULL) <> (${t.boletoCobrancaId} IS NOT NULL)`),
 }));
 
 export type PaymentLink = typeof paymentLinks.$inferSelect;
