@@ -9,6 +9,7 @@ import { getSaldoPorCarteira } from '@/services/ledger';
 const WALLET_LABELS = {
   principal: 'PIX Principal',
   secundaria: 'PIX Plus',
+  terciaria: 'Asaas',
 } as const;
 
 export const Route = createFileRoute('/api/v2/balance')({
@@ -38,6 +39,7 @@ export const Route = createFileRoute('/api/v2/balance')({
             wallets: {
               principal: { label: WALLET_LABELS.principal, available: porCarteira.onlyup / 100 },
               secundaria: { label: WALLET_LABELS.secundaria, available: porCarteira.ggpix / 100 },
+              terciaria: { label: WALLET_LABELS.terciaria, available: porCarteira.asaas / 100 },
             },
           },
           request_id: makeRequestId(),

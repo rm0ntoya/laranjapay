@@ -6,7 +6,9 @@ import { createUser } from '@/test/factories';
 import { cobrancas, paymentLinks, linkPayments, cobrancaRemindersSent, reminderSendLog, userWhatsappNumbers } from '@/db/schema';
 import { criarCobranca } from '@/services/cobranca';
 import { createMockGgpix } from '@/lib/payments/ggpix/mock';
+import { createMockAsaas } from '@/lib/payments/asaas/mock';
 import { setWhatsappFeeConfig } from '@/services/whatsapp-fee';
+import { setWalletSettings } from '@/services/platform-settings';
 import {
   upsertChargeMessageConfig,
   resolveReminderTarget,
@@ -30,6 +32,23 @@ async function createPendingCobranca(userId: string, overrides: Partial<{ recipi
     postbackUrl: POSTBACK,
     recipientEmail: overrides.recipientEmail,
     recipientPhone: overrides.recipientPhone,
+  });
+}
+
+// Cobrança provider='asaas' — usada pelas regressões do bug de roteamento 2-way
+// (Task 14b: sendReminder/acceptOrderBump esmagavam 'asaas' em 'onlyup' via
+// `provider === 'ggpix' ? 'ggpix' : 'onlyup'`). Habilita a carteira e usa o mock Asaas
+// pra evitar dependência de rede/API key real; Cliente Fixo (default ligado) resolve
+// o customer sozinho, sem precisar de asaasPayer explícito.
+async function createPendingAsaasCobranca(userId: string, overrides: Partial<{ recipientEmail: string; valorCents: number }> = {}) {
+  await setWalletSettings(testDb, { asaasEnabled: true });
+  const asaas = createMockAsaas();
+  return criarCobranca(testDb, asaas, {
+    userId,
+    valorCents: overrides.valorCents ?? 10000,
+    postbackUrl: POSTBACK,
+    wallet: 'asaas',
+    recipientEmail: overrides.recipientEmail,
   });
 }
 
@@ -466,6 +485,25 @@ describe('sendReminder', () => {
     expect(row.discountCobrancaId).toBe(result.newCobranca!.id);
   });
 
+  it('cobrança asaas com desconto: gera cobrança-filha como asaas, não onlyup (Task 14b — remanescente do bug de roteamento 2-way)', async () => {
+    const { user } = await createUser({ saldo: 0 });
+    const cob = await createPendingAsaasCobranca(user.id, { recipientEmail: 'a@b.com', valorCents: 10000 });
+    expect(cob.provider).toBe('asaas');
+    const config = await upsertChargeMessageConfig(testDb, user.id, {
+      channel: 'email', kind: 'reminder', stepNumber: 1, delayMinutes: 10, messageTemplate: 'oi {{nome}}, {{desconto}}', discountPercent: 20,
+    });
+    const target = await resolveReminderTarget(testDb, cob);
+    const asaas = createMockAsaas();
+
+    const result = await sendReminder(testDb, asaas, cob, config, target!);
+    expect(result.sent).toBe(true);
+    expect(result.newCobranca).toBeDefined();
+    // Bug antigo: `cobranca.provider === 'ggpix' ? 'ggpix' : 'onlyup'` esmagava 'asaas' em
+    // 'onlyup' aqui — a cobrança-filha (re-emitida pro lembrete) recreava a cobrança no
+    // provedor errado. Com walletFromProvider, o provider original é preservado.
+    expect(result.newCobranca!.provider).toBe('asaas');
+  });
+
   it('não lança e claima a linha quando o envio falha (não reprocessa no próximo cron)', async () => {
     const { user } = await createUser({ saldo: 0 });
     const cob = await createPendingCobranca(user.id, { recipientEmail: 'a@b.com' });
@@ -652,6 +690,30 @@ describe('acceptOrderBump', () => {
     await sendReminder(testDb, createMockGgpix(), cob, config, target!, cob.id);
     return { user, cob, config };
   }
+
+  it('cobrança asaas gera bump como asaas, não onlyup — resolvePix chamado com "asaas" (Task 14b)', async () => {
+    const { user } = await createUser({ saldo: 0 });
+    const cob = await createPendingAsaasCobranca(user.id, { recipientEmail: 'a@b.com', valorCents: 10000 });
+    expect(cob.provider).toBe('asaas');
+    const config = await upsertChargeMessageConfig(testDb, user.id, {
+      channel: 'email', kind: 'reminder', stepNumber: 1, delayMinutes: 10,
+      messageTemplate: 'oi {{nome}}: {{bump_link}}',
+      bumpTitle: 'Garantia estendida', bumpAmountCents: 2500,
+    });
+    const target = await resolveReminderTarget(testDb, cob);
+    await sendReminder(testDb, createMockAsaas(), cob, config, target!, cob.id);
+
+    const asaasProvider = createMockAsaas();
+    const resolvePixSpy = vi.fn().mockReturnValue(asaasProvider);
+
+    const result = await acceptOrderBump(testDb, resolvePixSpy, cob.id, config.id);
+    expect(result.ok).toBe(true);
+    if (!result.ok) throw new Error('esperava ok:true');
+    // Bug antigo: `live.provider === 'ggpix' ? 'ggpix' : 'onlyup'` esmagava 'asaas' em
+    // 'onlyup' aqui — resolvePix recebia a carteira errada pro aceite do order bump.
+    expect(resolvePixSpy).toHaveBeenCalledWith('asaas');
+    expect(result.cobranca.provider).toBe('asaas');
+  });
 
   it('cria cobrança-bump com valor = cobrança-base + bumpAmountCents', async () => {
     const { cob, config } = await setupSentReminderWithBump({ valorCents: 10000, bumpAmountCents: 2500 });

@@ -59,7 +59,8 @@ export const Route = createFileRoute("/api/cron/cobranca-reminders")({
           let failed = 0;
           for (const item of due) {
             try {
-              const wallet = item.cobranca.provider === "ggpix" ? "ggpix" : "onlyup";
+              const { walletFromProvider } = await import("@/lib/payments/types");
+              const wallet = walletFromProvider(item.cobranca.provider);
               const pix = getPixProvider(wallet);
               const result = await sendReminder(db, pix, item.cobranca, item.config, item.target, item.originalCobrancaId);
               if (result.sent) sent += 1;

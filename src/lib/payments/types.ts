@@ -10,6 +10,16 @@ export type TxStatus = 'pending' | 'paid' | 'failed' | 'canceled';
 
 export type WalletId = 'onlyup' | 'ggpix' | 'asaas';
 
+/** Deriva WalletId a partir do valor livre gravado em transacoes/cobrancas.provider (text).
+ *  Único lugar que decide o mapeamento — nenhum outro ponto do código deve reimplementar
+ *  este ternário (bug de roteamento de saldo já corrigido 2x nesta feature: ledger.ts e
+ *  cobranca.ts — este helper existe pra matar a classe de bug, não só a instância). */
+export function walletFromProvider(provider: string): WalletId {
+  if (provider === 'ggpix') return 'ggpix';
+  if (provider === 'asaas') return 'asaas';
+  return 'onlyup';
+}
+
 export interface CashInInput {
   amountCents: number;
   externalId: string;

@@ -1,6 +1,7 @@
 import { eq, and, sql } from "drizzle-orm";
 import type { DB } from "@/db/client";
 import type { PixProvider, WalletId } from "@/lib/payments/types";
+import { walletFromProvider } from "@/lib/payments/types";
 import type { AsaasPayerInput } from "@/services/asaas-customer";
 import {
   cobrancas,
@@ -263,7 +264,7 @@ export async function processCobrancaWebhook(
       valorBaseCents: cob.valorBaseCents,
       taxaCents: cob.taxaCents,
       custoGatewayCents: cob.custoGatewayCents,
-      provider: cob.provider === 'ggpix' ? 'ggpix' : cob.provider === 'asaas' ? 'asaas' : 'onlyup',
+      provider: walletFromProvider(cob.provider),
       contraparte: ev.contraparte,
       providerRef: ev.providerEventId,
     });
