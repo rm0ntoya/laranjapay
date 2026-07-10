@@ -4,6 +4,9 @@ import { createMockGgpix } from './ggpix/mock';
 import { createRealOnlyUp } from './onlyup/real';
 import { createMockOnlyUp } from './onlyup/mock';
 import { createOnlyUpAuth } from './onlyup/auth';
+import { createRealAsaas } from './asaas/real';
+import { createMockAsaas, createMockAsaasCustomers } from './asaas/mock';
+import { createAsaasCustomers, type AsaasCustomersClient } from './asaas/customers';
 
 function buildGgpix(): PixProvider & TreasuryProvider {
   const apiKey = process.env.GGPIXAPI_API_KEY;
@@ -86,8 +89,32 @@ function buildOnlyUp(): PixProvider {
   });
 }
 
+const ASAAS_DEFAULT_BASE_URL = 'https://api.asaas.com/v3';
+
+function asaasConfig(): { baseUrl: string; apiKey: string } | null {
+  const apiKey = process.env.ASAAS_API_KEY;
+  if (!apiKey) return null;
+  return { baseUrl: process.env.ASAAS_BASE_URL ?? ASAAS_DEFAULT_BASE_URL, apiKey };
+}
+
+function buildAsaas(): PixProvider {
+  const cfg = asaasConfig();
+  if (!cfg) return createMockAsaas();
+  return createRealAsaas(cfg);
+}
+
+function buildAsaasCustomers(): AsaasCustomersClient {
+  const cfg = asaasConfig();
+  if (!cfg) return createMockAsaasCustomers();
+  return createAsaasCustomers(cfg);
+}
+
 export const ggpix: PixProvider & TreasuryProvider = buildGgpix();
 export const onlyup: PixProvider = buildOnlyUp();
+export const asaas: PixProvider = buildAsaas();
+
+/** Client de customers Asaas (real ou mock in-memory). Usado por src/services/asaas-customer.ts. */
+export const asaasCustomers: AsaasCustomersClient = buildAsaasCustomers();
 
 /** Provedor PIX ativo — OnlyUp (cash-in). */
 export const pix: PixProvider = onlyup;
@@ -96,8 +123,6 @@ export const treasury: TreasuryProvider = ggpix;
 
 export function getPixProvider(name: WalletId): PixProvider {
   if (name === 'ggpix') return ggpix;
-  // 'asaas' passa a resolver de verdade na Task 6 (buildAsaas). Até lá, lança
-  // pra ninguém usar sem querer.
-  if (name === 'asaas') throw new Error('asaas: provider ainda não configurado');
+  if (name === 'asaas') return asaas;
   return onlyup;
 }
