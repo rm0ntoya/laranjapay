@@ -470,6 +470,13 @@
 			"when": 1782903700000,
 			"tag": "0067_boletos",
 			"breakpoints": true
+		},
+		{
+			"idx": 67,
+			"version": "7",
+			"when": 1782903800000,
+			"tag": "0068_temporary_pix_keys",
+			"breakpoints": true
 		}
 	]
 }

@@ -28,6 +28,7 @@ export async function truncateAll() {
     TRUNCATE TABLE
       audit_log, webhook_eventos, verification_codes,
       treasury_withdrawals, asaas_customers, provider_credentials,
+      temporary_pix_key_receipts, temporary_pix_sessions, temporary_pix_keys,
       ledger_entries, transacoes,
       contatos, tickets, notificacoes, security_keys, contas, users,
       user_fees, fee_config,
