@@ -4,8 +4,12 @@ import { adminMiddleware } from './admin.functions';
 
 export const getPlatformSettingsFn = createServerFn({ method: 'GET' }).middleware([adminMiddleware]).handler(async () => {
   const { getDb } = await import('@/lib/server/db.server');
-  const { isKycEnabled } = await import('@/services/platform-settings');
-  return { kycEnabled: await isKycEnabled(getDb()) };
+  const { isKycEnabled, getWalletSettings } = await import('@/services/platform-settings');
+  const db = getDb();
+  return {
+    kycEnabled: await isKycEnabled(db),
+    wallets: await getWalletSettings(db),
+  };
 });
 
 export const setKycEnabledFn = createServerFn({ method: 'POST' }).middleware([adminMiddleware])
@@ -20,6 +24,30 @@ export const setKycEnabledFn = createServerFn({ method: 'POST' }).middleware([ad
       actorUserId: context.adminUserId,
       action: data.enabled ? 'admin.platform.kyc_enable' : 'admin.platform.kyc_disable',
       resource: 'global',
+      ip: context.ip,
+      userAgent: context.userAgent,
+      result: 'success',
+    });
+    return { ok: true as const };
+  });
+
+export const setWalletSettingsFn = createServerFn({ method: 'POST' }).middleware([adminMiddleware])
+  .inputValidator(z.object({
+    onlyupEnabled: z.boolean().optional(),
+    ggpixEnabled: z.boolean().optional(),
+    asaasEnabled: z.boolean().optional(),
+    asaasClienteFixoEnabled: z.boolean().optional(),
+  }))
+  .handler(async ({ context, data }) => {
+    const { getDb } = await import('@/lib/server/db.server');
+    const { setWalletSettings } = await import('@/services/platform-settings');
+    const { adminAudit } = await import('@/services/admin/access');
+    const db = getDb();
+    await setWalletSettings(db, data);
+    await adminAudit(db, {
+      actorUserId: context.adminUserId,
+      action: 'admin.platform.wallet_settings',
+      resource: JSON.stringify(data),
       ip: context.ip,
       userAgent: context.userAgent,
       result: 'success',

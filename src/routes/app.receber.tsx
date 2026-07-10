@@ -1,11 +1,14 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { Copy, CheckCircle2, Loader2, QrCode, Zap, Gem, Wallet as WalletIcon, RefreshCw } from "lucide-react";
+import { Copy, CheckCircle2, Loader2, QrCode, Zap, Gem, Landmark, Wallet as WalletIcon, RefreshCw } from "lucide-react";
 import { generateQrWithLogoDataUrl } from "@/lib/qrcode-with-logo";
 import { formatBRL } from "@/lib/mock-data";
 import { cn } from "@/lib/utils";
 import { criarCobrancaFn, calcularTaxaFn } from "@/lib/api/cobranca.functions";
+import { getActiveWalletsFn } from "@/lib/api/wallets.functions";
+import type { WalletId } from "@/lib/payments/types";
 import { PageHeader } from "@/components/ui-pro/PageHeader";
 import { StatCard } from "@/components/ui-pro/StatCard";
 import { SkeletonBlock } from "@/components/ui-pro/SkeletonBlock";
@@ -16,29 +19,45 @@ export const Route = createFileRoute("/app/receber")({
   component: Receber,
 });
 
-type Wallet = 'onlyup' | 'ggpix';
+type Wallet = WalletId;
 
-/** Nomes de exibição — nunca expomos o provedor real ao usuário. */
+/** Nomes de exibição — nunca expomos o provedor real ao usuário (Asaas é exceção
+ *  deliberada, ver task-12 brief). Fallback local usado onde a lista de carteiras
+ *  ativas (`getActiveWalletsFn`) ainda não chegou; a seleção em si usa label/mínimo
+ *  vindos da fn. */
 const WALLET_LABEL: Record<Wallet, string> = {
   onlyup: 'PIX Principal',
   ggpix: 'PIX Plus',
+  asaas: 'Asaas',
 };
 
 const WALLET_MIN_REAIS: Record<Wallet, number> = {
   onlyup: 5.00,
   ggpix: 5.00,
+  asaas: 5.00,
+};
+
+const WALLET_THEME: Record<Wallet, { Icon: typeof Zap; iconBg: string; iconColor: string; border: string; bg: string }> = {
+  onlyup: { Icon: Zap, iconBg: "bg-lp-orange/15", iconColor: "text-lp-orange", border: "border-lp-orange", bg: "bg-lp-orange/5" },
+  ggpix: { Icon: Gem, iconBg: "bg-sky-500/15", iconColor: "text-sky-500", border: "border-sky-500", bg: "bg-sky-500/5" },
+  asaas: { Icon: Landmark, iconBg: "bg-emerald-500/15", iconColor: "text-emerald-500", border: "border-emerald-500", bg: "bg-emerald-500/5" },
 };
 
 function WalletCard({
-  wallet,
+  walletId,
+  label,
+  minReais,
   selected,
   onClick,
 }: {
-  wallet: Wallet;
+  walletId: Wallet;
+  label: string;
+  minReais: number;
   selected: boolean;
   onClick: () => void;
 }) {
-  const isOnlyup = wallet === 'onlyup';
+  const theme = WALLET_THEME[walletId];
+  const Icon = theme.Icon;
   return (
     <button
       type="button"
@@ -46,24 +65,23 @@ function WalletCard({
       className={cn(
         "flex flex-1 items-center gap-3 rounded-2xl border-2 p-4 text-left transition-all",
         selected
-          ? isOnlyup
-            ? "border-lp-orange bg-lp-orange/5"
-            : "border-sky-500 bg-sky-500/5"
+          ? `${theme.border} ${theme.bg}`
           : "border-border bg-card hover:border-muted-foreground/40",
       )}
     >
       <span
         className={cn(
           "grid h-10 w-10 shrink-0 place-items-center rounded-xl text-xl",
-          isOnlyup ? "bg-lp-orange/15 text-lp-orange" : "bg-sky-500/15 text-sky-500",
+          theme.iconBg,
+          theme.iconColor,
         )}
       >
-        {isOnlyup ? <Zap className="h-5 w-5" /> : <Gem className="h-5 w-5" />}
+        <Icon className="h-5 w-5" />
       </span>
       <div>
-        <p className="text-sm font-semibold text-foreground">{WALLET_LABEL[wallet]}</p>
+        <p className="text-sm font-semibold text-foreground">{label}</p>
         <p className="text-xs text-muted-foreground">
-          mín. {formatBRL(WALLET_MIN_REAIS[wallet])}
+          mín. {formatBRL(minReais)}
         </p>
       </div>
     </button>
@@ -205,6 +223,8 @@ function Receber() {
   const [descricao, setDescricao] = useState("");
   const [payerNome, setPayerNome] = useState("");
   const [payerDoc, setPayerDoc] = useState("");
+  const [payerEmail, setPayerEmail] = useState("");
+  const [payerPhone, setPayerPhone] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [paid, setPaid] = useState(false);
@@ -215,6 +235,28 @@ function Receber() {
   const [feeError, setFeeError] = useState(false);
   const [feeRetryNonce, setFeeRetryNonce] = useState(0);
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const { data: activeWalletsData, isLoading: walletsLoading } = useQuery({
+    queryKey: ['active-wallets'],
+    queryFn: () => getActiveWalletsFn(),
+  });
+  const activeWallets = activeWalletsData ?? [];
+  const walletMeta = activeWallets.find((w) => w.id === wallet);
+  // Asaas com Cliente Fixo desligado exige dados do pagador. Enquanto a lista de
+  // carteiras ativas ainda não chegou (walletMeta undefined), tratamos como "não exige"
+  // — os campos aparecem assim que a fn confirmar clienteFixo === false.
+  const asaasRequiresPayer = wallet === 'asaas' && walletMeta?.clienteFixo === false;
+
+  // Se a carteira selecionada sumiu da lista de ativas (admin desligou no meio do
+  // fluxo), reseta pra primeira ativa.
+  useEffect(() => {
+    if (walletsLoading) return;
+    if (activeWallets.length === 0) return;
+    if (!activeWallets.some((w) => w.id === wallet)) {
+      setWallet(activeWallets[0].id);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [walletsLoading, activeWallets, wallet]);
 
   const numericValor = Number(valor.replace(/\D/g, "")) / 100;
 
@@ -265,8 +307,9 @@ function Receber() {
       return;
     }
     // OnlyUp aceita cobrança sem identificar o pagador; GGPix exige (repassa pro
-    // provedor). Nome/CPF continuam opcionais pra quem quiser preencher mesmo na onlyup.
-    const requerPagador = wallet === "ggpix";
+    // provedor); Asaas exige só quando o Cliente Fixo está desligado. Nome/CPF
+    // continuam opcionais pra quem quiser preencher mesmo na onlyup.
+    const requerPagador = wallet === "ggpix" || asaasRequiresPayer;
     if (requerPagador && !payerNome.trim()) {
       setError("Informe o nome do pagador.");
       return;
@@ -290,6 +333,16 @@ function Receber() {
           payerName: payerNome.trim(),
           payerDocument: docDigits,
           wallet,
+          ...(asaasRequiresPayer
+            ? {
+                asaasPayer: {
+                  name: payerNome.trim(),
+                  cpfCnpj: docDigits,
+                  email: payerEmail.trim() || undefined,
+                  phone: payerPhone.trim() || undefined,
+                },
+              }
+            : {}),
         },
       });
       setQrCode(cobranca.qrCode ?? "");
@@ -396,6 +449,39 @@ function Receber() {
     );
   }
 
+  if (walletsLoading) {
+    return (
+      <div className="mx-auto max-w-4xl">
+        <PageHeader
+          title="Receber via PIX"
+          subtitle="Gere uma cobrança e receba pagamentos instantaneamente."
+        />
+        <div className="mt-6 space-y-3 rounded-3xl border border-border bg-card p-6">
+          <SkeletonBlock variant="line" width="40%" height="1rem" />
+          <SkeletonBlock variant="line" width="100%" height="3.5rem" />
+          <SkeletonBlock variant="line" width="70%" height="1rem" />
+        </div>
+      </div>
+    );
+  }
+
+  if (activeWallets.length === 0) {
+    return (
+      <div className="mx-auto max-w-4xl">
+        <PageHeader
+          title="Receber via PIX"
+          subtitle="Gere uma cobrança e receba pagamentos instantaneamente."
+        />
+        <div className="mt-6">
+          <EmptyState
+            title="Recebimentos temporariamente indisponíveis."
+            description="Nenhuma carteira de recebimento está ativa no momento. Tente novamente em instantes."
+          />
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="mx-auto max-w-4xl">
       <PageHeader
@@ -414,9 +500,17 @@ function Receber() {
 
           {/* Wallet selector */}
           <p className="mb-2 text-sm font-medium text-foreground">Carteira de recebimento</p>
-          <div className="mb-5 flex gap-3">
-            <WalletCard wallet="onlyup" selected={wallet === 'onlyup'} onClick={() => setWallet('onlyup')} />
-            <WalletCard wallet="ggpix" selected={wallet === 'ggpix'} onClick={() => setWallet('ggpix')} />
+          <div className="mb-5 flex flex-wrap gap-3">
+            {activeWallets.map((w) => (
+              <WalletCard
+                key={w.id}
+                walletId={w.id}
+                label={w.label}
+                minReais={w.minCents / 100}
+                selected={wallet === w.id}
+                onClick={() => setWallet(w.id)}
+              />
+            ))}
           </div>
 
           <label className="mb-1.5 block text-sm font-medium text-foreground">Valor</label>
@@ -517,28 +611,62 @@ function Receber() {
             </div>
           )}
 
-          <label className="mb-1.5 mt-4 block text-sm font-medium text-foreground">
-            Nome do pagador
-            {wallet === "onlyup" && <span className="font-normal text-muted-foreground"> (opcional)</span>}
-          </label>
-          <input
-            value={payerNome}
-            onChange={(e) => setPayerNome(e.target.value)}
-            placeholder="Ex.: João Silva"
-            className="h-11 w-full rounded-xl border border-border bg-background px-4 text-sm text-foreground outline-none focus:border-lp-orange-light focus:ring-2 focus:ring-lp-orange-light/40"
-          />
+          {/* Dados do pagador — ocultos apenas quando Asaas está com Cliente Fixo ligado
+              (spec §7.5): nesse caso a cobrança usa o próprio usuário como cliente e não
+              há nada a coletar aqui. */}
+          {!(wallet === "asaas" && walletMeta?.clienteFixo === true) && (
+            <>
+              <label className="mb-1.5 mt-4 block text-sm font-medium text-foreground">
+                Nome do pagador
+                {wallet === "onlyup" && <span className="font-normal text-muted-foreground"> (opcional)</span>}
+              </label>
+              <input
+                value={payerNome}
+                onChange={(e) => setPayerNome(e.target.value)}
+                placeholder="Ex.: João Silva"
+                className="h-11 w-full rounded-xl border border-border bg-background px-4 text-sm text-foreground outline-none focus:border-lp-orange-light focus:ring-2 focus:ring-lp-orange-light/40"
+              />
 
-          <label className="mb-1.5 mt-4 block text-sm font-medium text-foreground">
-            CPF/CNPJ do pagador
-            {wallet === "onlyup" && <span className="font-normal text-muted-foreground"> (opcional)</span>}
-          </label>
-          <input
-            inputMode="numeric"
-            value={payerDoc}
-            onChange={(e) => setPayerDoc(e.target.value)}
-            placeholder="Ex.: 000.000.000-00"
-            className="h-11 w-full rounded-xl border border-border bg-background px-4 text-sm text-foreground outline-none focus:border-lp-orange-light focus:ring-2 focus:ring-lp-orange-light/40"
-          />
+              <label className="mb-1.5 mt-4 block text-sm font-medium text-foreground">
+                CPF/CNPJ do pagador
+                {wallet === "onlyup" && <span className="font-normal text-muted-foreground"> (opcional)</span>}
+              </label>
+              <input
+                inputMode="numeric"
+                value={payerDoc}
+                onChange={(e) => setPayerDoc(e.target.value)}
+                placeholder="Ex.: 000.000.000-00"
+                className="h-11 w-full rounded-xl border border-border bg-background px-4 text-sm text-foreground outline-none focus:border-lp-orange-light focus:ring-2 focus:ring-lp-orange-light/40"
+              />
+
+              {asaasRequiresPayer && (
+                <>
+                  <label className="mb-1.5 mt-4 block text-sm font-medium text-foreground">
+                    Email do pagador
+                    <span className="font-normal text-muted-foreground"> (opcional)</span>
+                  </label>
+                  <input
+                    type="email"
+                    value={payerEmail}
+                    onChange={(e) => setPayerEmail(e.target.value)}
+                    placeholder="Ex.: pagador@email.com"
+                    className="h-11 w-full rounded-xl border border-border bg-background px-4 text-sm text-foreground outline-none focus:border-lp-orange-light focus:ring-2 focus:ring-lp-orange-light/40"
+                  />
+
+                  <label className="mb-1.5 mt-4 block text-sm font-medium text-foreground">
+                    Telefone do pagador
+                    <span className="font-normal text-muted-foreground"> (opcional)</span>
+                  </label>
+                  <input
+                    value={payerPhone}
+                    onChange={(e) => setPayerPhone(e.target.value)}
+                    placeholder="Ex.: (11) 91234-5678"
+                    className="h-11 w-full rounded-xl border border-border bg-background px-4 text-sm text-foreground outline-none focus:border-lp-orange-light focus:ring-2 focus:ring-lp-orange-light/40"
+                  />
+                </>
+              )}
+            </>
+          )}
 
           <label className="mb-1.5 mt-4 block text-sm font-medium text-foreground">Descrição</label>
           <input

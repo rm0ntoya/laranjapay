@@ -1,10 +1,15 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useRef, useState } from "react";
-import { ArrowLeft, ArrowUpRight, Check, CheckCircle2, Loader2, Zap } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { ArrowLeft, ArrowUpRight, Check, CheckCircle2, Loader2, Zap, Gem, Landmark } from "lucide-react";
 import { formatBRL, user, contatos, initials, avatarTint } from "@/lib/mock-data";
 import { cn } from "@/lib/utils";
 import { criarEnvioFn } from "@/lib/api/envio.functions";
+import { getActiveWalletsFn } from "@/lib/api/wallets.functions";
+import type { WalletId } from "@/lib/payments/types";
 import { SecurityKeypad } from "@/components/security/SecurityKeypad";
+import { SkeletonBlock } from "@/components/ui-pro/SkeletonBlock";
+import { EmptyState } from "@/components/ui-pro/EmptyState";
 
 export const Route = createFileRoute("/app/enviar")({
   head: () => ({ meta: [{ title: "Enviar via PIX — LaranjaPay" }] }),
@@ -76,9 +81,16 @@ function Stepper({ step }: { step: number }) {
   );
 }
 
-/** Saldo da carteira usada neste envio, visível o tempo todo — hoje o fluxo sempre debita
- *  da carteira padrão (onlyup / "PIX Principal"), então não há seletor: é informativo. */
-function CarteiraBalanceCard() {
+const WALLET_ICON: Record<WalletId, typeof Zap> = {
+  onlyup: Zap,
+  ggpix: Gem,
+  asaas: Landmark,
+};
+
+/** Saldo da carteira usada neste envio, visível o tempo todo. O rótulo acompanha a
+ *  carteira selecionada no seletor (step 1) — o saldo em si continua um valor único
+ *  de demonstração (`user.saldo`), não segmentado por carteira. */
+function CarteiraBalanceCard({ walletLabel }: { walletLabel: string }) {
   return (
     <div className="mb-5 flex items-center justify-between rounded-2xl border border-border bg-lp-orange/5 px-4 py-3">
       <div className="flex items-center gap-2.5">
@@ -87,7 +99,7 @@ function CarteiraBalanceCard() {
         </span>
         <div>
           <p className="text-xs text-muted-foreground">Enviando de</p>
-          <p className="text-sm font-semibold text-foreground">PIX Principal</p>
+          <p className="text-sm font-semibold text-foreground">{walletLabel}</p>
         </div>
       </div>
       <div className="text-right">
@@ -98,8 +110,50 @@ function CarteiraBalanceCard() {
   );
 }
 
+/** Seletor de carteira de saque — só aparece no step 1 (antes de a chave PIX ser
+ *  definida); nos steps seguintes a carteira já escolhida só é exibida (via
+ *  `CarteiraBalanceCard`), sem opção de troca, pra não invalidar a prévia de taxa/valor. */
+function WalletSelector({
+  wallets,
+  selected,
+  onSelect,
+}: {
+  wallets: Array<{ id: WalletId; label: string }>;
+  selected: WalletId;
+  onSelect: (id: WalletId) => void;
+}) {
+  return (
+    <div className="mb-4">
+      <p className="mb-2 text-sm font-medium text-foreground">Carteira de envio</p>
+      <div className="flex flex-wrap gap-2">
+        {wallets.map((w) => {
+          const Icon = WALLET_ICON[w.id];
+          const isSelected = selected === w.id;
+          return (
+            <button
+              key={w.id}
+              type="button"
+              onClick={() => onSelect(w.id)}
+              className={cn(
+                "flex items-center gap-2 rounded-xl border-2 px-3 py-2 text-sm font-medium transition-colors",
+                isSelected
+                  ? "border-lp-orange bg-lp-orange/5 text-foreground"
+                  : "border-border bg-card text-muted-foreground hover:border-muted-foreground/40",
+              )}
+            >
+              <Icon className="h-4 w-4" />
+              {w.label}
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
 function Enviar() {
   const [step, setStep] = useState(1);
+  const [wallet, setWallet] = useState<WalletId>('onlyup');
   const [chave, setChave] = useState("");
   const [valor, setValor] = useState("");
   const [mensagem, setMensagem] = useState("");
@@ -109,6 +163,24 @@ function Enviar() {
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [done, setDone] = useState(false);
   const idempotencyKeyRef = useRef<string | null>(null);
+
+  const { data: activeWalletsData, isLoading: walletsLoading } = useQuery({
+    queryKey: ['active-wallets'],
+    queryFn: () => getActiveWalletsFn(),
+  });
+  const activeWallets = activeWalletsData ?? [];
+  const walletMeta = activeWallets.find((w) => w.id === wallet);
+
+  // Se a carteira selecionada sumiu da lista de ativas (admin desligou no meio do
+  // fluxo), reseta pra primeira ativa.
+  useEffect(() => {
+    if (walletsLoading) return;
+    if (activeWallets.length === 0) return;
+    if (!activeWallets.some((w) => w.id === wallet)) {
+      setWallet(activeWallets[0].id);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [walletsLoading, activeWallets, wallet]);
 
   const numericValor = Number(valor.replace(/\D/g, "")) / 100;
   const recipientName = chave ? "Carlos Mendes" : "";
@@ -148,6 +220,7 @@ function Enviar() {
           recipientName,
           securityKey: pin,
           idempotencyKey: idempotencyKeyRef.current!,
+          wallet,
         },
       });
       setLoading(false);
@@ -177,6 +250,29 @@ function Enviar() {
       }
     }
   };
+
+  if (walletsLoading) {
+    return (
+      <div className="mx-auto max-w-md">
+        <div className="space-y-3 rounded-3xl border border-border bg-card p-6">
+          <SkeletonBlock variant="line" width="40%" height="1rem" />
+          <SkeletonBlock variant="line" width="100%" height="3rem" />
+          <SkeletonBlock variant="line" width="70%" height="1rem" />
+        </div>
+      </div>
+    );
+  }
+
+  if (activeWallets.length === 0) {
+    return (
+      <div className="mx-auto max-w-md">
+        <EmptyState
+          title="Envios temporariamente indisponíveis."
+          description="Nenhuma carteira de envio está ativa no momento. Tente novamente em instantes."
+        />
+      </div>
+    );
+  }
 
   if (done) {
     return (
@@ -221,10 +317,11 @@ function Enviar() {
 
         <Stepper step={step} />
 
-        <CarteiraBalanceCard />
+        <CarteiraBalanceCard walletLabel={walletMeta?.label ?? activeWallets[0]?.label ?? 'PIX Principal'} />
 
         {step === 1 && (
           <div className="space-y-4">
+            <WalletSelector wallets={activeWallets} selected={wallet} onSelect={setWallet} />
             <div>
               <label className="mb-1.5 block text-sm font-medium text-foreground">Chave PIX</label>
               <input
