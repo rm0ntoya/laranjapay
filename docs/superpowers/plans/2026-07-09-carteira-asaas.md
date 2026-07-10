@@ -2835,3 +2835,174 @@ Expected: tsc limpo; build Vercel ok
 ```bash
 git add -A && git commit -m "chore(asaas): ajustes finais da carteira asaas"
 ```
+
+---
+
+### Task 14b: Corrige remanescentes do bug de roteamento 2-way (revisão final do branch)
+
+> **Adicionada após a revisão final de todo o branch.** A revisão (Tasks 3b e 11b já haviam
+> corrigido esse padrão em `ledger.ts` e `cobranca.ts`) achou a MESMA classe de bug — ternário
+> `provider === 'ggpix' ? 'ggpix' : 'onlyup'`, que silenciosamente esmaga `'asaas'` em
+> `'onlyup'` — sobrevivendo em mais 3 lugares, mais uma lacuna de paridade na API pública:
+>
+> 1. `src/services/cobranca-reminders.ts` (`sendReminder`, ~linha 456): lembrete de cobrança
+>    reemite uma cobrança Asaas como OnlyUp — dinheiro cairia na carteira errada.
+> 2. `src/services/cobranca-reminders.ts` (`acceptOrderBump`, ~linha 709 + assinatura de
+>    `resolvePix` ~linha 674): mesmo bug no aceite de order bump.
+> 3. `src/routes/api/cron/cobranca-reminders.ts` (~linha 62): mesmo bug no cron que dispara
+>    os lembretes — sem isso corrigido, o fix de `sendReminder` nem é alcançado com o
+>    provider certo.
+> 4. `src/lib/api/admin-transacoes.functions.ts` (~linha 44): consulta de pagador no admin
+>    ("consultar quem pagou") busca a transação no provedor errado pra cobranças Asaas — só
+>    leitura, sem risco de dinheiro, mas funcionalidade quebrada.
+> 5. `src/routes/api/v2/balance.ts`: resposta pública de saldo (`GET /api/v2/balance`) só
+>    expõe `principal`/`secundaria` — a API v2 já aceita `wallet: "terciaria"` em cash-in/
+>    cash-out (Task 10), mas o consumidor nunca vê o saldo por-carteira do Asaas.
+>
+> Fix: um helper único `walletFromProvider` elimina a classe de bug (recomendação do próprio
+> reviewer da revisão final) — nenhum ponto do código volta a hardwirear o ternário na mão.
+
+**Files:**
+- Modify: `src/lib/payments/types.ts` (novo helper `walletFromProvider`)
+- Modify: `src/services/cobranca-reminders.ts` (2 sites + assinatura de `resolvePix`)
+- Modify: `src/routes/api/cron/cobranca-reminders.ts`
+- Modify: `src/lib/api/admin-transacoes.functions.ts`
+- Modify: `src/routes/api/v2/balance.ts`
+- Modify (opcional, consistência): `src/services/cobranca.ts` — trocar o ternário inline (já correto, corrigido na Task 11b) pelo novo helper, pra não sobrar duas formas de fazer a mesma coisa
+- Test: `src/services/cobranca-reminders.test.ts` (adicionar 1-2 casos provando que `provider: 'asaas'` não vira `'onlyup'`)
+
+**Interfaces:**
+- Produces: `export function walletFromProvider(provider: string): WalletId` em `src/lib/payments/types.ts` — `'ggpix' → 'ggpix'`, `'asaas' → 'asaas'`, qualquer outro valor (incluindo `'onlyup'` e legado/desconhecido) → `'onlyup'` (default seguro, idêntico ao comportamento anterior pra dados existentes).
+
+- [ ] **Step 1: Escrever teste que falha** (adicionar a `src/services/cobranca-reminders.test.ts`, describe de `acceptOrderBump` ou `sendReminder` — reusar as factories já existentes no arquivo)
+
+```ts
+it('cobrança asaas gera bump/lembrete como asaas, não onlyup', async () => {
+  // usar a mesma factory de cobrança pendente já usada pelos testes do describe,
+  // criando com provider: 'asaas' (ou via criarCobranca real com wallet: 'asaas')
+  const cashInSpy = vi.fn().mockResolvedValue({ providerRef: 'pay_1', copyPaste: 'qr', gatewayFeeCents: null });
+  const resolvePix = vi.fn().mockReturnValue({ providerName: 'asaas', cashIn: cashInSpy });
+  // ... acionar acceptOrderBump ou sendReminder com a cobrança provider='asaas' ...
+  expect(resolvePix).toHaveBeenCalledWith('asaas');
+});
+```
+
+> Adaptar ao setup real do describe escolhido — o essencial é provar que `resolvePix`/`getPixProvider` é chamado com `'asaas'`, não `'onlyup'`, quando a cobrança original tem `provider: 'asaas'`.
+
+- [ ] **Step 2: Rodar e ver falhar**
+
+Run: `npx vitest run src/services/cobranca-reminders.test.ts -t "asaas"`
+Expected: FAIL (ou ECONNREFUSED se sandbox sem Postgres — documentar e tracear manualmente, mesmo padrão das tasks anteriores)
+
+- [ ] **Step 3: Criar o helper em `src/lib/payments/types.ts`**
+
+```ts
+/** Deriva WalletId a partir do valor livre gravado em transacoes/cobrancas.provider (text).
+ *  Único lugar que decide o mapeamento — nenhum outro ponto do código deve reimplementar
+ *  este ternário (bug de roteamento de saldo já corrigido 2x nesta feature: ledger.ts e
+ *  cobranca.ts — este helper existe pra matar a classe de bug, não só a instância). */
+export function walletFromProvider(provider: string): WalletId {
+  if (provider === 'ggpix') return 'ggpix';
+  if (provider === 'asaas') return 'asaas';
+  return 'onlyup';
+}
+```
+
+- [ ] **Step 4: Aplicar o helper nos 4 sites de código**
+
+`src/services/cobranca-reminders.ts` — trocar:
+```ts
+wallet: (cobranca.provider === 'ggpix' ? 'ggpix' : 'onlyup'),
+```
+por:
+```ts
+wallet: walletFromProvider(cobranca.provider),
+```
+
+E trocar:
+```ts
+const wallet: 'onlyup' | 'ggpix' = live.provider === 'ggpix' ? 'ggpix' : 'onlyup';
+```
+por:
+```ts
+const wallet = walletFromProvider(live.provider);
+```
+
+E a assinatura de `acceptOrderBump`:
+```ts
+  resolvePix: (wallet: 'onlyup' | 'ggpix') => PixProvider,
+```
+por:
+```ts
+  resolvePix: (wallet: WalletId) => PixProvider,
+```
+
+(Import `walletFromProvider` e `WalletId` de `@/lib/payments/types` no topo do arquivo.)
+
+`src/routes/api/cron/cobranca-reminders.ts` — trocar:
+```ts
+const wallet = item.cobranca.provider === "ggpix" ? "ggpix" : "onlyup";
+```
+por:
+```ts
+const { walletFromProvider } = await import("@/lib/payments/types");
+const wallet = walletFromProvider(item.cobranca.provider);
+```
+
+`src/lib/api/admin-transacoes.functions.ts` — trocar:
+```ts
+const provider = getPixProvider(tx.provider === 'ggpix' ? 'ggpix' : 'onlyup');
+```
+por:
+```ts
+const { walletFromProvider } = await import('@/lib/payments/types');
+const provider = getPixProvider(walletFromProvider(tx.provider));
+```
+
+`src/services/cobranca.ts` (opcional/consistência) — trocar o ternário 3-way já corrigido na Task 11b:
+```ts
+provider: cob.provider === 'ggpix' ? 'ggpix' : cob.provider === 'asaas' ? 'asaas' : 'onlyup',
+```
+por:
+```ts
+provider: walletFromProvider(cob.provider),
+```
+
+- [ ] **Step 5: Corrigir `src/routes/api/v2/balance.ts`**
+
+Adicionar `terciaria` ao objeto de labels e à resposta:
+
+```ts
+const WALLET_LABELS = {
+  principal: 'PIX Principal',
+  secundaria: 'PIX Plus',
+  terciaria: 'Asaas',
+} as const;
+```
+
+E no corpo da resposta:
+
+```ts
+            wallets: {
+              principal: { label: WALLET_LABELS.principal, available: porCarteira.onlyup / 100 },
+              secundaria: { label: WALLET_LABELS.secundaria, available: porCarteira.ggpix / 100 },
+              terciaria: { label: WALLET_LABELS.terciaria, available: porCarteira.asaas / 100 },
+            },
+```
+
+- [ ] **Step 6: Rodar e ver passar**
+
+Run: `npx vitest run src/services/cobranca-reminders.test.ts`
+Expected: PASS (novo caso + todos os pré-existentes do arquivo, sem regressão)
+
+- [ ] **Step 7: Typecheck full-repo + regressão**
+
+Run: `npx tsc --noEmit && npx vitest run src/services/cobranca.test.ts src/lib/api/admin-transacoes.functions.test.ts`
+Expected: tsc limpo; testes existentes passam sem regressão (ou mesma limitação de sandbox documentada)
+
+- [ ] **Step 8: Commit**
+
+```bash
+git add src/lib/payments/types.ts src/services/cobranca-reminders.ts src/services/cobranca-reminders.test.ts src/routes/api/cron/cobranca-reminders.ts src/lib/api/admin-transacoes.functions.ts src/routes/api/v2/balance.ts src/services/cobranca.ts
+git commit -m "fix(asaas): centraliza mapeamento provider->WalletId (walletFromProvider) e fecha remanescentes do bug de roteamento + paridade da API v2 balance"
+```
