@@ -8,6 +8,8 @@ import { createOnlyUpAuth } from './onlyup/auth';
 import { createRealAsaas } from './asaas/real';
 import { createMockAsaas, createMockAsaasCustomers } from './asaas/mock';
 import { createAsaasCustomers, type AsaasCustomersClient } from './asaas/customers';
+import { createAsaasBoleto, type AsaasBoletoClient } from './asaas/boleto';
+import { createMockAsaasBoleto } from './asaas/boleto.mock';
 import { getCredential } from '@/services/provider-credentials';
 
 const CACHE_TTL_MS = 60_000;
@@ -137,6 +139,16 @@ export async function getAsaasCustomers(): Promise<AsaasCustomersClient> {
   const cfg = await asaasConfig();
   const value = cfg ? createAsaasCustomers(cfg) : createMockAsaasCustomers();
   asaasCustomersCache = { value, expiresAt: Date.now() + CACHE_TTL_MS };
+  return value;
+}
+
+let asaasBoletoCache: Cached<AsaasBoletoClient> | null = null;
+/** Client de boleto Asaas (real ou mock in-memory). */
+export async function getAsaasBoleto(): Promise<AsaasBoletoClient> {
+  if (asaasBoletoCache && asaasBoletoCache.expiresAt > Date.now()) return asaasBoletoCache.value;
+  const cfg = await asaasConfig();
+  const value = cfg ? createAsaasBoleto(cfg) : createMockAsaasBoleto();
+  asaasBoletoCache = { value, expiresAt: Date.now() + CACHE_TTL_MS };
   return value;
 }
 
