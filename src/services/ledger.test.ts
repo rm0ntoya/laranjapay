@@ -134,7 +134,7 @@ describe('isolamento de saldo por carteira (bug real: saque na onlyup sem saldo 
 
     // nada foi debitado
     expect(await getSaldo(testDb, user.id)).toBe(100000);
-    expect(await getSaldoPorCarteira(testDb, user.id)).toEqual({ onlyup: 0, ggpix: 100000 });
+    expect(await getSaldoPorCarteira(testDb, user.id)).toEqual({ onlyup: 0, ggpix: 100000, asaas: 0 });
   });
 
   it('permite saque via ggpix quando o saldo está na ggpix, e debita só a carteira certa', async () => {
@@ -146,7 +146,7 @@ describe('isolamento de saldo por carteira (bug real: saque na onlyup sem saldo 
     });
 
     expect(await getSaldo(testDb, user.id)).toBe(50000);
-    expect(await getSaldoPorCarteira(testDb, user.id)).toEqual({ onlyup: 0, ggpix: 50000 });
+    expect(await getSaldoPorCarteira(testDb, user.id)).toEqual({ onlyup: 0, ggpix: 50000, asaas: 0 });
   });
 
   it('creditCashIn credita só a carteira do provider — saldo por carteira reflete a origem real', async () => {
@@ -155,7 +155,7 @@ describe('isolamento de saldo por carteira (bug real: saque na onlyup sem saldo 
       userId: user.id, idempotencyKey: 'wallet-iso-credit', valorBaseCents: 10000, taxaCents: 0,
       custoGatewayCents: 0, provider: 'ggpix',
     });
-    expect(await getSaldoPorCarteira(testDb, user.id)).toEqual({ onlyup: 0, ggpix: 10000 });
+    expect(await getSaldoPorCarteira(testDb, user.id)).toEqual({ onlyup: 0, ggpix: 10000, asaas: 0 });
   });
 
   it('reverseCashOut devolve pra carteira certa (lida de transacoes.provider)', async () => {
@@ -165,6 +165,69 @@ describe('isolamento de saldo por carteira (bug real: saque na onlyup sem saldo 
       custoGatewayCents: 0, provider: 'ggpix',
     });
     await reverseCashOut(testDb, transacaoId);
-    expect(await getSaldoPorCarteira(testDb, user.id)).toEqual({ onlyup: 0, ggpix: 100000 });
+    expect(await getSaldoPorCarteira(testDb, user.id)).toEqual({ onlyup: 0, ggpix: 100000, asaas: 0 });
+  });
+});
+
+describe('ledger com carteira asaas', () => {
+  beforeAll(async () => { await ensureMigrated(); });
+  beforeEach(async () => { await truncateAll(); });
+
+  it('creditCashIn credita saldoAsaasCents e saldoDisponivelCents, não mexe nas outras', async () => {
+    const { user } = await createUser({ saldo: 0 });
+    await creditCashIn(testDb, {
+      userId: user.id, idempotencyKey: 'asaas-k1', valorBaseCents: 10_000, taxaCents: 500,
+      custoGatewayCents: 100, provider: 'asaas',
+    });
+    const saldo = await getSaldoPorCarteira(testDb, user.id);
+    expect(saldo).toEqual({ onlyup: 0, ggpix: 0, asaas: 9_500 });
+    expect(await getSaldo(testDb, user.id)).toBe(9_500);
+  });
+
+  it('debitCashOut só saca do saldo asaas se a carteira for asaas (isolamento entre carteiras)', async () => {
+    const { user } = await createUser({ saldo: 0 });
+    await creditCashIn(testDb, {
+      userId: user.id, idempotencyKey: 'asaas-k1', valorBaseCents: 10_000, taxaCents: 0,
+      custoGatewayCents: 0, provider: 'onlyup',
+    });
+    // saldo asaas é 0 — débito via asaas deve falhar mesmo com saldo total > 0
+    await expect(
+      debitCashOut(testDb, {
+        userId: user.id, idempotencyKey: 'asaas-k2', amountCents: 1_000, taxaCents: 0,
+        custoGatewayCents: 0, provider: 'asaas',
+      }),
+    ).rejects.toBeInstanceOf(InsufficientFundsError);
+    expect(await getSaldoPorCarteira(testDb, user.id)).toEqual({ onlyup: 10_000, ggpix: 0, asaas: 0 });
+  });
+
+  it('debitCashOut debita saldoAsaasCents quando há saldo suficiente na carteira asaas', async () => {
+    const { user } = await createUser({ saldo: 0 });
+    await creditCashIn(testDb, {
+      userId: user.id, idempotencyKey: 'asaas-k1', valorBaseCents: 10_000, taxaCents: 0,
+      custoGatewayCents: 0, provider: 'asaas',
+    });
+    await debitCashOut(testDb, {
+      userId: user.id, idempotencyKey: 'asaas-k2', amountCents: 3_000, taxaCents: 0,
+      custoGatewayCents: 0, provider: 'asaas',
+    });
+    const saldo = await getSaldoPorCarteira(testDb, user.id);
+    expect(saldo.asaas).toBe(7_000);
+    expect(saldo.onlyup).toBe(0);
+    expect(saldo.ggpix).toBe(0);
+  });
+
+  it('reverseCashOut devolve ao saldoAsaasCents quando transacoes.provider é asaas', async () => {
+    const { user } = await createUser({ saldo: 0 });
+    await creditCashIn(testDb, {
+      userId: user.id, idempotencyKey: 'asaas-k1', valorBaseCents: 10_000, taxaCents: 0,
+      custoGatewayCents: 0, provider: 'asaas',
+    });
+    const { transacaoId } = await debitCashOut(testDb, {
+      userId: user.id, idempotencyKey: 'asaas-k2', amountCents: 4_000, taxaCents: 0,
+      custoGatewayCents: 0, provider: 'asaas',
+    });
+    await reverseCashOut(testDb, transacaoId);
+    const saldo = await getSaldoPorCarteira(testDb, user.id);
+    expect(saldo.asaas).toBe(10_000);
   });
 });

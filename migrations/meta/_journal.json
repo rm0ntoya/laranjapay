@@ -442,6 +442,13 @@
 			"when": 1782903300000,
 			"tag": "0063_asaas_wallet",
 			"breakpoints": true
+		},
+		{
+			"idx": 63,
+			"version": "7",
+			"when": 1782903400000,
+			"tag": "0064_saldo_asaas",
+			"breakpoints": true
 		}
 	]
 }

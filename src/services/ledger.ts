@@ -2,9 +2,17 @@ import { sql, eq, and, gte, sql as dsql } from 'drizzle-orm';
 import type { DB } from '@/db/client';
 import { contas, transacoes, ledgerEntries } from '@/db/schema';
 import { InsufficientFundsError, DailyLimitExceededError, DomainError } from '@/lib/errors';
+import type { WalletId } from '@/lib/payments/types';
 
 export type AnyDb = DB | Parameters<Parameters<DB['transaction']>[0]>[0];
-export type Wallet = 'onlyup' | 'ggpix';
+export type Wallet = WalletId;
+
+/** Resolve a coluna de saldo de `contas` correspondente a cada carteira (substitui ternários binários). */
+const WALLET_BALANCE_COLUMN = {
+  onlyup: contas.saldoOnlyupCents,
+  ggpix: contas.saldoGgpixCents,
+  asaas: contas.saldoAsaasCents,
+} as const;
 
 export async function getSaldo(db: AnyDb, userId: string): Promise<number> {
   const [c] = await db.select({ s: contas.saldoDisponivelCents })
@@ -14,9 +22,10 @@ export async function getSaldo(db: AnyDb, userId: string): Promise<number> {
 
 /** Saldo real de cada carteira — cada wallet só pode sacar o que ela mesma recebeu. */
 export async function getSaldoPorCarteira(db: AnyDb, userId: string): Promise<Record<Wallet, number>> {
-  const [c] = await db.select({ onlyup: contas.saldoOnlyupCents, ggpix: contas.saldoGgpixCents })
-    .from(contas).where(eq(contas.userId, userId));
-  return { onlyup: c?.onlyup ?? 0, ggpix: c?.ggpix ?? 0 };
+  const [c] = await db.select({
+    onlyup: contas.saldoOnlyupCents, ggpix: contas.saldoGgpixCents, asaas: contas.saldoAsaasCents,
+  }).from(contas).where(eq(contas.userId, userId));
+  return { onlyup: c?.onlyup ?? 0, ggpix: c?.ggpix ?? 0, asaas: c?.asaas ?? 0 };
 }
 
 export interface CreditCashInArgs {
@@ -69,7 +78,9 @@ export async function creditCashIn(db: AnyDb, args: CreditCashInArgs): Promise<{
         saldoDisponivelCents: sql`${contas.saldoDisponivelCents} + ${liquido}`,
         ...(args.provider === 'onlyup'
           ? { saldoOnlyupCents: sql`${contas.saldoOnlyupCents} + ${liquido}` }
-          : { saldoGgpixCents: sql`${contas.saldoGgpixCents} + ${liquido}` }),
+          : args.provider === 'ggpix'
+            ? { saldoGgpixCents: sql`${contas.saldoGgpixCents} + ${liquido}` }
+            : { saldoAsaasCents: sql`${contas.saldoAsaasCents} + ${liquido}` }),
         updatedAt: new Date(),
       })
       .where(eq(contas.userId, args.userId));
@@ -141,16 +152,16 @@ export async function debitCashOut(
     const dayTotal = Number(sumRows[0]?.sum ?? 0);
     if (dayTotal + total > conta.dailyLimitCents) throw new DailyLimitExceededError();
 
-    const walletFilter = args.provider === 'onlyup'
-      ? gte(contas.saldoOnlyupCents, total)
-      : gte(contas.saldoGgpixCents, total);
+    const walletFilter = gte(WALLET_BALANCE_COLUMN[args.provider], total);
 
     const updated = await tx.update(contas)
       .set({
         saldoDisponivelCents: dsql`${contas.saldoDisponivelCents} - ${total}`,
         ...(args.provider === 'onlyup'
           ? { saldoOnlyupCents: dsql`${contas.saldoOnlyupCents} - ${total}` }
-          : { saldoGgpixCents: dsql`${contas.saldoGgpixCents} - ${total}` }),
+          : args.provider === 'ggpix'
+            ? { saldoGgpixCents: dsql`${contas.saldoGgpixCents} - ${total}` }
+            : { saldoAsaasCents: dsql`${contas.saldoAsaasCents} - ${total}` }),
         updatedAt: new Date(),
       })
       .where(and(eq(contas.userId, args.userId), walletFilter))
@@ -189,7 +200,9 @@ export async function reverseCashOut(db: AnyDb, transacaoId: string): Promise<{ 
         saldoDisponivelCents: dsql`${contas.saldoDisponivelCents} + ${total}`,
         ...(t.provider === 'ggpix'
           ? { saldoGgpixCents: dsql`${contas.saldoGgpixCents} + ${total}` }
-          : { saldoOnlyupCents: dsql`${contas.saldoOnlyupCents} + ${total}` }),
+          : t.provider === 'asaas'
+            ? { saldoAsaasCents: dsql`${contas.saldoAsaasCents} + ${total}` }
+            : { saldoOnlyupCents: dsql`${contas.saldoOnlyupCents} + ${total}` }),
         updatedAt: new Date(),
       })
       .where(eq(contas.userId, t.userId));
