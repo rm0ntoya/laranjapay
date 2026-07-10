@@ -9,11 +9,25 @@ import { setWalletSettings } from '@/services/platform-settings';
 import { getSaldo, debitCashOut } from '@/services/ledger';
 import { handleAsaasWebhook } from './webhook-handler';
 
-const processBoletoWebhookMock = vi.fn(async (..._args: unknown[]) => ({ processed: true, creditedUserId: undefined }));
+const processBoletoWebhookMock = vi.fn(
+  async (..._args: unknown[]): Promise<{ processed: boolean; creditedUserId?: string }> => ({ processed: true, creditedUserId: undefined }),
+);
 const fulfillBoletoDeliveryMock = vi.fn(async (..._args: unknown[]) => {});
 vi.mock('@/services/boleto', () => ({
   processBoletoWebhook: (...args: unknown[]) => processBoletoWebhookMock(...args),
   fulfillBoletoDelivery: (...args: unknown[]) => fulfillBoletoDeliveryMock(...args),
+}));
+
+// Hooks best-effort pós-pagamento — mockados p/ testar resiliência do ack-200 sem DB.
+// maybeAutoWithdraw default no-op (não usa pix); getPix dummy (evita getCredential→DB).
+// importActual preserva os demais exports de instance usados pelo fluxo PIX.
+const maybeAutoWithdrawMock = vi.fn(async (..._args: unknown[]) => {});
+vi.mock('@/services/auto-withdrawal', () => ({
+  maybeAutoWithdraw: (...args: unknown[]) => maybeAutoWithdrawMock(...args),
+}));
+vi.mock('@/lib/payments/instance', async (orig) => ({
+  ...(await (orig as () => Promise<Record<string, unknown>>)()),
+  getPix: vi.fn(async () => ({})),
 }));
 
 const POSTBACK = 'https://app.example/api/webhooks/asaas/tok';
@@ -210,6 +224,10 @@ describe('handleAsaasWebhook — roteamento boleto (sem DB)', () => {
   beforeEach(() => {
     processBoletoWebhookMock.mockClear();
     fulfillBoletoDeliveryMock.mockClear();
+    maybeAutoWithdrawMock.mockClear();
+    processBoletoWebhookMock.mockResolvedValue({ processed: true, creditedUserId: undefined });
+    maybeAutoWithdrawMock.mockResolvedValue(undefined);
+    fulfillBoletoDeliveryMock.mockResolvedValue(undefined);
   });
 
   it('externalReference "boleto:<uuid>" roteia pro processBoletoWebhook com o UUID sem prefixo', async () => {
@@ -229,5 +247,40 @@ describe('handleAsaasWebhook — roteamento boleto (sem DB)', () => {
       event: 'PAYMENT_RECEIVED',
       contraparte: undefined,
     });
+  });
+
+  it('creditou (creditedUserId truthy): dispara os hooks best-effort e continua 200 mesmo se AMBOS lançarem', async () => {
+    const boletoId = '22222222-2222-2222-2222-222222222222';
+    processBoletoWebhookMock.mockResolvedValueOnce({ processed: true, creditedUserId: 'u1' });
+    maybeAutoWithdrawMock.mockRejectedValueOnce(new Error('withdraw boom'));
+    fulfillBoletoDeliveryMock.mockRejectedValueOnce(new Error('delivery boom'));
+
+    const res = await handleAsaasWebhook(
+      JSON.stringify({
+        id: 'evt_boleto_paid',
+        event: 'PAYMENT_RECEIVED',
+        payment: { id: 'pay_boleto_2', externalReference: `boleto:${boletoId}` },
+      }),
+    );
+
+    // Ack-200 preservado apesar dos dois hooks lançarem (garantia: Asaas não pausa a fila).
+    expect(res.status).toBe(200);
+    expect(maybeAutoWithdrawMock).toHaveBeenCalledTimes(1);
+    expect(fulfillBoletoDeliveryMock).toHaveBeenCalledTimes(1);
+    expect(fulfillBoletoDeliveryMock).toHaveBeenCalledWith(expect.anything(), boletoId);
+  });
+
+  it('não creditou (creditedUserId undefined): NÃO dispara hooks best-effort', async () => {
+    const boletoId = '33333333-3333-3333-3333-333333333333';
+    const res = await handleAsaasWebhook(
+      JSON.stringify({
+        id: 'evt_boleto_nopay',
+        event: 'PAYMENT_OVERDUE',
+        payment: { id: 'pay_boleto_3', externalReference: `boleto:${boletoId}` },
+      }),
+    );
+    expect(res.status).toBe(200);
+    expect(maybeAutoWithdrawMock).not.toHaveBeenCalled();
+    expect(fulfillBoletoDeliveryMock).not.toHaveBeenCalled();
   });
 });
