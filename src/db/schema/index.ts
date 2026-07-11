@@ -56,3 +56,4 @@ export * from './boleto-cobrancas';
 export * from './temporary-pix-keys';
 export * from './temporary-pix-sessions';
 export * from './temporary-pix-key-receipts';
+export * from './tutorials';
