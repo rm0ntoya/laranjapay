@@ -2,7 +2,7 @@ import { useState, useRef } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { Upload, Loader2, X, Plus } from "lucide-react";
+import { Upload, Loader2, X, Plus, Zap, Building2, Layers, Palette, Lightbulb, Mail, CreditCard, FileText } from "lucide-react";
 import { criarLinkFn, atualizarLinkFn } from "@/lib/api/payment-link.functions";
 import { listarOfertasAtivasFn } from "@/lib/api/product.functions";
 import { listarCuponsFn, criarCupomFn, excluirCupomFn } from "@/lib/api/coupon.functions";
@@ -536,10 +536,10 @@ export function LinkEditor({
             <p className="text-sm font-medium text-foreground">Modelo de checkout</p>
             <div className="grid grid-cols-2 gap-3">
               {([
-                { id: "simples", title: "Simples / Express", subtitle: "mínimo de fricção, ideal para produtos digitais", emoji: "⚡" },
-                { id: "formal", title: "Formal / Corporativo", subtitle: "2 colunas, todos os campos, aspecto profissional", emoji: "🏢" },
-                { id: "completo", title: "Completo / Multi-Etapas", subtitle: "PIX + cartão + boleto + wallets", emoji: "🔷" },
-                { id: "creator", title: "Creator / Premium", subtitle: "prévias, packs, conteúdo exclusivo", emoji: "🎨" },
+                { id: "simples", title: "Simples / Express", subtitle: "mínimo de fricção, ideal para produtos digitais", Icon: Zap },
+                { id: "formal", title: "Formal / Corporativo", subtitle: "2 colunas, todos os campos, aspecto profissional", Icon: Building2 },
+                { id: "completo", title: "Completo / Multi-Etapas", subtitle: "PIX + cartão + boleto + wallets", Icon: Layers },
+                { id: "creator", title: "Creator / Premium", subtitle: "prévias, packs, conteúdo exclusivo", Icon: Palette },
               ] as const).map((t) => (
                 <button
                   key={t.id}
@@ -550,7 +550,7 @@ export function LinkEditor({
                       : "border-border hover:bg-muted"
                   }`}
                 >
-                  <span className="text-2xl">{t.emoji}</span>
+                  <t.Icon className="h-6 w-6 text-foreground" />
                   <p className={`text-sm font-semibold ${checkoutTemplate === t.id ? "text-primary" : "text-foreground"}`}>
                     {t.title}
                   </p>
@@ -724,7 +724,7 @@ export function LinkEditor({
                       <input
                         value={deliveryEmailSubject}
                         onChange={(e) => setDeliveryEmailSubject(e.target.value)}
-                        placeholder="Seu acesso chegou! 🎉"
+                        placeholder="Seu acesso chegou!"
                         maxLength={200}
                         className="mt-1 w-full rounded-xl border border-border bg-background px-4 py-2.5"
                       />
@@ -762,8 +762,8 @@ export function LinkEditor({
                     style={{ transform: "scale(0.85)", transformOrigin: "top center", width: "118%", height: "118%", marginLeft: "-9%" }}
                   />
                 </div>
-                <p className="text-xs text-muted-foreground text-center">
-                  💡 Salve o link para ver as mudanças refletidas na prévia
+                <p className="flex items-center justify-center gap-1 text-xs text-muted-foreground text-center">
+                  <Lightbulb className="h-3.5 w-3.5" /> Salve o link para ver as mudanças refletidas na prévia
                 </p>
               </div>
             ) : (
@@ -1042,8 +1042,8 @@ function CheckoutPreviewMock({
           <div className="p-4 space-y-3">
             <div className="rounded-2xl border border-gray-200 bg-white overflow-hidden">
               <div className="flex border-b border-gray-200">
-                {["⚡ PIX", "💳 Cartão", "📄 Boleto"].map((t, i) => (
-                  <div key={t} className={`flex-1 py-2 text-center text-xs font-semibold ${i === 0 ? "border-b-2" : "text-gray-400"}`} style={i === 0 ? { borderColor: primaryColor, color: primaryColor } : {}}>{t}</div>
+                {[{ Icon: Zap, label: "PIX" }, { Icon: CreditCard, label: "Cartão" }, { Icon: FileText, label: "Boleto" }].map(({ Icon, label }, i) => (
+                  <div key={label} className={`flex flex-1 items-center justify-center gap-1 py-2 text-center text-xs font-semibold ${i === 0 ? "border-b-2" : "text-gray-400"}`} style={i === 0 ? { borderColor: primaryColor, color: primaryColor } : {}}><Icon className="h-3 w-3" /> {label}</div>
                 ))}
               </div>
               <div className="p-4 space-y-2">
@@ -1071,7 +1071,7 @@ function CheckoutPreviewMock({
           <div className="h-10 w-full rounded-xl border border-border bg-background" />
         </div>
         {hasDelivery && (
-          <p className="text-xs text-muted-foreground">✉️ Acesso enviado por email após pagamento</p>
+          <p className="flex items-center gap-1 text-xs text-muted-foreground"><Mail className="h-3.5 w-3.5" /> Acesso enviado por email após pagamento</p>
         )}
         <button className="w-full rounded-xl py-3 text-sm font-semibold text-white" style={{ background: primaryColor }}>
           Pagar com PIX

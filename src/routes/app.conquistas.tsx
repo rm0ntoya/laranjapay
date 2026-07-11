@@ -38,8 +38,8 @@ function Conquistas() {
             <div className="h-2 w-full overflow-hidden rounded-full bg-white/10">
               <div className="h-full rounded-full bg-gradient-brand" style={{ width: `${data.progressoPct}%` }} />
             </div>
-            <p className="mt-2 text-xs text-white/60">
-              {data.proximoTierCents === null ? 'Nível máximo atingido! 🏆' : `${data.progressoPct}% rumo a ${tierLabel(data.proximoTierCents)}`}
+            <p className="mt-2 flex items-center justify-center gap-1 text-xs text-white/60">
+              {data.proximoTierCents === null ? <>Nível máximo atingido! <Trophy className="h-3.5 w-3.5" /></> : `${data.progressoPct}% rumo a ${tierLabel(data.proximoTierCents)}`}
             </p>
           </div>
           <p className="mt-4 text-sm font-medium text-white/80">{data.totalDesbloqueadas} de {data.totalConquistas} conquistas desbloqueadas</p>

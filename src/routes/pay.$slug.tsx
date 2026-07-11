@@ -2,7 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { generateQrWithLogoDataUrl } from "@/lib/qrcode-with-logo";
-import { Loader2, Copy, Check, CheckCircle2, ShieldCheck, QrCode, Store, Lock, Eye, CreditCard, ChevronDown } from "lucide-react";
+import { Loader2, Copy, Check, CheckCircle2, ShieldCheck, QrCode, Store, Lock, Unlock, Eye, CreditCard, ChevronDown, Construction, Mail, FileText, Zap, Wallet, ShoppingCart, Star } from "lucide-react";
 import { getCheckoutFn, criarCheckoutCobrancaFn, getCheckoutStatusFn } from "@/lib/api/payment-link.functions";
 import { subscribeLinkFn } from "@/lib/api/link-subscriber.functions";
 import { isValidCPF } from "@/domain/cpf";
@@ -42,8 +42,8 @@ function LockIcon() {
 
 function EmBreveBtn() {
   return (
-    <button disabled style={{ width: "100%", padding: "13px 0", background: "rgba(255,255,255,0.05)", color: "rgba(255,255,255,0.4)", border: "1px solid rgba(255,255,255,0.08)", borderRadius: 10, fontSize: 14, fontWeight: 700, cursor: "not-allowed", fontFamily: FONT }}>
-      🚧 Em breve
+    <button disabled style={{ width: "100%", padding: "13px 0", background: "rgba(255,255,255,0.05)", color: "rgba(255,255,255,0.4)", border: "1px solid rgba(255,255,255,0.08)", borderRadius: 10, fontSize: 14, fontWeight: 700, cursor: "not-allowed", fontFamily: FONT, display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 6 }}>
+      <Construction style={{ width: 16, height: 16 }} /> Em breve
     </button>
   );
 }
@@ -161,7 +161,7 @@ function CheckoutPage() {
             <CheckCircle2 className="h-16 w-16" style={{ color: GREEN }} />
             <p className="text-2xl font-semibold" style={{ fontFamily: "'Bebas Neue', sans-serif", letterSpacing: "0.04em", fontSize: "clamp(1.5rem, 5vw, 2rem)" }}>PAGAMENTO CONFIRMADO!</p>
             <p className="text-sm" style={{ color: "rgba(13,13,13,0.5)" }}>Obrigado. Você já pode fechar esta página.</p>
-            {view.hasDelivery && <p className="text-sm" style={{ color: "rgba(13,13,13,0.5)" }}>✉️ Seu acesso foi enviado por email.</p>}
+            {view.hasDelivery && <p className="text-sm flex items-center gap-1.5" style={{ color: "rgba(13,13,13,0.5)" }}><Mail className="h-3.5 w-3.5" /> Seu acesso foi enviado por email.</p>}
           </div>
         ) : result ? (
           <div className="space-y-6">
@@ -198,7 +198,7 @@ function CheckoutPage() {
             <div className="space-y-3">
               <p className="text-xs font-medium uppercase tracking-widest" style={{ color: "rgba(13,13,13,0.35)" }}>Boleto gerado</p>
               <a href={`/boleto/${boletoResult.boletoId}`} target="_blank" rel="noopener noreferrer" className="flex w-full items-center justify-center gap-2 rounded-xl py-4 text-sm font-bold transition-all" style={{ background: "#0D0D0D", color: GREEN }}>
-                📄 Baixar / ver boleto
+                <FileText className="h-4 w-4" /> Baixar / ver boleto
               </a>
               <p className="flex items-center justify-center gap-2 text-xs" style={{ color: "rgba(13,13,13,0.35)" }}>
                 <Loader2 className="h-3 w-3 animate-spin" /> Aguardando pagamento do boleto
@@ -219,7 +219,7 @@ function CheckoutPage() {
                   <QrCode className="h-3.5 w-3.5" /> PIX
                 </button>
                 <button type="button" onClick={() => setMetodo("boleto")} className="flex flex-1 items-center justify-center gap-1.5 rounded-full px-3 py-2 text-xs font-semibold transition-all" style={{ background: metodo === "boleto" ? `${GREEN}18` : "rgba(13,13,13,0.04)", color: metodo === "boleto" ? GREEN : "rgba(13,13,13,0.4)", border: metodo === "boleto" ? `1px solid ${GREEN}` : "1px solid transparent" }}>
-                  📄 Boleto
+                  <FileText className="h-3.5 w-3.5" /> Boleto
                 </button>
               </div>
             ) : (
@@ -339,9 +339,9 @@ function FormalCheckout({ view }: { view: CheckoutView }) {
   };
 
   const tabMethods = [
-    { id: "card" as const, label: "💳 Cartão" },
-    { id: "pix" as const, label: "⚡ PIX" },
-    ...(view.acceptsBoleto ? [{ id: "boleto" as const, label: "📄 Boleto" }] : []),
+    { id: "card" as const, Icon: CreditCard, label: "Cartão" },
+    { id: "pix" as const, Icon: Zap, label: "PIX" },
+    ...(view.acceptsBoleto ? [{ id: "boleto" as const, Icon: FileText, label: "Boleto" }] : []),
   ];
 
   return (
@@ -358,9 +358,9 @@ function FormalCheckout({ view }: { view: CheckoutView }) {
 
       {/* Breadcrumb */}
       <div style={{ padding: "8px 20px", background: "#080808", borderBottom: "1px solid rgba(255,255,255,.04)", display: "flex", alignItems: "center", gap: 7, fontSize: 11, fontWeight: 500 }}>
-        <span style={{ color: "rgba(255,255,255,.22)" }}>✓ Carrinho</span>
+        <span style={{ color: "rgba(255,255,255,.22)", display: "inline-flex", alignItems: "center", gap: 4 }}><Check style={{ width: 11, height: 11 }} /> Carrinho</span>
         <span style={{ color: "rgba(255,255,255,.14)" }}>›</span>
-        <span style={{ color: "rgba(255,255,255,.22)" }}>✓ Dados</span>
+        <span style={{ color: "rgba(255,255,255,.22)", display: "inline-flex", alignItems: "center", gap: 4 }}><Check style={{ width: 11, height: 11 }} /> Dados</span>
         <span style={{ color: "rgba(255,255,255,.14)" }}>›</span>
         <span style={{ color: "#fff", fontWeight: 700, borderBottom: `1.5px solid ${ACCENT}`, paddingBottom: 1 }}>Pagamento</span>
         <span style={{ color: "rgba(255,255,255,.14)" }}>›</span>
@@ -376,7 +376,7 @@ function FormalCheckout({ view }: { view: CheckoutView }) {
               <CheckCircle2 style={{ width: 56, height: 56, color: "#22c55e" }} />
               <p style={{ fontSize: 20, fontWeight: 700 }}>Pagamento confirmado!</p>
               <p style={{ fontSize: 13, color: "rgba(255,255,255,.4)" }}>Obrigado. Você já pode fechar esta página.</p>
-              {view.hasDelivery && <p style={{ fontSize: 13, color: "rgba(255,255,255,.4)" }}>✉️ Seu acesso foi enviado por email.</p>}
+              {view.hasDelivery && <p style={{ fontSize: 13, color: "rgba(255,255,255,.4)", display: "flex", alignItems: "center", justifyContent: "center", gap: 6 }}><Mail style={{ width: 14, height: 14 }} /> Seu acesso foi enviado por email.</p>}
             </div>
           ) : result ? (
             <div style={{ textAlign: "center", paddingTop: 4 }}>
@@ -401,7 +401,7 @@ function FormalCheckout({ view }: { view: CheckoutView }) {
             <div style={{ textAlign: "center", paddingTop: 4 }}>
               <div style={{ fontSize: 13, color: "rgba(255,255,255,.4)", marginBottom: 12 }}>Boleto gerado · {displayValue}</div>
               <a href={`/boleto/${boletoResult.boletoId}`} target="_blank" rel="noopener noreferrer" style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 8, background: ACCENT, color: "#fff", borderRadius: 10, padding: "12px 0", fontSize: 14, fontWeight: 700, textDecoration: "none", marginBottom: 12, fontFamily: FONT }}>
-                📄 Baixar / ver boleto
+                <FileText style={{ width: 16, height: 16 }} /> Baixar / ver boleto
               </a>
               <div style={{ display: "inline-flex", alignItems: "center", gap: 7, background: "rgba(249,115,22,.07)", border: "1px solid rgba(249,115,22,.15)", borderRadius: 20, padding: "6px 14px" }}>
                 <div style={{ width: 7, height: 7, borderRadius: "50%", background: "#F97316", animation: "pixBlink 1.2s infinite" }} />
@@ -438,9 +438,9 @@ function FormalCheckout({ view }: { view: CheckoutView }) {
               {/* Method label + tabs */}
               <div style={{ fontSize: 11, fontWeight: 500, color: "rgba(255,255,255,.4)", marginBottom: 7 }}>Método de Pagamento</div>
               <div style={{ display: "flex", background: "#141414", borderRadius: 9, padding: 3, gap: 2, marginBottom: 14 }}>
-                {tabMethods.map(({ id, label }) => (
-                  <button key={id} onClick={() => setActiveMethod(id)} style={{ flex: 1, padding: "8px 4px", textAlign: "center", cursor: "pointer", fontSize: 12, fontWeight: 600, fontFamily: FONT, borderRadius: 7, transition: "all .15s", border: "none", background: activeMethod === id ? `${ACCENT}22` : "transparent", color: activeMethod === id ? ACCENT : "rgba(255,255,255,.4)" }}>
-                    {label}
+                {tabMethods.map(({ id, Icon, label }) => (
+                  <button key={id} onClick={() => setActiveMethod(id)} style={{ flex: 1, padding: "8px 4px", textAlign: "center", cursor: "pointer", fontSize: 12, fontWeight: 600, fontFamily: FONT, borderRadius: 7, transition: "all .15s", border: "none", background: activeMethod === id ? `${ACCENT}22` : "transparent", color: activeMethod === id ? ACCENT : "rgba(255,255,255,.4)", display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 5 }}>
+                    <Icon style={{ width: 13, height: 13 }} /> {label}
                   </button>
                 ))}
               </div>
@@ -501,7 +501,7 @@ function FormalCheckout({ view }: { view: CheckoutView }) {
                 ) : (
                   <EmBreveBtn />
                 )}
-                <div style={{ textAlign: "center", marginTop: 8, fontSize: 11, color: "rgba(255,255,255,.22)" }}>🔒 Pagamento seguro · PCI DSS · SSL 256-bit</div>
+                <div style={{ textAlign: "center", marginTop: 8, fontSize: 11, color: "rgba(255,255,255,.22)" }}><span style={{ display: "inline-flex", alignItems: "center", gap: 4 }}><Lock style={{ width: 11, height: 11 }} /> Pagamento seguro · PCI DSS · SSL 256-bit</span></div>
               </div>
             </>
           )}
@@ -528,7 +528,7 @@ function FormalCheckout({ view }: { view: CheckoutView }) {
           <div style={{ fontSize: 14, fontWeight: 700, display: "flex", justifyContent: "space-between", paddingTop: 10, borderTop: "1px solid rgba(255,255,255,.07)" }}><span>Total</span><span>{displayValue}</span></div>
 
           <div style={{ marginTop: 14, display: "grid", gridTemplateColumns: "1fr 1fr", gap: 4 }}>
-            {["SSL 256", "PCI DSS", "PIX ⚡", "Seguro"].map(t => (
+            {["SSL 256", "PCI DSS", "PIX", "Seguro"].map(t => (
               <div key={t} style={{ background: "#141414", borderRadius: 5, padding: 5, textAlign: "center", fontSize: 9, fontWeight: 500, color: "rgba(255,255,255,.3)" }}>{t}</div>
             ))}
           </div>
@@ -618,7 +618,7 @@ function SimplesCheckout({ view }: { view: CheckoutView }) {
               <CheckCircle2 style={{ width: 56, height: 56, color: ACCENT, margin: "0 auto 16px" }} />
               <p style={{ fontSize: 20, fontWeight: 700, marginBottom: 8 }}>Pagamento confirmado!</p>
               <p style={{ fontSize: 13, color: "rgba(255,255,255,.4)" }}>Obrigado. Você já pode fechar esta página.</p>
-              {view.hasDelivery && <p style={{ fontSize: 13, color: "rgba(255,255,255,.4)", marginTop: 4 }}>✉️ Seu acesso foi enviado por email.</p>}
+              {view.hasDelivery && <p style={{ fontSize: 13, color: "rgba(255,255,255,.4)", marginTop: 4, display: "flex", alignItems: "center", justifyContent: "center", gap: 6 }}><Mail style={{ width: 14, height: 14 }} /> Seu acesso foi enviado por email.</p>}
             </div>
           ) : result ? (
             <div>
@@ -630,8 +630,8 @@ function SimplesCheckout({ view }: { view: CheckoutView }) {
                   </div>
                 </div>
               )}
-              <button onClick={() => { navigator.clipboard?.writeText(result.qrCode); setCopied(true); setTimeout(() => setCopied(false), 1500); }} style={{ background: copied ? "#22c55e" : ACCENT, color: "#fff", borderRadius: 10, padding: "14px 0", textAlign: "center", fontSize: 16, fontWeight: 800, cursor: "pointer", width: "100%", border: "none", fontFamily: FONT, marginBottom: 10 }}>
-                {copied ? "✓ Copiado!" : "Copiar código PIX ⚡"}
+              <button onClick={() => { navigator.clipboard?.writeText(result.qrCode); setCopied(true); setTimeout(() => setCopied(false), 1500); }} style={{ background: copied ? "#22c55e" : ACCENT, color: "#fff", borderRadius: 10, padding: "14px 0", textAlign: "center", fontSize: 16, fontWeight: 800, cursor: "pointer", width: "100%", border: "none", fontFamily: FONT, marginBottom: 10, display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 6 }}>
+                {copied ? <><Check style={{ width: 16, height: 16 }} /> Copiado!</> : <><Zap style={{ width: 16, height: 16 }} /> Copiar código PIX</>}
               </button>
               <div style={{ display: "flex", justifyContent: "center" }}>
                 <div style={{ display: "inline-flex", alignItems: "center", gap: 6, background: "rgba(249,115,22,.07)", border: "1px solid rgba(249,115,22,.15)", borderRadius: 20, padding: "6px 13px" }}>
@@ -663,7 +663,7 @@ function SimplesCheckout({ view }: { view: CheckoutView }) {
               <EmBreveBtn />
               <div style={{ textAlign: "center", marginTop: 12, fontSize: 12, color: "rgba(255,255,255,.28)" }}>
                 ou pague com{" "}
-                <span onClick={() => setMode("pix")} style={{ color: ACCENT, cursor: "pointer" }}>PIX com desconto ⚡</span>
+                <span onClick={() => setMode("pix")} style={{ color: ACCENT, cursor: "pointer", display: "inline-flex", alignItems: "center", gap: 4 }}>PIX com desconto <Zap style={{ width: 12, height: 12 }} /></span>
               </div>
             </>
           ) : (
@@ -697,12 +697,12 @@ function SimplesCheckout({ view }: { view: CheckoutView }) {
               <button onClick={() => criar.mutate()} disabled={criar.isPending || !nameOk || (view.fields.email === "required" && !payerEmail)} style={{ background: ACCENT, color: "#fff", borderRadius: 10, padding: "15px 0", textAlign: "center", fontSize: 16, fontWeight: 800, cursor: "pointer", width: "100%", border: "none", marginBottom: 12, opacity: (criar.isPending || !nameOk || (view.fields.email === "required" && !payerEmail)) ? 0.6 : 1, fontFamily: FONT }}>
                 {criar.isPending ? "Aguarde…" : `Pagar com PIX · ${displayValue}`}
               </button>
-              <div style={{ textAlign: "center", fontSize: 12, color: "rgba(255,255,255,.28)", cursor: "pointer" }} onClick={() => setMode("card")}>💳 Cartão em breve</div>
+              <div style={{ textAlign: "center", fontSize: 12, color: "rgba(255,255,255,.28)", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", gap: 4 }} onClick={() => setMode("card")}><CreditCard style={{ width: 12, height: 12 }} /> Cartão em breve</div>
             </>
           )}
 
           {!paid && !result && (
-            <div style={{ textAlign: "center", marginTop: 14, fontSize: 11, color: "rgba(255,255,255,.2)" }}>🔒 Pagamento 100% seguro · SSL · PCI DSS</div>
+            <div style={{ textAlign: "center", marginTop: 14, fontSize: 11, color: "rgba(255,255,255,.2)", display: "flex", alignItems: "center", justifyContent: "center", gap: 4 }}><Lock style={{ width: 11, height: 11 }} /> Pagamento 100% seguro · SSL · PCI DSS</div>
           )}
         </div>
       </div>
@@ -777,10 +777,10 @@ function CompletoCheckout({ view }: { view: CheckoutView }) {
   const activeStepIdx = 2;
 
   const methods = [
-    { id: "card" as const, icon: "💳", label: "Cartão" },
-    { id: "pix" as const, icon: "⚡", label: "PIX" },
-    ...(view.acceptsBoleto ? [{ id: "boleto" as const, icon: "📄", label: "Boleto" }] : []),
-    { id: "wallet" as const, icon: "💰", label: "Carteira" },
+    { id: "card" as const, Icon: CreditCard, label: "Cartão" },
+    { id: "pix" as const, Icon: Zap, label: "PIX" },
+    ...(view.acceptsBoleto ? [{ id: "boleto" as const, Icon: FileText, label: "Boleto" }] : []),
+    { id: "wallet" as const, Icon: Wallet, label: "Carteira" },
   ];
 
   return (
@@ -793,7 +793,7 @@ function CompletoCheckout({ view }: { view: CheckoutView }) {
           <div key={step} style={{ display: "contents" }}>
             <div style={{ display: "flex", alignItems: "center", gap: 5, flexShrink: 0 }}>
               <div style={{ width: 22, height: 22, borderRadius: "50%", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 10, fontWeight: 700, background: i < activeStepIdx ? "rgba(255,255,255,.1)" : i === activeStepIdx ? ACCENT : "transparent", border: i < activeStepIdx ? "none" : i === activeStepIdx ? "none" : "1.5px solid rgba(255,255,255,.15)", color: i < activeStepIdx ? "rgba(255,255,255,.45)" : i === activeStepIdx ? "#fff" : "rgba(255,255,255,.25)" }}>
-                {i < activeStepIdx ? "✓" : i + 1}
+                {i < activeStepIdx ? <Check style={{ width: 12, height: 12 }} /> : i + 1}
               </div>
               <span style={{ fontSize: 11, fontWeight: i === activeStepIdx ? 700 : 500, color: i === activeStepIdx ? "#fff" : i < activeStepIdx ? "rgba(255,255,255,.35)" : "rgba(255,255,255,.25)" }}>{step}</span>
             </div>
@@ -808,7 +808,7 @@ function CompletoCheckout({ view }: { view: CheckoutView }) {
       <button onClick={() => setShowSummary(v => !v)} style={{ width: "100%", padding: "12px 20px", background: "#080808", borderBottom: "1px solid rgba(255,255,255,.05)", border: "none", borderTop: "none", cursor: "pointer", textAlign: "left", fontFamily: FONT }}>
         <div style={{ maxWidth: 800, margin: "0 auto", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
           <span style={{ fontSize: 12, fontWeight: 500, color: "rgba(255,255,255,.5)", display: "flex", alignItems: "center", gap: 6 }}>
-            🛒 {showSummary ? "Ocultar" : "Ver"} resumo do pedido
+            <ShoppingCart style={{ width: 13, height: 13 }} /> {showSummary ? "Ocultar" : "Ver"} resumo do pedido
             <span style={{ color: "rgba(255,255,255,.25)" }}>{showSummary ? "▲" : "▼"}</span>
           </span>
           <span style={{ fontSize: 15, fontWeight: 700, color: "#4ade80" }}>{displayValue}</span>
@@ -832,7 +832,7 @@ function CompletoCheckout({ view }: { view: CheckoutView }) {
             <CheckCircle2 style={{ width: 56, height: 56, color: "#22c55e" }} />
             <p style={{ fontSize: 20, fontWeight: 700 }}>Pagamento confirmado!</p>
             <p style={{ fontSize: 13, color: "rgba(255,255,255,.4)" }}>Obrigado. Você já pode fechar esta página.</p>
-            {view.hasDelivery && <p style={{ fontSize: 13, color: "rgba(255,255,255,.4)" }}>✉️ Seu acesso foi enviado por email.</p>}
+            {view.hasDelivery && <p style={{ fontSize: 13, color: "rgba(255,255,255,.4)", display: "flex", alignItems: "center", justifyContent: "center", gap: 6 }}><Mail style={{ width: 14, height: 14 }} /> Seu acesso foi enviado por email.</p>}
           </div>
         ) : result ? (
           <div style={{ textAlign: "center", padding: "6px 0" }}>
@@ -857,7 +857,7 @@ function CompletoCheckout({ view }: { view: CheckoutView }) {
           <div style={{ textAlign: "center", padding: "6px 0" }}>
             <div style={{ fontSize: 13, color: "rgba(255,255,255,.4)", marginBottom: 12 }}>Boleto gerado · {displayValue}</div>
             <a href={`/boleto/${boletoResult.boletoId}`} target="_blank" rel="noopener noreferrer" style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 8, background: ACCENT, color: "#fff", borderRadius: 10, padding: "12px 0", fontSize: 14, fontWeight: 700, textDecoration: "none", marginBottom: 12, fontFamily: FONT }}>
-              📄 Baixar / ver boleto
+              <FileText style={{ width: 16, height: 16 }} /> Baixar / ver boleto
             </a>
             <div style={{ display: "inline-flex", alignItems: "center", gap: 7, background: "rgba(249,115,22,.07)", border: "1px solid rgba(249,115,22,.15)", borderRadius: 20, padding: "6px 14px" }}>
               <div style={{ width: 7, height: 7, borderRadius: "50%", background: "#F97316", animation: "pixBlink 1.2s infinite" }} />
@@ -870,9 +870,9 @@ function CompletoCheckout({ view }: { view: CheckoutView }) {
 
             {/* Method grid */}
             <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr 1fr", gap: 8, marginBottom: 18 }}>
-              {methods.map(({ id, icon, label }) => (
+              {methods.map(({ id, Icon, label }) => (
                 <button key={id} onClick={() => setActiveTab(id)} style={{ padding: "12px 8px", border: `2px solid ${activeTab === id ? ACCENT : "rgba(255,255,255,.08)"}`, borderRadius: 10, cursor: "pointer", textAlign: "center", background: activeTab === id ? `${ACCENT}12` : "#141414", transition: "all .15s", fontFamily: FONT }}>
-                  <div style={{ fontSize: 20, marginBottom: 5 }}>{icon}</div>
+                  <div style={{ display: "flex", justifyContent: "center", marginBottom: 5, color: activeTab === id ? ACCENT : "rgba(255,255,255,.55)" }}><Icon style={{ width: 20, height: 20 }} /></div>
                   <div style={{ fontSize: 11, fontWeight: 600, color: activeTab === id ? ACCENT : "rgba(255,255,255,.55)" }}>{label}</div>
                 </button>
               ))}
@@ -998,7 +998,7 @@ function CompletoCheckout({ view }: { view: CheckoutView }) {
                   <div style={{ flex: 1 }}><EmBreveBtn /></div>
                 )}
               </div>
-              <div style={{ textAlign: "center", marginTop: 9, fontSize: 11, color: "rgba(255,255,255,.2)" }}>🔒 SSL · PCI DSS Nível 1 · Dados criptografados</div>
+              <div style={{ textAlign: "center", marginTop: 9, fontSize: 11, color: "rgba(255,255,255,.2)", display: "flex", alignItems: "center", justifyContent: "center", gap: 4 }}><Lock style={{ width: 11, height: 11 }} /> SSL · PCI DSS Nível 1 · Dados criptografados</div>
             </div>
           </>
         )}
@@ -1098,12 +1098,12 @@ function CreatorCheckout({
         )}
         <div style={{ flex: 1, minWidth: 0 }}>
           <div style={{ fontWeight: 700, fontSize: 17 }}>@{view.title.toLowerCase().replace(/\s+/g, "_")}</div>
-          <div style={{ fontSize: 12, color: "rgba(255,255,255,.4)", marginTop: 2 }}>⭐ 4.9 · {view.subscriberCount ?? 847} seguidores · {previewIds.length + 62} conteúdos</div>
+          <div style={{ fontSize: 12, color: "rgba(255,255,255,.4)", marginTop: 2, display: "flex", alignItems: "center", gap: 4, flexWrap: "wrap" }}><Star style={{ width: 11, height: 11 }} fill="currentColor" /> 4.9 · {view.subscriberCount ?? 847} seguidores · {previewIds.length + 62} conteúdos</div>
           {view.description && <div style={{ fontSize: 12, color: "rgba(255,255,255,.5)", marginTop: 4 }}>{view.description}</div>}
         </div>
         <div style={{ flexShrink: 0 }}>
           {subscribed ? (
-            <span style={{ border: "1px solid #22c55e", color: "#22c55e", borderRadius: 20, padding: "7px 15px", fontSize: 12, fontWeight: 600 }}>✓ Seguindo</span>
+            <span style={{ border: "1px solid #22c55e", color: "#22c55e", borderRadius: 20, padding: "7px 15px", fontSize: 12, fontWeight: 600, display: "inline-flex", alignItems: "center", gap: 4 }}><Check style={{ width: 12, height: 12 }} /> Seguindo</span>
           ) : (
             <button onClick={() => setShowSubscribeForm(true)} style={{ border: "1.5px solid rgba(255,255,255,.18)", borderRadius: 20, padding: "7px 15px", fontSize: 12, fontWeight: 600, cursor: "pointer", background: "transparent", color: "#fff", fontFamily: FONT }}>
               + Seguir
@@ -1142,7 +1142,7 @@ function CreatorCheckout({
         {freePreviewIds.length > 0 && (
           <div style={{ padding: "14px 18px", borderBottom: "1px solid rgba(255,255,255,.06)" }}>
             <div style={{ fontSize: 12, fontWeight: 600, color: "rgba(255,255,255,.5)", marginBottom: 10, display: "flex", alignItems: "center", gap: 7 }}>
-              👁 Prévia Gratuita <span style={{ fontSize: 11, fontWeight: 400, color: "rgba(255,255,255,.25)" }}>2 de {previewIds.length + 62} itens</span>
+              <Eye style={{ width: 13, height: 13 }} /> Prévia Gratuita <span style={{ fontSize: 11, fontWeight: 400, color: "rgba(255,255,255,.25)" }}>2 de {previewIds.length + 62} itens</span>
             </div>
             <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
               {freePreviewIds.map((id) => (
@@ -1169,7 +1169,7 @@ function CreatorCheckout({
         {/* Locked grid */}
         <div style={{ padding: "14px 18px", borderBottom: "1px solid rgba(255,255,255,.06)" }}>
           <div style={{ fontSize: 12, fontWeight: 600, color: "rgba(255,255,255,.5)", marginBottom: 10, display: "flex", alignItems: "center", gap: 7 }}>
-            🔒 Conteúdo Exclusivo <span style={{ fontSize: 11, fontWeight: 400, color: "rgba(255,255,255,.25)" }}>{lockedIds.length + 58} itens bloqueados</span>
+            <Lock style={{ width: 13, height: 13 }} /> Conteúdo Exclusivo <span style={{ fontSize: 11, fontWeight: 400, color: "rgba(255,255,255,.25)" }}>{lockedIds.length + 58} itens bloqueados</span>
           </div>
           <div style={{ display: "grid", gridTemplateColumns: "repeat(5,1fr)", gap: 6 }}>
             {[0, 1, 2, 3].map((i) => (
@@ -1201,7 +1201,7 @@ function CreatorCheckout({
               {packs.map((pack, i) => (
                 <button key={i} onClick={() => setSelectedPackIndex(i)} style={{ padding: "12px 8px", border: `2px solid ${selectedPackIndex === i ? ACCENT : "rgba(255,255,255,.08)"}`, borderRadius: 10, cursor: "pointer", textAlign: "center", transition: "all .15s", background: "transparent", position: "relative", fontFamily: FONT }}>
                   {pack.featured && (
-                    <div style={{ position: "absolute", top: -10, left: "50%", transform: "translateX(-50%)", background: ACCENT, color: "#fff", fontSize: 9, fontWeight: 700, padding: "2px 8px", borderRadius: 10, whiteSpace: "nowrap", letterSpacing: ".05em" }}>⭐ POPULAR</div>
+                    <div style={{ position: "absolute", top: -10, left: "50%", transform: "translateX(-50%)", background: ACCENT, color: "#fff", fontSize: 9, fontWeight: 700, padding: "2px 8px", borderRadius: 10, whiteSpace: "nowrap", letterSpacing: ".05em", display: "inline-flex", alignItems: "center", gap: 3 }}><Star style={{ width: 9, height: 9 }} fill="currentColor" /> POPULAR</div>
                   )}
                   <div style={{ fontSize: 12, fontWeight: 600, color: "rgba(255,255,255,.55)", marginBottom: 3 }}>{pack.label}</div>
                   <div style={{ fontWeight: 800, fontSize: 20, color: "#fff" }}>{brl(pack.priceCents / 100)}</div>
@@ -1221,7 +1221,7 @@ function CreatorCheckout({
               <CheckCircle2 style={{ width: 56, height: 56, color: ACCENT, margin: "0 auto 14px" }} />
               <p style={{ fontSize: 18, fontWeight: 700, marginBottom: 8 }}>Acesso desbloqueado!</p>
               <p style={{ fontSize: 13, color: "rgba(255,255,255,.4)" }}>Verifique seu email para as instruções de acesso.</p>
-              {view.hasDelivery && <p style={{ fontSize: 13, color: "rgba(255,255,255,.4)", marginTop: 4 }}>✉️ Seu acesso foi enviado por email.</p>}
+              {view.hasDelivery && <p style={{ fontSize: 13, color: "rgba(255,255,255,.4)", marginTop: 4, display: "flex", alignItems: "center", justifyContent: "center", gap: 6 }}><Mail style={{ width: 14, height: 14 }} /> Seu acesso foi enviado por email.</p>}
             </div>
           ) : result ? (
             <div>
@@ -1264,11 +1264,11 @@ function CreatorCheckout({
 
               {/* Cartão / PIX toggle */}
               <div style={{ display: "flex", gap: 6, marginBottom: 11 }}>
-                <button onClick={() => setCreatorPayMethod("card")} style={{ flex: 1, padding: "9px 6px", border: `2px solid ${creatorPayMethod === "card" ? ACCENT : "rgba(255,255,255,.08)"}`, borderRadius: 8, cursor: "pointer", textAlign: "center", fontSize: 12, fontWeight: 600, color: creatorPayMethod === "card" ? ACCENT : "rgba(255,255,255,.55)", background: creatorPayMethod === "card" ? `${ACCENT}12` : "transparent", transition: "all .15s", fontFamily: FONT }}>
-                  💳 Cartão
+                <button onClick={() => setCreatorPayMethod("card")} style={{ flex: 1, padding: "9px 6px", border: `2px solid ${creatorPayMethod === "card" ? ACCENT : "rgba(255,255,255,.08)"}`, borderRadius: 8, cursor: "pointer", textAlign: "center", fontSize: 12, fontWeight: 600, color: creatorPayMethod === "card" ? ACCENT : "rgba(255,255,255,.55)", background: creatorPayMethod === "card" ? `${ACCENT}12` : "transparent", transition: "all .15s", fontFamily: FONT, display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 5 }}>
+                  <CreditCard style={{ width: 13, height: 13 }} /> Cartão
                 </button>
-                <button onClick={() => setCreatorPayMethod("pix")} style={{ flex: 1, padding: "9px 6px", border: `2px solid ${creatorPayMethod === "pix" ? ACCENT : "rgba(255,255,255,.08)"}`, borderRadius: 8, cursor: "pointer", textAlign: "center", fontSize: 12, fontWeight: 600, color: creatorPayMethod === "pix" ? ACCENT : "rgba(255,255,255,.55)", background: creatorPayMethod === "pix" ? `${ACCENT}12` : "transparent", transition: "all .15s", fontFamily: FONT }}>
-                  ⚡ PIX
+                <button onClick={() => setCreatorPayMethod("pix")} style={{ flex: 1, padding: "9px 6px", border: `2px solid ${creatorPayMethod === "pix" ? ACCENT : "rgba(255,255,255,.08)"}`, borderRadius: 8, cursor: "pointer", textAlign: "center", fontSize: 12, fontWeight: 600, color: creatorPayMethod === "pix" ? ACCENT : "rgba(255,255,255,.55)", background: creatorPayMethod === "pix" ? `${ACCENT}12` : "transparent", transition: "all .15s", fontFamily: FONT, display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 5 }}>
+                  <Zap style={{ width: 13, height: 13 }} /> PIX
                 </button>
               </div>
 
@@ -1284,7 +1284,7 @@ function CreatorCheckout({
 
               {creatorPayMethod === "pix" && (
                 <div style={{ background: "#141414", border: "1px solid rgba(255,255,255,.07)", borderRadius: 9, padding: 14, textAlign: "center", marginBottom: 14 }}>
-                  <div style={{ fontSize: 13, fontWeight: 600, color: "rgba(255,255,255,.6)", marginBottom: 5 }}>⚡ Pague via PIX</div>
+                  <div style={{ fontSize: 13, fontWeight: 600, color: "rgba(255,255,255,.6)", marginBottom: 5, display: "flex", alignItems: "center", justifyContent: "center", gap: 5 }}><Zap style={{ width: 14, height: 14 }} /> Pague via PIX</div>
                   <div style={{ fontSize: 12, color: "rgba(255,255,255,.35)" }}>QR Code gerado após confirmação · Acesso imediato</div>
                 </div>
               )}
@@ -1294,8 +1294,8 @@ function CreatorCheckout({
               )}
 
               {creatorPayMethod === "pix" ? (
-                <button onClick={() => criar.mutate()} disabled={criar.isPending || !payerEmail || !nameOk} style={{ background: ACCENT, color: "#fff", borderRadius: 10, padding: "14px 0", textAlign: "center", fontSize: 15, fontWeight: 800, cursor: "pointer", width: "100%", border: "none", marginBottom: 8, opacity: (criar.isPending || !payerEmail || !nameOk) ? 0.6 : 1, fontFamily: FONT }}>
-                  {criar.isPending ? "Aguarde…" : `🔓 Desbloquear ${selectedPack ? `${selectedPack.label} · ${packPrice}` : "agora"}`}
+                <button onClick={() => criar.mutate()} disabled={criar.isPending || !payerEmail || !nameOk} style={{ background: ACCENT, color: "#fff", borderRadius: 10, padding: "14px 0", textAlign: "center", fontSize: 15, fontWeight: 800, cursor: "pointer", width: "100%", border: "none", marginBottom: 8, opacity: (criar.isPending || !payerEmail || !nameOk) ? 0.6 : 1, fontFamily: FONT, display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 6 }}>
+                  {criar.isPending ? "Aguarde…" : <><Unlock style={{ width: 15, height: 15 }} /> {`Desbloquear ${selectedPack ? `${selectedPack.label} · ${packPrice}` : "agora"}`}</>}
                 </button>
               ) : (
                 <div style={{ marginBottom: 8 }}><EmBreveBtn /></div>

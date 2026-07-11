@@ -19,6 +19,9 @@ import {
   ChevronLeft,
   Download,
   Info,
+  Rocket,
+  Zap,
+  Gem,
 } from "lucide-react";
 import { toast } from "sonner";
 import { generateQrWithLogoDataUrl } from "@/lib/qrcode-with-logo";
@@ -395,7 +398,7 @@ function SendModal({ open, onClose }: { open: boolean; onClose: () => void }) {
                     onClick={() => { setWallet(w); setStep("details"); }}
                     className="relative flex flex-col gap-1.5 rounded-2xl border-2 border-border bg-card p-3 text-left transition-[border-color,background-color,transform] hover:border-muted-foreground/30 active:scale-[0.96]"
                   >
-                    <span className="text-lg">{m.emoji}</span>
+                    <m.Icon className="h-5 w-5" />
                     <p className="text-sm font-bold text-foreground">{m.label}</p>
                     {aw.enabled === false && (
                       <span className="absolute right-2 top-2 rounded-full bg-muted px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider text-muted-foreground">
@@ -739,9 +742,9 @@ function PseudoQR({ seed }: { seed: string }) {
 }
 
 const WALLET_META = {
-  asaas:  { label: "PIX Turbo",     emoji: "🚀", minReais: 5, badge: "Principal", color: "border-emerald-500 bg-emerald-500/8 text-emerald-500", gradient: "from-emerald-500/10 to-teal-500/5" },
-  onlyup: { label: "PIX Principal", emoji: "⚡", minReais: 5, badge: "Padrão", color: "border-lp-orange bg-lp-orange/8 text-lp-orange", gradient: "from-orange-500/10 to-amber-500/5" },
-  ggpix:  { label: "PIX Plus",      emoji: "💎", minReais: 5, badge: "Premium", color: "border-sky-500 bg-sky-500/8 text-sky-500", gradient: "from-sky-500/10 to-cyan-500/5" },
+  asaas:  { label: "PIX Turbo",     Icon: Rocket, minReais: 5, badge: "Principal", color: "border-emerald-500 bg-emerald-500/8 text-emerald-500", gradient: "from-emerald-500/10 to-teal-500/5" },
+  onlyup: { label: "PIX Principal", Icon: Zap, minReais: 5, badge: "Padrão", color: "border-lp-orange bg-lp-orange/8 text-lp-orange", gradient: "from-orange-500/10 to-amber-500/5" },
+  ggpix:  { label: "PIX Plus",      Icon: Gem, minReais: 5, badge: "Premium", color: "border-sky-500 bg-sky-500/8 text-sky-500", gradient: "from-sky-500/10 to-cyan-500/5" },
 } as const;
 type ReceiveWallet = keyof typeof WALLET_META;
 
@@ -1012,7 +1015,7 @@ function ReceiveModal({ open, onClose }: { open: boolean; onClose: () => void })
                       onClick={() => { setWallet(w); setError(""); setFeePreview(null); setStep("amount"); }}
                       className="relative flex flex-col gap-2 rounded-2xl border-2 border-border bg-card p-4 text-left transition-[border-color,background-color,transform] hover:border-muted-foreground/30 active:scale-[0.96]"
                     >
-                      <span className="text-xl">{m.emoji}</span>
+                      <m.Icon className="h-6 w-6" />
                       <div>
                         <p className="text-sm font-bold text-foreground">{m.label}</p>
                         <p className="text-xs text-muted-foreground">{feeStr ?? `mín. ${formatBRL(m.minReais)}`}</p>

@@ -1,6 +1,6 @@
 import { useMutation } from "@tanstack/react-query";
 import type { DeliveryConfig } from "@/domain/funnel/config-types";
-import { Info } from "lucide-react";
+import { Info, CheckCircle2, AlertTriangle } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
@@ -74,12 +74,14 @@ export function DeliverySelector({
               {testar.data && (
                 <p
                   className={
-                    testar.data.isAdmin ? "text-xs text-success" : "text-xs text-destructive"
+                    testar.data.isAdmin
+                      ? "flex items-center gap-1 text-xs text-success"
+                      : "flex items-center gap-1 text-xs text-destructive"
                   }
                 >
                   {testar.data.isAdmin
-                    ? "✅ Bot é admin — pode convidar e remover membros."
-                    : "⚠️ Bot não é admin deste grupo/canal — adicione como admin com permissão de convidar e remover."}
+                    ? <><CheckCircle2 className="h-3.5 w-3.5 shrink-0" /> Bot é admin — pode convidar e remover membros.</>
+                    : <><AlertTriangle className="h-3.5 w-3.5 shrink-0" /> Bot não é admin deste grupo/canal — adicione como admin com permissão de convidar e remover.</>}
                 </p>
               )}
             </div>
