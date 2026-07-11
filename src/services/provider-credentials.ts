@@ -11,8 +11,11 @@ export const ENV_VAR_MAP: Record<Provider, Record<string, string>> = {
     WEBHOOK_TOKEN: 'ASAAS_WEBHOOK_TOKEN',
     BASE_URL: 'ASAAS_BASE_URL',
     // Exibidos no boleto próprio (/boleto/:id) como beneficiário legal — titular da conta Asaas.
+    // Defaults hardcoded na rota (ORANGEPAY LTDA, conferidos no boleto oficial 2026-07-11).
     BENEFICIARIO_NOME: 'ASAAS_BENEFICIARIO_NOME',
     BENEFICIARIO_DOC: 'ASAAS_BENEFICIARIO_DOC',
+    BENEFICIARIO_AGENCIA_CODIGO: 'ASAAS_BENEFICIARIO_AGENCIA_CODIGO',
+    BENEFICIARIO_ENDERECO: 'ASAAS_BENEFICIARIO_ENDERECO',
     // Credenciais de sandbox (conta separada da Asaas, api-sandbox.asaas.com) — usadas em
     // TODA chamada Asaas quando platformSettings.asaasSandboxEnabled está ligado (ver
     // asaasConfig() em src/lib/payments/instance.ts). Conta real ainda não aprovada

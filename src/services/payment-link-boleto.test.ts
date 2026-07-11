@@ -26,6 +26,9 @@ function fakeBoletoClient(): AsaasBoletoClient & { calls: { create: AsaasBoletoI
     async getIdentificationField(paymentId: string) {
       return { identificationField: `field-${paymentId}`, barCode: `bar-${paymentId}`, nossoNumero: `nn-${paymentId}` };
     },
+    async getPixQrCode() {
+      return { encodedImage: "aW1n", payload: "pix-copia-e-cola" };
+    },
     async cancel() {},
   };
 }

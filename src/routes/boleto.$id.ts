@@ -56,6 +56,8 @@ export const Route = createFileRoute('/boleto/$id')({
         let linha = boleto.identificationField;
         let barCode: string | null = null;
         let nossoNumero: string | null = null;
+        let pixQrCodeBase64: string | null = null;
+        let pixCopiaECola: string | null = null;
         if (boleto.asaasPaymentId) {
           try {
             const { getAsaasBoleto } = await import('@/lib/payments/instance');
@@ -70,6 +72,14 @@ export const Route = createFileRoute('/boleto/$id')({
               await db.update(boletoCobrancas)
                 .set({ identificationField: r.identificationField })
                 .where(eq(boletoCobrancas.id, boleto.id));
+            }
+            // QR Pix do bolepix — best-effort; boleto continua válido sem ele.
+            if (boleto.status === 'pending') {
+              try {
+                const pix = await client.getPixQrCode(boleto.asaasPaymentId);
+                pixQrCodeBase64 = pix.encodedImage || null;
+                pixCopiaECola = pix.payload || null;
+              } catch { /* cobrança sem pix habilitado ou endpoint indisponível */ }
             }
           } catch { /* registro em andamento ou Asaas fora — segue com o que temos */ }
         }
@@ -92,9 +102,14 @@ export const Route = createFileRoute('/boleto/$id')({
           .select({ fullName: users.fullName, username: users.username, cpf: users.cpf })
           .from(users).where(eq(users.id, boleto.userId));
 
+        // Defaults = titular real da conta Asaas (conferidos no boleto oficial emitido
+        // pela Asaas em 2026-07-11) — sobrescrevíveis por credencial no admin.
         const { getCredential } = await import('@/services/provider-credentials');
-        const beneficiarioNome = (await getCredential(db, 'asaas', 'BENEFICIARIO_NOME')) ?? 'LaranjaPay';
-        const beneficiarioDoc = (await getCredential(db, 'asaas', 'BENEFICIARIO_DOC')) ?? null;
+        const beneficiarioNome = (await getCredential(db, 'asaas', 'BENEFICIARIO_NOME')) ?? 'ORANGEPAY LTDA';
+        const beneficiarioDoc = (await getCredential(db, 'asaas', 'BENEFICIARIO_DOC')) ?? '67.924.762/0001-55';
+        const agenciaCodigo = (await getCredential(db, 'asaas', 'BENEFICIARIO_AGENCIA_CODIGO')) ?? '0001 / 312248-1';
+        const beneficiarioEndereco = (await getCredential(db, 'asaas', 'BENEFICIARIO_ENDERECO'))
+          ?? 'Rua José Maria Bibiano, 248 · Santa Efigênia · Brumadinho/MG · CEP 32483-018';
 
         const instrucoes: string[] = [];
         if (boleto.fineValue) {
@@ -123,7 +138,13 @@ export const Route = createFileRoute('/boleto/$id')({
           pagadorDocumento: formatarCpfCnpj(boleto.payerCpfCnpj),
           linhaDigitavel: linha,
           codigoBarras: barCode,
+          pixQrCodeBase64,
+          pixCopiaECola,
           pago: boleto.status === 'paid',
+        }, {
+          agenciaCodigo,
+          beneficiarioEndereco,
+          carteira: '1',
         });
         return htmlResponse(html);
       },

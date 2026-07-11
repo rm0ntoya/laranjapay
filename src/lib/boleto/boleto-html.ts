@@ -26,6 +26,10 @@ export interface BoletoTemplateDados {
   linhaDigitavel: string;
   /** Código de barras (44 dígitos). */
   codigoBarras: string;
+  /** QR Pix da cobrança (bolepix Asaas) — PNG base64 sem prefixo data:. */
+  pixQrCodeBase64?: string | null;
+  /** Copia-e-cola do Pix. */
+  pixCopiaECola?: string | null;
   /** true = boleto já pago; renderiza marca d'água "PAGO". */
   pago?: boolean;
 }
@@ -35,6 +39,8 @@ export interface BoletoTemplateOpcoes {
   suporteEmail?: string;
   siteLabel?: string;
   agenciaCodigo?: string | null;
+  beneficiarioEndereco?: string | null;
+  carteira?: string;
 }
 
 const BANCOS: Record<string, string> = {
@@ -126,6 +132,7 @@ export function renderBoletoHtml(d: BoletoTemplateDados, opts: BoletoTemplateOpc
   const sacadorHtml = d.sacadorNome
     ? `${esc(d.sacadorNome)}${d.sacadorDocumento ? ` — ${esc(d.sacadorDocumento)}` : ""}`
     : "&nbsp;";
+  const temPix = !!(d.pixQrCodeBase64 && d.pixCopiaECola);
 
   return `<!doctype html>
 <html lang="pt-BR">
@@ -181,6 +188,12 @@ export function renderBoletoHtml(d: BoletoTemplateDados, opts: BoletoTemplateOpc
   .cell .value { font-size:10px; font-weight:600; line-height:1.35; }
   .cell .value small { font-weight:400; color:var(--ink-soft); font-size:9px; }
   .recibo-foot { display:flex; justify-content:space-between; border-top:1px solid #eee8e3; padding:8px 18px; font-size:8px; color:var(--ink-soft); }
+  .pix { display:flex; gap:16px; align-items:center; border:1px solid #e5e0dc; border-radius:10px; padding:12px 18px; margin:12px 0 6px; }
+  .pix img { width:96px; height:96px; flex-shrink:0; image-rendering:pixelated; }
+  .pix .pix-title { font-size:11px; font-weight:700; margin-bottom:4px; }
+  .pix .pix-sub { font-size:9px; color:var(--ink-soft); line-height:1.5; margin-bottom:6px; }
+  .pix .pix-code { font-size:7.5px; font-family:ui-monospace,Menlo,monospace; color:#444; word-break:break-all; line-height:1.5; background:#faf8f6; border:1px solid #eee8e3; border-radius:6px; padding:6px 8px; }
+  .pix .pix-badge { display:inline-flex; align-items:center; gap:4px; font-size:8px; font-weight:700; color:#0aa06e; margin-bottom:4px; text-transform:uppercase; letter-spacing:.08em; }
   .cut { display:flex; align-items:center; gap:8px; color:#aaa; margin:16px 0 14px; font-size:10px; }
   .cut .dash { flex:1; border-top:1.5px dashed #c9c2bc; }
   .ficha { border-bottom:1.5px solid var(--line); }
@@ -248,6 +261,16 @@ export function renderBoletoHtml(d: BoletoTemplateDados, opts: BoletoTemplateOpc
       </div>
     </div>
 
+    ${temPix ? `<div class="pix">
+      <img src="data:image/png;base64,${d.pixQrCodeBase64}" alt="QR Code Pix" />
+      <div style="flex:1;">
+        <div class="pix-badge">◆ Pix</div>
+        <div class="pix-title">Pague este boleto na hora com Pix</div>
+        <div class="pix-sub">Escaneie o QR Code no aplicativo do seu banco ou copie o código abaixo. A confirmação é imediata — sem esperar a compensação do boleto.</div>
+        <div class="pix-code">${esc(d.pixCopiaECola!)}</div>
+      </div>
+    </div>` : ""}
+
     <div class="cut"><span>✂</span><span class="dash"></span></div>
 
     <div class="ficha">
@@ -262,7 +285,7 @@ export function renderBoletoHtml(d: BoletoTemplateDados, opts: BoletoTemplateOpc
           <td class="money-col right"><span class="lbl">Vencimento</span><span class="val">${vencimentoBr}</span></td>
         </tr>
         <tr>
-          <td colspan="4"><span class="lbl">Beneficiário</span><span class="val">${esc(d.beneficiarioNome)}${d.beneficiarioDocumento ? ` — ${esc(d.beneficiarioDocumento)}` : ""}</span></td>
+          <td colspan="4"><span class="lbl">Beneficiário</span><span class="val">${esc(d.beneficiarioNome)}${d.beneficiarioDocumento ? ` — ${esc(d.beneficiarioDocumento)}` : ""}${opts.beneficiarioEndereco ? `<br /><span style="font-weight:400;font-size:8px;">${esc(opts.beneficiarioEndereco)}</span>` : ""}</span></td>
           <td class="money-col right"><span class="lbl">Agência / Código do beneficiário</span><span class="val">${opts.agenciaCodigo ? esc(opts.agenciaCodigo) : "—"}</span></td>
         </tr>
         <tr>
@@ -274,7 +297,7 @@ export function renderBoletoHtml(d: BoletoTemplateDados, opts: BoletoTemplateOpc
         </tr>
         <tr>
           <td><span class="lbl">Uso do banco</span><span class="val">&nbsp;</span></td>
-          <td><span class="lbl">Carteira</span><span class="val">&nbsp;</span></td>
+          <td><span class="lbl">Carteira</span><span class="val">${opts.carteira ? esc(opts.carteira) : "&nbsp;"}</span></td>
           <td><span class="lbl">Espécie moeda</span><span class="val">R$</span></td>
           <td><span class="lbl">Quantidade</span><span class="val">&nbsp;</span></td>
           <td class="money-col right"><span class="lbl">(=) Valor do documento</span><span class="val">${brl(d.valorCents)}</span></td>

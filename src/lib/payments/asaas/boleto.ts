@@ -18,9 +18,18 @@ export interface AsaasBoletoResult {
   status: string;
 }
 
+export interface AsaasPixQrCode {
+  /** PNG em base64 (sem prefixo data:). */
+  encodedImage: string;
+  /** Copia-e-cola do Pix. */
+  payload: string;
+}
+
 export interface AsaasBoletoClient {
   create(input: AsaasBoletoInput): Promise<AsaasBoletoResult>;
   getIdentificationField(paymentId: string): Promise<{ identificationField: string; barCode: string; nossoNumero: string }>;
+  /** QR Pix da cobrança (bolepix) — GET /payments/{id}/pixQrCode. */
+  getPixQrCode(paymentId: string): Promise<AsaasPixQrCode>;
   cancel(paymentId: string): Promise<void>;
 }
 
@@ -54,6 +63,13 @@ export function createAsaasBoleto(cfg: AsaasHttpConfig): AsaasBoletoClient {
         identificationField: String(json.identificationField ?? ''),
         barCode: String(json.barCode ?? ''),
         nossoNumero: String(json.nossoNumero ?? ''),
+      };
+    },
+    async getPixQrCode(paymentId) {
+      const json = await http.get(`/payments/${encodeURIComponent(paymentId)}/pixQrCode`);
+      return {
+        encodedImage: String(json.encodedImage ?? ''),
+        payload: String(json.payload ?? ''),
       };
     },
     async cancel(paymentId) {
