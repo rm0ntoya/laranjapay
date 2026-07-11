@@ -67,7 +67,9 @@ function firstErrorDescription(text: string): string {
 
 export function createAsaasHttp(cfg: AsaasHttpConfig) {
   const doFetch = cfg.fetchImpl ?? (cfg.proxyUrl ? makeProxyFetch(cfg.proxyUrl) : fetch);
-  const headers = { access_token: cfg.apiKey, 'content-type': 'application/json' };
+  // user-agent explícito: a Asaas rejeita requests sem ele (400 "É obrigatório preencher
+  // User-Agent"), e o caminho via node:https (proxy) não manda nenhum por padrão.
+  const headers = { access_token: cfg.apiKey, 'content-type': 'application/json', 'user-agent': 'LaranjaPay/1.0' };
 
   async function run(method: 'GET' | 'POST' | 'DELETE', path: string, body?: unknown): Promise<Record<string, unknown>> {
     const res = await doFetch(`${cfg.baseUrl}${path}`, {
