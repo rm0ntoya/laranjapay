@@ -19,7 +19,7 @@ import {
 import { generateQrWithLogoDataUrl } from "@/lib/qrcode-with-logo";
 import { formatBRL } from "@/lib/mock-data";
 import { cn } from "@/lib/utils";
-import { criarCobrancaFn, calcularTaxaFn } from "@/lib/api/cobranca.functions";
+import { criarCobrancaFn, calcularTaxaFn, getCobrancaStatusFn } from "@/lib/api/cobranca.functions";
 import { getActiveWalletsFn } from "@/lib/api/wallets.functions";
 import {
   criarChaveTemporariaFn,
@@ -576,6 +576,7 @@ function Receber() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [paid, setPaid] = useState(false);
+  const [cobrancaId, setCobrancaId] = useState("");
   const [qrCode, setQrCode] = useState("");
   const [qrImage, setQrImage] = useState("");
   const [feePreview, setFeePreview] = useState<FeePreview | null>(null);
@@ -740,6 +741,7 @@ function Receber() {
         },
       });
       setQrCode(cobranca.qrCode ?? "");
+      setCobrancaId(cobranca.id);
       setStep("charge");
     } catch (err) {
       setError(
@@ -767,6 +769,23 @@ function Receber() {
       cancelled = true;
     };
   }, [qrCode]);
+
+  // Confirmação REAL: faz polling do status da cobrança; quando 'paid', mostra sucesso.
+  // (Antes disso só existia um botão dev "Simular pagamento recebido" que fazia
+  // setPaid(true) local, sem nunca checar o status de verdade — removido por ser
+  // visível pra qualquer usuário em produção; esse polling é o substituto real.)
+  useEffect(() => {
+    if (step !== "charge" || !cobrancaId || paid) return;
+    const interval = setInterval(async () => {
+      try {
+        const { status } = await getCobrancaStatusFn({ data: { id: cobrancaId } });
+        if (status === "paid") setPaid(true);
+      } catch {
+        /* ignora erros transitórios de polling */
+      }
+    }, 3000);
+    return () => clearInterval(interval);
+  }, [step, cobrancaId, paid]);
 
   if (step === "charge") {
     return (
@@ -824,12 +843,6 @@ function Receber() {
                 <Loader2 className="h-4 w-4 animate-spin motion-reduce:animate-none" /> Aguardando
                 pagamento
               </div>
-              <button
-                onClick={() => setPaid(true)}
-                className="mt-3 text-xs font-medium text-lp-orange hover:underline"
-              >
-                (Simular pagamento recebido)
-              </button>
             </>
           )}
         </div>
