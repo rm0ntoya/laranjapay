@@ -10,6 +10,9 @@ export const ENV_VAR_MAP: Record<Provider, Record<string, string>> = {
     API_KEY: 'ASAAS_API_KEY',
     WEBHOOK_TOKEN: 'ASAAS_WEBHOOK_TOKEN',
     BASE_URL: 'ASAAS_BASE_URL',
+    // Exibidos no boleto próprio (/boleto/:id) como beneficiário legal — titular da conta Asaas.
+    BENEFICIARIO_NOME: 'ASAAS_BENEFICIARIO_NOME',
+    BENEFICIARIO_DOC: 'ASAAS_BENEFICIARIO_DOC',
   },
   ggpix: {
     API_KEY: 'GGPIXAPI_API_KEY',

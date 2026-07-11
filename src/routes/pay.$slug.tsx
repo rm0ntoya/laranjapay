@@ -197,7 +197,7 @@ function CheckoutPage() {
             </div>
             <div className="space-y-3">
               <p className="text-xs font-medium uppercase tracking-widest" style={{ color: "rgba(13,13,13,0.35)" }}>Boleto gerado</p>
-              <a href={boletoResult.bankSlipUrl ?? undefined} target="_blank" rel="noopener noreferrer" className="flex w-full items-center justify-center gap-2 rounded-xl py-4 text-sm font-bold transition-all" style={{ background: "#0D0D0D", color: GREEN }}>
+              <a href={`/boleto/${boletoResult.boletoId}`} target="_blank" rel="noopener noreferrer" className="flex w-full items-center justify-center gap-2 rounded-xl py-4 text-sm font-bold transition-all" style={{ background: "#0D0D0D", color: GREEN }}>
                 📄 Baixar / ver boleto
               </a>
               <p className="flex items-center justify-center gap-2 text-xs" style={{ color: "rgba(13,13,13,0.35)" }}>
@@ -400,7 +400,7 @@ function FormalCheckout({ view }: { view: CheckoutView }) {
           ) : boletoResult ? (
             <div style={{ textAlign: "center", paddingTop: 4 }}>
               <div style={{ fontSize: 13, color: "rgba(255,255,255,.4)", marginBottom: 12 }}>Boleto gerado · {displayValue}</div>
-              <a href={boletoResult.bankSlipUrl ?? undefined} target="_blank" rel="noopener noreferrer" style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 8, background: ACCENT, color: "#fff", borderRadius: 10, padding: "12px 0", fontSize: 14, fontWeight: 700, textDecoration: "none", marginBottom: 12, fontFamily: FONT }}>
+              <a href={`/boleto/${boletoResult.boletoId}`} target="_blank" rel="noopener noreferrer" style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 8, background: ACCENT, color: "#fff", borderRadius: 10, padding: "12px 0", fontSize: 14, fontWeight: 700, textDecoration: "none", marginBottom: 12, fontFamily: FONT }}>
                 📄 Baixar / ver boleto
               </a>
               <div style={{ display: "inline-flex", alignItems: "center", gap: 7, background: "rgba(249,115,22,.07)", border: "1px solid rgba(249,115,22,.15)", borderRadius: 20, padding: "6px 14px" }}>
@@ -856,7 +856,7 @@ function CompletoCheckout({ view }: { view: CheckoutView }) {
         ) : boletoResult ? (
           <div style={{ textAlign: "center", padding: "6px 0" }}>
             <div style={{ fontSize: 13, color: "rgba(255,255,255,.4)", marginBottom: 12 }}>Boleto gerado · {displayValue}</div>
-            <a href={boletoResult.bankSlipUrl ?? undefined} target="_blank" rel="noopener noreferrer" style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 8, background: ACCENT, color: "#fff", borderRadius: 10, padding: "12px 0", fontSize: 14, fontWeight: 700, textDecoration: "none", marginBottom: 12, fontFamily: FONT }}>
+            <a href={`/boleto/${boletoResult.boletoId}`} target="_blank" rel="noopener noreferrer" style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 8, background: ACCENT, color: "#fff", borderRadius: 10, padding: "12px 0", fontSize: 14, fontWeight: 700, textDecoration: "none", marginBottom: 12, fontFamily: FONT }}>
               📄 Baixar / ver boleto
             </a>
             <div style={{ display: "inline-flex", alignItems: "center", gap: 7, background: "rgba(249,115,22,.07)", border: "1px solid rgba(249,115,22,.15)", borderRadius: 20, padding: "6px 14px" }}>

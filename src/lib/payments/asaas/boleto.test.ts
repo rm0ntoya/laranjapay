@@ -58,11 +58,11 @@ describe('createAsaasBoleto.create', () => {
 });
 
 describe('createAsaasBoleto.getIdentificationField', () => {
-  it('retorna linha digitável e barCode', async () => {
+  it('retorna linha digitável, barCode e nossoNumero', async () => {
     const { fetchImpl } = mockHttp({ 'GET /v3/payments/pay_1/identificationField': { identificationField: '00190...', nossoNumero: '654', barCode: '00191...' } });
     const client = createAsaasBoleto(cfg(fetchImpl));
     const r = await client.getIdentificationField('pay_1');
-    expect(r).toEqual({ identificationField: '00190...', barCode: '00191...' });
+    expect(r).toEqual({ identificationField: '00190...', barCode: '00191...', nossoNumero: '654' });
   });
 });
 

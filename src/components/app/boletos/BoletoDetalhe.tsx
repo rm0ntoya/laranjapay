@@ -170,20 +170,14 @@ export function BoletoDetalhe({ id, onClose }: { id: string | null; onClose: () 
 
             {/* Ações */}
             <div className="space-y-2">
-              {boleto.bankSlipUrl ? (
-                <a
-                  href={boleto.bankSlipUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="flex h-11 items-center justify-center gap-2 rounded-xl bg-gradient-brand text-sm font-semibold text-primary-foreground"
-                >
-                  <Download className="h-4 w-4" /> Baixar PDF
-                </a>
-              ) : (
-                <span className="flex h-11 items-center justify-center gap-2 rounded-xl bg-gradient-brand text-sm font-semibold text-primary-foreground opacity-60">
-                  <Loader2 className="h-4 w-4 animate-spin" /> Gerando PDF…
-                </span>
-              )}
+              <a
+                href={`/boleto/${boleto.id}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="flex h-11 items-center justify-center gap-2 rounded-xl bg-gradient-brand text-sm font-semibold text-primary-foreground"
+              >
+                <Download className="h-4 w-4" /> Ver / imprimir boleto
+              </a>
 
               <button
                 type="button"

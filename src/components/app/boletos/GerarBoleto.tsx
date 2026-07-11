@@ -172,20 +172,14 @@ export function GerarBoleto({ onCreated }: { onCreated: () => void }) {
             {formatBRL(numericValor)} · vencimento {formatDateBR(dueDate)}
           </p>
           <div className="mt-6 flex flex-col gap-2">
-            {successData.bankSlipUrl ? (
-              <a
-                href={successData.bankSlipUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="flex h-11 items-center justify-center gap-2 rounded-xl bg-gradient-brand text-sm font-semibold text-primary-foreground"
-              >
-                <Download className="h-4 w-4" /> Baixar PDF
-              </a>
-            ) : (
-              <span className="flex h-11 items-center justify-center gap-2 rounded-xl bg-gradient-brand text-sm font-semibold text-primary-foreground opacity-60">
-                <Loader2 className="h-4 w-4 animate-spin" /> Gerando PDF…
-              </span>
-            )}
+            <a
+              href={`/boleto/${successData.id}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="flex h-11 items-center justify-center gap-2 rounded-xl bg-gradient-brand text-sm font-semibold text-primary-foreground"
+            >
+              <Download className="h-4 w-4" /> Ver / imprimir boleto
+            </a>
             <button
               onClick={() => {
                 if (!successBoleto?.identificationField) return;

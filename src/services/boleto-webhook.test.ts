@@ -30,7 +30,7 @@ function fakeBoletoClient(): AsaasBoletoClient & { calls: { create: AsaasBoletoI
       return { paymentId: `pay_fake_${seq}`, bankSlipUrl: `https://fake.local/b/${seq}`, invoiceUrl: `https://fake.local/i/${seq}`, status: 'PENDING' };
     },
     async getIdentificationField(paymentId: string) {
-      return { identificationField: `field-${paymentId}`, barCode: `bar-${paymentId}` };
+      return { identificationField: `field-${paymentId}`, barCode: `bar-${paymentId}`, nossoNumero: `nn-${paymentId}` };
     },
     async cancel(paymentId: string) {
       calls.cancel.push(paymentId);

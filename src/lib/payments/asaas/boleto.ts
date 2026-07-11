@@ -20,7 +20,7 @@ export interface AsaasBoletoResult {
 
 export interface AsaasBoletoClient {
   create(input: AsaasBoletoInput): Promise<AsaasBoletoResult>;
-  getIdentificationField(paymentId: string): Promise<{ identificationField: string; barCode: string }>;
+  getIdentificationField(paymentId: string): Promise<{ identificationField: string; barCode: string; nossoNumero: string }>;
   cancel(paymentId: string): Promise<void>;
 }
 
@@ -53,6 +53,7 @@ export function createAsaasBoleto(cfg: AsaasHttpConfig): AsaasBoletoClient {
       return {
         identificationField: String(json.identificationField ?? ''),
         barCode: String(json.barCode ?? ''),
+        nossoNumero: String(json.nossoNumero ?? ''),
       };
     },
     async cancel(paymentId) {

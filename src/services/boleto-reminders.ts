@@ -67,7 +67,7 @@ export async function sendBoletoReminder(
       valorReais: formatBRL(boleto.valorCents).replace('R$', '').trim(),
       descricao: boleto.descricao,
       dueDateBR: toBR(boleto.dueDate),
-      bankSlipUrl: boleto.bankSlipUrl ?? boleto.invoiceUrl ?? '',
+      bankSlipUrl: (await import('@/lib/boleto/url')).boletoPublicUrl(boleto.id, boleto.bankSlipUrl ?? boleto.invoiceUrl),
       identificationField: boleto.identificationField,
       merchantName: u?.fullName ?? u?.username ?? 'LaranjaPay',
       hasInterestOrFine: boleto.interestPercent != null || boleto.fineValue != null,

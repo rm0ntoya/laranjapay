@@ -153,7 +153,7 @@ async function sendBoletoByEmail(db: DB, boleto: BoletoCobranca): Promise<void> 
   await sendBoletoEmail(boleto.payerEmail, {
     valorReais: formatBRL(boleto.valorCents).replace('R$', '').trim(),
     descricao: boleto.descricao, dueDateBR: toBR(boleto.dueDate),
-    bankSlipUrl: boleto.bankSlipUrl ?? boleto.invoiceUrl ?? '',
+    bankSlipUrl: (await import('@/lib/boleto/url')).boletoPublicUrl(boleto.id, boleto.bankSlipUrl ?? boleto.invoiceUrl),
     identificationField: boleto.identificationField, merchantName,
   });
   await db.update(boletoCobrancas).set({ emailSentAt: new Date() }).where(eq(boletoCobrancas.id, boleto.id));

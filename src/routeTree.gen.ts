@@ -28,6 +28,7 @@ import { Route as PaySlugRouteImport } from './routes/pay.$slug'
 import { Route as OnboardingRetornoRouteImport } from './routes/onboarding.retorno'
 import { Route as CobrancaWhatsappIdRouteImport } from './routes/cobranca-whatsapp.$id'
 import { Route as CobrancaEmailIdRouteImport } from './routes/cobranca-email.$id'
+import { Route as BoletoIdRouteImport } from './routes/boleto.$id'
 import { Route as AppTransferirRouteImport } from './routes/app.transferir'
 import { Route as AppSaqueAutomaticoRouteImport } from './routes/app.saque-automatico'
 import { Route as AppSacarRouteImport } from './routes/app.sacar'
@@ -223,6 +224,11 @@ const CobrancaWhatsappIdRoute = CobrancaWhatsappIdRouteImport.update({
 const CobrancaEmailIdRoute = CobrancaEmailIdRouteImport.update({
   id: '/cobranca-email/$id',
   path: '/cobranca-email/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const BoletoIdRoute = BoletoIdRouteImport.update({
+  id: '/boleto/$id',
+  path: '/boleto/$id',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AppTransferirRoute = AppTransferirRouteImport.update({
@@ -787,6 +793,7 @@ export interface FileRoutesByFullPath {
   '/app/sacar': typeof AppSacarRoute
   '/app/saque-automatico': typeof AppSaqueAutomaticoRoute
   '/app/transferir': typeof AppTransferirRoute
+  '/boleto/$id': typeof BoletoIdRoute
   '/cobranca-email/$id': typeof CobrancaEmailIdRoute
   '/cobranca-whatsapp/$id': typeof CobrancaWhatsappIdRoute
   '/onboarding/retorno': typeof OnboardingRetornoRoute
@@ -899,6 +906,7 @@ export interface FileRoutesByTo {
   '/app/sacar': typeof AppSacarRoute
   '/app/saque-automatico': typeof AppSaqueAutomaticoRoute
   '/app/transferir': typeof AppTransferirRoute
+  '/boleto/$id': typeof BoletoIdRoute
   '/cobranca-email/$id': typeof CobrancaEmailIdRoute
   '/cobranca-whatsapp/$id': typeof CobrancaWhatsappIdRoute
   '/onboarding/retorno': typeof OnboardingRetornoRoute
@@ -1022,6 +1030,7 @@ export interface FileRoutesById {
   '/app/sacar': typeof AppSacarRoute
   '/app/saque-automatico': typeof AppSaqueAutomaticoRoute
   '/app/transferir': typeof AppTransferirRoute
+  '/boleto/$id': typeof BoletoIdRoute
   '/cobranca-email/$id': typeof CobrancaEmailIdRoute
   '/cobranca-whatsapp/$id': typeof CobrancaWhatsappIdRoute
   '/onboarding/retorno': typeof OnboardingRetornoRoute
@@ -1146,6 +1155,7 @@ export interface FileRouteTypes {
     | '/app/sacar'
     | '/app/saque-automatico'
     | '/app/transferir'
+    | '/boleto/$id'
     | '/cobranca-email/$id'
     | '/cobranca-whatsapp/$id'
     | '/onboarding/retorno'
@@ -1258,6 +1268,7 @@ export interface FileRouteTypes {
     | '/app/sacar'
     | '/app/saque-automatico'
     | '/app/transferir'
+    | '/boleto/$id'
     | '/cobranca-email/$id'
     | '/cobranca-whatsapp/$id'
     | '/onboarding/retorno'
@@ -1380,6 +1391,7 @@ export interface FileRouteTypes {
     | '/app/sacar'
     | '/app/saque-automatico'
     | '/app/transferir'
+    | '/boleto/$id'
     | '/cobranca-email/$id'
     | '/cobranca-whatsapp/$id'
     | '/onboarding/retorno'
@@ -1470,6 +1482,7 @@ export interface RootRouteChildren {
   PrivacidadeRoute: typeof PrivacidadeRoute
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
   TermosRoute: typeof TermosRoute
+  BoletoIdRoute: typeof BoletoIdRoute
   CobrancaEmailIdRoute: typeof CobrancaEmailIdRoute
   CobrancaWhatsappIdRoute: typeof CobrancaWhatsappIdRoute
   OnboardingRetornoRoute: typeof OnboardingRetornoRoute
@@ -1659,6 +1672,13 @@ declare module '@tanstack/react-router' {
       path: '/cobranca-email/$id'
       fullPath: '/cobranca-email/$id'
       preLoaderRoute: typeof CobrancaEmailIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/boleto/$id': {
+      id: '/boleto/$id'
+      path: '/boleto/$id'
+      fullPath: '/boleto/$id'
+      preLoaderRoute: typeof BoletoIdRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/app/transferir': {
@@ -2598,6 +2618,7 @@ const rootRouteChildren: RootRouteChildren = {
   PrivacidadeRoute: PrivacidadeRoute,
   SitemapDotxmlRoute: SitemapDotxmlRoute,
   TermosRoute: TermosRoute,
+  BoletoIdRoute: BoletoIdRoute,
   CobrancaEmailIdRoute: CobrancaEmailIdRoute,
   CobrancaWhatsappIdRoute: CobrancaWhatsappIdRoute,
   OnboardingRetornoRoute: OnboardingRetornoRoute,

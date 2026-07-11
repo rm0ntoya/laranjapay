@@ -12,7 +12,7 @@ export function createMockAsaasBoleto(): AsaasBoletoClient {
       };
     },
     async getIdentificationField() {
-      return { identificationField: '00190000090275928800021932978170187890000005000', barCode: '00191878900000050000000002759288002193297817' };
+      return { identificationField: '00190000090275928800021932978170187890000005000', barCode: '00191878900000050000000002759288002193297817', nossoNumero: '027592880' };
     },
     async cancel() { /* no-op */ },
   };
