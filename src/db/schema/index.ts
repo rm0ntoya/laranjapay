@@ -57,3 +57,4 @@ export * from './temporary-pix-keys';
 export * from './temporary-pix-sessions';
 export * from './temporary-pix-key-receipts';
 export * from './tutorials';
+export * from './pix-dict-lookups';

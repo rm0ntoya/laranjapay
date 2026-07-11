@@ -1,4 +1,4 @@
-import { pgTable, text, boolean, timestamp } from 'drizzle-orm/pg-core';
+import { pgTable, text, boolean, timestamp, integer } from 'drizzle-orm/pg-core';
 
 export const platformSettings = pgTable('platform_settings', {
   id: text('id').primaryKey().default('global'),
@@ -22,6 +22,10 @@ export const platformSettings = pgTable('platform_settings', {
   // src/lib/payments/instance.ts. Conta real ainda não aprovada pela Asaas (2026-07-11):
   // todo teste de chave temporária/boleto/cobrança precisa rodar em sandbox até aprovação.
   asaasSandboxEnabled: boolean('asaas_sandbox_enabled').notNull().default(false),
+  // Janela global de rate-limit da consulta DICT (Asaas: 5/min por conta; nossa margem: 4).
+  // Mesmo padrão CAS do tempPixKeyLastCreateAttemptAt — UPDATE condicional, sem lock.
+  dictWindowStartedAt: timestamp('dict_window_started_at', { withTimezone: true }),
+  dictWindowCount: integer('dict_window_count').notNull().default(0),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 });
 
