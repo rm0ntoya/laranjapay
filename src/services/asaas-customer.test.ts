@@ -2,7 +2,7 @@ import { describe, it, expect, beforeAll, beforeEach, vi } from 'vitest';
 import { eq } from 'drizzle-orm';
 import { ensureMigrated, truncateAll, testDb } from '@/test/db';
 import { users, asaasCustomers as asaasCustomersTable } from '@/db/schema';
-import { setWalletSettings } from './platform-settings';
+import { setWalletSettings, setAsaasSandboxEnabled } from './platform-settings';
 import {
   ensureAsaasCustomer,
   ensureOwnAsaasCustomer,
@@ -231,5 +231,75 @@ describe('provisionAsaasCustomerOnSignup', () => {
     await expect(provisionAsaasCustomerOnSignup(testDb, client, u)).resolves.toBeUndefined();
     const [row] = await testDb.select({ id: users.asaasCustomerId }).from(users).where(eq(users.id, u.id));
     expect(row.id).toBeNull();
+  });
+});
+
+describe('separação de ambiente (sandbox vs produção)', () => {
+  beforeAll(async () => {
+    await ensureMigrated();
+  });
+  beforeEach(async () => {
+    await truncateAll();
+  });
+
+  it('cache de produção NÃO é usado com sandbox ligado: cria customer novo', async () => {
+    const u = await criarUsuario();
+    await testDb.insert(asaasCustomersTable).values({
+      ownerUserId: u.id, cpfCnpj: '12345678909', asaasCustomerId: 'cus_prod', name: 'Fulano', sandbox: false,
+    });
+    await setAsaasSandboxEnabled(testDb, true);
+    const client = fakeClient();
+    client.create.mockResolvedValue('cus_sandbox');
+    expect(await ensureAsaasCustomer(testDb, client, u.id, PAYER)).toBe('cus_sandbox');
+    // duas linhas: uma por ambiente, mesmo (owner, cpf)
+    const rows = await testDb.select().from(asaasCustomersTable).where(eq(asaasCustomersTable.ownerUserId, u.id));
+    expect(rows).toHaveLength(2);
+    expect(rows.find((r) => r.sandbox)?.asaasCustomerId).toBe('cus_sandbox');
+    expect(rows.find((r) => !r.sandbox)?.asaasCustomerId).toBe('cus_prod');
+  });
+
+  it('cache de sandbox NÃO vaza pra produção após desligar o toggle', async () => {
+    const u = await criarUsuario();
+    await testDb.insert(asaasCustomersTable).values({
+      ownerUserId: u.id, cpfCnpj: '12345678909', asaasCustomerId: 'cus_sandbox', name: 'Fulano', sandbox: true,
+    });
+    // toggle desligado (default): cobrança em produção cria customer próprio de produção
+    const client = fakeClient();
+    client.create.mockResolvedValue('cus_prod');
+    expect(await ensureAsaasCustomer(testDb, client, u.id, PAYER)).toBe('cus_prod');
+  });
+
+  it('Cliente Fixo: sandbox grava asaas_customer_id_sandbox sem tocar na coluna de produção', async () => {
+    const u = await criarUsuario({ asaasCustomerId: 'cus_prod_own' });
+    await setAsaasSandboxEnabled(testDb, true);
+    const client = fakeClient();
+    client.create.mockResolvedValue('cus_sandbox_own');
+    expect(await ensureOwnAsaasCustomer(testDb, client, u.id)).toBe('cus_sandbox_own');
+    const [row] = await testDb
+      .select({ prod: users.asaasCustomerId, sandbox: users.asaasCustomerIdSandbox })
+      .from(users)
+      .where(eq(users.id, u.id));
+    expect(row.prod).toBe('cus_prod_own');
+    expect(row.sandbox).toBe('cus_sandbox_own');
+  });
+
+  it('Cliente Fixo: coluna de sandbox preenchida não é usada em produção', async () => {
+    const u = await criarUsuario({ asaasCustomerIdSandbox: 'cus_sandbox_own' });
+    const client = fakeClient();
+    client.create.mockResolvedValue('cus_prod_own');
+    expect(await ensureOwnAsaasCustomer(testDb, client, u.id)).toBe('cus_prod_own');
+  });
+
+  it('signup com sandbox ligado grava a coluna de sandbox', async () => {
+    await setAsaasSandboxEnabled(testDb, true);
+    const u = await criarUsuario();
+    const client = fakeClient();
+    await provisionAsaasCustomerOnSignup(testDb, client, u);
+    const [row] = await testDb
+      .select({ prod: users.asaasCustomerId, sandbox: users.asaasCustomerIdSandbox })
+      .from(users)
+      .where(eq(users.id, u.id));
+    expect(row.prod).toBeNull();
+    expect(row.sandbox).toBe('cus_created');
   });
 });

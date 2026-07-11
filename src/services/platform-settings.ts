@@ -101,6 +101,9 @@ export async function setAsaasSandboxEnabled(db: DB, enabled: boolean): Promise<
   const values = { id: 'global' as const, asaasSandboxEnabled: enabled, updatedAt: new Date() };
   await db.insert(platformSettings).values(values)
     .onConflictDoUpdate({ target: platformSettings.id, set: { asaasSandboxEnabled: enabled, updatedAt: new Date() } });
+  // import dinâmico: instance.ts importa este módulo (evita ciclo estático)
+  const { invalidateAsaasClients } = await import('@/lib/payments/instance');
+  invalidateAsaasClients();
 }
 
 /** CAS atômico: só "ganha" o slot de criação se a última tentativa foi há mais de

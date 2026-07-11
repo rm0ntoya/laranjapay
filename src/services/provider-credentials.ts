@@ -90,12 +90,22 @@ export async function setCredential(
   await db.insert(providerCredentials).values(values)
     .onConflictDoUpdate({ target: [providerCredentials.provider, providerCredentials.keyName], set: values });
   invalidateCredentialCache(provider, keyName);
+  await invalidateProviderClients(provider);
 }
 
 export async function clearCredential(db: DB, provider: Provider, keyName: string): Promise<void> {
   await db.delete(providerCredentials)
     .where(and(eq(providerCredentials.provider, provider), eq(providerCredentials.keyName, keyName)));
   invalidateCredentialCache(provider, keyName);
+  await invalidateProviderClients(provider);
+}
+
+/** Clients Asaas cacheados em instance.ts guardam a apiKey antiga por até 60s;
+ *  troca de credencial precisa valer na hora. Import dinâmico evita ciclo estático. */
+async function invalidateProviderClients(provider: Provider): Promise<void> {
+  if (provider !== 'asaas') return;
+  const { invalidateAsaasClients } = await import('@/lib/payments/instance');
+  invalidateAsaasClients();
 }
 
 export interface CredentialInfo {

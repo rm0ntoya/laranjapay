@@ -2,7 +2,7 @@ import { and, eq } from 'drizzle-orm';
 import type { DB } from '@/db/client';
 import { asaasCustomers as asaasCustomersTable, users } from '@/db/schema';
 import type { AsaasCustomersClient, AsaasPayer } from '@/lib/payments/asaas/customers';
-import { getWalletSettings } from '@/services/platform-settings';
+import { getWalletSettings, isAsaasSandboxEnabled } from '@/services/platform-settings';
 import { DomainError, NotFoundError } from '@/lib/errors';
 
 export type AsaasPayerInput = AsaasPayer;
@@ -23,6 +23,7 @@ async function getOwner(db: DB, userId: string) {
       cpf: users.cpf,
       email: users.email,
       asaasCustomerId: users.asaasCustomerId,
+      asaasCustomerIdSandbox: users.asaasCustomerIdSandbox,
     })
     .from(users)
     .where(eq(users.id, userId));
@@ -34,6 +35,11 @@ function groupNameFor(owner: { id: string; username: string | null }): string {
   return owner.username ?? `user-${owner.id.slice(0, 8)}`;
 }
 
+/** Ambiente ativo quando o caller não informa: mesmo toggle que decide a apiKey em instance.ts. */
+async function resolveSandbox(db: DB, sandbox: boolean | undefined): Promise<boolean> {
+  return sandbox ?? (await isAsaasSandboxEnabled(db));
+}
+
 /** Grava no cache; corrida com outra execução é resolvida com ON CONFLICT DO NOTHING + re-select. */
 async function cacheCustomer(
   db: DB,
@@ -41,57 +47,77 @@ async function cacheCustomer(
   payer: AsaasPayerInput,
   cpfCnpj: string,
   asaasCustomerId: string,
+  sandbox: boolean,
 ): Promise<string> {
   await db
     .insert(asaasCustomersTable)
-    .values({ ownerUserId, cpfCnpj, asaasCustomerId, name: payer.name, email: payer.email ?? null })
+    .values({ ownerUserId, cpfCnpj, asaasCustomerId, sandbox, name: payer.name, email: payer.email ?? null })
     .onConflictDoNothing();
   const [row] = await db
     .select({ id: asaasCustomersTable.asaasCustomerId })
     .from(asaasCustomersTable)
-    .where(and(eq(asaasCustomersTable.ownerUserId, ownerUserId), eq(asaasCustomersTable.cpfCnpj, cpfCnpj)));
+    .where(
+      and(
+        eq(asaasCustomersTable.ownerUserId, ownerUserId),
+        eq(asaasCustomersTable.cpfCnpj, cpfCnpj),
+        eq(asaasCustomersTable.sandbox, sandbox),
+      ),
+    );
   return row?.id ?? asaasCustomerId;
 }
 
 /**
  * Resolve o customer Asaas de um pagador (spec §7.1 — abordagem A):
  * cache local → busca na Asaas por (cpfCnpj, grupo) → cria. Nunca duplica no cache.
+ * Cache é por ambiente (sandbox/produção); `sandbox` omitido = toggle atual.
  */
 export async function ensureAsaasCustomer(
   db: DB,
   client: AsaasCustomersClient,
   ownerUserId: string,
   payer: AsaasPayerInput,
+  sandbox?: boolean,
 ): Promise<string> {
   const cpfCnpj = normalizeDoc(payer.cpfCnpj);
+  const sb = await resolveSandbox(db, sandbox);
 
   const [cached] = await db
     .select({ id: asaasCustomersTable.asaasCustomerId })
     .from(asaasCustomersTable)
-    .where(and(eq(asaasCustomersTable.ownerUserId, ownerUserId), eq(asaasCustomersTable.cpfCnpj, cpfCnpj)));
+    .where(
+      and(
+        eq(asaasCustomersTable.ownerUserId, ownerUserId),
+        eq(asaasCustomersTable.cpfCnpj, cpfCnpj),
+        eq(asaasCustomersTable.sandbox, sb),
+      ),
+    );
   if (cached) return cached.id;
 
   const owner = await getOwner(db, ownerUserId);
   const groupName = groupNameFor(owner);
 
   const found = await client.find({ cpfCnpj, groupName });
-  if (found) return cacheCustomer(db, ownerUserId, payer, cpfCnpj, found);
+  if (found) return cacheCustomer(db, ownerUserId, payer, cpfCnpj, found, sb);
 
   const created = await client.create({ ...payer, cpfCnpj }, groupName, undefined);
-  return cacheCustomer(db, ownerUserId, payer, cpfCnpj, created);
+  return cacheCustomer(db, ownerUserId, payer, cpfCnpj, created, sb);
 }
 
 /**
  * Customer do PRÓPRIO usuário (Cliente Fixo). Backfill lazy (spec §7.2): coluna null →
  * busca por externalReference (user.id) → cria no grupo fixo → grava coluna.
+ * Coluna é por ambiente (asaas_customer_id / asaas_customer_id_sandbox).
  */
 export async function ensureOwnAsaasCustomer(
   db: DB,
   client: AsaasCustomersClient,
   userId: string,
+  sandbox?: boolean,
 ): Promise<string> {
+  const sb = await resolveSandbox(db, sandbox);
   const owner = await getOwner(db, userId);
-  if (owner.asaasCustomerId) return owner.asaasCustomerId;
+  const existing = sb ? owner.asaasCustomerIdSandbox : owner.asaasCustomerId;
+  if (existing) return existing;
 
   let customerId: string | null = null;
   try {
@@ -111,7 +137,10 @@ export async function ensureOwnAsaasCustomer(
     );
   }
 
-  await db.update(users).set({ asaasCustomerId: customerId }).where(eq(users.id, userId));
+  await db
+    .update(users)
+    .set(sb ? { asaasCustomerIdSandbox: customerId } : { asaasCustomerId: customerId })
+    .where(eq(users.id, userId));
   return customerId;
 }
 
@@ -125,7 +154,8 @@ export async function resolveAsaasCustomerId(
   ownerUserId: string,
   payer: AsaasPayerInput | undefined,
 ): Promise<string> {
-  if (payer) return ensureAsaasCustomer(db, client, ownerUserId, payer);
+  const sandbox = await isAsaasSandboxEnabled(db);
+  if (payer) return ensureAsaasCustomer(db, client, ownerUserId, payer, sandbox);
 
   const settings = await getWalletSettings(db);
   if (!settings.asaasClienteFixoEnabled) {
@@ -134,7 +164,7 @@ export async function resolveAsaasCustomerId(
       'ASAAS_PAYER_REQUIRED',
     );
   }
-  return ensureOwnAsaasCustomer(db, client, ownerUserId);
+  return ensureOwnAsaasCustomer(db, client, ownerUserId, sandbox);
 }
 
 /**
@@ -148,6 +178,7 @@ export async function provisionAsaasCustomerOnSignup(
   user: { id: string; fullName: string | null; cpf: string; email: string },
 ): Promise<void> {
   try {
+    const sandbox = await isAsaasSandboxEnabled(db);
     const existing = await client.find({ externalReference: user.id });
     const customerId =
       existing ??
@@ -156,7 +187,10 @@ export async function provisionAsaasCustomerOnSignup(
         ASAAS_FIXED_GROUP,
         user.id,
       ));
-    await db.update(users).set({ asaasCustomerId: customerId }).where(eq(users.id, user.id));
+    await db
+      .update(users)
+      .set(sandbox ? { asaasCustomerIdSandbox: customerId } : { asaasCustomerId: customerId })
+      .where(eq(users.id, user.id));
   } catch (err) {
     console.error('[asaas] signup customer falhou (segue sem bloquear)', { userId: user.id, err: String(err) });
   }

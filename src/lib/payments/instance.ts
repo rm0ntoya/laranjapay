@@ -135,6 +135,15 @@ async function asaasConfig(): Promise<{ baseUrl: string; apiKey: string } | null
   return { baseUrl, apiKey };
 }
 
+/** Zera os 4 clients Asaas cacheados. Chamado ao salvar credencial asaas ou trocar o
+ *  toggle sandbox — sem isso a troca só valia após o TTL de 60s expirar. */
+export function invalidateAsaasClients(): void {
+  asaasCache = null;
+  asaasCustomersCache = null;
+  asaasBoletoCache = null;
+  asaasAddressKeysCache = null;
+}
+
 let asaasCache: Cached<PixProvider> | null = null;
 export async function getAsaas(): Promise<PixProvider> {
   if (asaasCache && asaasCache.expiresAt > Date.now()) return asaasCache.value;
