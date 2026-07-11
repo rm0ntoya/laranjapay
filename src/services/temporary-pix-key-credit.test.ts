@@ -104,6 +104,33 @@ describe('temporary-pix-key-credit', () => {
     expect(receipt.userId).toBeNull();
   });
 
+  it('chave existe mas ainda sem usuário atribuído (AVAILABLE no pool) gera receipt ORPHAN_KEY sem creditar ninguém', async () => {
+    // Cenário real: um pagador digita a EVP crua manualmente e manda um Pix pra ela enquanto
+    // ainda está AVAILABLE no pool (nunca foi entregue a um usuário). Código antigo fazia só
+    // `if (!userId) return { processed: true }` — nenhum receipt, nenhum log: o dinheiro caía
+    // na conta Asaas da plataforma sem NENHUM rastro local. Este teste teria FALHADO antes do
+    // fix (nenhuma linha em temporaryPixKeyReceipts pra buscar → `receipt` seria undefined e
+    // `receipt.classification` estouraria).
+    const [key] = await testDb.insert(temporaryPixKeys).values({
+      providerKeyId: 'addr_pool_1', pixKey: 'evp-1', status: 'AVAILABLE',
+    }).returning();
+
+    const asaas = fakeAsaas({});
+    const r = await processTemporaryPixKeyPayment(testDb, asaas, {
+      providerEventId: 'evt5', paymentId: 'pay5', pixTransactionId: 'tx1',
+    });
+    expect(r).toEqual({ processed: true });
+
+    const [receipt] = await testDb.select().from(temporaryPixKeyReceipts);
+    expect(receipt.classification).toBe('ORPHAN_KEY');
+    expect(receipt.temporaryPixKeyId).toBe(key.id);
+    expect(receipt.userId).toBeNull();
+
+    // Nenhum saldo mexido em lugar nenhum — nem conta criada pra ninguém.
+    const contasAfter = await testDb.select().from(contas);
+    expect(contasAfter).toHaveLength(0);
+  });
+
   it('credita ao usuário original mesmo com a chave já RETIRED (Pix tardio, spec §9.3)', async () => {
     const { user } = await createUser();
     const key = await seedAssignedKey(user.id);

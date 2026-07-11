@@ -46,8 +46,9 @@ export async function processTemporaryPixKeyPayment(
       return { processed: true };
     }
     if (!transaction.addressKey) return { processed: true };
+    const addressKey = transaction.addressKey; // narrowed p/ string — usado em closures abaixo, onde o TS não propaga a narrow de `transaction.addressKey`
 
-    const [key] = await tx.select().from(temporaryPixKeys).where(eq(temporaryPixKeys.pixKey, transaction.addressKey));
+    const [key] = await tx.select().from(temporaryPixKeys).where(eq(temporaryPixKeys.pixKey, addressKey));
 
     const grossAmountCents = Math.round(transaction.value * 100);
     // Custo REAL da Asaas nesta transação — só bookkeeping de margem, nunca descontado do usuário.
@@ -71,24 +72,40 @@ export async function processTemporaryPixKeyPayment(
       netAmountCents = grossAmountCents;
     }
 
-    if (!key) {
+    // Registra um receipt ORPHAN_KEY não atribuível a nenhum usuário — cobre tanto "chave
+    // desconhecida" quanto "chave existe mas ainda não foi entregue a ninguém" (ver abaixo).
+    // Em ambos os casos o dinheiro caiu na conta Asaas da plataforma sem dono local; o receipt
+    // é o que garante rastro de auditoria (nunca dropar silenciosamente).
+    async function recordUnattributedOrphanReceipt(temporaryPixKeyId: string | undefined, logMessage: string) {
       await tx.insert(temporaryPixKeyReceipts).values({
         providerTransactionId: transaction.id, endToEndId: transaction.endToEndIdentifier,
-        addressKey: transaction.addressKey, grossAmountCents, providerFeeCents, platformFeeCents, netAmountCents,
+        temporaryPixKeyId,
+        addressKey, grossAmountCents, providerFeeCents, platformFeeCents, netAmountCents,
         effectiveAt, classification: 'ORPHAN_KEY', rawTransaction: transaction,
       }).onConflictDoNothing({ target: temporaryPixKeyReceipts.endToEndId });
-      console.error('[temp-pix-key-credit] Pix recebido em chave temporária desconhecida', transaction.addressKey);
+      console.error(logMessage, addressKey);
+    }
+
+    if (!key) {
+      await recordUnattributedOrphanReceipt(undefined, '[temp-pix-key-credit] Pix recebido em chave temporária desconhecida');
       return { processed: true };
     }
 
     const classification = classify(effectiveAt, key.expiresAt, key.deletedAt);
     const userId = key.assignedUserId;
-    if (!userId) return { processed: true }; // defensivo: nunca deveria existir key.pixKey setado sem assignedUserId em algum momento
+    if (!userId) {
+      // Real e legal (CHECK temp_keys_assigned_fields_consistent): chave em CREATING/ACTIVATING/
+      // AVAILABLE/ERROR ainda não foi entregue a ninguém. Um pagador pode digitar a EVP crua
+      // manualmente e mandar um Pix pra ela enquanto está AVAILABLE no pool — não há usuário
+      // pra creditar, mas o dinheiro entrou de verdade: precisa de receipt + log, não silêncio.
+      await recordUnattributedOrphanReceipt(key.id, '[temp-pix-key-credit] Pix recebido em chave temporária existente mas ainda não atribuída a nenhum usuário');
+      return { processed: true };
+    }
 
     const [receipt] = await tx.insert(temporaryPixKeyReceipts).values({
       providerTransactionId: transaction.id, endToEndId: transaction.endToEndIdentifier,
       temporaryPixKeyId: key.id, temporaryPixSessionId: key.assignedSessionId, userId,
-      addressKey: transaction.addressKey, grossAmountCents, providerFeeCents, platformFeeCents, netAmountCents,
+      addressKey, grossAmountCents, providerFeeCents, platformFeeCents, netAmountCents,
       effectiveAt, classification, rawTransaction: transaction,
     }).onConflictDoNothing({ target: temporaryPixKeyReceipts.endToEndId }).returning();
     if (!receipt) return { processed: false }; // já existia (retry de webhook) — sem crédito duplicado
