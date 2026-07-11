@@ -2,7 +2,7 @@ import { describe, it, expect, beforeAll, beforeEach, vi } from 'vitest';
 import { ensureMigrated, truncateAll, testDb } from '@/test/db';
 import { createUser } from '@/test/factories';
 import { processTemporaryPixKeyPayment } from '@/services/temporary-pix-key-credit';
-import { temporaryPixKeys, temporaryPixKeyReceipts, contas } from '@/db/schema';
+import { temporaryPixKeys, temporaryPixKeyReceipts, contas, transacoes } from '@/db/schema';
 import { eq } from 'drizzle-orm';
 import type { AsaasAddressKeysClient, AsaasPixTransaction } from '@/lib/payments/asaas/address-keys';
 
@@ -38,7 +38,7 @@ describe('temporary-pix-key-credit', () => {
     const r = await processTemporaryPixKeyPayment(testDb, asaas, {
       providerEventId: 'evt1', paymentId: 'pay1', pixTransactionId: 'tx1',
     });
-    expect(r).toEqual({ processed: true, creditedUserId: user.id });
+    expect(r).toMatchObject({ processed: true, creditedUserId: user.id });
 
     // Sem schedule configurado em fee_config('temp_pix_key'), cai no default do produto
     // (2% + R$0,50 — DEFAULT_FEE_CONFIG.cashIn): fee(5000, {200,50}) = ceil(5000*0.02)+50 = 150.
@@ -141,8 +141,37 @@ describe('temporary-pix-key-credit', () => {
 
     const asaas = fakeAsaas({});
     const r = await processTemporaryPixKeyPayment(testDb, asaas, { providerEventId: 'evt4', paymentId: 'pay4', pixTransactionId: 'tx1' });
-    expect(r).toEqual({ processed: true, creditedUserId: user.id });
+    expect(r).toMatchObject({ processed: true, creditedUserId: user.id });
     const [receipt] = await testDb.select().from(temporaryPixKeyReceipts);
     expect(receipt.classification).toBe('LATE_AFTER_EXPIRATION');
+  });
+
+  it('grava contraparte "Nome · Banco" na transação e retorna payerName/netAmountCents', async () => {
+    const { user } = await createUser();
+    await seedAssignedKey(user.id);
+    const asaas = fakeAsaas({
+      externalAccount: { name: 'ELIANE CRISTINA PINTO', cpfCnpj: '***.686.126-**', ispbName: 'BANCO SANTANDER (BRASIL) S.A.' },
+    });
+
+    const r = await processTemporaryPixKeyPayment(testDb, asaas, {
+      providerEventId: 'evt5', paymentId: 'pay5', pixTransactionId: 'tx1',
+    });
+    expect(r.payerName).toBe('ELIANE CRISTINA PINTO');
+    expect(r.netAmountCents).toBe(4850);
+
+    const [tx] = await testDb.select().from(transacoes).where(eq(transacoes.idempotencyKey, 'tmppix:E00041'));
+    expect(tx.contraparte).toBe('ELIANE CRISTINA PINTO · BANCO SANTANDER (BRASIL) S.A.');
+  });
+
+  it('sem externalAccount a contraparte fica nula e payerName undefined', async () => {
+    const { user } = await createUser();
+    await seedAssignedKey(user.id);
+    const r = await processTemporaryPixKeyPayment(testDb, fakeAsaas({}), {
+      providerEventId: 'evt6', paymentId: 'pay6', pixTransactionId: 'tx1',
+    });
+    expect(r.payerName).toBeUndefined();
+    expect(r.netAmountCents).toBe(4850);
+    const [tx] = await testDb.select().from(transacoes).where(eq(transacoes.idempotencyKey, 'tmppix:E00041'));
+    expect(tx.contraparte).toBeNull();
   });
 });

@@ -25,6 +25,11 @@ export async function repairPendingCredits(db: DB): Promise<{ repaired: number; 
   for (const receipt of pending) {
     if (!receipt.userId) continue;
     try {
+      // Contraparte reproduzida do rawTransaction do receipt (mesma regra do caminho
+      // principal em temporary-pix-key-credit.ts).
+      const raw = receipt.rawTransaction as { externalAccount?: { name?: string | null; ispbName?: string | null } } | null;
+      const payerName = raw?.externalAccount?.name ?? null;
+      const payerBank = raw?.externalAccount?.ispbName ?? null;
       await creditCashIn(db, {
         userId: receipt.userId, idempotencyKey: `tmppix:${receipt.endToEndId}`,
         // Usa a tarifa e o custo JÁ GRAVADOS no receipt no momento do recebimento (não
@@ -32,6 +37,7 @@ export async function repairPendingCredits(db: DB): Promise<{ repaired: number; 
         // reparar tem que reproduzir o que teria sido creditado naquele momento).
         valorBaseCents: receipt.grossAmountCents, taxaCents: receipt.platformFeeCents, custoGatewayCents: receipt.providerFeeCents,
         provider: 'asaas', providerRef: receipt.providerTransactionId,
+        contraparte: payerName ? (payerBank ? `${payerName} · ${payerBank}` : payerName) : undefined,
       });
       const [tx] = await db.select({ id: transacoes.id }).from(transacoes)
         .where(eq(transacoes.idempotencyKey, `tmppix:${receipt.endToEndId}`));

@@ -32,7 +32,7 @@ function classify(effectiveAt: Date, expiresAt: Date | null, deletedAt: Date | n
  *  3. idempotencyKey único no ledger (dentro de creditCashIn). */
 export async function processTemporaryPixKeyPayment(
   db: DB, asaas: AsaasAddressKeysClient, args: TemporaryPixKeyPaymentArgs,
-): Promise<{ processed: boolean; creditedUserId?: string }> {
+): Promise<{ processed: boolean; creditedUserId?: string; netAmountCents?: number; payerName?: string }> {
   const transaction = await asaas.getPixTransaction(args.pixTransactionId);
 
   return db.transaction(async (tx) => {
@@ -54,6 +54,11 @@ export async function processTemporaryPixKeyPayment(
     // Custo REAL da Asaas nesta transação — só bookkeeping de margem, nunca descontado do usuário.
     const providerFeeCents = Math.round(transaction.chargedFeeValue * 100);
     const effectiveAt = transaction.effectiveDate ? new Date(transaction.effectiveDate) : new Date();
+
+    // Pagador real (extrato "igual banco"): a Asaas manda em externalAccount pra CREDIT.
+    const payerName = transaction.externalAccount?.name ?? null;
+    const payerBank = transaction.externalAccount?.ispbName ?? null;
+    const contraparte = payerName ? (payerBank ? `${payerName} · ${payerBank}` : payerName) : undefined;
 
     // Tarifa da PLATAFORMA (schedule dedicado, Task 2b) — repassada ao usuário. É ISSO que
     // define netAmountCents, não o custo real da Asaas acima.
@@ -113,7 +118,7 @@ export async function processTemporaryPixKeyPayment(
     await creditCashIn(tx, {
       userId, idempotencyKey: `tmppix:${transaction.endToEndIdentifier}`,
       valorBaseCents: grossAmountCents, taxaCents: platformFeeCents, custoGatewayCents: providerFeeCents,
-      provider: 'asaas', providerRef: transaction.id,
+      provider: 'asaas', providerRef: transaction.id, contraparte,
     });
 
     const [createdTx] = await tx.select({ id: transacoes.id }).from(transacoes)
@@ -122,6 +127,6 @@ export async function processTemporaryPixKeyPayment(
       await tx.update(temporaryPixKeyReceipts).set({ transacaoId: createdTx.id }).where(eq(temporaryPixKeyReceipts.id, receipt.id));
     }
 
-    return { processed: true, creditedUserId: userId };
+    return { processed: true, creditedUserId: userId, netAmountCents, payerName: payerName ?? undefined };
   });
 }
