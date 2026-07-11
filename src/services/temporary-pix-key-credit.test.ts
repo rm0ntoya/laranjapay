@@ -8,10 +8,11 @@ import type { AsaasAddressKeysClient, AsaasPixTransaction } from '@/lib/payments
 
 function fakeAsaas(tx: Partial<AsaasPixTransaction>): AsaasAddressKeysClient {
   return {
-    create: vi.fn(), get: vi.fn(), list: vi.fn(), delete: vi.fn(),
+    create: vi.fn(), get: vi.fn(), list: vi.fn(), delete: vi.fn(), lookupExternalKey: vi.fn(),
     getPixTransaction: vi.fn().mockResolvedValue({
       id: 'tx1', endToEndIdentifier: 'E00041', value: 50, effectiveDate: new Date().toISOString(),
       status: 'DONE', type: 'CREDIT', originType: 'ADDRESS_KEY', addressKey: 'evp-1', chargedFeeValue: 1.99,
+      externalAccount: null,
       ...tx,
     }),
   };

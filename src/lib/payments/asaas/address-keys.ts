@@ -1,4 +1,19 @@
 import { createAsaasHttp, type AsaasHttpConfig } from './http';
+import type { AsaasDictKeyType } from '@/domain/pix';
+
+export interface AsaasDictLookupResult {
+  ownerName: string;
+  ownerDocument: string;
+  bankName: string;
+  ispb: string;
+  keyType: string;
+}
+
+export interface AsaasPixTransactionExternalAccount {
+  name: string | null;
+  cpfCnpj: string | null;
+  ispbName: string | null;
+}
 
 export interface AsaasAddressKey {
   id: string;
@@ -19,6 +34,8 @@ export interface AsaasPixTransaction {
   originType: string;
   addressKey: string | null;
   chargedFeeValue: number;
+  /** Contraparte da transação (pra CREDIT: quem pagou) — nome, doc mascarado, banco. */
+  externalAccount: AsaasPixTransactionExternalAccount | null;
 }
 
 export interface AsaasAddressKeysClient {
@@ -28,6 +45,8 @@ export interface AsaasAddressKeysClient {
   list(): Promise<AsaasAddressKey[]>;
   delete(providerKeyId: string): Promise<{ status: string }>;
   getPixTransaction(id: string): Promise<AsaasPixTransaction>;
+  /** GET /pix/addressKeys/external — consulta DICT. null = chave não registrada nesse tipo (404). */
+  lookupExternalKey(key: string, type: AsaasDictKeyType): Promise<AsaasDictLookupResult | null>;
 }
 
 function toAddressKey(json: Record<string, unknown>): AsaasAddressKey {
@@ -79,7 +98,37 @@ export function createAsaasAddressKeys(cfg: AsaasHttpConfig): AsaasAddressKeysCl
         originType: String(json.originType ?? ''),
         addressKey: json.addressKey != null ? String(json.addressKey) : null,
         chargedFeeValue: Number(json.chargedFeeValue ?? 0),
+        externalAccount: json.externalAccount != null
+          ? (() => {
+              const ea = json.externalAccount as Record<string, unknown>;
+              return {
+                name: ea.name != null ? String(ea.name) : null,
+                cpfCnpj: ea.cpfCnpj != null ? String(ea.cpfCnpj) : null,
+                ispbName: ea.ispbName != null ? String(ea.ispbName) : null,
+              };
+            })()
+          : null,
       };
+    },
+
+    async lookupExternalKey(key, type) {
+      try {
+        const json = await http.get(`/pix/addressKeys/external?type=${encodeURIComponent(type)}&key=${encodeURIComponent(key)}`);
+        const owner = (json.owner ?? {}) as Record<string, unknown>;
+        const fi = (json.financialInstitution ?? {}) as Record<string, unknown>;
+        const bank = (fi.bank ?? {}) as Record<string, unknown>;
+        return {
+          ownerName: String(owner.name ?? ''),
+          ownerDocument: String(owner.cpfCnpj ?? ''),
+          bankName: String(bank.name ?? json.ispbName ?? ''),
+          ispb: String(json.ispb ?? ''),
+          keyType: String(json.type ?? type),
+        };
+      } catch (err) {
+        // 404 = chave não registrada nesse tipo — resultado de negócio, não erro.
+        if (err instanceof Error && /\(404\)/.test(err.message)) return null;
+        throw err;
+      }
     },
   };
 }

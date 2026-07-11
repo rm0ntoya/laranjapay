@@ -72,4 +72,49 @@ describe('asaas address-keys client', () => {
     const client = createAsaasAddressKeys({ ...CFG, fetchImpl: fetchImpl as unknown as typeof fetch });
     await expect(client.create()).rejects.toThrow(/Limite de chaves/);
   });
+
+  // shape real validado em prod 2026-07-11 (script a.js)
+  const DICT_BODY = {
+    type: 'CPF', key: '02868612679', ispb: '90400888',
+    ispbName: 'BANCO SANTANDER (BRASIL) S.A.',
+    financialInstitution: { bank: { code: '033', name: 'Santander' } },
+    owner: { name: 'ELIANE CRISTINA PINTO', cpfCnpj: '***.686.126-**' },
+  };
+
+  it('lookupExternalKey mapeia owner/banco e monta a query', async () => {
+    const fetchImpl = vi.fn().mockResolvedValue(jsonResponse(200, DICT_BODY));
+    const client = createAsaasAddressKeys({ ...CFG, fetchImpl: fetchImpl as unknown as typeof fetch });
+    const r = await client.lookupExternalKey('02868612679', 'CPF');
+    expect(String(fetchImpl.mock.calls[0][0])).toBe(
+      'https://api-sandbox.asaas.com/v3/pix/addressKeys/external?type=CPF&key=02868612679',
+    );
+    expect(r).toEqual({
+      ownerName: 'ELIANE CRISTINA PINTO', ownerDocument: '***.686.126-**',
+      bankName: 'Santander', ispb: '90400888', keyType: 'CPF',
+    });
+  });
+
+  it('lookupExternalKey retorna null em 404 e propaga outros erros', async () => {
+    const fetch404 = vi.fn().mockResolvedValue(jsonResponse(404, { errors: [{ description: 'não encontrada' }] }));
+    const client404 = createAsaasAddressKeys({ ...CFG, fetchImpl: fetch404 as unknown as typeof fetch });
+    expect(await client404.lookupExternalKey('x@y.com', 'EMAIL')).toBeNull();
+
+    const fetch429 = vi.fn().mockResolvedValue(jsonResponse(429, { errors: [{ description: 'rate' }] }));
+    const client429 = createAsaasAddressKeys({ ...CFG, fetchImpl: fetch429 as unknown as typeof fetch });
+    await expect(client429.lookupExternalKey('x@y.com', 'EMAIL')).rejects.toThrow(/429/);
+  });
+
+  it('getPixTransaction mapeia externalAccount quando presente e null quando ausente', async () => {
+    const body = { id: 't1', value: 1, externalAccount: { name: 'FULANO', cpfCnpj: '***.1-**', ispbName: 'NUBANK' } };
+    const client = createAsaasAddressKeys({
+      ...CFG, fetchImpl: (vi.fn().mockResolvedValue(jsonResponse(200, body))) as unknown as typeof fetch,
+    });
+    const tx = await client.getPixTransaction('t1');
+    expect(tx.externalAccount).toEqual({ name: 'FULANO', cpfCnpj: '***.1-**', ispbName: 'NUBANK' });
+
+    const clientSem = createAsaasAddressKeys({
+      ...CFG, fetchImpl: (vi.fn().mockResolvedValue(jsonResponse(200, { id: 't2', value: 1 }))) as unknown as typeof fetch,
+    });
+    expect((await clientSem.getPixTransaction('t2')).externalAccount).toBeNull();
+  });
 });

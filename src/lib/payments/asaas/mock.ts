@@ -99,7 +99,15 @@ export function createMockAsaasAddressKeys(): AsaasAddressKeysClient {
       return {
         id, endToEndIdentifier: `E-mock-${id}`, value: 50, effectiveDate: new Date().toISOString(),
         status: 'DONE', type: 'CREDIT', originType: 'ADDRESS_KEY', addressKey: null, chargedFeeValue: 1.99,
+        externalAccount: null,
       };
+    },
+    async lookupExternalKey(key, type) {
+      // fixture do sandbox Asaas: única chave consultável lá
+      if (key === '47996515839' || key === '+5547996515839') {
+        return { ownerName: 'John Doe', ownerDocument: '***.965.158-**', bankName: 'Banco Mock', ispb: '00000000', keyType: type };
+      }
+      return null;
     },
   };
 }
