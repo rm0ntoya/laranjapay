@@ -23,9 +23,12 @@ export async function reserveTemporaryPixKey(
   try {
     return await db.transaction(async (tx) => {
       const expiresAt = new Date(Date.now() + ttlSeconds * 1000);
+      // expiresAt vai como ISO string: o postgres-js não serializa Date em queries raw
+      // (db.execute -> sql.unsafe), estoura ERR_INVALID_ARG_TYPE. O query builder tipado
+      // serializa sozinho, mas aqui a query é raw por causa do FOR UPDATE SKIP LOCKED.
       const claimed = await tx.execute(sql`
         UPDATE temporary_pix_keys
-        SET status = 'ASSIGNED', assigned_user_id = ${userId}, assigned_at = now(), expires_at = ${expiresAt}
+        SET status = 'ASSIGNED', assigned_user_id = ${userId}, assigned_at = now(), expires_at = ${expiresAt.toISOString()}
         WHERE id = (
           SELECT id FROM temporary_pix_keys
           WHERE status = 'AVAILABLE'
