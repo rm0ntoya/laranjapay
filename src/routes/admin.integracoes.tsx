@@ -2,12 +2,14 @@ import { createFileRoute } from '@tanstack/react-router';
 import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
-import { KeyRound } from 'lucide-react';
+import { KeyRound, FlaskConical } from 'lucide-react';
+import { Switch } from '@/components/ui/switch';
 import {
   getProviderCredentialsFn,
   setProviderCredentialFn,
   clearProviderCredentialFn,
 } from '@/lib/api/provider-credentials.functions';
+import { getPlatformSettingsFn, setAsaasSandboxEnabledFn } from '@/lib/api/admin-platform.functions';
 
 export const Route = createFileRoute('/admin/integracoes')({
   head: () => ({ meta: [{ title: 'Admin — Integrações' }] }),
@@ -24,6 +26,9 @@ const FIELD_LABELS: Record<string, string> = {
   WEBHOOK_HMAC_SECRET: 'Webhook HMAC Secret',
   WEBHOOK_SECRET: 'Webhook Secret',
   BASE_URL: 'Base URL',
+  API_KEY_SANDBOX: 'API Key (sandbox)',
+  BASE_URL_SANDBOX: 'Base URL (sandbox)',
+  WEBHOOK_TOKEN_SANDBOX: 'Webhook Token (sandbox)',
 };
 
 function SourceBadge({ source }: { source: 'db' | 'env' | 'none' }) {
@@ -53,6 +58,18 @@ function Integracoes() {
   const { data, isLoading } = useQuery({
     queryKey: ['admin-provider-credentials'],
     queryFn: () => getProviderCredentialsFn(),
+  });
+  const { data: settings, isLoading: settingsLoading } = useQuery({
+    queryKey: ['admin-platform-settings'],
+    queryFn: () => getPlatformSettingsFn(),
+  });
+  const sandboxToggle = useMutation({
+    mutationFn: (enabled: boolean) => setAsaasSandboxEnabledFn({ data: { enabled } }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['admin-platform-settings'] });
+      toast.success('Ambiente Asaas atualizado.');
+    },
+    onError: () => toast.error('Não foi possível trocar o ambiente Asaas.'),
   });
   const [drafts, setDrafts] = useState<Record<string, string>>({});
 
@@ -92,17 +109,48 @@ function Integracoes() {
 
       {(Object.keys(PROVIDER_LABELS) as Provider[]).map((provider) => (
         <div key={provider} className="space-y-3 rounded-2xl border border-border bg-card p-5">
-          <div className="flex items-start gap-3">
-            <span className="mt-0.5 grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-accent text-lp-orange">
-              <KeyRound className="h-5 w-5" />
-            </span>
-            <div>
-              <p className="font-semibold text-foreground">{PROVIDER_LABELS[provider]}</p>
-              <p className="mt-1 text-sm text-muted-foreground">
-                Deixe o campo em branco pra não alterar o valor atual.
-              </p>
+          <div className="flex items-start justify-between gap-3">
+            <div className="flex items-start gap-3">
+              <span className="mt-0.5 grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-accent text-lp-orange">
+                <KeyRound className="h-5 w-5" />
+              </span>
+              <div>
+                <p className="font-semibold text-foreground">{PROVIDER_LABELS[provider]}</p>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  Deixe o campo em branco pra não alterar o valor atual.
+                </p>
+              </div>
             </div>
           </div>
+
+          {provider === 'asaas' && (
+            <div
+              className={`flex items-start justify-between gap-3 rounded-xl border p-4 ${
+                settings?.asaasSandboxEnabled
+                  ? 'border-warning/40 bg-warning/10'
+                  : 'border-border bg-background/40'
+              }`}
+            >
+              <div className="flex items-start gap-3">
+                <span className="mt-0.5 grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-accent text-lp-orange">
+                  <FlaskConical className="h-4 w-4" />
+                </span>
+                <div>
+                  <p className="font-semibold text-foreground">Modo sandbox</p>
+                  <p className="mt-1 text-sm text-muted-foreground">
+                    {settings?.asaasSandboxEnabled
+                      ? 'Ligado — TODO uso da Asaas (chave temporária, boletos, cobranças, customers) está saindo pelas credenciais de sandbox abaixo, não pelas de produção.'
+                      : 'Desligado — usando as credenciais de produção. Ligue enquanto a conta real ainda não foi aprovada pela Asaas.'}
+                  </p>
+                </div>
+              </div>
+              <Switch
+                checked={!!settings?.asaasSandboxEnabled}
+                disabled={settingsLoading || sandboxToggle.isPending}
+                onCheckedChange={(v) => sandboxToggle.mutate(v)}
+              />
+            </div>
+          )}
 
           <div className="divide-y divide-border rounded-xl border border-border">
             {Object.entries(data[provider]).map(([keyName, info]) => {

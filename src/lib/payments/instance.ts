@@ -116,11 +116,22 @@ export async function getOnlyup(): Promise<PixProvider> {
 }
 
 const ASAAS_DEFAULT_BASE_URL = 'https://api.asaas.com/v3';
+const ASAAS_SANDBOX_DEFAULT_BASE_URL = 'https://api-sandbox.asaas.com/v3';
 
+/** Choke point único de credenciais Asaas — todo adapter (cash-in, boleto, customers,
+ *  address-keys) passa por aqui. Quando platformSettings.asaasSandboxEnabled está ligado,
+ *  resolve as credenciais *_SANDBOX em vez das de produção (conta real ainda não aprovada
+ *  pela Asaas, 2026-07-11 — sandbox é o único ambiente utilizável até lá). Cache de 60s
+ *  dos adapters (Cached<T> abaixo) significa que uma troca do toggle demora até 60s pra
+ *  propagar — mesmo comportamento já aceito pra troca de credencial via admin. */
 async function asaasConfig(): Promise<{ baseUrl: string; apiKey: string } | null> {
-  const apiKey = await getCredential(db, 'asaas', 'API_KEY');
+  const { isAsaasSandboxEnabled } = await import('@/services/platform-settings');
+  const sandbox = await isAsaasSandboxEnabled(db);
+  const suffix = sandbox ? '_SANDBOX' : '';
+  const apiKey = await getCredential(db, 'asaas', `API_KEY${suffix}`);
   if (!apiKey) return null;
-  const baseUrl = (await getCredential(db, 'asaas', 'BASE_URL')) ?? ASAAS_DEFAULT_BASE_URL;
+  const baseUrl = (await getCredential(db, 'asaas', `BASE_URL${suffix}`))
+    ?? (sandbox ? ASAAS_SANDBOX_DEFAULT_BASE_URL : ASAAS_DEFAULT_BASE_URL);
   return { baseUrl, apiKey };
 }
 

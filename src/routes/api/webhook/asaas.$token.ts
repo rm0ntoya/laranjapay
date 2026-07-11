@@ -32,8 +32,17 @@ export const Route = createFileRoute("/api/webhook/asaas/$token")({
         const { getCredential } = await import("@/services/provider-credentials");
         const db = getDb();
 
-        const expected = await getCredential(db, "asaas", "WEBHOOK_TOKEN");
-        if (!expected || !safeEqual(params.token, expected)) return unauthorized("unauthorized");
+        // Aceita o token de PRODUÇÃO ou de SANDBOX, independente do toggle atual
+        // (asaasSandboxEnabled) — o toggle controla pra ONDE saímos, não qual ambiente
+        // pode nos entregar um webhook. Painéis Asaas prod/sandbox são contas separadas
+        // com URLs de webhook próprias (token embutido no path), então isso não afrouxa
+        // segurança: cada token só é válido se bater com o segredo daquele ambiente.
+        const [expectedProd, expectedSandbox] = await Promise.all([
+          getCredential(db, "asaas", "WEBHOOK_TOKEN"),
+          getCredential(db, "asaas", "WEBHOOK_TOKEN_SANDBOX"),
+        ]);
+        const expected = [expectedProd, expectedSandbox].find((t) => t && safeEqual(params.token, t));
+        if (!expected) return unauthorized("unauthorized");
 
         const headerToken = request.headers.get("asaas-access-token") ?? "";
         if (!safeEqual(headerToken, expected)) return unauthorized("invalid token header");

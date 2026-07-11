@@ -16,6 +16,12 @@ export const platformSettings = pgTable('platform_settings', {
   // CAS pro rate-limit de 65s entre criações de EVP (Task 2) — evita 2 workers criando
   // simultaneamente sem precisar de lock distribuído.
   tempPixKeyLastCreateAttemptAt: timestamp('temp_pix_key_last_create_attempt_at', { withTimezone: true }),
+  // Quando true, TODO uso da Asaas (cash-in, boletos, address-keys, customers) passa a
+  // resolver as credenciais *_SANDBOX em vez das de produção (provider_credentials,
+  // mesmo provider 'asaas', key_name com sufixo _SANDBOX) — ver asaasConfig() em
+  // src/lib/payments/instance.ts. Conta real ainda não aprovada pela Asaas (2026-07-11):
+  // todo teste de chave temporária/boleto/cobrança precisa rodar em sandbox até aprovação.
+  asaasSandboxEnabled: boolean('asaas_sandbox_enabled').notNull().default(false),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 });
 

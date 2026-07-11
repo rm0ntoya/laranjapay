@@ -91,6 +91,18 @@ export async function assertTempPixKeyEnabled(db: DB): Promise<void> {
   }
 }
 
+/** Sem linha 'global' ainda = sandbox desligado (usa credenciais de produção) por padrão. */
+export async function isAsaasSandboxEnabled(db: DB): Promise<boolean> {
+  const [r] = await db.select({ v: platformSettings.asaasSandboxEnabled }).from(platformSettings).where(eq(platformSettings.id, 'global'));
+  return r?.v ?? false;
+}
+
+export async function setAsaasSandboxEnabled(db: DB, enabled: boolean): Promise<void> {
+  const values = { id: 'global' as const, asaasSandboxEnabled: enabled, updatedAt: new Date() };
+  await db.insert(platformSettings).values(values)
+    .onConflictDoUpdate({ target: platformSettings.id, set: { asaasSandboxEnabled: enabled, updatedAt: new Date() } });
+}
+
 /** CAS atômico: só "ganha" o slot de criação se a última tentativa foi há mais de
  *  `intervalSeconds`, ou nunca houve tentativa. Sem lock distribuído no repo — este
  *  UPDATE condicional (via ON CONFLICT ... WHERE) é o substituto, mesmo espírito do

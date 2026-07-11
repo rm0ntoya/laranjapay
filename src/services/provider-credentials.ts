@@ -13,6 +13,13 @@ export const ENV_VAR_MAP: Record<Provider, Record<string, string>> = {
     // Exibidos no boleto próprio (/boleto/:id) como beneficiário legal — titular da conta Asaas.
     BENEFICIARIO_NOME: 'ASAAS_BENEFICIARIO_NOME',
     BENEFICIARIO_DOC: 'ASAAS_BENEFICIARIO_DOC',
+    // Credenciais de sandbox (conta separada da Asaas, api-sandbox.asaas.com) — usadas em
+    // TODA chamada Asaas quando platformSettings.asaasSandboxEnabled está ligado (ver
+    // asaasConfig() em src/lib/payments/instance.ts). Conta real ainda não aprovada
+    // pela Asaas (2026-07-11) — sandbox é o único ambiente utilizável até a aprovação.
+    API_KEY_SANDBOX: 'ASAAS_API_KEY_SANDBOX',
+    BASE_URL_SANDBOX: 'ASAAS_BASE_URL_SANDBOX',
+    WEBHOOK_TOKEN_SANDBOX: 'ASAAS_WEBHOOK_TOKEN_SANDBOX',
   },
   ggpix: {
     API_KEY: 'GGPIXAPI_API_KEY',

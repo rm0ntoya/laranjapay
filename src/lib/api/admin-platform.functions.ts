@@ -4,12 +4,13 @@ import { adminMiddleware } from './admin.functions';
 
 export const getPlatformSettingsFn = createServerFn({ method: 'GET' }).middleware([adminMiddleware]).handler(async () => {
   const { getDb } = await import('@/lib/server/db.server');
-  const { isKycEnabled, getWalletSettings, isTempPixKeyEnabled } = await import('@/services/platform-settings');
+  const { isKycEnabled, getWalletSettings, isTempPixKeyEnabled, isAsaasSandboxEnabled } = await import('@/services/platform-settings');
   const db = getDb();
   return {
     kycEnabled: await isKycEnabled(db),
     wallets: await getWalletSettings(db),
     tempPixKeyEnabled: await isTempPixKeyEnabled(db),
+    asaasSandboxEnabled: await isAsaasSandboxEnabled(db),
   };
 });
 
@@ -67,6 +68,25 @@ export const setTempPixKeyEnabledFn = createServerFn({ method: 'POST' }).middlew
     await adminAudit(db, {
       actorUserId: context.adminUserId,
       action: 'admin.platform.temp_pix_key_enabled',
+      resource: JSON.stringify(data),
+      ip: context.ip,
+      userAgent: context.userAgent,
+      result: 'success',
+    });
+    return { ok: true as const };
+  });
+
+export const setAsaasSandboxEnabledFn = createServerFn({ method: 'POST' }).middleware([adminMiddleware])
+  .inputValidator(z.object({ enabled: z.boolean() }))
+  .handler(async ({ context, data }) => {
+    const { getDb } = await import('@/lib/server/db.server');
+    const { setAsaasSandboxEnabled } = await import('@/services/platform-settings');
+    const { adminAudit } = await import('@/services/admin/access');
+    const db = getDb();
+    await setAsaasSandboxEnabled(db, data.enabled);
+    await adminAudit(db, {
+      actorUserId: context.adminUserId,
+      action: 'admin.platform.asaas_sandbox_enabled',
       resource: JSON.stringify(data),
       ip: context.ip,
       userAgent: context.userAgent,
