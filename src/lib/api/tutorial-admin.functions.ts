@@ -16,6 +16,12 @@ const videoInput = z.object({
   thumbAssetId: z.string().uuid().optional(),
 });
 
+const moduleUpdateInput = z.object({
+  title: z.string().trim().min(1).max(120).optional(),
+  description: z.string().max(500).optional(),
+  published: z.boolean().optional(),
+});
+
 const videoUpdateInput = z.object({
   title: z.string().trim().min(1).max(120).optional(),
   description: z.string().max(2000).optional(),
@@ -51,8 +57,7 @@ export const adminUpdateModuleFn = createServerFn({ method: 'POST' })
   .middleware([adminMiddleware])
   .inputValidator(z.object({
     id: z.string().uuid(),
-    ...moduleInput.shape,
-    published: z.boolean().optional(),
+    ...moduleUpdateInput.shape,
   }))
   .handler(async ({ data }) => {
     const { getDb } = await import('@/lib/server/db.server');
