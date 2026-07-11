@@ -8,6 +8,15 @@ export interface ReservedTemporaryPixKey {
   key: TemporaryPixKey;
 }
 
+/** unique_violation (23505) pode chegar cru do driver postgres-js OU embrulhado em
+ *  DrizzleQueryError (código fica em err.cause.code) — os dois caminhos existem em produção. */
+function isUniqueViolation(err: unknown): boolean {
+  if (!(err instanceof Error)) return false;
+  if ((err as { code?: string }).code === '23505') return true;
+  const cause = (err as { cause?: { code?: string } }).cause;
+  return cause?.code === '23505';
+}
+
 /** Reserva atômica de uma chave AVAILABLE + criação da sessão (spec §7.3). Idempotente:
  *  se o usuário já tem sessão ACTIVE, retorna ela em vez de reservar outra chave — evita
  *  que duplo-clique no botão "gerar" tente violar o índice único de sessão ativa por usuário.
@@ -19,6 +28,18 @@ export async function reserveTemporaryPixKey(
 ): Promise<ReservedTemporaryPixKey> {
   const existing = await getCurrentTemporaryPixSession(db, userId);
   if (existing) return existing;
+
+  // Sessão anterior ainda em CLOSING conta no índice único de sessão por usuário (a chave
+  // velha ainda pode receber Pix tardio enquanto a exclusão na Asaas não conclui). Sem este
+  // check, o INSERT abaixo estoura 23505 e viraria erro cru pro usuário.
+  const [closing] = await db.select({ id: temporaryPixSessions.id }).from(temporaryPixSessions)
+    .where(and(eq(temporaryPixSessions.userId, userId), eq(temporaryPixSessions.status, 'CLOSING')));
+  if (closing) {
+    throw new DomainError(
+      'Sua chave anterior ainda está sendo encerrada. Tente novamente em alguns minutos.',
+      'TEMP_PIX_KEY_PREVIOUS_SESSION_CLOSING',
+    );
+  }
 
   try {
     return await db.transaction(async (tx) => {
@@ -62,9 +83,15 @@ export async function reserveTemporaryPixKey(
     // perdedora cai aqui com unique_violation (23505) — em vez de propagar o erro cru do
     // driver, busca de novo a sessão vencedora e retorna ela, igual ao fast-path faria
     // se tivesse enxergado a sessão a tempo.
-    if (err instanceof Error && 'code' in err && (err as { code?: string }).code === '23505') {
+    if (isUniqueViolation(err)) {
       const winner = await getCurrentTemporaryPixSession(db, userId);
       if (winner) return winner;
+      // Perdeu a corrida pra uma sessão que já saiu de ACTIVE (ex.: cron moveu pra CLOSING
+      // entre o insert e este retry) — mesma situação do check acima, mesma mensagem.
+      throw new DomainError(
+        'Sua chave anterior ainda está sendo encerrada. Tente novamente em alguns minutos.',
+        'TEMP_PIX_KEY_PREVIOUS_SESSION_CLOSING',
+      );
     }
     throw err;
   }
