@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { maskPixKey, detectPixKeyType } from './pix';
+import { maskPixKey, detectPixKeyType, pixKeyLookupCandidates } from './pix';
 
 describe('detectPixKeyType', () => {
   it('e-mail', () => { expect(detectPixKeyType('ana@email.com')).toBe('email'); });
@@ -33,5 +33,30 @@ describe('maskPixKey', () => {
 
   it('handles an email with no domain gracefully', () => {
     expect(maskPixKey('notanemail', 'email')).toBe('**********');
+  });
+});
+
+describe('pixKeyLookupCandidates', () => {
+  it('email → 1 candidato EMAIL', () => {
+    expect(pixKeyLookupCandidates('a@b.com')).toEqual([{ type: 'EMAIL', key: 'a@b.com' }]);
+  });
+  it('uuid → 1 candidato EVP', () => {
+    const k = '1282747f-7529-47d9-b1d0-d81a510ddfe2';
+    expect(pixKeyLookupCandidates(k)).toEqual([{ type: 'EVP', key: k }]);
+  });
+  it('cnpj (14 díg) → 1 candidato CNPJ só com dígitos', () => {
+    expect(pixKeyLookupCandidates('12.345.678/0001-95')).toEqual([{ type: 'CNPJ', key: '12345678000195' }]);
+  });
+  it('11 dígitos ambíguos → PHONE (+55) primeiro, depois CPF', () => {
+    expect(pixKeyLookupCandidates('02868612679')).toEqual([
+      { type: 'PHONE', key: '+5502868612679' },
+      { type: 'CPF', key: '02868612679' },
+    ]);
+  });
+  it('telefone com +55 explícito → só PHONE', () => {
+    expect(pixKeyLookupCandidates('+5531999998888')).toEqual([{ type: 'PHONE', key: '+5531999998888' }]);
+  });
+  it('10 dígitos (fixo sem 9) → só PHONE', () => {
+    expect(pixKeyLookupCandidates('3133334444')).toEqual([{ type: 'PHONE', key: '+553133334444' }]);
   });
 });

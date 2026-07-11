@@ -33,3 +33,30 @@ export function maskPixKey(pixKey: string, pixKeyType: string): string {
   if (pixKey.length <= 4) return '*'.repeat(pixKey.length);
   return '*'.repeat(pixKey.length - 4) + pixKey.slice(-4);
 }
+
+export type AsaasDictKeyType = 'CPF' | 'CNPJ' | 'EMAIL' | 'PHONE' | 'EVP';
+
+/** Candidatos de consulta DICT (Asaas), em ordem de tentativa. Regra do produto:
+ *  11 dígitos é ambíguo (celular sem +55 OU CPF) → tenta PHONE primeiro, depois CPF;
+ *  os demais formatos têm 1 candidato só. Telefone vai em E.164 (+55...) — é como o
+ *  DICT registra chaves de telefone no Brasil. */
+export function pixKeyLookupCandidates(raw: string): Array<{ type: AsaasDictKeyType; key: string }> {
+  const key = raw.trim();
+  if (key.includes('@')) return [{ type: 'EMAIL', key }];
+  if (/^[0-9a-f]{8}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{12}$/i.test(key)) {
+    return [{ type: 'EVP', key }];
+  }
+  const digits = key.replace(/\D/g, '');
+  const toE164 = (d: string) => (d.startsWith('55') && d.length >= 12 ? `+${d}` : `+55${d}`);
+  if (key.startsWith('+')) return [{ type: 'PHONE', key: toE164(digits) }];
+  if (digits.length === 14) return [{ type: 'CNPJ', key: digits }];
+  if (digits.length === 12 || digits.length === 13) return [{ type: 'PHONE', key: toE164(digits) }];
+  if (digits.length === 11) {
+    return [
+      { type: 'PHONE', key: toE164(digits) },
+      { type: 'CPF', key: digits },
+    ];
+  }
+  if (digits.length === 10) return [{ type: 'PHONE', key: toE164(digits) }];
+  return [{ type: 'EVP', key }];
+}
