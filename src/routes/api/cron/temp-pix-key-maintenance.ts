@@ -58,7 +58,10 @@ export const Route = createFileRoute("/api/cron/temp-pix-key-maintenance")({
           const deletionRequests = await requestDeletionForExpiringKeys(db, asaas);
           const deletion = await pollDeletingKeys(db, asaas, TEMP_PIX_KEY_CONFIG);
 
-          return new Response(JSON.stringify({ ok: true, replenish, activation, expiration, deletionRequests, deletion }), {
+          const { repairPendingCredits } = await import("@/services/temporary-pix-key-reconciliation");
+          const reconciliation = await repairPendingCredits(db);
+
+          return new Response(JSON.stringify({ ok: true, replenish, activation, expiration, deletionRequests, deletion, reconciliation }), {
             status: 200, headers: { "Content-Type": "application/json" },
           });
         } catch (e) {
