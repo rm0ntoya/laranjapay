@@ -45,7 +45,7 @@ describe('temporary-pix-key-expiration', () => {
     expect(r).toEqual({ expired: 0 });
   });
 
-  it('requestDeletionForExpiringKeys chama delete na Asaas e move pra DELETION_REQUESTED (ou DELETED direto)', async () => {
+  it('requestDeletionForExpiringKeys chama delete na Asaas e move pra DELETED (mock confirma síncrono)', async () => {
     const { user } = await createUser();
     const { key } = await seedAssignedSession(user.id, true);
     await expireDueSessions(testDb);
@@ -55,7 +55,12 @@ describe('temporary-pix-key-expiration', () => {
     const r = await requestDeletionForExpiringKeys(testDb, asaas);
     expect(r.requested).toBe(1);
     const [k] = await testDb.select().from(temporaryPixKeys).where(eq(temporaryPixKeys.id, key.id));
-    expect(['DELETION_REQUESTED', 'DELETED']).toContain(k.status);
+    // O mock padrão (createMockAsaasAddressKeys) sempre responde {status:'DELETED'} de forma
+    // síncrona no próprio delete() — esse é o "fast path" real que Bug 1 deixava preso pra
+    // sempre por pollDeletingKeys nunca olhar status='DELETED'. Fixar a asserção exata (em
+    // vez de aceitar DELETION_REQUESTED ou DELETED) é o que garante que esse caminho seja
+    // coberto pelos testes.
+    expect(k.status).toBe('DELETED');
     expect(k.deletionRequestedAt).not.toBeNull();
   });
 
@@ -90,6 +95,40 @@ describe('temporary-pix-key-expiration', () => {
     const [k] = await testDb.select().from(temporaryPixKeys).where(eq(temporaryPixKeys.id, key.id));
     const [s] = await testDb.select().from(temporaryPixSessions).where(eq(temporaryPixSessions.id, session.id));
     expect(k.status).toBe('RETIRED');
+    expect(k.retiredAt).not.toBeNull();
+    expect(s.status).toBe('CLOSED');
+    expect(s.closedAt).not.toBeNull();
+  });
+
+  it('pipeline completo (expireDueSessions -> requestDeletionForExpiringKeys -> pollDeletingKeys) contra o mock padrão chega em RETIRED/CLOSED', async () => {
+    // Regressão do Bug 1: o mock padrão (createMockAsaasAddressKeys) sempre responde
+    // {status:'DELETED'} de forma síncrona já no delete() — nunca DELETION_REQUESTED. Contra
+    // o código antigo, requestDeletionForExpiringKeys gravava status local 'DELETED' e
+    // pollDeletingKeys só consultava linhas com status='DELETION_REQUESTED', então essa chave
+    // ficava invisível pra sempre: nunca chegava a RETIRED, a sessão nunca fechava (ficava
+    // presa em CLOSING). Esse teste roda o pipeline real, sem forçar status via UPDATE cru,
+    // exatamente pra pegar esse caminho.
+    const { user } = await createUser();
+    const { key, session } = await seedAssignedSession(user.id, true);
+    const asaas = createMockAsaasAddressKeys();
+    await testDb.update(temporaryPixKeys).set({ canBeDeleted: true }).where(eq(temporaryPixKeys.id, key.id));
+
+    const expireResult = await expireDueSessions(testDb);
+    expect(expireResult).toEqual({ expired: 1 });
+
+    const deleteResult = await requestDeletionForExpiringKeys(testDb, asaas);
+    expect(deleteResult).toEqual({ requested: 1, deniedRetry: 0 });
+
+    const [afterDelete] = await testDb.select().from(temporaryPixKeys).where(eq(temporaryPixKeys.id, key.id));
+    expect(afterDelete.status).toBe('DELETED');
+
+    const pollResult = await pollDeletingKeys(testDb, asaas);
+    expect(pollResult).toEqual({ retired: 1, timedOut: 0 });
+
+    const [k] = await testDb.select().from(temporaryPixKeys).where(eq(temporaryPixKeys.id, key.id));
+    const [s] = await testDb.select().from(temporaryPixSessions).where(eq(temporaryPixSessions.id, session.id));
+    expect(k.status).toBe('RETIRED');
+    expect(k.deletedAt).not.toBeNull();
     expect(k.retiredAt).not.toBeNull();
     expect(s.status).toBe('CLOSED');
     expect(s.closedAt).not.toBeNull();

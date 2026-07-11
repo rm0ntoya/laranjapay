@@ -1,4 +1,4 @@
-import { and, eq, lte, sql } from 'drizzle-orm';
+import { and, eq, inArray, lte, sql } from 'drizzle-orm';
 import type { DB } from '@/db/client';
 import { temporaryPixKeys, temporaryPixSessions } from '@/db/schema';
 import type { AsaasAddressKeysClient } from '@/lib/payments/asaas/address-keys';
@@ -13,16 +13,19 @@ export async function expireDueSessions(db: DB): Promise<{ expired: number }> {
 
   let expired = 0;
   for (const session of due) {
-    const moved = await db.update(temporaryPixSessions)
-      .set({ status: 'CLOSING', closeReason: 'TTL_EXPIRED' })
-      .where(and(eq(temporaryPixSessions.id, session.id), eq(temporaryPixSessions.status, 'ACTIVE')))
-      .returning();
-    if (moved.length === 0) continue;
+    const didExpire = await db.transaction(async (tx) => {
+      const moved = await tx.update(temporaryPixSessions)
+        .set({ status: 'CLOSING', closeReason: 'TTL_EXPIRED' })
+        .where(and(eq(temporaryPixSessions.id, session.id), eq(temporaryPixSessions.status, 'ACTIVE')))
+        .returning();
+      if (moved.length === 0) return false;
 
-    await db.update(temporaryPixKeys)
-      .set({ status: 'EXPIRING' })
-      .where(and(eq(temporaryPixKeys.id, session.temporaryPixKeyId), eq(temporaryPixKeys.status, 'ASSIGNED')));
-    expired += 1;
+      await tx.update(temporaryPixKeys)
+        .set({ status: 'EXPIRING' })
+        .where(and(eq(temporaryPixKeys.id, session.temporaryPixKeyId), eq(temporaryPixKeys.status, 'ASSIGNED')));
+      return true;
+    });
+    if (didExpire) expired += 1;
   }
   return { expired };
 }
@@ -66,30 +69,48 @@ export interface PollDeletingOpts {
   deletionTimeoutSeconds: number;
 }
 
+/** Transição final compartilhada: aposenta a chave (RETIRED) e fecha a sessão associada
+ *  (CLOSED). Usada tanto pra chave confirmada agora via poll (DELETION_REQUESTED->DELETED)
+ *  quanto pra chave que já chegou local em DELETED pelo "fast path" da Asaas (delete()
+ *  respondendo DELETED de forma síncrona em requestDeletionForExpiringKeys) — nos dois
+ *  casos a exclusão já está confirmada, então a transição é idêntica. */
+async function finalizeRetiredKey(db: DB, keyId: string, assignedSessionId: string | null): Promise<void> {
+  await db.transaction(async (tx) => {
+    await tx.update(temporaryPixKeys).set({
+      status: 'RETIRED', providerStatus: 'DELETED', deletedAt: new Date(), retiredAt: new Date(),
+    }).where(eq(temporaryPixKeys.id, keyId));
+    if (assignedSessionId) {
+      await tx.update(temporaryPixSessions).set({ status: 'CLOSED', closedAt: new Date() })
+        .where(eq(temporaryPixSessions.id, assignedSessionId));
+    }
+  });
+}
+
 /** Consulta chaves em DELETION_REQUESTED até a Asaas confirmar DELETED (spec §3.3, §9.2):
- *  a exclusão nunca é considerada concluída só porque o DELETE foi aceito. Ao confirmar,
- *  aposenta a chave (RETIRED) e fecha a sessão associada (CLOSED). */
+ *  a exclusão nunca é considerada concluída só porque o DELETE foi aceito. Também recolhe
+ *  chaves já em DELETED local (fast path de requestDeletionForExpiringKeys, quando a Asaas
+ *  já responde DELETED síncrono no próprio DELETE) — sem isso, essas chaves ficam invisíveis
+ *  pra esse poller pra sempre e nunca chegam a RETIRED nem fecham a sessão associada. Pra
+ *  essas, a confirmação já existe: não precisa reconsultar a Asaas, só finaliza. */
 export async function pollDeletingKeys(
   db: DB, asaas: AsaasAddressKeysClient, opts: PollDeletingOpts = TEMP_PIX_KEY_CONFIG,
 ): Promise<{ retired: number; timedOut: number }> {
-  const rows = await db.select().from(temporaryPixKeys).where(eq(temporaryPixKeys.status, 'DELETION_REQUESTED'));
+  const rows = await db.select().from(temporaryPixKeys)
+    .where(inArray(temporaryPixKeys.status, ['DELETION_REQUESTED', 'DELETED']));
   let retired = 0;
   let timedOut = 0;
 
   for (const row of rows) {
+    if (row.status === 'DELETED') {
+      await finalizeRetiredKey(db, row.id, row.assignedSessionId);
+      retired += 1;
+      continue;
+    }
     if (!row.providerKeyId) continue;
     try {
       const providerKey = await asaas.get(row.providerKeyId);
       if (providerKey.status === 'DELETED') {
-        await db.transaction(async (tx) => {
-          await tx.update(temporaryPixKeys).set({
-            status: 'RETIRED', providerStatus: 'DELETED', deletedAt: new Date(), retiredAt: new Date(),
-          }).where(eq(temporaryPixKeys.id, row.id));
-          if (row.assignedSessionId) {
-            await tx.update(temporaryPixSessions).set({ status: 'CLOSED', closedAt: new Date() })
-              .where(eq(temporaryPixSessions.id, row.assignedSessionId));
-          }
-        });
+        await finalizeRetiredKey(db, row.id, row.assignedSessionId);
         retired += 1;
         continue;
       }
