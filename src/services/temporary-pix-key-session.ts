@@ -1,0 +1,86 @@
+import { and, eq, sql } from 'drizzle-orm';
+import type { DB } from '@/db/client';
+import { temporaryPixKeys, temporaryPixSessions, type TemporaryPixKey, type TemporaryPixSession } from '@/db/schema';
+import { DomainError } from '@/lib/errors';
+
+export interface ReservedTemporaryPixKey {
+  session: TemporaryPixSession;
+  key: TemporaryPixKey;
+}
+
+/** Reserva atômica de uma chave AVAILABLE + criação da sessão (spec §7.3). Idempotente:
+ *  se o usuário já tem sessão ACTIVE, retorna ela em vez de reservar outra chave — evita
+ *  que duplo-clique no botão "gerar" tente violar o índice único de sessão ativa por usuário.
+ *
+ *  A reserva em si usa 1 UPDATE atômico com subquery `FOR UPDATE SKIP LOCKED`: sem lock
+ *  distribuído no repo, esse é o padrão já usado pra concorrência (ver ledger.ts). */
+export async function reserveTemporaryPixKey(
+  db: DB, userId: string, ttlSeconds: number,
+): Promise<ReservedTemporaryPixKey> {
+  const existing = await getCurrentTemporaryPixSession(db, userId);
+  if (existing) return existing;
+
+  return db.transaction(async (tx) => {
+    const expiresAt = new Date(Date.now() + ttlSeconds * 1000);
+    const claimed = await tx.execute(sql`
+      UPDATE temporary_pix_keys
+      SET status = 'ASSIGNED', assigned_user_id = ${userId}, assigned_at = now(), expires_at = ${expiresAt}
+      WHERE id = (
+        SELECT id FROM temporary_pix_keys
+        WHERE status = 'AVAILABLE'
+        ORDER BY activated_at ASC
+        FOR UPDATE SKIP LOCKED
+        LIMIT 1
+      )
+      RETURNING *
+    `) as unknown as Array<Record<string, unknown>>;
+
+    if (claimed.length === 0) {
+      throw new DomainError('Nenhuma chave temporária está disponível no momento.', 'TEMP_PIX_KEY_CAPACITY_UNAVAILABLE');
+    }
+    const keyId = String(claimed[0].id);
+
+    const [session] = await tx.insert(temporaryPixSessions).values({
+      userId, temporaryPixKeyId: keyId, status: 'ACTIVE',
+      startsAt: new Date(), expiresAt,
+    }).returning();
+
+    await tx.update(temporaryPixKeys).set({ assignedSessionId: session.id }).where(eq(temporaryPixKeys.id, keyId));
+
+    const [key] = await tx.select().from(temporaryPixKeys).where(eq(temporaryPixKeys.id, keyId));
+    return { session, key };
+  });
+}
+
+export async function getCurrentTemporaryPixSession(db: DB, userId: string): Promise<ReservedTemporaryPixKey | null> {
+  const [session] = await db.select().from(temporaryPixSessions)
+    .where(and(eq(temporaryPixSessions.userId, userId), eq(temporaryPixSessions.status, 'ACTIVE')));
+  if (!session) return null;
+  const [key] = await db.select().from(temporaryPixKeys).where(eq(temporaryPixKeys.id, session.temporaryPixKeyId));
+  return { session, key };
+}
+
+/** Encerramento antecipado (spec §7.6): só o dono da sessão pode encerrar. Move sessão
+ *  ACTIVE -> CLOSING e chave ASSIGNED -> EXPIRING; a exclusão de fato roda no scheduler
+ *  (Task 6), igual à expiração natural por TTL. */
+export async function closeTemporaryPixSession(
+  db: DB, args: { sessionId: string; userId: string; reason: string },
+): Promise<{ closed: boolean }> {
+  return db.transaction(async (tx) => {
+    const moved = await tx.update(temporaryPixSessions)
+      .set({ status: 'CLOSING', closeReason: args.reason })
+      .where(and(
+        eq(temporaryPixSessions.id, args.sessionId),
+        eq(temporaryPixSessions.userId, args.userId),
+        eq(temporaryPixSessions.status, 'ACTIVE'),
+      ))
+      .returning();
+    if (moved.length === 0) return { closed: false };
+
+    await tx.update(temporaryPixKeys)
+      .set({ status: 'EXPIRING' })
+      .where(and(eq(temporaryPixKeys.id, moved[0].temporaryPixKeyId), eq(temporaryPixKeys.status, 'ASSIGNED')));
+
+    return { closed: true };
+  });
+}
