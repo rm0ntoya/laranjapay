@@ -143,6 +143,32 @@ export async function handleAsaasWebhook(rawBody: string): Promise<Response> {
         status: TRANSFER_DONE.has(event) ? 'success' : 'failed',
         providerRef: transfer.id ? String(transfer.id) : undefined,
       });
+    } else if (PAID_EVENTS.has(event) && payment && !payment.externalReference && payment.billingType === 'PIX') {
+      // Pix recebido diretamente numa EVP do pool (sem externalReference — cobrança,
+      // boleto e link de pagamento SEMPRE têm externalReference; só o Payment que a
+      // Asaas cria automaticamente pra um Pix direto-na-chave chega sem ela).
+      const pixTransactionId = payment.pixTransaction ? String(payment.pixTransaction) : null;
+      if (pixTransactionId) {
+        const { getAsaasAddressKeys } = await import('@/lib/payments/instance');
+        const { processTemporaryPixKeyPayment } = await import('@/services/temporary-pix-key-credit');
+        const asaasAddressKeys = await getAsaasAddressKeys();
+        const providerEventId = eventId || `${String(payment.id)}:${event}`;
+        const r = await processTemporaryPixKeyPayment(db, asaasAddressKeys, {
+          providerEventId, paymentId: String(payment.id), pixTransactionId,
+        });
+        if (r.creditedUserId) {
+          try {
+            const { getPix } = await import('@/lib/payments/instance');
+            const pix = await getPix();
+            const { maybeAutoWithdraw } = await import('@/services/auto-withdrawal');
+            await maybeAutoWithdraw(db, pix, r.creditedUserId);
+          } catch (e) {
+            console.error('[asaas-webhook/temp-pix-key] maybeAutoWithdraw falhou', e);
+          }
+        }
+      } else {
+        console.error('[asaas-webhook/temp-pix-key] PAYMENT_RECEIVED sem externalReference nem pixTransaction — evento inesperado', { paymentId: payment.id });
+      }
     }
     // demais eventos: ack silencioso (já logado acima)
   } catch (err) {

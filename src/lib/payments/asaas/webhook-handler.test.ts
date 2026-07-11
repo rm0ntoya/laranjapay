@@ -18,9 +18,16 @@ vi.mock('@/services/boleto', () => ({
   fulfillBoletoDelivery: (...args: unknown[]) => fulfillBoletoDeliveryMock(...args),
 }));
 
+const processTemporaryPixKeyPaymentMock = vi.fn(
+  async (..._args: unknown[]): Promise<{ processed: boolean; creditedUserId?: string }> => ({ processed: true, creditedUserId: undefined }),
+);
+vi.mock('@/services/temporary-pix-key-credit', () => ({
+  processTemporaryPixKeyPayment: (...args: unknown[]) => processTemporaryPixKeyPaymentMock(...args),
+}));
+
 // Hooks best-effort pós-pagamento — mockados p/ testar resiliência do ack-200 sem DB.
-// maybeAutoWithdraw default no-op (não usa pix); getPix dummy (evita getCredential→DB).
-// importActual preserva os demais exports de instance usados pelo fluxo PIX.
+// maybeAutoWithdraw default no-op (não usa pix); getPix/getAsaasAddressKeys dummies (evitam
+// getCredential→DB). importActual preserva os demais exports de instance usados pelo fluxo PIX.
 const maybeAutoWithdrawMock = vi.fn(async (..._args: unknown[]) => {});
 vi.mock('@/services/auto-withdrawal', () => ({
   maybeAutoWithdraw: (...args: unknown[]) => maybeAutoWithdrawMock(...args),
@@ -28,6 +35,7 @@ vi.mock('@/services/auto-withdrawal', () => ({
 vi.mock('@/lib/payments/instance', async (orig) => ({
   ...(await (orig as () => Promise<Record<string, unknown>>)()),
   getPix: vi.fn(async () => ({})),
+  getAsaasAddressKeys: vi.fn(async () => ({})),
 }));
 
 const POSTBACK = 'https://app.example/api/webhooks/asaas/tok';
@@ -79,6 +87,7 @@ describe('handleAsaasWebhook', () => {
     await truncateAll();
     processBoletoWebhookMock.mockClear();
     fulfillBoletoDeliveryMock.mockClear();
+    processTemporaryPixKeyPaymentMock.mockClear();
   });
 
   it('PAYMENT_RECEIVED liquida a cobrança (status paid + crédito)', async () => {
@@ -282,5 +291,58 @@ describe('handleAsaasWebhook — roteamento boleto (sem DB)', () => {
     expect(res.status).toBe(200);
     expect(maybeAutoWithdrawMock).not.toHaveBeenCalled();
     expect(fulfillBoletoDeliveryMock).not.toHaveBeenCalled();
+  });
+});
+
+describe('handleAsaasWebhook — roteamento chave pix temporária (sem DB)', () => {
+  beforeEach(() => {
+    processTemporaryPixKeyPaymentMock.mockClear();
+    processTemporaryPixKeyPaymentMock.mockResolvedValue({ processed: true, creditedUserId: undefined });
+  });
+
+  it('PAYMENT_RECEIVED sem externalReference e com pixTransaction roteia pra processTemporaryPixKeyPayment', async () => {
+    const res = await handleAsaasWebhook(JSON.stringify({
+      id: 'evt_temp_1',
+      event: 'PAYMENT_RECEIVED',
+      payment: { id: 'pay_temp_1', billingType: 'PIX', pixTransaction: 'tx_1' },
+    }));
+    expect(res.status).toBe(200);
+    expect(processTemporaryPixKeyPaymentMock).toHaveBeenCalledTimes(1);
+    expect(processTemporaryPixKeyPaymentMock).toHaveBeenCalledWith(expect.anything(), expect.anything(), {
+      providerEventId: 'evt_temp_1', paymentId: 'pay_temp_1', pixTransactionId: 'tx_1',
+    });
+  });
+
+  it('creditou (creditedUserId truthy): dispara maybeAutoWithdraw best-effort mesmo se ele lançar', async () => {
+    processTemporaryPixKeyPaymentMock.mockResolvedValueOnce({ processed: true, creditedUserId: 'u1' });
+    maybeAutoWithdrawMock.mockClear();
+    maybeAutoWithdrawMock.mockRejectedValueOnce(new Error('withdraw boom'));
+    const res = await handleAsaasWebhook(JSON.stringify({
+      id: 'evt_temp_2',
+      event: 'PAYMENT_RECEIVED',
+      payment: { id: 'pay_temp_2', billingType: 'PIX', pixTransaction: 'tx_2' },
+    }));
+    expect(res.status).toBe(200); // ack preservado apesar do hook lançar
+    expect(maybeAutoWithdrawMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('sem pixTransaction: loga e faz ack, não chama processTemporaryPixKeyPayment', async () => {
+    const res = await handleAsaasWebhook(JSON.stringify({
+      id: 'evt_temp_3',
+      event: 'PAYMENT_RECEIVED',
+      payment: { id: 'pay_temp_3', billingType: 'PIX' },
+    }));
+    expect(res.status).toBe(200);
+    expect(processTemporaryPixKeyPaymentMock).not.toHaveBeenCalled();
+  });
+
+  it('cobrança normal (com externalReference) continua no fluxo antigo, não roteia pra chave temporária', async () => {
+    const res = await handleAsaasWebhook(JSON.stringify({
+      id: 'evt_temp_4',
+      event: 'PAYMENT_RECEIVED',
+      payment: { id: 'pay_temp_4', billingType: 'PIX', externalReference: '00000000-0000-0000-0000-000000000000', pixTransaction: 'tx_4' },
+    }));
+    expect(res.status).toBe(200);
+    expect(processTemporaryPixKeyPaymentMock).not.toHaveBeenCalled();
   });
 });
