@@ -124,7 +124,7 @@ const ASAAS_SANDBOX_DEFAULT_BASE_URL = 'https://api-sandbox.asaas.com/v3';
  *  pela Asaas, 2026-07-11 — sandbox é o único ambiente utilizável até lá). Cache de 60s
  *  dos adapters (Cached<T> abaixo) significa que uma troca do toggle demora até 60s pra
  *  propagar — mesmo comportamento já aceito pra troca de credencial via admin. */
-async function asaasConfig(): Promise<{ baseUrl: string; apiKey: string } | null> {
+async function asaasConfig(): Promise<{ baseUrl: string; apiKey: string; proxyUrl?: string } | null> {
   const { isAsaasSandboxEnabled } = await import('@/services/platform-settings');
   const sandbox = await isAsaasSandboxEnabled(db);
   const suffix = sandbox ? '_SANDBOX' : '';
@@ -132,7 +132,9 @@ async function asaasConfig(): Promise<{ baseUrl: string; apiKey: string } | null
   if (!apiKey) return null;
   const baseUrl = (await getCredential(db, 'asaas', `BASE_URL${suffix}`))
     ?? (sandbox ? ASAAS_SANDBOX_DEFAULT_BASE_URL : ASAAS_DEFAULT_BASE_URL);
-  return { baseUrl, apiKey };
+  // Whitelist de IP habilitada na conta Asaas prod (2026-07-11): egress precisa sair pelo
+  // proxy de IP fixo — mesma env var (e mesmo Squid na EC2) já usada pelo GGPix/OnlyUp.
+  return { baseUrl, apiKey, proxyUrl: process.env.FIXIE_URL };
 }
 
 /** Zera os 4 clients Asaas cacheados. Chamado ao salvar credencial asaas ou trocar o

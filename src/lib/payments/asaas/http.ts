@@ -1,11 +1,53 @@
+import { request as httpsRequest } from 'node:https';
+import { HttpsProxyAgent } from 'https-proxy-agent';
+
 /**
  * HTTP mínimo da Asaas: header access_token, JSON, tradução de erro.
- * Asaas não tem whitelist de IP — egress direto, sem proxy (diferente de GGPix/OnlyUp).
+ * Com a whitelist de IP habilitada na conta Asaas (2026-07-11), todo egress precisa
+ * sair pelo proxy de IP fixo (Squid na EC2) — mesmo padrão do GGPix/OnlyUp. Sem
+ * proxyUrl, cai no fetch direto (dev local, testes).
  */
 export interface AsaasHttpConfig {
   baseUrl: string;
   apiKey: string;
   fetchImpl?: typeof fetch;
+  /** Proxy de IP estático pra passar na whitelist de IP da conta Asaas. */
+  proxyUrl?: string;
+}
+
+/** fetch mínimo via node:https com proxy CONNECT — mesmo racional do makeProxyRequest
+ *  do ggpix/real.ts: o ProxyAgent do undici quebra no bundle Nitro (http2 stubado). */
+function makeProxyFetch(proxyUrl: string): typeof fetch {
+  const agent = new HttpsProxyAgent(proxyUrl);
+  return ((url: RequestInfo | URL, init?: RequestInit) =>
+    new Promise((resolve, reject) => {
+      const u = new URL(String(url));
+      const body = (init?.body as string) ?? '';
+      const headers: Record<string, string> = { ...((init?.headers as Record<string, string>) ?? {}) };
+      if (body) headers['content-length'] = Buffer.byteLength(body).toString();
+      const req = httpsRequest(
+        {
+          hostname: u.hostname,
+          port: u.port || 443,
+          path: u.pathname + u.search,
+          method: init?.method ?? 'GET',
+          headers,
+          agent,
+        },
+        (res) => {
+          let data = '';
+          res.setEncoding('utf8');
+          res.on('data', (c) => { data += c; });
+          res.on('end', () => {
+            const status = res.statusCode ?? 0;
+            resolve({ status, text: async () => data } as Response);
+          });
+        },
+      );
+      req.on('error', reject);
+      if (body) req.write(body);
+      req.end();
+    })) as typeof fetch;
 }
 
 interface AsaasErrorBody {
@@ -24,7 +66,7 @@ function firstErrorDescription(text: string): string {
 }
 
 export function createAsaasHttp(cfg: AsaasHttpConfig) {
-  const doFetch = cfg.fetchImpl ?? fetch;
+  const doFetch = cfg.fetchImpl ?? (cfg.proxyUrl ? makeProxyFetch(cfg.proxyUrl) : fetch);
   const headers = { access_token: cfg.apiKey, 'content-type': 'application/json' };
 
   async function run(method: 'GET' | 'POST' | 'DELETE', path: string, body?: unknown): Promise<Record<string, unknown>> {
