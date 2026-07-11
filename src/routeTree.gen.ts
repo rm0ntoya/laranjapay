@@ -85,6 +85,7 @@ import { Route as ApiV2ProfileRouteImport } from './routes/api/v2/profile'
 import { Route as ApiV2BalanceRouteImport } from './routes/api/v2/balance'
 import { Route as ApiUserWhatsappQrRouteImport } from './routes/api/user-whatsapp.qr'
 import { Route as ApiLinkAssetIdRouteImport } from './routes/api/link-asset.$id'
+import { Route as ApiCronTempPixKeyMaintenanceRouteImport } from './routes/api/cron/temp-pix-key-maintenance'
 import { Route as ApiCronNotificacaoTesteDeliverRouteImport } from './routes/api/cron/notificacao-teste-deliver'
 import { Route as ApiCronLiberarComissoesRouteImport } from './routes/api/cron/liberar-comissoes'
 import { Route as ApiCronFunnelJobsRouteImport } from './routes/api/cron/funnel-jobs'
@@ -510,6 +511,12 @@ const ApiLinkAssetIdRoute = ApiLinkAssetIdRouteImport.update({
   path: '/api/link-asset/$id',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiCronTempPixKeyMaintenanceRoute =
+  ApiCronTempPixKeyMaintenanceRouteImport.update({
+    id: '/api/cron/temp-pix-key-maintenance',
+    path: '/api/cron/temp-pix-key-maintenance',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiCronNotificacaoTesteDeliverRoute =
   ApiCronNotificacaoTesteDeliverRouteImport.update({
     id: '/api/cron/notificacao-teste-deliver',
@@ -801,6 +808,7 @@ export interface FileRoutesByFullPath {
   '/api/cron/funnel-jobs': typeof ApiCronFunnelJobsRoute
   '/api/cron/liberar-comissoes': typeof ApiCronLiberarComissoesRoute
   '/api/cron/notificacao-teste-deliver': typeof ApiCronNotificacaoTesteDeliverRoute
+  '/api/cron/temp-pix-key-maintenance': typeof ApiCronTempPixKeyMaintenanceRoute
   '/api/link-asset/$id': typeof ApiLinkAssetIdRoute
   '/api/user-whatsapp/qr': typeof ApiUserWhatsappQrRoute
   '/api/v2/balance': typeof ApiV2BalanceRoute
@@ -912,6 +920,7 @@ export interface FileRoutesByTo {
   '/api/cron/funnel-jobs': typeof ApiCronFunnelJobsRoute
   '/api/cron/liberar-comissoes': typeof ApiCronLiberarComissoesRoute
   '/api/cron/notificacao-teste-deliver': typeof ApiCronNotificacaoTesteDeliverRoute
+  '/api/cron/temp-pix-key-maintenance': typeof ApiCronTempPixKeyMaintenanceRoute
   '/api/link-asset/$id': typeof ApiLinkAssetIdRoute
   '/api/user-whatsapp/qr': typeof ApiUserWhatsappQrRoute
   '/api/v2/balance': typeof ApiV2BalanceRoute
@@ -1034,6 +1043,7 @@ export interface FileRoutesById {
   '/api/cron/funnel-jobs': typeof ApiCronFunnelJobsRoute
   '/api/cron/liberar-comissoes': typeof ApiCronLiberarComissoesRoute
   '/api/cron/notificacao-teste-deliver': typeof ApiCronNotificacaoTesteDeliverRoute
+  '/api/cron/temp-pix-key-maintenance': typeof ApiCronTempPixKeyMaintenanceRoute
   '/api/link-asset/$id': typeof ApiLinkAssetIdRoute
   '/api/user-whatsapp/qr': typeof ApiUserWhatsappQrRoute
   '/api/v2/balance': typeof ApiV2BalanceRoute
@@ -1157,6 +1167,7 @@ export interface FileRouteTypes {
     | '/api/cron/funnel-jobs'
     | '/api/cron/liberar-comissoes'
     | '/api/cron/notificacao-teste-deliver'
+    | '/api/cron/temp-pix-key-maintenance'
     | '/api/link-asset/$id'
     | '/api/user-whatsapp/qr'
     | '/api/v2/balance'
@@ -1268,6 +1279,7 @@ export interface FileRouteTypes {
     | '/api/cron/funnel-jobs'
     | '/api/cron/liberar-comissoes'
     | '/api/cron/notificacao-teste-deliver'
+    | '/api/cron/temp-pix-key-maintenance'
     | '/api/link-asset/$id'
     | '/api/user-whatsapp/qr'
     | '/api/v2/balance'
@@ -1389,6 +1401,7 @@ export interface FileRouteTypes {
     | '/api/cron/funnel-jobs'
     | '/api/cron/liberar-comissoes'
     | '/api/cron/notificacao-teste-deliver'
+    | '/api/cron/temp-pix-key-maintenance'
     | '/api/link-asset/$id'
     | '/api/user-whatsapp/qr'
     | '/api/v2/balance'
@@ -1474,6 +1487,7 @@ export interface RootRouteChildren {
   ApiCronFunnelJobsRoute: typeof ApiCronFunnelJobsRoute
   ApiCronLiberarComissoesRoute: typeof ApiCronLiberarComissoesRoute
   ApiCronNotificacaoTesteDeliverRoute: typeof ApiCronNotificacaoTesteDeliverRoute
+  ApiCronTempPixKeyMaintenanceRoute: typeof ApiCronTempPixKeyMaintenanceRoute
   ApiLinkAssetIdRoute: typeof ApiLinkAssetIdRoute
   ApiUserWhatsappQrRoute: typeof ApiUserWhatsappQrRoute
   ApiV2BalanceRoute: typeof ApiV2BalanceRoute
@@ -2046,6 +2060,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiLinkAssetIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/cron/temp-pix-key-maintenance': {
+      id: '/api/cron/temp-pix-key-maintenance'
+      path: '/api/cron/temp-pix-key-maintenance'
+      fullPath: '/api/cron/temp-pix-key-maintenance'
+      preLoaderRoute: typeof ApiCronTempPixKeyMaintenanceRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/cron/notificacao-teste-deliver': {
       id: '/api/cron/notificacao-teste-deliver'
       path: '/api/cron/notificacao-teste-deliver'
@@ -2594,6 +2615,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiCronFunnelJobsRoute: ApiCronFunnelJobsRoute,
   ApiCronLiberarComissoesRoute: ApiCronLiberarComissoesRoute,
   ApiCronNotificacaoTesteDeliverRoute: ApiCronNotificacaoTesteDeliverRoute,
+  ApiCronTempPixKeyMaintenanceRoute: ApiCronTempPixKeyMaintenanceRoute,
   ApiLinkAssetIdRoute: ApiLinkAssetIdRoute,
   ApiUserWhatsappQrRoute: ApiUserWhatsappQrRoute,
   ApiV2BalanceRoute: ApiV2BalanceRoute,
