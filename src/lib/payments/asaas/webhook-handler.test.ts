@@ -8,6 +8,7 @@ import { createMockAsaas } from '@/lib/payments/asaas/mock';
 import { setWalletSettings } from '@/services/platform-settings';
 import { getSaldo, debitCashOut } from '@/services/ledger';
 import { handleAsaasWebhook } from './webhook-handler';
+import { formatBRL } from '@/domain/money';
 
 const processBoletoWebhookMock = vi.fn(
   async (..._args: unknown[]): Promise<{ processed: boolean; creditedUserId?: string }> => ({ processed: true, creditedUserId: undefined }),
@@ -19,7 +20,8 @@ vi.mock('@/services/boleto', () => ({
 }));
 
 const processTemporaryPixKeyPaymentMock = vi.fn(
-  async (..._args: unknown[]): Promise<{ processed: boolean; creditedUserId?: string }> => ({ processed: true, creditedUserId: undefined }),
+  async (..._args: unknown[]): Promise<{ processed: boolean; creditedUserId?: string; netAmountCents?: number; payerName?: string }> =>
+    ({ processed: true, creditedUserId: undefined }),
 );
 vi.mock('@/services/temporary-pix-key-credit', () => ({
   processTemporaryPixKeyPayment: (...args: unknown[]) => processTemporaryPixKeyPaymentMock(...args),
@@ -31,6 +33,18 @@ vi.mock('@/services/temporary-pix-key-credit', () => ({
 const maybeAutoWithdrawMock = vi.fn(async (..._args: unknown[]) => {});
 vi.mock('@/services/auto-withdrawal', () => ({
   maybeAutoWithdraw: (...args: unknown[]) => maybeAutoWithdrawMock(...args),
+}));
+const criarNotificacaoMock = vi.fn(async (..._args: unknown[]) => ({}));
+vi.mock('@/services/notificacoes', () => ({
+  criarNotificacao: (...args: unknown[]) => criarNotificacaoMock(...args),
+}));
+const sendPushToUserMock = vi.fn(async (..._args: unknown[]) => {});
+vi.mock('@/services/push', () => ({
+  sendPushToUser: (...args: unknown[]) => sendPushToUserMock(...args),
+}));
+const sendWebPushToUserMock = vi.fn(async (..._args: unknown[]) => {});
+vi.mock('@/services/web-push', () => ({
+  sendWebPushToUser: (...args: unknown[]) => sendWebPushToUserMock(...args),
 }));
 vi.mock('@/lib/payments/instance', async (orig) => ({
   ...(await (orig as () => Promise<Record<string, unknown>>)()),
@@ -324,6 +338,55 @@ describe('handleAsaasWebhook — roteamento chave pix temporária (sem DB)', () 
     }));
     expect(res.status).toBe(200); // ack preservado apesar do hook lançar
     expect(maybeAutoWithdrawMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('cria notificação com nome do pagador ao creditar', async () => {
+    criarNotificacaoMock.mockClear();
+    sendPushToUserMock.mockClear();
+    sendWebPushToUserMock.mockClear();
+    processTemporaryPixKeyPaymentMock.mockResolvedValueOnce({
+      processed: true, creditedUserId: 'u1', netAmountCents: 4800, payerName: 'ELIANE CRISTINA PINTO',
+    });
+    const res = await handleAsaasWebhook(JSON.stringify({
+      id: 'evt_temp_notif1',
+      event: 'PAYMENT_RECEIVED',
+      payment: { id: 'pay_temp_n1', billingType: 'PIX', pixTransaction: 'tx_n1' },
+    }));
+    expect(res.status).toBe(200);
+    expect(criarNotificacaoMock).toHaveBeenCalledWith(expect.anything(), 'u1', {
+      tipo: 'pix_recebido', titulo: 'PIX recebido',
+      mensagem: `Você recebeu ${formatBRL(4800)} de ELIANE CRISTINA PINTO`,
+    });
+    expect(sendPushToUserMock).toHaveBeenCalledWith(expect.anything(), 'u1', 'PIX recebido', `Você recebeu ${formatBRL(4800)} de ELIANE CRISTINA PINTO`);
+    expect(sendWebPushToUserMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('sem payerName a mensagem omite o "de Fulano"; notificação falhando não quebra o ack', async () => {
+    criarNotificacaoMock.mockClear();
+    criarNotificacaoMock.mockRejectedValueOnce(new Error('notif boom'));
+    processTemporaryPixKeyPaymentMock.mockResolvedValueOnce({
+      processed: true, creditedUserId: 'u1', netAmountCents: 4800,
+    });
+    const res = await handleAsaasWebhook(JSON.stringify({
+      id: 'evt_temp_notif2',
+      event: 'PAYMENT_RECEIVED',
+      payment: { id: 'pay_temp_n2', billingType: 'PIX', pixTransaction: 'tx_n2' },
+    }));
+    expect(res.status).toBe(200);
+    expect(criarNotificacaoMock).toHaveBeenCalledWith(expect.anything(), 'u1', {
+      tipo: 'pix_recebido', titulo: 'PIX recebido', mensagem: `Você recebeu ${formatBRL(4800)}`,
+    });
+  });
+
+  it('não creditou: nenhuma notificação', async () => {
+    criarNotificacaoMock.mockClear();
+    processTemporaryPixKeyPaymentMock.mockResolvedValueOnce({ processed: true, creditedUserId: undefined });
+    await handleAsaasWebhook(JSON.stringify({
+      id: 'evt_temp_notif3',
+      event: 'PAYMENT_RECEIVED',
+      payment: { id: 'pay_temp_n3', billingType: 'PIX', pixTransaction: 'tx_n3' },
+    }));
+    expect(criarNotificacaoMock).not.toHaveBeenCalled();
   });
 
   it('sem pixTransaction: loga e faz ack, não chama processTemporaryPixKeyPayment', async () => {

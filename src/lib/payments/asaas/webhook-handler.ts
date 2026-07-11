@@ -171,6 +171,22 @@ export async function handleAsaasWebhook(rawBody: string): Promise<Response> {
           } catch (e) {
             console.error('[asaas-webhook/temp-pix-key] maybeAutoWithdraw falhou', e);
           }
+          // Notificação in-app + push com o nome do pagador (spec 2026-07-11) — mesmo
+          // padrão fire-and-forget de cobranca.ts: nunca quebra o ack do webhook.
+          try {
+            const { formatBRL } = await import('@/domain/money');
+            const { criarNotificacao } = await import('@/services/notificacoes');
+            const titulo = 'PIX recebido';
+            const valor = formatBRL(r.netAmountCents ?? 0);
+            const mensagem = r.payerName ? `Você recebeu ${valor} de ${r.payerName}` : `Você recebeu ${valor}`;
+            await criarNotificacao(db, r.creditedUserId, { tipo: 'pix_recebido', titulo, mensagem });
+            const { sendPushToUser } = await import('@/services/push');
+            await sendPushToUser(db, r.creditedUserId, titulo, mensagem);
+            const { sendWebPushToUser } = await import('@/services/web-push');
+            await sendWebPushToUser(db, r.creditedUserId, titulo, mensagem);
+          } catch (e) {
+            console.error('[asaas-webhook/temp-pix-key] notificação falhou (crédito ok)', e);
+          }
         }
       } else {
         console.error('[asaas-webhook/temp-pix-key] PAYMENT_RECEIVED sem externalReference nem pixTransaction — evento inesperado', { paymentId: payment.id });
