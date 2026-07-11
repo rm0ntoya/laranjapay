@@ -1,10 +1,10 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useMutation } from "@tanstack/react-query";
 import { ArrowLeft, ArrowUpRight, Check, CheckCircle2, Loader2, Zap, Gem, Landmark } from "lucide-react";
 import { formatBRL } from "@/lib/mock-data";
 import { cn } from "@/lib/utils";
-import { criarEnvioFn } from "@/lib/api/envio.functions";
+import { criarEnvioFn, consultarChavePixFn } from "@/lib/api/envio.functions";
 import { getSendableWalletsFn } from "@/lib/api/wallets.functions";
 import type { WalletId } from "@/lib/payments/types";
 import { SecurityKeypad } from "@/components/security/SecurityKeypad";
@@ -259,6 +259,28 @@ function Enviar() {
   const saldoDisponivel = (walletMeta?.saldoCents ?? 0) / 100;
   const tipoChave = detectPixKeyType(chave);
 
+  // Consulta DICT (nome/banco do dono da chave) no Continuar do step 1 — sempre via
+  // Asaas. found:false bloqueia; found:null (limite/indisponível) degrada com aviso.
+  type DictResult = Awaited<ReturnType<typeof consultarChavePixFn>>;
+  const [dictResult, setDictResult] = useState<DictResult | null>(null);
+  const consultaMutation = useMutation({
+    mutationFn: (c: string) => consultarChavePixFn({ data: { chave: c } }),
+    onSuccess: (r: DictResult) => {
+      setDictResult(r);
+      if (r.found === true) {
+        setNome(r.ownerName);
+        setStep(2);
+      } else if (r.found === null) {
+        setStep(2); // degradado: segue com o nome digitado
+      }
+      // found === false: fica no step 1 com o erro inline
+    },
+    onError: () => {
+      setDictResult({ found: null, reason: "UNAVAILABLE" } as DictResult);
+      setStep(2);
+    },
+  });
+
   const handleValor = (raw: string) => {
     const digits = raw.replace(/\D/g, "").slice(0, 9);
     setValor(digits ? formatBRL(Number(digits) / 100).replace("R$", "").trim() : "");
@@ -419,7 +441,7 @@ function Enviar() {
                   <label className="mb-1.5 block text-sm font-medium text-foreground">Chave PIX</label>
                   <input
                     value={chave}
-                    onChange={(e) => setChave(e.target.value)}
+                    onChange={(e) => { setChave(e.target.value); setDictResult(null); }}
                     placeholder="CPF, e-mail, telefone..."
                     className="h-11 w-full rounded-xl border border-border bg-background px-4 text-sm text-foreground outline-none focus:border-lp-orange-light focus:ring-2 focus:ring-lp-orange-light/40"
                   />
@@ -430,13 +452,18 @@ function Enviar() {
                   ) : (
                     <p className="mt-1 text-xs text-muted-foreground">CPF, CNPJ, e-mail, telefone ou chave aleatória</p>
                   )}
+                  {dictResult?.found === false && (
+                    <p role="alert" className="mt-1 text-xs font-medium text-destructive">
+                      Chave Pix não encontrada — confira e tente novamente.
+                    </p>
+                  )}
                 </div>
                 <button
-                  onClick={() => nome.trim().length >= 3 && chave.trim() && setStep(2)}
-                  disabled={nome.trim().length < 3 || !chave.trim()}
+                  onClick={() => nome.trim().length >= 3 && chave.trim() && consultaMutation.mutate(chave.trim())}
+                  disabled={nome.trim().length < 3 || !chave.trim() || consultaMutation.isPending}
                   className="flex h-12 w-full items-center justify-center rounded-xl bg-gradient-brand text-sm font-semibold text-primary-foreground disabled:opacity-50"
                 >
-                  Continuar
+                  {consultaMutation.isPending ? "Consultando chave…" : "Continuar"}
                 </button>
               </div>
             )}
@@ -492,6 +519,24 @@ function Enviar() {
 
             {step === 3 && (
               <div className="space-y-4">
+                {dictResult?.found === true && (
+                  <div className="rounded-2xl border border-border bg-muted/40 p-4">
+                    <p className="text-sm font-semibold text-foreground">{dictResult.ownerName}</p>
+                    <p className="mt-0.5 text-xs text-muted-foreground">
+                      {dictResult.bankName}
+                      {dictResult.ownerDocument ? ` · ${dictResult.ownerDocument}` : ""}
+                    </p>
+                  </div>
+                )}
+                {dictResult?.found === null && (
+                  <div className="rounded-2xl border border-yellow-500/40 bg-yellow-500/10 p-3">
+                    <p className="text-xs text-yellow-600 dark:text-yellow-400">
+                      {dictResult.reason === "RATE_LIMITED"
+                        ? "Muitas consultas agora — não foi possível confirmar os dados do destinatário. Confira a chave antes de enviar."
+                        : "Não foi possível consultar os dados do destinatário. Confira a chave antes de enviar."}
+                    </p>
+                  </div>
+                )}
                 <div className="rounded-2xl border border-border bg-muted/40 p-4">
                   <div className="flex items-center justify-between text-sm">
                     <span className="text-muted-foreground">Para</span>
