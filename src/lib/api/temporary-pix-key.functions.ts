@@ -1,7 +1,6 @@
 import { createServerFn } from '@tanstack/react-start';
 import { z } from 'zod';
 import { authMiddleware } from '@/lib/auth-middleware';
-import { DomainError } from '@/lib/errors';
 import { TEMP_PIX_KEY_CONFIG, isTempPixKeyEnvEnabled } from '@/config/temporary-pix-key';
 
 function shapeSession(s: { id: string; expiresAt: Date }, key: { pixKey: string | null; status: string }) {
@@ -16,6 +15,7 @@ export const criarChaveTemporariaFn = createServerFn({ method: 'POST' })
   .middleware([authMiddleware])
   .handler(async ({ context }) => {
     if (!isTempPixKeyEnvEnabled()) {
+      const { DomainError } = await import('@/lib/errors');
       throw new DomainError('A chave Pix temporária está temporariamente indisponível.', 'TEMP_PIX_KEY_DISABLED');
     }
     const { getDb } = await import('@/lib/server/db.server');
