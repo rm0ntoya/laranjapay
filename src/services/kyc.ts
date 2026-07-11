@@ -74,21 +74,25 @@ export async function processKycWebhook(db: DB, ev: KycWebhookEvent): Promise<{ 
       .from(users).where(eq(users.id, ev.vendorData));
 
     if (internal === 'approved') {
-      await criarNotificacao(tx, ev.vendorData, {
-        tipo: 'kyc_aprovado',
-        titulo: 'Verificação aprovada',
-        mensagem: 'Sua verificação de identidade foi aprovada. Agora você pode enviar PIX.',
-      });
+      const titulo = 'Verificação aprovada';
+      const mensagem = 'Sua verificação de identidade foi aprovada. Agora você pode enviar PIX.';
+      await criarNotificacao(tx, ev.vendorData, { tipo: 'kyc_aprovado', titulo, mensagem });
+      const { sendPushToUser } = await import('@/services/push');
+      await sendPushToUser(tx as unknown as DB, ev.vendorData, titulo, mensagem).catch(console.error);
+      const { sendWebPushToUser } = await import('@/services/web-push');
+      await sendWebPushToUser(tx as unknown as DB, ev.vendorData, titulo, mensagem).catch(console.error);
       if (u?.email) {
         const { sendKycApprovedEmail } = await import('@/lib/email/send');
         await sendKycApprovedEmail(u.email, u.fullName ?? 'Usuário').catch(console.error);
       }
     } else if (internal === 'rejected') {
-      await criarNotificacao(tx, ev.vendorData, {
-        tipo: 'kyc_rejeitado',
-        titulo: 'Verificação não aprovada',
-        mensagem: 'Sua verificação de identidade não foi aprovada. Você pode tentar novamente em Configurações.',
-      });
+      const titulo = 'Verificação não aprovada';
+      const mensagem = 'Sua verificação de identidade não foi aprovada. Você pode tentar novamente em Configurações.';
+      await criarNotificacao(tx, ev.vendorData, { tipo: 'kyc_rejeitado', titulo, mensagem });
+      const { sendPushToUser } = await import('@/services/push');
+      await sendPushToUser(tx as unknown as DB, ev.vendorData, titulo, mensagem).catch(console.error);
+      const { sendWebPushToUser } = await import('@/services/web-push');
+      await sendWebPushToUser(tx as unknown as DB, ev.vendorData, titulo, mensagem).catch(console.error);
       const appUrl = process.env.APP_URL ?? 'https://www.laranja.site';
       if (u?.email) {
         const { sendKycRejectedEmail } = await import('@/lib/email/send');

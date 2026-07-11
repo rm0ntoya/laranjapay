@@ -81,6 +81,12 @@ export async function handleAsaasWebhook(rawBody: string): Promise<Response> {
           } catch (e) {
             console.error('[asaas-webhook/boleto] fulfillBoletoDelivery falhou', e);
           }
+          try {
+            const { notifyBoletoPaid } = await import('@/services/boleto');
+            await notifyBoletoPaid(db, boletoId);
+          } catch (e) {
+            console.error('[asaas-webhook/boleto] notifyBoletoPaid falhou', e);
+          }
         }
       } catch (err) {
         if (!isNotFoundLikeError(err)) throw err;

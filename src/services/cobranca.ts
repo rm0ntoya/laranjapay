@@ -338,8 +338,8 @@ export async function notifyCobrancaPaid(db: DB, cobrancaId: string): Promise<vo
   const { sendThankYouMessage } = await import('@/services/cobranca-reminders');
   await sendThankYouMessage(db, cob);
 
-  // Push notification (Plano 4, Task 0.6) — fire-and-forget, igual sendThankYouMessage:
-  // uma falha de push nunca pode derrubar o processamento do webhook de pagamento.
+  // Notificações (Plano 4, Task 0.6 + formalização 2026-07-11) — fire-and-forget, igual
+  // sendThankYouMessage: falha de notificação nunca pode derrubar o processamento do webhook.
   let contraparte = 'alguém';
   try {
     if (cob.transacaoId) {
@@ -349,14 +349,16 @@ export async function notifyCobrancaPaid(db: DB, cobrancaId: string): Promise<vo
         .where(eq(transacoes.id, cob.transacaoId));
       if (tx?.contraparte) contraparte = tx.contraparte;
     }
-    const { sendPushToUser } = await import('@/services/push');
     const titulo = 'PIX recebido';
     const mensagem = `Você recebeu ${formatBRL(cob.valorBaseCents)} de ${contraparte}`;
+    const { criarNotificacao } = await import('@/services/notificacoes');
+    await criarNotificacao(db, cob.userId, { tipo: 'pix_recebido', titulo, mensagem });
+    const { sendPushToUser } = await import('@/services/push');
     await sendPushToUser(db, cob.userId, titulo, mensagem);
     const { sendWebPushToUser } = await import('@/services/web-push');
     await sendWebPushToUser(db, cob.userId, titulo, mensagem);
   } catch (e) {
-    console.error('[notifyCobrancaPaid] push falhou', e);
+    console.error('[notifyCobrancaPaid] notificação falhou', e);
   }
 
   // Email de PIX recebido (Plano email 2026-07-06, Task 2) — best-effort, mesmo padrão.

@@ -293,6 +293,46 @@ export async function processBoletoWebhook(db: DB, ev: BoletoWebhookEvent): Prom
   });
 }
 
+/** Notificação de boleto pago (sino in-app + push Expo/Web + email) — best-effort, FORA
+ *  da transação do webhook, mesmo padrão de notifyCobrancaPaid em cobranca.ts. Antes desta
+ *  função, boleto pago não disparava NENHUMA notificação (formalização 2026-07-11). */
+export async function notifyBoletoPaid(db: DB, boletoId: string): Promise<void> {
+  const boleto = await getBoletoById(db, boletoId);
+  if (!boleto || boleto.status !== 'paid') return;
+
+  const { formatBRL } = await import('@/domain/money');
+  const titulo = 'Boleto pago';
+  const mensagem = `Seu boleto de ${formatBRL(boleto.valorCents)} foi pago por ${boleto.payerName}.`;
+
+  try {
+    const { criarNotificacao } = await import('@/services/notificacoes');
+    await criarNotificacao(db, boleto.userId, { tipo: 'boleto_pago', titulo, mensagem });
+    const { sendPushToUser } = await import('@/services/push');
+    await sendPushToUser(db, boleto.userId, titulo, mensagem);
+    const { sendWebPushToUser } = await import('@/services/web-push');
+    await sendWebPushToUser(db, boleto.userId, titulo, mensagem);
+  } catch (e) {
+    console.error('[notifyBoletoPaid] notificação falhou', e);
+  }
+
+  try {
+    const { users } = await import('@/db/schema');
+    const [u] = await db.select({ email: users.email, fullName: users.fullName, username: users.username })
+      .from(users).where(eq(users.id, boleto.userId));
+    if (u?.email) {
+      const { sendTransferReceivedEmail } = await import('@/lib/email/send');
+      await sendTransferReceivedEmail(
+        u.email,
+        u.fullName ?? u.username ?? 'Usuário',
+        boleto.valorCents / 100,
+        boleto.payerName,
+      );
+    }
+  } catch (e) {
+    console.error('[notifyBoletoPaid] email falhou', e);
+  }
+}
+
 /** Entrega pós-pagamento (best-effort, FORA da transação do webhook). Cobre boleto avulso
  *  (entrega no próprio boleto) e boleto de checkout (entrega herdada do payment_link). */
 export async function fulfillBoletoDelivery(db: DB, boletoId: string): Promise<void> {

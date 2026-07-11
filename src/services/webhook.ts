@@ -72,6 +72,21 @@ export async function processPaymentEvent(db: DB, ev: PaymentEvent): Promise<{ p
     }
   }
 
+  // Push (formalização 2026-07-11) — fora da transação, mesmo motivo de processTransferEvent
+  // abaixo: chamada HTTP externa não deve segurar conexão nem arriscar rollback do crédito já real.
+  if (result.processed) {
+    try {
+      const titulo = 'PIX recebido';
+      const mensagem = `Você recebeu um PIX de ${formatBRL(ev.valorBaseCents)}.`;
+      const { sendPushToUser } = await import('@/services/push');
+      await sendPushToUser(db, ev.userId, titulo, mensagem);
+      const { sendWebPushToUser } = await import('@/services/web-push');
+      await sendWebPushToUser(db, ev.userId, titulo, mensagem);
+    } catch (err) {
+      console.error('[processPaymentEvent] push falhou', String(err));
+    }
+  }
+
   return { processed: result.processed };
 }
 
@@ -140,12 +155,14 @@ export async function processTransferEvent(db: DB, ev: TransferEvent): Promise<{
   // nunca pode propagar e quebrar o processamento do webhook.
   if (result.processed) {
     try {
+      const titulo = ev.status === 'success' ? 'PIX enviado' : 'PIX não concluído';
+      const mensagem = ev.status === 'success'
+        ? `Seu PIX de ${formatBRL(result.valorBaseCents)} foi concluído`
+        : 'Seu PIX falhou — valor devolvido ao saldo';
       const { sendPushToUser } = await import('@/services/push');
-      if (ev.status === 'success') {
-        await sendPushToUser(db, result.userId, 'PIX enviado', `Seu PIX de ${formatBRL(result.valorBaseCents)} foi concluído`);
-      } else {
-        await sendPushToUser(db, result.userId, 'PIX não concluído', 'Seu PIX falhou — valor devolvido ao saldo');
-      }
+      await sendPushToUser(db, result.userId, titulo, mensagem);
+      const { sendWebPushToUser } = await import('@/services/web-push');
+      await sendWebPushToUser(db, result.userId, titulo, mensagem);
     } catch (e) {
       console.error('[processTransferEvent] push falhou', e);
     }
