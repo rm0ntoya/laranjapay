@@ -61,6 +61,26 @@ describe('temporary-pix-key-session', () => {
     expect(rejected).toHaveLength(1);
   });
 
+  it('duas chamadas concorrentes pro MESMO usuário nunca lançam erro cru de unique_violation — a perdedora retorna a sessão vencedora', async () => {
+    // Reproduz a corrida same-user: o fast-path (getCurrentTemporaryPixSession) das duas
+    // chamadas roda antes de qualquer uma commitar, então as duas entram na transação.
+    // Com 2 chaves AVAILABLE, as duas conseguem reservar uma chave distinta, mas só um
+    // INSERT em temporary_pix_sessions comita (uniq_active_temp_pix_session_per_user) —
+    // a perdedora deve cair no catch de 23505 e retornar a sessão vencedora, sem lançar.
+    const { user } = await createUser();
+    await seedAvailableKey('evp-1');
+    await seedAvailableKey('evp-2');
+    const [r1, r2] = await Promise.allSettled([
+      reserveTemporaryPixKey(testDb, user.id, 1200),
+      reserveTemporaryPixKey(testDb, user.id, 1200),
+    ]);
+    expect(r1.status).toBe('fulfilled');
+    expect(r2.status).toBe('fulfilled');
+    if (r1.status !== 'fulfilled' || r2.status !== 'fulfilled') return; // narrowing p/ TS
+    expect(r1.value.session.id).toBe(r2.value.session.id);
+    expect(r1.value.key.id).toBe(r2.value.key.id);
+  });
+
   it('getCurrentTemporaryPixSession retorna null sem sessão ativa', async () => {
     const { user } = await createUser();
     expect(await getCurrentTemporaryPixSession(testDb, user.id)).toBeNull();
