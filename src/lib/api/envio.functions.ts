@@ -55,3 +55,21 @@ export const criarEnvioFn = createServerFn({ method: 'POST' })
       taxa: centsToReais(r.feeCents),
     };
   });
+
+/** Consulta DICT (nome/banco do dono da chave) antes do envio. SEMPRE via Asaas,
+ *  independente da wallet escolhida — única com endpoint de consulta (spec 2026-07-11).
+ *  Nunca lança pra UI: degrada pra { found: null, reason } e o envio segue sem preview. */
+export const consultarChavePixFn = createServerFn({ method: 'POST' })
+  .middleware([authMiddleware])
+  .inputValidator(z.object({ chave: z.string().min(1).max(140) }))
+  .handler(async ({ context, data }) => {
+    const { checkRateLimit } = await import('@/lib/server/rate-limit');
+    // limite por usuário (anti-abuso local); o limite GLOBAL da conta Asaas é a janela no banco.
+    if (!checkRateLimit(`dict:${context.userId}`, { limit: 10, windowMs: 60_000 })) {
+      return { found: null, reason: 'RATE_LIMITED' } as const;
+    }
+    const { getDb } = await import('@/lib/server/db.server');
+    const { getAsaasAddressKeys } = await import('@/lib/payments/instance');
+    const { lookupPixKey } = await import('@/services/pix-dict-lookup');
+    return lookupPixKey(getDb(), await getAsaasAddressKeys(), data.chave);
+  });
