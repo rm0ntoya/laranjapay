@@ -35,11 +35,11 @@ import {
   getWalletFeesFn,
 } from "@/lib/api/cobranca.functions";
 import { getActiveWalletsFn, getSendableWalletsFn } from "@/lib/api/wallets.functions";
-import { criarEnvioFn } from "@/lib/api/envio.functions";
+import { criarEnvioFn, consultarChavePixFn } from "@/lib/api/envio.functions";
 import { status2faFn } from "@/lib/api/two-factor.functions";
 import { SecurityKeypad } from "@/components/security/SecurityKeypad";
 import { detectPixKeyType, pixKeyTypeLabel } from "@/domain/pix";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useMutation } from "@tanstack/react-query";
 import { gerarComprovantePdf } from "@/lib/comprovante-pdf";
 import logoUrl from "@/assets/laranajapay-logo.png";
 
@@ -249,6 +249,28 @@ function SendModal({ open, onClose }: { open: boolean; onClose: () => void }) {
 
   const tipoChave = chave.trim() ? detectPixKeyType(chave) : "random";
 
+  // Consulta DICT (nome/banco do dono da chave) antes do confirm — sempre via Asaas.
+  // found:false bloqueia; found:null (limite/indisponível) degrada com aviso e segue.
+  type DictResult = Awaited<ReturnType<typeof consultarChavePixFn>>;
+  const [dictResult, setDictResult] = useState<DictResult | null>(null);
+  const consultaMutation = useMutation({
+    mutationFn: (c: string) => consultarChavePixFn({ data: { chave: c } }),
+    onSuccess: (r: DictResult) => {
+      setDictResult(r);
+      if (r.found === true) {
+        setNome(r.ownerName);
+        setStep("confirm");
+      } else if (r.found === null) {
+        setStep("confirm"); // degradado: segue com o nome digitado
+      }
+      // found === false: fica no details com o erro inline
+    },
+    onError: () => {
+      setDictResult({ found: null, reason: "UNAVAILABLE" } as DictResult);
+      setStep("confirm");
+    },
+  });
+
   const reset = useCallback(() => {
     setStep("wallet");
     setValor(100);
@@ -262,6 +284,7 @@ function SendModal({ open, onClose }: { open: boolean; onClose: () => void }) {
     setBaixando(false);
     idempRef.current = null;
     setWallet("asaas");
+    setDictResult(null);
   }, []);
 
   const close = useCallback(() => {
@@ -470,13 +493,18 @@ function SendModal({ open, onClose }: { open: boolean; onClose: () => void }) {
               </label>
               <input
                 value={chave}
-                onChange={(e) => setChave(e.target.value)}
+                onChange={(e) => { setChave(e.target.value); setDictResult(null); }}
                 placeholder="CPF, e-mail, telefone ou chave aleatória"
                 className={inputCls()}
               />
               {chave.trim() && (
                 <p className="mt-1 text-xs text-muted-foreground">
                   Tipo detectado: {pixKeyTypeLabel(tipoChave)}
+                </p>
+              )}
+              {dictResult?.found === false && (
+                <p className="mt-1 text-xs font-medium text-destructive">
+                  Chave Pix não encontrada — confira e tente novamente.
                 </p>
               )}
             </div>
@@ -506,11 +534,11 @@ function SendModal({ open, onClose }: { open: boolean; onClose: () => void }) {
               </div>
             </div>
             <button
-              onClick={() => podeContinuar && setStep("confirm")}
-              disabled={!podeContinuar}
+              onClick={() => podeContinuar && consultaMutation.mutate(chave.trim())}
+              disabled={!podeContinuar || consultaMutation.isPending}
               className="h-12 w-full rounded-xl bg-gradient-brand text-sm font-semibold text-primary-foreground disabled:opacity-50"
             >
-              Continuar
+              {consultaMutation.isPending ? "Consultando chave…" : "Continuar"}
             </button>
           </div>
         </>
@@ -527,6 +555,24 @@ function SendModal({ open, onClose }: { open: boolean; onClose: () => void }) {
             tint="bg-gradient-brand"
           />
           <div className="space-y-4">
+            {dictResult?.found === true && (
+              <div className="rounded-2xl border border-border bg-muted/40 p-4">
+                <p className="text-sm font-semibold text-foreground">{dictResult.ownerName}</p>
+                <p className="mt-0.5 text-xs text-muted-foreground">
+                  {dictResult.bankName}
+                  {dictResult.ownerDocument ? ` · ${dictResult.ownerDocument}` : ""}
+                </p>
+              </div>
+            )}
+            {dictResult?.found === null && (
+              <div className="rounded-2xl border border-yellow-500/40 bg-yellow-500/10 p-3">
+                <p className="text-xs text-yellow-600 dark:text-yellow-400">
+                  {dictResult.reason === "RATE_LIMITED"
+                    ? "Muitas consultas agora — não foi possível confirmar os dados do destinatário. Confira a chave antes de enviar."
+                    : "Não foi possível consultar os dados do destinatário. Confira a chave antes de enviar."}
+                </p>
+              </div>
+            )}
             <div className="rounded-2xl border border-border bg-muted/40 p-4">
               <div className="flex items-center justify-between text-sm">
                 <span className="text-muted-foreground">Destinatário</span>
