@@ -99,6 +99,26 @@ export async function ajustarLimiteDiario(db: DB, userId: string, cents: number)
   await db.update(contas).set({ dailyLimitCents: cents, updatedAt: new Date() }).where(eq(contas.userId, userId));
 }
 
+/** Crédito manual de saldo por suporte/admin (ex.: ajuste, teste, cortesia). Passa pelo
+ *  mesmo caminho de um cash-in real (transacoes + ledger_entries + saldo por carteira),
+ *  só que sem provedor de pagamento por trás — fica registrado como tal no motivo. */
+export async function creditarSaldoManual(
+  db: DB, userId: string, wallet: 'onlyup' | 'ggpix', cents: number, motivo: string,
+): Promise<void> {
+  if (!Number.isInteger(cents) || cents <= 0) throw new DomainError('valor inválido', 'INVALID_AMOUNT');
+  if (!motivo.trim()) throw new DomainError('motivo é obrigatório', 'MISSING_REQUIRED_FIELD');
+  const { creditCashIn } = await import('@/services/ledger');
+  await creditCashIn(db, {
+    userId,
+    idempotencyKey: `admin-credit:${userId}:${Date.now()}`,
+    valorBaseCents: cents,
+    taxaCents: 0,
+    custoGatewayCents: 0,
+    provider: wallet,
+    contraparte: `Crédito manual (admin): ${motivo.trim()}`,
+  });
+}
+
 export async function revisarKyc(db: DB, userId: string, decisao: 'approved' | 'rejected'): Promise<void> {
   await db.update(users).set({ kycStatus: decisao }).where(eq(users.id, userId));
 }

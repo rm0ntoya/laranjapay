@@ -62,6 +62,22 @@ export const ajustarLimiteFn = createServerFn({ method: 'POST' })
     return { ok: true as const };
   });
 
+export const creditarSaldoFn = createServerFn({ method: 'POST' })
+  .middleware([adminMiddleware])
+  .inputValidator(z.object({
+    userId: z.string().uuid(),
+    wallet: z.enum(['onlyup', 'ggpix']),
+    cents: z.number().int().positive(),
+    motivo: z.string().min(3).max(200),
+  }))
+  .handler(async ({ context, data }) => {
+    const { getDb } = await import('@/lib/server/db.server');
+    const { creditarSaldoManual } = await import('@/services/admin/usuarios');
+    await creditarSaldoManual(getDb(), data.userId, data.wallet, data.cents, data.motivo);
+    await audit(context, `admin.user.credit:${data.wallet}:${data.cents}:${data.motivo}`, data.userId);
+    return { ok: true as const };
+  });
+
 export const revisarKycFn = createServerFn({ method: 'POST' })
   .middleware([adminMiddleware]).inputValidator(z.object({ userId: z.string().uuid(), decisao: z.enum(['approved', 'rejected']) }))
   .handler(async ({ context, data }) => {

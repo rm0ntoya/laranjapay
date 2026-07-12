@@ -4,7 +4,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { UserSearch } from 'lucide-react';
 import {
-  detalheUsuarioFn, suspenderUsuarioFn, reativarUsuarioFn, ajustarLimiteFn, revisarKycFn, montarDossieFn,
+  detalheUsuarioFn, suspenderUsuarioFn, reativarUsuarioFn, ajustarLimiteFn, revisarKycFn, montarDossieFn, creditarSaldoFn,
 } from '@/lib/api/admin-usuarios.functions';
 import { getUserFeesFn, setUserFeesFn, clearUserFeesFn } from '@/lib/api/admin-taxas.functions';
 import { setPartnerEnabledFn } from '@/lib/api/partner.functions';
@@ -80,6 +80,11 @@ function DetalheUsuario() {
   const partner = useMutation({
     mutationFn: (enabled: boolean) => setPartnerEnabledFn({ data: { userId, enabled } }),
     onSuccess: () => { toast.success('Modo parceiro atualizado'); inval(); },
+  });
+  const creditarSaldo = useMutation({
+    mutationFn: (p: { wallet: 'onlyup' | 'ggpix'; cents: number; motivo: string }) => creditarSaldoFn({ data: { userId, ...p } }),
+    onSuccess: () => { toast.success('Saldo creditado'); inval(); },
+    onError: () => toast.error('Não foi possível creditar o saldo.'),
   });
 
   const [feeWallet, setFeeWallet] = useState<'onlyup' | 'ggpix'>('onlyup');
@@ -166,6 +171,20 @@ function DetalheUsuario() {
         <button onClick={() => aprovarKyc.mutate()} className="rounded-xl border border-border px-4 py-2 text-sm">Aprovar KYC</button>
         <button onClick={() => rejeitarKyc.mutate()} className="rounded-xl border border-border px-4 py-2 text-sm">Rejeitar KYC</button>
         <button onClick={() => { const v = prompt('Novo limite diário (R$):', String(u.dailyLimitCents / 100)); if (v) limite.mutate(Math.round(parseFloat(v.replace(',', '.')) * 100)); }} className="rounded-xl border border-border px-4 py-2 text-sm">Ajustar limite ({brl(u.dailyLimitCents)})</button>
+        <button
+          onClick={() => {
+            const wallet = confirm('OK = PIX Principal · Cancelar = PIX Plus') ? 'onlyup' : 'ggpix';
+            const v = prompt('Valor a creditar (R$):', '');
+            if (!v) return;
+            const motivo = prompt('Motivo (aparece no extrato do usuário):', 'Crédito de teste');
+            if (!motivo) return;
+            creditarSaldo.mutate({ wallet, cents: Math.round(parseFloat(v.replace(',', '.')) * 100), motivo });
+          }}
+          disabled={creditarSaldo.isPending}
+          className="rounded-xl border border-emerald-600 px-4 py-2 text-sm font-medium text-emerald-600 disabled:opacity-60"
+        >
+          Creditar saldo
+        </button>
         <button
           onClick={() => partner.mutate(!u.partnerEnabled)}
           className={`rounded-xl border px-4 py-2 text-sm ${u.partnerEnabled ? 'border-lp-orange text-lp-orange' : 'border-border'}`}
