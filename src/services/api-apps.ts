@@ -34,7 +34,7 @@ export interface CreateAppResult {
   signingKey: string;
 }
 
-const VALID_SCOPES = new Set(['pix.receive', 'pix.send', 'balance.read', 'transactions.read', 'profile.read']);
+const VALID_SCOPES = new Set(['pix.receive', 'pix.send', 'boleto.manage', 'balance.read', 'transactions.read', 'profile.read']);
 
 /** Aceita AnyDb (DB ou tx em andamento) — não abre transação própria (um único INSERT),
  *  então pode ser chamada de dentro da transação de outro caller (ex.: partner-accounts.ts). */

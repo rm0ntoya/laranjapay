@@ -2,7 +2,7 @@ import { createServerFn } from '@tanstack/react-start';
 import { z } from 'zod';
 import { authMiddleware } from '@/lib/auth-middleware';
 
-const scopeEnum = z.enum(['pix.receive', 'pix.send', 'balance.read', 'transactions.read', 'profile.read']);
+const scopeEnum = z.enum(['pix.receive', 'pix.send', 'boleto.manage', 'balance.read', 'transactions.read', 'profile.read']);
 const useCaseEnum = z.enum(['checkout', 'ecommerce', 'fintech', 'igaming', 'infoproduto', 'marketplace', 'saas', 'outro']).optional();
 
 export const createAppFn = createServerFn({ method: 'POST' })

@@ -83,6 +83,7 @@ import { Route as AppConfigLembretesRouteImport } from './routes/app.config.lemb
 import { Route as AppApiAppIdRouteImport } from './routes/app.api.$appId'
 import { Route as ApiWebhookDiditRouteImport } from './routes/api/webhook/didit'
 import { Route as ApiV2ProfileRouteImport } from './routes/api/v2/profile'
+import { Route as ApiV2BoletosRouteImport } from './routes/api/v2/boletos'
 import { Route as ApiV2BalanceRouteImport } from './routes/api/v2/balance'
 import { Route as ApiUserWhatsappQrRouteImport } from './routes/api/user-whatsapp.qr'
 import { Route as ApiLinkAssetIdRouteImport } from './routes/api/link-asset.$id'
@@ -116,6 +117,7 @@ import { Route as ApiV2DevicesTokenRouteImport } from './routes/api/v2/devices/$
 import { Route as ApiV2CobrancaWhatsappRouteImport } from './routes/api/v2/cobranca/whatsapp'
 import { Route as ApiV2CobrancaListRouteImport } from './routes/api/v2/cobranca/list'
 import { Route as ApiV2CobrancaEmailRouteImport } from './routes/api/v2/cobranca/email'
+import { Route as ApiV2BoletosIdRouteImport } from './routes/api/v2/boletos.$id'
 import { Route as ApiV2AuthVerifyEmailRouteImport } from './routes/api/v2/auth/verify-email'
 import { Route as ApiV2AuthResetPasswordRouteImport } from './routes/api/v2/auth/reset-password'
 import { Route as ApiV2AuthResendCodeRouteImport } from './routes/api/v2/auth/resend-code'
@@ -502,6 +504,11 @@ const ApiV2ProfileRoute = ApiV2ProfileRouteImport.update({
   path: '/api/v2/profile',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiV2BoletosRoute = ApiV2BoletosRouteImport.update({
+  id: '/api/v2/boletos',
+  path: '/api/v2/boletos',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiV2BalanceRoute = ApiV2BalanceRouteImport.update({
   id: '/api/v2/balance',
   path: '/api/v2/balance',
@@ -673,6 +680,11 @@ const ApiV2CobrancaEmailRoute = ApiV2CobrancaEmailRouteImport.update({
   path: '/api/v2/cobranca/email',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiV2BoletosIdRoute = ApiV2BoletosIdRouteImport.update({
+  id: '/$id',
+  path: '/$id',
+  getParentRoute: () => ApiV2BoletosRoute,
+} as any)
 const ApiV2AuthVerifyEmailRoute = ApiV2AuthVerifyEmailRouteImport.update({
   id: '/api/v2/auth/verify-email',
   path: '/api/v2/auth/verify-email',
@@ -819,6 +831,7 @@ export interface FileRoutesByFullPath {
   '/api/link-asset/$id': typeof ApiLinkAssetIdRoute
   '/api/user-whatsapp/qr': typeof ApiUserWhatsappQrRoute
   '/api/v2/balance': typeof ApiV2BalanceRoute
+  '/api/v2/boletos': typeof ApiV2BoletosRouteWithChildren
   '/api/v2/profile': typeof ApiV2ProfileRoute
   '/api/webhook/didit': typeof ApiWebhookDiditRoute
   '/app/api/$appId': typeof AppApiAppIdRoute
@@ -851,6 +864,7 @@ export interface FileRoutesByFullPath {
   '/api/v2/auth/resend-code': typeof ApiV2AuthResendCodeRoute
   '/api/v2/auth/reset-password': typeof ApiV2AuthResetPasswordRoute
   '/api/v2/auth/verify-email': typeof ApiV2AuthVerifyEmailRoute
+  '/api/v2/boletos/$id': typeof ApiV2BoletosIdRoute
   '/api/v2/cobranca/email': typeof ApiV2CobrancaEmailRoute
   '/api/v2/cobranca/list': typeof ApiV2CobrancaListRoute
   '/api/v2/cobranca/whatsapp': typeof ApiV2CobrancaWhatsappRoute
@@ -932,6 +946,7 @@ export interface FileRoutesByTo {
   '/api/link-asset/$id': typeof ApiLinkAssetIdRoute
   '/api/user-whatsapp/qr': typeof ApiUserWhatsappQrRoute
   '/api/v2/balance': typeof ApiV2BalanceRoute
+  '/api/v2/boletos': typeof ApiV2BoletosRouteWithChildren
   '/api/v2/profile': typeof ApiV2ProfileRoute
   '/api/webhook/didit': typeof ApiWebhookDiditRoute
   '/app/api/$appId': typeof AppApiAppIdRoute
@@ -964,6 +979,7 @@ export interface FileRoutesByTo {
   '/api/v2/auth/resend-code': typeof ApiV2AuthResendCodeRoute
   '/api/v2/auth/reset-password': typeof ApiV2AuthResetPasswordRoute
   '/api/v2/auth/verify-email': typeof ApiV2AuthVerifyEmailRoute
+  '/api/v2/boletos/$id': typeof ApiV2BoletosIdRoute
   '/api/v2/cobranca/email': typeof ApiV2CobrancaEmailRoute
   '/api/v2/cobranca/list': typeof ApiV2CobrancaListRoute
   '/api/v2/cobranca/whatsapp': typeof ApiV2CobrancaWhatsappRoute
@@ -1056,6 +1072,7 @@ export interface FileRoutesById {
   '/api/link-asset/$id': typeof ApiLinkAssetIdRoute
   '/api/user-whatsapp/qr': typeof ApiUserWhatsappQrRoute
   '/api/v2/balance': typeof ApiV2BalanceRoute
+  '/api/v2/boletos': typeof ApiV2BoletosRouteWithChildren
   '/api/v2/profile': typeof ApiV2ProfileRoute
   '/api/webhook/didit': typeof ApiWebhookDiditRoute
   '/app/api/$appId': typeof AppApiAppIdRoute
@@ -1088,6 +1105,7 @@ export interface FileRoutesById {
   '/api/v2/auth/resend-code': typeof ApiV2AuthResendCodeRoute
   '/api/v2/auth/reset-password': typeof ApiV2AuthResetPasswordRoute
   '/api/v2/auth/verify-email': typeof ApiV2AuthVerifyEmailRoute
+  '/api/v2/boletos/$id': typeof ApiV2BoletosIdRoute
   '/api/v2/cobranca/email': typeof ApiV2CobrancaEmailRoute
   '/api/v2/cobranca/list': typeof ApiV2CobrancaListRoute
   '/api/v2/cobranca/whatsapp': typeof ApiV2CobrancaWhatsappRoute
@@ -1181,6 +1199,7 @@ export interface FileRouteTypes {
     | '/api/link-asset/$id'
     | '/api/user-whatsapp/qr'
     | '/api/v2/balance'
+    | '/api/v2/boletos'
     | '/api/v2/profile'
     | '/api/webhook/didit'
     | '/app/api/$appId'
@@ -1213,6 +1232,7 @@ export interface FileRouteTypes {
     | '/api/v2/auth/resend-code'
     | '/api/v2/auth/reset-password'
     | '/api/v2/auth/verify-email'
+    | '/api/v2/boletos/$id'
     | '/api/v2/cobranca/email'
     | '/api/v2/cobranca/list'
     | '/api/v2/cobranca/whatsapp'
@@ -1294,6 +1314,7 @@ export interface FileRouteTypes {
     | '/api/link-asset/$id'
     | '/api/user-whatsapp/qr'
     | '/api/v2/balance'
+    | '/api/v2/boletos'
     | '/api/v2/profile'
     | '/api/webhook/didit'
     | '/app/api/$appId'
@@ -1326,6 +1347,7 @@ export interface FileRouteTypes {
     | '/api/v2/auth/resend-code'
     | '/api/v2/auth/reset-password'
     | '/api/v2/auth/verify-email'
+    | '/api/v2/boletos/$id'
     | '/api/v2/cobranca/email'
     | '/api/v2/cobranca/list'
     | '/api/v2/cobranca/whatsapp'
@@ -1417,6 +1439,7 @@ export interface FileRouteTypes {
     | '/api/link-asset/$id'
     | '/api/user-whatsapp/qr'
     | '/api/v2/balance'
+    | '/api/v2/boletos'
     | '/api/v2/profile'
     | '/api/webhook/didit'
     | '/app/api/$appId'
@@ -1449,6 +1472,7 @@ export interface FileRouteTypes {
     | '/api/v2/auth/resend-code'
     | '/api/v2/auth/reset-password'
     | '/api/v2/auth/verify-email'
+    | '/api/v2/boletos/$id'
     | '/api/v2/cobranca/email'
     | '/api/v2/cobranca/list'
     | '/api/v2/cobranca/whatsapp'
@@ -1504,6 +1528,7 @@ export interface RootRouteChildren {
   ApiLinkAssetIdRoute: typeof ApiLinkAssetIdRoute
   ApiUserWhatsappQrRoute: typeof ApiUserWhatsappQrRoute
   ApiV2BalanceRoute: typeof ApiV2BalanceRoute
+  ApiV2BoletosRoute: typeof ApiV2BoletosRouteWithChildren
   ApiV2ProfileRoute: typeof ApiV2ProfileRoute
   ApiWebhookDiditRoute: typeof ApiWebhookDiditRoute
   CobrancaBumpCobrancaIdConfigIdRoute: typeof CobrancaBumpCobrancaIdConfigIdRoute
@@ -2059,6 +2084,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiV2ProfileRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/v2/boletos': {
+      id: '/api/v2/boletos'
+      path: '/api/v2/boletos'
+      fullPath: '/api/v2/boletos'
+      preLoaderRoute: typeof ApiV2BoletosRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/v2/balance': {
       id: '/api/v2/balance'
       path: '/api/v2/balance'
@@ -2289,6 +2321,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/api/v2/cobranca/email'
       preLoaderRoute: typeof ApiV2CobrancaEmailRouteImport
       parentRoute: typeof rootRouteImport
+    }
+    '/api/v2/boletos/$id': {
+      id: '/api/v2/boletos/$id'
+      path: '/$id'
+      fullPath: '/api/v2/boletos/$id'
+      preLoaderRoute: typeof ApiV2BoletosIdRouteImport
+      parentRoute: typeof ApiV2BoletosRoute
     }
     '/api/v2/auth/verify-email': {
       id: '/api/v2/auth/verify-email'
@@ -2607,6 +2646,18 @@ const AppRouteChildren: AppRouteChildren = {
 
 const AppRouteWithChildren = AppRoute._addFileChildren(AppRouteChildren)
 
+interface ApiV2BoletosRouteChildren {
+  ApiV2BoletosIdRoute: typeof ApiV2BoletosIdRoute
+}
+
+const ApiV2BoletosRouteChildren: ApiV2BoletosRouteChildren = {
+  ApiV2BoletosIdRoute: ApiV2BoletosIdRoute,
+}
+
+const ApiV2BoletosRouteWithChildren = ApiV2BoletosRoute._addFileChildren(
+  ApiV2BoletosRouteChildren,
+)
+
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AdminRoute: AdminRouteWithChildren,
@@ -2640,6 +2691,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiLinkAssetIdRoute: ApiLinkAssetIdRoute,
   ApiUserWhatsappQrRoute: ApiUserWhatsappQrRoute,
   ApiV2BalanceRoute: ApiV2BalanceRoute,
+  ApiV2BoletosRoute: ApiV2BoletosRouteWithChildren,
   ApiV2ProfileRoute: ApiV2ProfileRoute,
   ApiWebhookDiditRoute: ApiWebhookDiditRoute,
   CobrancaBumpCobrancaIdConfigIdRoute: CobrancaBumpCobrancaIdConfigIdRoute,

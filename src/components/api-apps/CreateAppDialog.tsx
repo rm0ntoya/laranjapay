@@ -23,6 +23,7 @@ const SCOPE_CATEGORIES = [
     scopes: [
       { id: 'pix.receive' as const, label: 'Receber pagamentos (entradas)', description: 'Recebe entradas PIX na conta.', code: 'pix.receive' },
       { id: 'pix.send' as const, label: 'Enviar pagamentos (saídas)', description: 'Envia saídas PIX (cashout).', code: 'pix.send' },
+      { id: 'boleto.manage' as const, label: 'Gerar e cancelar boletos', description: 'Cria e cancela boletos bancários (carteira Asaas).', code: 'boleto.manage' },
     ],
   },
   {
@@ -35,7 +36,7 @@ const SCOPE_CATEGORIES = [
   },
 ] as const;
 
-type ScopeId = 'pix.receive' | 'pix.send' | 'balance.read' | 'transactions.read' | 'profile.read';
+type ScopeId = 'pix.receive' | 'pix.send' | 'boleto.manage' | 'balance.read' | 'transactions.read' | 'profile.read';
 
 interface Props {
   open: boolean;
