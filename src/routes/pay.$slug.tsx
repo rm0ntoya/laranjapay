@@ -64,7 +64,7 @@ function EmBreveBtn() {
 function CardCheckoutForm({
   slug,
   maxInstallments,
-  totalCents,
+  amountCents,
   couponCode,
   inputStyle,
   labelStyle,
@@ -72,7 +72,11 @@ function CardCheckoutForm({
 }: {
   slug: string;
   maxInstallments: number;
-  totalCents?: number;
+  /** Valor cobrado em centavos — usado tanto no cálculo de parcelas quanto enviado de
+   *  fato pro servidor. Obrigatório sempre que o preço não vem fixo do próprio link
+   *  (modo "open" ou pack do template Creator) — nesses casos o servidor não tem de
+   *  onde tirar o valor sozinho e cai no mínimo (0), rejeitando como AMOUNT_BELOW_MIN. */
+  amountCents?: number;
   couponCode?: string;
   inputStyle: React.CSSProperties;
   labelStyle?: React.CSSProperties;
@@ -106,6 +110,7 @@ function CardCheckoutForm({
       addressNumber: addressNumber.trim(),
       phone: phone.replace(/\D/g, ""),
       installmentCount: installments,
+      amountCents,
       couponCode: couponCode || undefined,
       card: {
         holderName: holderName.trim(),
@@ -174,12 +179,12 @@ function CardCheckoutForm({
           <input autoComplete="cc-name" value={holderName} onChange={(e) => setHolderName(e.target.value)} placeholder="Como impresso" style={inputStyle} />
         </div>
       </div>
-      {maxInst > 1 && totalCents != null && (
+      {maxInst > 1 && amountCents != null && (
         <div style={{ marginBottom: 10 }}>
           <label style={lbl}>Parcelamento</label>
           <select value={installments} onChange={(e) => setInstallments(Number(e.target.value))} style={{ ...inputStyle, appearance: "none" }}>
             {Array.from({ length: maxInst }, (_, i) => i + 1).map((n) => (
-              <option key={n} value={n}>{n}× de {brl(totalCents / 100 / n)}{n === 1 ? " à vista" : " sem juros"}</option>
+              <option key={n} value={n}>{n}× de {brl(amountCents / 100 / n)}{n === 1 ? " à vista" : " sem juros"}</option>
             ))}
           </select>
         </div>
@@ -419,7 +424,9 @@ function CheckoutPage() {
               <CardCheckoutForm
                 slug={slug}
                 maxInstallments={view.maxInstallments}
-                totalCents={view.priceMode === "fixed" ? view.amountCents ?? undefined : undefined}
+                amountCents={view.priceMode === "open"
+                  ? (amount ? Math.round(parseFloat(amount.replace(",", ".")) * 100) : undefined)
+                  : view.amountCents ?? undefined}
                 couponCode={coupon}
                 inputStyle={{ width: "100%", background: "transparent", border: "none", borderBottom: "1px solid rgba(13,13,13,0.12)", borderRadius: 0, padding: "6px 0", color: "#0D0D0D", fontWeight: 500, fontSize: 15, fontFamily: "'Jost', sans-serif", outline: "none" }}
                 labelStyle={{ display: "block", marginBottom: 4, fontSize: 11, fontWeight: 500, textTransform: "uppercase", letterSpacing: "0.05em", color: "rgba(13,13,13,0.35)" }}
@@ -650,7 +657,7 @@ function FormalCheckout({ view }: { view: CheckoutView }) {
                 <CardCheckoutForm
                   slug={slug}
                   maxInstallments={view.maxInstallments}
-                  totalCents={view.priceMode === "fixed" ? view.amountCents ?? undefined : undefined}
+                  amountCents={view.amountCents ?? undefined}
                   couponCode={coupon}
                   inputStyle={inp}
                 />
@@ -822,7 +829,7 @@ function SimplesCheckout({ view }: { view: CheckoutView }) {
               <CardCheckoutForm
                 slug={slug}
                 maxInstallments={view.maxInstallments}
-                totalCents={view.amountCents ?? undefined}
+                amountCents={view.amountCents ?? undefined}
                 inputStyle={inp}
               />
               <div style={{ textAlign: "center", marginTop: 12, fontSize: 12, color: "rgba(255,255,255,.28)" }}>
@@ -1078,7 +1085,7 @@ function CompletoCheckout({ view }: { view: CheckoutView }) {
               <CardCheckoutForm
                 slug={slug}
                 maxInstallments={view.maxInstallments}
-                totalCents={view.priceMode === "fixed" ? view.amountCents ?? undefined : undefined}
+                amountCents={view.amountCents ?? undefined}
                 couponCode={coupon}
                 inputStyle={inp}
               />
@@ -1429,7 +1436,7 @@ function CreatorCheckout({
                 <CardCheckoutForm
                   slug={slug}
                   maxInstallments={view.maxInstallments}
-                  totalCents={selectedPack?.priceCents}
+                  amountCents={selectedPack?.priceCents}
                   inputStyle={inp}
                 />
               )}
