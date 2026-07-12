@@ -31,6 +31,8 @@ export const cardCobrancas = pgTable('card_cobrancas', {
   refusedReason: text('refused_reason'),
   confirmedAt: timestamp('confirmed_at', { withTimezone: true }),
   receivedAt: timestamp('received_at', { withTimezone: true }),
+  availableAt: timestamp('available_at', { withTimezone: true }),
+  releasedAt: timestamp('released_at', { withTimezone: true }),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 }, (t) => ({
   byUser: index('card_cobrancas_user_idx').on(t.userId, t.createdAt),

@@ -62,6 +62,7 @@ export interface CriarLinkArgs {
   acceptsBoleto?: boolean;
   acceptsCard?: boolean;
   maxInstallments?: number;
+  maxInstallmentsNoInterest?: number;
 }
 
 function validatePricing(args: CriarLinkArgs): void {
@@ -100,10 +101,17 @@ function validateAcceptsBoleto(args: { acceptsBoleto?: boolean; wallet?: WalletI
   }
 }
 
-function validateMaxInstallments(maxInstallments?: number): void {
-  if (maxInstallments === undefined) return;
-  if (!Number.isInteger(maxInstallments) || maxInstallments < 1 || maxInstallments > 12) {
-    throw new DomainError("parcelamento inválido", "INVALID_INSTALLMENTS");
+function validateMaxInstallments(maxInstallments?: number, maxNoInterest?: number): void {
+  if (maxInstallments !== undefined) {
+    if (!Number.isInteger(maxInstallments) || maxInstallments < 1 || maxInstallments > 12) {
+      throw new DomainError("parcelamento inválido", "INVALID_INSTALLMENTS");
+    }
+  }
+  if (maxNoInterest !== undefined) {
+    const teto = maxInstallments ?? 12;
+    if (!Number.isInteger(maxNoInterest) || maxNoInterest < 1 || maxNoInterest > teto) {
+      throw new DomainError("parcelas sem juros inválidas", "INVALID_NO_INTEREST");
+    }
   }
 }
 
@@ -112,7 +120,7 @@ export async function criarLink(db: DB, args: CriarLinkArgs): Promise<PaymentLin
   validatePricing(args);
   validateColors(args);
   validateAcceptsBoleto(args);
-  validateMaxInstallments(args.maxInstallments);
+  validateMaxInstallments(args.maxInstallments, args.maxInstallmentsNoInterest);
   if (args.priceMode === "offer" && args.offerId) {
     const [o] = await db
       .select({ id: offers.id })
@@ -156,6 +164,7 @@ export async function criarLink(db: DB, args: CriarLinkArgs): Promise<PaymentLin
           acceptsBoleto: args.acceptsBoleto ?? false,
           acceptsCard: args.acceptsCard ?? false,
           maxInstallments: args.maxInstallments ?? 1,
+          maxInstallmentsNoInterest: args.maxInstallmentsNoInterest ?? 1,
         })
         .returning();
       return row;
@@ -204,7 +213,7 @@ export async function atualizarLink(db: DB, args: AtualizarLinkArgs): Promise<Pa
   const merged = { ...existing, ...args } as CriarLinkArgs;
   validatePricing(merged);
   validateAcceptsBoleto(merged);
-  validateMaxInstallments(args.maxInstallments);
+  validateMaxInstallments(merged.maxInstallments, merged.maxInstallmentsNoInterest);
   const [row] = await db
     .update(paymentLinks)
     .set({
@@ -237,6 +246,7 @@ export async function atualizarLink(db: DB, args: AtualizarLinkArgs): Promise<Pa
       acceptsBoleto: args.acceptsBoleto === undefined ? existing.acceptsBoleto : args.acceptsBoleto,
       acceptsCard: args.acceptsCard === undefined ? existing.acceptsCard : args.acceptsCard,
       maxInstallments: args.maxInstallments === undefined ? existing.maxInstallments : args.maxInstallments,
+      maxInstallmentsNoInterest: args.maxInstallmentsNoInterest === undefined ? existing.maxInstallmentsNoInterest : args.maxInstallmentsNoInterest,
       updatedAt: new Date(),
     })
     .where(eq(paymentLinks.id, args.id))
@@ -288,6 +298,7 @@ export interface CheckoutView {
   acceptsBoleto: boolean;
   acceptsCard: boolean;
   maxInstallments: number;
+  maxInstallmentsNoInterest: number;
 }
 
 /** Dados públicos do checkout. NÃO expõe userId nem custo interno. */
@@ -344,6 +355,7 @@ export async function getCheckoutView(db: DB, slug: string): Promise<CheckoutVie
     acceptsBoleto: l.acceptsBoleto,
     acceptsCard: l.acceptsCard,
     maxInstallments: l.maxInstallments,
+    maxInstallmentsNoInterest: l.maxInstallmentsNoInterest,
   };
 }
 

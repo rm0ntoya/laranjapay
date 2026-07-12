@@ -540,6 +540,13 @@
       "when": 1783807400000,
       "tag": "0076_card_fee_config",
       "breakpoints": true
+    },
+    {
+      "idx": 77,
+      "version": "7",
+      "when": 1783807500000,
+      "tag": "0077_card_hold_and_no_interest",
+      "breakpoints": true
     }
   ]
 }

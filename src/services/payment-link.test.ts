@@ -137,4 +137,18 @@ describe("payment-link service (CRUD + view)", () => {
       }),
     ).rejects.toMatchObject({ code: "INVALID_INSTALLMENTS" });
   });
+
+  it('criarLink persiste maxInstallmentsNoInterest e rejeita > maxInstallments', async () => {
+    const { user } = await createUser({ saldo: 0 });
+    const link = await criarLink(testDb, {
+      userId: user.id, title: 'Cartão', priceMode: 'fixed', amountCents: 10000,
+      wallet: 'asaas', acceptsCard: true, maxInstallments: 6, maxInstallmentsNoInterest: 3,
+    });
+    expect(link.maxInstallmentsNoInterest).toBe(3);
+
+    await expect(criarLink(testDb, {
+      userId: user.id, title: 'Cartão', priceMode: 'fixed', amountCents: 10000,
+      wallet: 'asaas', acceptsCard: true, maxInstallments: 6, maxInstallmentsNoInterest: 9,
+    })).rejects.toMatchObject({ code: 'INVALID_NO_INTEREST' });
+  });
 });

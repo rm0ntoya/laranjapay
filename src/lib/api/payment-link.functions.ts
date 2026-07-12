@@ -37,6 +37,7 @@ export const baseLinkInput = {
   acceptsBoleto: z.boolean().optional(),
   acceptsCard: z.boolean().optional(),
   maxInstallments: z.number().int().min(1).max(12).optional(),
+  maxInstallmentsNoInterest: z.number().int().min(1).max(12).optional(),
 };
 
 export const listarLinksFn = createServerFn({ method: 'GET' })

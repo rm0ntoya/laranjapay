@@ -48,6 +48,7 @@ export const paymentLinks = pgTable('payment_links', {
   acceptsBoleto: boolean('accepts_boleto').notNull().default(false),
   acceptsCard: boolean('accepts_card').notNull().default(false),
   maxInstallments: integer('max_installments').notNull().default(1),
+  maxInstallmentsNoInterest: integer('max_installments_no_interest').notNull().default(1),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 }, (t) => ({
