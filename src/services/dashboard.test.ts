@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeAll, beforeEach } from 'vitest';
 import { ensureMigrated, truncateAll, testDb } from '@/test/db';
 import { createUser } from '@/test/factories';
-import { transacoes, cobrancas } from '@/db/schema';
+import { transacoes, cobrancas, cardCobrancas } from '@/db/schema';
 import { obterResumoDashboard, contarCobrancasPendentes } from './dashboard';
 
 async function inserirTx(userId: string, o: Partial<typeof transacoes.$inferInsert> = {}) {
@@ -91,5 +91,21 @@ describe('contarCobrancasPendentes', () => {
   it('retorna 0 quando não há cobranças', async () => {
     const { user } = await createUser();
     expect(await contarCobrancasPendentes(testDb, user.id)).toBe(0);
+  });
+});
+
+describe('dashboard saldo pendente de cartão', () => {
+  beforeAll(async () => { await ensureMigrated(); });
+  beforeEach(async () => { await truncateAll(); });
+
+  it('saldoALiberarCents reflete cartão received-não-liberado', async () => {
+    const { user } = await createUser({ saldo: 0 });
+    await testDb.insert(cardCobrancas).values({
+      userId: user.id, valorCents: 10000, taxaCents: 300, liquidoCents: 9700, custoGatewayCents: 348,
+      installmentCount: 1, status: 'received', payerName: 'C', payerCpfCnpj: '11144477735',
+      payerEmail: 'c@t.com', receivedAt: new Date(), availableAt: new Date(Date.now() + 60_000),
+    });
+    const r = await obterResumoDashboard(testDb, user.id);
+    expect(r.saldoALiberarCents).toBe(9700);
   });
 });

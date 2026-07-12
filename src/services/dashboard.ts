@@ -29,6 +29,8 @@ export async function obterResumoDashboard(db: DB, userId: string): Promise<Resu
   const { inicioUtc, fimUtc } = intervaloHojeUtc(new Date());
 
   const [conta] = await db.select().from(contas).where(eq(contas.userId, userId));
+  const { getSaldoPendenteCartao } = await import('@/services/card-balance-release');
+  const saldoPendenteCartao = await getSaldoPendenteCartao(db, userId);
 
   const txsHoje = await db.select({
     direcao: transacoes.direcao,
@@ -60,7 +62,7 @@ export async function obterResumoDashboard(db: DB, userId: string): Promise<Resu
 
   return {
     saldoDisponivelCents: conta?.saldoDisponivelCents ?? 0,
-    saldoALiberarCents: conta?.saldoALiberarCents ?? 0,
+    saldoALiberarCents: saldoPendenteCartao,
     dailyLimitCents,
     recebidoHojeCents,
     enviadoHojeCents,
