@@ -533,6 +533,13 @@
       "when": 1783807300000,
       "breakpoints": true,
       "tag": "0075_envio_retry"
+    },
+    {
+      "idx": 76,
+      "version": "7",
+      "when": 1783807400000,
+      "tag": "0076_card_fee_config",
+      "breakpoints": true
     }
   ]
 }
