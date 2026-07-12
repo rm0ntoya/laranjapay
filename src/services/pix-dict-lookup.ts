@@ -37,16 +37,21 @@ async function tryClaimDictSlot(db: DB): Promise<boolean> {
   return rows.length > 0;
 }
 
-function cacheKey(raw: string): string {
-  return raw.trim().toLowerCase();
+/** Chave do cache inclui o tipo preferido quando informado: a mesma sequência de 11
+ *  dígitos pode ser telefone pra um envio e CPF pra outro — resultados não se misturam. */
+function cacheKey(raw: string, preferred?: 'PHONE' | 'CPF'): string {
+  const norm = raw.trim().toLowerCase();
+  return preferred ? `${preferred.toLowerCase()}:${norm}` : norm;
 }
 
 /** Consulta DICT com cache e janela global. NUNCA lança pra caller de UI: erro de
- *  provedor vira { found: null, reason } — o envio degrada pra fluxo sem preview. */
+ *  provedor vira { found: null, reason } — o envio degrada pra fluxo sem preview.
+ *  `preferred` (chave ambígua de 11 dígitos) reordena os candidatos: o tipo escolhido
+ *  pelo usuário é tentado primeiro e o outro fica de fallback. */
 export async function lookupPixKey(
-  db: DB, asaas: AsaasAddressKeysClient, rawKey: string,
+  db: DB, asaas: AsaasAddressKeysClient, rawKey: string, preferred?: 'PHONE' | 'CPF',
 ): Promise<DictLookupOutcome> {
-  const key = cacheKey(rawKey);
+  const key = cacheKey(rawKey, preferred);
   const [cached] = await db.select().from(pixDictLookups).where(eq(pixDictLookups.lookupKey, key));
   if (cached) {
     const age = Date.now() - cached.lookedUpAt.getTime();
@@ -67,7 +72,7 @@ export async function lookupPixKey(
   if (!(await tryClaimDictSlot(db))) return { found: null, reason: 'RATE_LIMITED' };
 
   try {
-    for (const c of pixKeyLookupCandidates(rawKey)) {
+    for (const c of pixKeyLookupCandidates(rawKey, preferred)) {
       const r = await asaas.lookupExternalKey(c.key, c.type);
       if (r) {
         const values = {

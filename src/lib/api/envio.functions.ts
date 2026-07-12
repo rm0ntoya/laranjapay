@@ -61,7 +61,12 @@ export const criarEnvioFn = createServerFn({ method: 'POST' })
  *  Nunca lança pra UI: degrada pra { found: null, reason } e o envio segue sem preview. */
 export const consultarChavePixFn = createServerFn({ method: 'POST' })
   .middleware([authMiddleware])
-  .inputValidator(z.object({ chave: z.string().min(1).max(140) }))
+  .inputValidator(z.object({
+    chave: z.string().min(1).max(140),
+    // chave ambígua (11 dígitos): a UI exige a escolha e manda aqui; o tipo escolhido
+    // é consultado primeiro e o outro fica de fallback automático.
+    tipo: z.enum(['PHONE', 'CPF']).optional(),
+  }))
   .handler(async ({ context, data }) => {
     const { checkRateLimit } = await import('@/lib/server/rate-limit');
     // limite por usuário (anti-abuso local); o limite GLOBAL da conta Asaas é a janela no banco.
@@ -71,5 +76,5 @@ export const consultarChavePixFn = createServerFn({ method: 'POST' })
     const { getDb } = await import('@/lib/server/db.server');
     const { getAsaasAddressKeys } = await import('@/lib/payments/instance');
     const { lookupPixKey } = await import('@/services/pix-dict-lookup');
-    return lookupPixKey(getDb(), await getAsaasAddressKeys(), data.chave);
+    return lookupPixKey(getDb(), await getAsaasAddressKeys(), data.chave, data.tipo);
   });

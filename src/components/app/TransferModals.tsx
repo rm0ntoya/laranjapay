@@ -38,7 +38,7 @@ import { getActiveWalletsFn, getSendableWalletsFn } from "@/lib/api/wallets.func
 import { criarEnvioFn, consultarChavePixFn } from "@/lib/api/envio.functions";
 import { status2faFn } from "@/lib/api/two-factor.functions";
 import { SecurityKeypad } from "@/components/security/SecurityKeypad";
-import { detectPixKeyType, pixKeyTypeLabel } from "@/domain/pix";
+import { detectPixKeyType, pixKeyTypeLabel, isAmbiguousPixKey } from "@/domain/pix";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { gerarComprovantePdf } from "@/lib/comprovante-pdf";
 import logoUrl from "@/assets/laranajapay-logo.png";
@@ -196,7 +196,7 @@ function inputCls() {
 
 /* ----------------------------- Send modal ----------------------------- */
 
-type SendStep = "wallet" | "details" | "confirm" | "key" | "totp" | "loading" | "success";
+type SendStep = "wallet" | "details" | "valor" | "confirm" | "key" | "totp" | "loading" | "success";
 
 interface EnvioResultado {
   transacaoId: string;
@@ -247,27 +247,38 @@ function SendModal({ open, onClose }: { open: boolean; onClose: () => void }) {
     setStep("details");
   }, [step, walletsLoading, activeWallets]);
 
-  const tipoChave = chave.trim() ? detectPixKeyType(chave) : "random";
+  // Chave de 11 dígitos pode ser celular OU CPF — o usuário É OBRIGADO a escolher
+  // antes de continuar; o tipo escolhido é consultado primeiro no DICT e o outro
+  // fica de fallback automático no servidor.
+  const [tipoEscolhido, setTipoEscolhido] = useState<"PHONE" | "CPF" | null>(null);
+  const chaveAmbigua = isAmbiguousPixKey(chave);
+  const tipoChave = chaveAmbigua && tipoEscolhido
+    ? (tipoEscolhido === "PHONE" ? "phone" : "cpf")
+    : chave.trim() ? detectPixKeyType(chave) : "random";
 
-  // Consulta DICT (nome/banco do dono da chave) antes do confirm — sempre via Asaas.
-  // found:false bloqueia; found:null (limite/indisponível) degrada com aviso e segue.
+  // Consulta DICT (nome/banco do dono da chave) no Continuar do details — sempre via
+  // Asaas. found:false bloqueia; found:null (limite/indisponível) degrada: o passo do
+  // valor pede o nome manualmente.
   type DictResult = Awaited<ReturnType<typeof consultarChavePixFn>>;
   const [dictResult, setDictResult] = useState<DictResult | null>(null);
   const consultaMutation = useMutation({
-    mutationFn: (c: string) => consultarChavePixFn({ data: { chave: c } }),
+    mutationFn: (c: string) =>
+      consultarChavePixFn({ data: { chave: c, ...(chaveAmbigua && tipoEscolhido ? { tipo: tipoEscolhido } : {}) } }),
     onSuccess: (r: DictResult) => {
       setDictResult(r);
       if (r.found === true) {
         setNome(r.ownerName);
-        setStep("confirm");
+        setStep("valor");
       } else if (r.found === null) {
-        setStep("confirm"); // degradado: segue com o nome digitado
+        setNome("");
+        setStep("valor"); // degradado: pede o nome no passo do valor
       }
       // found === false: fica no details com o erro inline
     },
     onError: () => {
       setDictResult({ found: null, reason: "UNAVAILABLE" } as DictResult);
-      setStep("confirm");
+      setNome("");
+      setStep("valor");
     },
   });
 
@@ -285,6 +296,7 @@ function SendModal({ open, onClose }: { open: boolean; onClose: () => void }) {
     idempRef.current = null;
     setWallet("asaas");
     setDictResult(null);
+    setTipoEscolhido(null);
   }, []);
 
   const close = useCallback(() => {
@@ -387,7 +399,8 @@ function SendModal({ open, onClose }: { open: boolean; onClose: () => void }) {
     }
   };
 
-  const podeContinuar = nome.trim().length >= 3 && valor > 0 && chave.trim().length >= 3;
+  const podeConsultar = chave.trim().length >= 3 && (!chaveAmbigua || tipoEscolhido !== null);
+  const podeIrParaConfirm = valor > 0 && (dictResult?.found === true || nome.trim().length >= 3);
 
   return (
     <Modal open={open} onClose={close}>
@@ -448,6 +461,107 @@ function SendModal({ open, onClose }: { open: boolean; onClose: () => void }) {
           />
           <div className="space-y-4">
             <div>
+              <label className="mb-1.5 block text-sm font-medium text-foreground">
+                Chave PIX do destinatário
+              </label>
+              <input
+                value={chave}
+                onChange={(e) => { setChave(e.target.value); setDictResult(null); setTipoEscolhido(null); }}
+                placeholder="CPF, e-mail, telefone ou chave aleatória"
+                className={inputCls()}
+              />
+              {chave.trim() && !chaveAmbigua && (
+                <p className="mt-1 text-xs text-muted-foreground">
+                  Tipo detectado: {pixKeyTypeLabel(tipoChave)}
+                </p>
+              )}
+              {chaveAmbigua && (
+                <div className="mt-2">
+                  <p className="text-xs font-medium text-foreground">Essa chave é um telefone ou um CPF?</p>
+                  <div className="mt-1.5 flex gap-2">
+                    {([["PHONE", "Telefone"], ["CPF", "CPF"]] as const).map(([t, label]) => (
+                      <button
+                        key={t}
+                        type="button"
+                        onClick={() => { setTipoEscolhido(t); setDictResult(null); }}
+                        className={cn(
+                          "h-9 flex-1 rounded-xl border text-xs font-semibold transition-colors",
+                          tipoEscolhido === t
+                            ? "border-lp-orange bg-lp-orange/10 text-lp-orange"
+                            : "border-border bg-background text-muted-foreground hover:border-lp-orange-light/60",
+                        )}
+                      >
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+              {dictResult?.found === false && (
+                <p className="mt-1 text-xs font-medium text-destructive">
+                  Chave Pix não encontrada — confira e tente novamente.
+                </p>
+              )}
+            </div>
+            <button
+              onClick={() => podeConsultar && consultaMutation.mutate(chave.trim())}
+              disabled={!podeConsultar || consultaMutation.isPending}
+              className="h-12 w-full rounded-xl bg-gradient-brand text-sm font-semibold text-primary-foreground disabled:opacity-50"
+            >
+              {consultaMutation.isPending ? "Consultando chave…" : "Continuar"}
+            </button>
+          </div>
+        </>
+      )}
+
+      {step === "valor" && (
+        <>
+          <ModalHeader
+            icon={<ArrowUpRight className="h-5 w-5 text-primary-foreground" />}
+            title="Enviar dinheiro"
+            subtitle="Quanto você quer enviar?"
+            onBack={() => setStep("details")}
+            onClose={close}
+            tint="bg-gradient-brand"
+          />
+          <div className="space-y-4">
+            {dictResult?.found === true ? (
+              <div className="rounded-2xl border border-border bg-muted/40 p-4">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-sm font-semibold text-foreground">{dictResult.ownerName}</p>
+                  <span className="shrink-0 rounded-full bg-lp-orange/10 px-2.5 py-0.5 text-[11px] font-semibold text-lp-orange">
+                    {pixKeyTypeLabel(tipoChave)}
+                  </span>
+                </div>
+                <div className="mt-2 space-y-1 text-xs text-muted-foreground">
+                  {dictResult.ownerDocument && <p>Documento: {dictResult.ownerDocument}</p>}
+                  {dictResult.bankName && <p>Banco: {dictResult.bankName}</p>}
+                  <p className="truncate">Chave: {chave}</p>
+                </div>
+              </div>
+            ) : (
+              <>
+                <div className="rounded-2xl border border-yellow-500/40 bg-yellow-500/10 p-3">
+                  <p className="text-xs text-yellow-600 dark:text-yellow-400">
+                    {dictResult?.found === null && dictResult.reason === "RATE_LIMITED"
+                      ? "Muitas consultas agora — não foi possível confirmar os dados do destinatário. Confira a chave e informe o nome."
+                      : "Não foi possível consultar os dados do destinatário. Confira a chave e informe o nome."}
+                  </p>
+                </div>
+                <div>
+                  <label className="mb-1.5 block text-sm font-medium text-foreground">
+                    Nome completo do destinatário
+                  </label>
+                  <input
+                    value={nome}
+                    onChange={(e) => setNome(e.target.value)}
+                    placeholder="Ex.: Carlos Mendes Silva"
+                    className={inputCls()}
+                  />
+                </div>
+              </>
+            )}
+            <div>
               <label className="mb-2 block text-sm font-medium text-foreground">Valor</label>
               <div className="grid grid-cols-3 gap-2">
                 {PRESETS.map((v) => (
@@ -487,38 +601,6 @@ function SendModal({ open, onClose }: { open: boolean; onClose: () => void }) {
                 </div>
               </div>
             </div>
-            <div>
-              <label className="mb-1.5 block text-sm font-medium text-foreground">
-                Chave PIX do destinatário
-              </label>
-              <input
-                value={chave}
-                onChange={(e) => { setChave(e.target.value); setDictResult(null); }}
-                placeholder="CPF, e-mail, telefone ou chave aleatória"
-                className={inputCls()}
-              />
-              {chave.trim() && (
-                <p className="mt-1 text-xs text-muted-foreground">
-                  Tipo detectado: {pixKeyTypeLabel(tipoChave)}
-                </p>
-              )}
-              {dictResult?.found === false && (
-                <p className="mt-1 text-xs font-medium text-destructive">
-                  Chave Pix não encontrada — confira e tente novamente.
-                </p>
-              )}
-            </div>
-            <div>
-              <label className="mb-1.5 block text-sm font-medium text-foreground">
-                Nome completo do destinatário
-              </label>
-              <input
-                value={nome}
-                onChange={(e) => setNome(e.target.value)}
-                placeholder="Ex.: Carlos Mendes Silva"
-                className={inputCls()}
-              />
-            </div>
             <div className="space-y-1.5 rounded-xl bg-muted/50 p-3 text-sm">
               <div className="flex justify-between text-muted-foreground">
                 <span>Valor</span>
@@ -534,11 +616,11 @@ function SendModal({ open, onClose }: { open: boolean; onClose: () => void }) {
               </div>
             </div>
             <button
-              onClick={() => podeContinuar && consultaMutation.mutate(chave.trim())}
-              disabled={!podeContinuar || consultaMutation.isPending}
+              onClick={() => podeIrParaConfirm && setStep("confirm")}
+              disabled={!podeIrParaConfirm}
               className="h-12 w-full rounded-xl bg-gradient-brand text-sm font-semibold text-primary-foreground disabled:opacity-50"
             >
-              {consultaMutation.isPending ? "Consultando chave…" : "Continuar"}
+              Continuar
             </button>
           </div>
         </>
@@ -550,7 +632,7 @@ function SendModal({ open, onClose }: { open: boolean; onClose: () => void }) {
             icon={null}
             title="Confirmar transferência"
             subtitle="Revise os dados"
-            onBack={() => setStep("details")}
+            onBack={() => setStep("valor")}
             onClose={close}
             tint="bg-gradient-brand"
           />

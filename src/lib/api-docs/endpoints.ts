@@ -75,7 +75,7 @@ export const ENDPOINTS: ApiEndpoint[] = [
       currency: "string, opcional, só 'BRL' é aceito",
       external_id: 'string, opcional, idempotência — repetir gera DUPLICATE_EXTERNAL_ID',
       description: 'string, opcional',
-      wallet: "string, opcional, 'principal' | 'secundaria' | 'terciaria', default 'principal' — qual carteira recebe o PIX. 'terciaria' = Asaas. Ver get_best_practices, seção 'Escolhendo a carteira'.",
+      wallet: "string, opcional, 'principal' | 'secundaria' | 'terciaria', default 'terciaria' (Asaas, carteira principal do produto) — qual carteira recebe o PIX. Ver get_best_practices, seção 'Escolhendo a carteira'.",
       payer: "object, opcional, SÓ com wallet 'terciaria' (Asaas): { name, cpf_cnpj, email?, phone? }. Com 'Cliente Fixo (Asaas)' ATIVADO no admin, pode omitir — a cobrança usa os dados do próprio titular da conta e basta amount (+ description opcional). Com Cliente Fixo DESATIVADO, o payer é obrigatório (senão 422 ASAAS_PAYER_REQUIRED). Ao enviar qualquer campo do payer, name + cpf_cnpj (11 ou 14 dígitos) são obrigatórios.",
     },
     requestExample: `curl -X POST https://api.laranja.site/api/v2/transactions/cashin \\

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { maskPixKey, detectPixKeyType, pixKeyLookupCandidates } from './pix';
+import { maskPixKey, detectPixKeyType, pixKeyLookupCandidates, isAmbiguousPixKey } from './pix';
 
 describe('detectPixKeyType', () => {
   it('e-mail', () => { expect(detectPixKeyType('ana@email.com')).toBe('email'); });
@@ -58,5 +58,32 @@ describe('pixKeyLookupCandidates', () => {
   });
   it('10 dígitos (fixo sem 9) → só PHONE', () => {
     expect(pixKeyLookupCandidates('3133334444')).toEqual([{ type: 'PHONE', key: '+553133334444' }]);
+  });
+  it('11 dígitos com preferred CPF → CPF primeiro, PHONE de fallback', () => {
+    expect(pixKeyLookupCandidates('02868612679', 'CPF')).toEqual([
+      { type: 'CPF', key: '02868612679' },
+      { type: 'PHONE', key: '+5502868612679' },
+    ]);
+  });
+  it('preferred é ignorado em chave não-ambígua (email)', () => {
+    expect(pixKeyLookupCandidates('ana@email.com', 'CPF')).toEqual([{ type: 'EMAIL', key: 'ana@email.com' }]);
+  });
+});
+
+describe('isAmbiguousPixKey', () => {
+  it('11 dígitos sem formatação → ambígua', () => {
+    expect(isAmbiguousPixKey('02868612679')).toBe(true);
+  });
+  it('CPF formatado (pontos/traço) ainda é ambíguo — dígitos são os mesmos', () => {
+    expect(isAmbiguousPixKey('028.686.126-79')).toBe(true);
+  });
+  it('telefone com +55 → não ambígua', () => {
+    expect(isAmbiguousPixKey('+5531999998888')).toBe(false);
+  });
+  it('email, uuid, cnpj, 10 dígitos → não ambíguas', () => {
+    expect(isAmbiguousPixKey('ana@email.com')).toBe(false);
+    expect(isAmbiguousPixKey('a1b2c3d4-e5f6-7890-abcd-ef1234567890')).toBe(false);
+    expect(isAmbiguousPixKey('12345678000195')).toBe(false);
+    expect(isAmbiguousPixKey('3133334444')).toBe(false);
   });
 });

@@ -5,6 +5,7 @@ import { ArrowLeft, ArrowUpRight, Check, CheckCircle2, Loader2, Zap, Gem, Landma
 import { formatBRL } from "@/lib/mock-data";
 import { cn } from "@/lib/utils";
 import { criarEnvioFn, consultarChavePixFn } from "@/lib/api/envio.functions";
+import { isAmbiguousPixKey } from "@/domain/pix";
 import { getSendableWalletsFn } from "@/lib/api/wallets.functions";
 import type { WalletId } from "@/lib/payments/types";
 import { SecurityKeypad } from "@/components/security/SecurityKeypad";
@@ -18,7 +19,8 @@ export const Route = createFileRoute("/app/enviar")({
 });
 
 /** Heurística simples de tipo de chave PIX a partir do valor digitado. */
-function detectPixKeyType(chave: string): "cpf" | "cnpj" | "email" | "phone" | "random" {
+type PixKeyType = "cpf" | "cnpj" | "email" | "phone" | "random";
+function detectPixKeyType(chave: string): PixKeyType {
   const trimmed = chave.trim();
   const digits = trimmed.replace(/\D/g, "");
   if (trimmed.includes("@")) return "email";
@@ -257,26 +259,37 @@ function Enviar() {
 
   const numericValor = Number(valor.replace(/\D/g, "")) / 100;
   const saldoDisponivel = (walletMeta?.saldoCents ?? 0) / 100;
-  const tipoChave = detectPixKeyType(chave);
+
+  // Chave de 11 dígitos pode ser celular OU CPF — o usuário É OBRIGADO a dizer qual
+  // antes de continuar; o tipo escolhido é consultado primeiro e o outro fica de
+  // fallback automático no servidor.
+  const [tipoEscolhido, setTipoEscolhido] = useState<'PHONE' | 'CPF' | null>(null);
+  const chaveAmbigua = isAmbiguousPixKey(chave);
+  const tipoChave: PixKeyType = chaveAmbigua && tipoEscolhido
+    ? (tipoEscolhido === 'PHONE' ? 'phone' : 'cpf')
+    : detectPixKeyType(chave);
 
   // Consulta DICT (nome/banco do dono da chave) no Continuar do step 1 — sempre via
   // Asaas. found:false bloqueia; found:null (limite/indisponível) degrada com aviso.
   type DictResult = Awaited<ReturnType<typeof consultarChavePixFn>>;
   const [dictResult, setDictResult] = useState<DictResult | null>(null);
   const consultaMutation = useMutation({
-    mutationFn: (c: string) => consultarChavePixFn({ data: { chave: c } }),
+    mutationFn: (c: string) =>
+      consultarChavePixFn({ data: { chave: c, ...(chaveAmbigua && tipoEscolhido ? { tipo: tipoEscolhido } : {}) } }),
     onSuccess: (r: DictResult) => {
       setDictResult(r);
       if (r.found === true) {
         setNome(r.ownerName);
         setStep(2);
       } else if (r.found === null) {
-        setStep(2); // degradado: segue com o nome digitado
+        setNome("");
+        setStep(2); // degradado: pede o nome no step 2
       }
       // found === false: fica no step 1 com o erro inline
     },
     onError: () => {
       setDictResult({ found: null, reason: "UNAVAILABLE" } as DictResult);
+      setNome("");
       setStep(2);
     },
   });
@@ -311,7 +324,7 @@ function Enviar() {
         data: {
           valorReais: numericValor,
           pixKey: chave,
-          pixKeyType: detectPixKeyType(chave),
+          pixKeyType: tipoChave,
           recipientName: nome.trim(),
           securityKey: pin,
           idempotencyKey: idempotencyKeyRef.current!,
@@ -429,28 +442,42 @@ function Enviar() {
               <div className="space-y-4">
                 <WalletSelector wallets={activeWallets} selected={wallet} onSelect={setWallet} />
                 <div>
-                  <label className="mb-1.5 block text-sm font-medium text-foreground">Nome completo do destinatário</label>
-                  <input
-                    value={nome}
-                    onChange={(e) => setNome(e.target.value)}
-                    placeholder="Ex.: Carlos Mendes Silva"
-                    className="h-11 w-full rounded-xl border border-border bg-background px-4 text-sm text-foreground outline-none focus:border-lp-orange-light focus:ring-2 focus:ring-lp-orange-light/40"
-                  />
-                </div>
-                <div>
                   <label className="mb-1.5 block text-sm font-medium text-foreground">Chave PIX</label>
                   <input
                     value={chave}
-                    onChange={(e) => { setChave(e.target.value); setDictResult(null); }}
+                    onChange={(e) => { setChave(e.target.value); setDictResult(null); setTipoEscolhido(null); }}
                     placeholder="CPF, e-mail, telefone..."
                     className="h-11 w-full rounded-xl border border-border bg-background px-4 text-sm text-foreground outline-none focus:border-lp-orange-light focus:ring-2 focus:ring-lp-orange-light/40"
                   />
                   {chave.trim() ? (
-                    <span className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-lp-orange/10 px-3 py-1 text-xs font-semibold text-lp-orange">
-                      {PIX_KEY_TYPE_LABEL[tipoChave]}
-                    </span>
+                    !chaveAmbigua && (
+                      <span className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-lp-orange/10 px-3 py-1 text-xs font-semibold text-lp-orange">
+                        {PIX_KEY_TYPE_LABEL[tipoChave]}
+                      </span>
+                    )
                   ) : (
                     <p className="mt-1 text-xs text-muted-foreground">CPF, CNPJ, e-mail, telefone ou chave aleatória</p>
+                  )}
+                  {chaveAmbigua && (
+                    <div className="mt-2">
+                      <p className="text-xs font-medium text-foreground">Essa chave é um telefone ou um CPF?</p>
+                      <div className="mt-1.5 flex gap-2">
+                        {([['PHONE', 'Telefone'], ['CPF', 'CPF']] as const).map(([t, label]) => (
+                          <button
+                            key={t}
+                            type="button"
+                            onClick={() => { setTipoEscolhido(t); setDictResult(null); }}
+                            className={`h-9 flex-1 rounded-xl border text-xs font-semibold transition-colors ${
+                              tipoEscolhido === t
+                                ? 'border-lp-orange bg-lp-orange/10 text-lp-orange'
+                                : 'border-border bg-background text-muted-foreground hover:border-lp-orange-light/60'
+                            }`}
+                          >
+                            {label}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
                   )}
                   {dictResult?.found === false && (
                     <p role="alert" className="mt-1 text-xs font-medium text-destructive">
@@ -459,8 +486,8 @@ function Enviar() {
                   )}
                 </div>
                 <button
-                  onClick={() => nome.trim().length >= 3 && chave.trim() && consultaMutation.mutate(chave.trim())}
-                  disabled={nome.trim().length < 3 || !chave.trim() || consultaMutation.isPending}
+                  onClick={() => chave.trim() && (!chaveAmbigua || tipoEscolhido) && consultaMutation.mutate(chave.trim())}
+                  disabled={!chave.trim() || (chaveAmbigua && !tipoEscolhido) || consultaMutation.isPending}
                   className="flex h-12 w-full items-center justify-center rounded-xl bg-gradient-brand text-sm font-semibold text-primary-foreground disabled:opacity-50"
                 >
                   {consultaMutation.isPending ? "Consultando chave…" : "Continuar"}
@@ -470,17 +497,40 @@ function Enviar() {
 
             {step === 2 && (
               <div className="space-y-4">
-                <div className="rounded-xl border border-border bg-muted/40 p-3 text-sm">
-                  <div className="flex items-center justify-between gap-2">
-                    <span>
-                      <span className="text-muted-foreground">Você está enviando para:</span>{" "}
-                      <span className="font-semibold text-foreground">{nome}</span>
-                    </span>
-                    <span className="shrink-0 rounded-full bg-lp-orange/10 px-2.5 py-0.5 text-[11px] font-semibold text-lp-orange">
-                      {PIX_KEY_TYPE_LABEL[tipoChave]}
-                    </span>
+                {dictResult?.found === true ? (
+                  <div className="rounded-xl border border-border bg-muted/40 p-4 text-sm">
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="font-semibold text-foreground">{dictResult.ownerName}</p>
+                      <span className="shrink-0 rounded-full bg-lp-orange/10 px-2.5 py-0.5 text-[11px] font-semibold text-lp-orange">
+                        {PIX_KEY_TYPE_LABEL[tipoChave]}
+                      </span>
+                    </div>
+                    <div className="mt-2 space-y-1 text-xs text-muted-foreground">
+                      {dictResult.ownerDocument && <p>Documento: {dictResult.ownerDocument}</p>}
+                      {dictResult.bankName && <p>Banco: {dictResult.bankName}</p>}
+                      <p className="truncate">Chave: {chave}</p>
+                    </div>
                   </div>
-                </div>
+                ) : (
+                  <>
+                    <div className="rounded-2xl border border-yellow-500/40 bg-yellow-500/10 p-3">
+                      <p className="text-xs text-yellow-600 dark:text-yellow-400">
+                        {dictResult?.found === null && dictResult.reason === "RATE_LIMITED"
+                          ? "Muitas consultas agora — não foi possível confirmar os dados do destinatário. Confira a chave e informe o nome."
+                          : "Não foi possível consultar os dados do destinatário. Confira a chave e informe o nome."}
+                      </p>
+                    </div>
+                    <div>
+                      <label className="mb-1.5 block text-sm font-medium text-foreground">Nome completo do destinatário</label>
+                      <input
+                        value={nome}
+                        onChange={(e) => setNome(e.target.value)}
+                        placeholder="Ex.: Carlos Mendes Silva"
+                        className="h-11 w-full rounded-xl border border-border bg-background px-4 text-sm text-foreground outline-none focus:border-lp-orange-light focus:ring-2 focus:ring-lp-orange-light/40"
+                      />
+                    </div>
+                  </>
+                )}
                 <div>
                   <label className="mb-1.5 block text-sm font-medium text-foreground">Valor</label>
                   <div className="relative">
@@ -508,8 +558,14 @@ function Enviar() {
                   />
                 </div>
                 <button
-                  onClick={() => numericValor >= 0.01 && numericValor <= saldoDisponivel && setStep(3)}
-                  disabled={numericValor < 0.01 || numericValor > saldoDisponivel}
+                  onClick={() =>
+                    numericValor >= 0.01 && numericValor <= saldoDisponivel &&
+                    (dictResult?.found === true || nome.trim().length >= 3) && setStep(3)
+                  }
+                  disabled={
+                    numericValor < 0.01 || numericValor > saldoDisponivel ||
+                    (dictResult?.found !== true && nome.trim().length < 3)
+                  }
                   className="flex h-12 w-full items-center justify-center rounded-xl bg-gradient-brand text-sm font-semibold text-primary-foreground disabled:opacity-50"
                 >
                   Continuar

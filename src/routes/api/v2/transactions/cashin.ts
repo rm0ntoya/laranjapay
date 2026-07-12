@@ -28,7 +28,9 @@ export const Route = createFileRoute('/api/v2/transactions/cashin')({
           return apiError('INVALID_CURRENCY', 'Apenas BRL suportado.', 422);
         }
 
-        let publicWallet: 'principal' | 'secundaria' | 'terciaria' = 'principal';
+        // Default sem wallet no body = terciaria (Asaas) — carteira principal do produto
+        // desde 2026-07-11. 'principal'/'secundaria' continuam funcionando se explícitas.
+        let publicWallet: 'principal' | 'secundaria' | 'terciaria' = 'terciaria';
         if (body.wallet !== undefined) {
           if (body.wallet !== 'principal' && body.wallet !== 'secundaria' && body.wallet !== 'terciaria') {
             return apiError('INVALID_WALLET', 'wallet deve ser principal, secundaria ou terciaria.', 422);
