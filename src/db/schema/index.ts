@@ -53,6 +53,7 @@ export * from './asaas-customers';
 export * from './provider-credentials';
 export * from './withdrawal-keys';
 export * from './boleto-cobrancas';
+export * from './card-cobrancas';
 export * from './temporary-pix-keys';
 export * from './temporary-pix-sessions';
 export * from './temporary-pix-key-receipts';

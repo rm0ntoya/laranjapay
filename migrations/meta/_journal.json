@@ -512,6 +512,13 @@
       "when": 1783807000000,
       "breakpoints": true,
       "tag": "0072_pix_dict_lookup"
+    },
+    {
+      "idx": 73,
+      "version": "7",
+      "when": 1783807100000,
+      "tag": "0073_card_cobrancas",
+      "breakpoints": true
     }
   ]
 }
