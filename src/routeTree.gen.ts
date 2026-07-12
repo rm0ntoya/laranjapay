@@ -56,6 +56,7 @@ import { Route as AdminUsuariosRouteImport } from './routes/admin.usuarios'
 import { Route as AdminTransacoesRouteImport } from './routes/admin.transacoes'
 import { Route as AdminTesourariaRouteImport } from './routes/admin.tesouraria'
 import { Route as AdminTaxasWhatsappRouteImport } from './routes/admin.taxas-whatsapp'
+import { Route as AdminTaxasCartaoRouteImport } from './routes/admin.taxas-cartao'
 import { Route as AdminTaxasRouteImport } from './routes/admin.taxas'
 import { Route as AdminNotificacoesTesteRouteImport } from './routes/admin.notificacoes-teste'
 import { Route as AdminIntegracoesRouteImport } from './routes/admin.integracoes'
@@ -366,6 +367,11 @@ const AdminTesourariaRoute = AdminTesourariaRouteImport.update({
 const AdminTaxasWhatsappRoute = AdminTaxasWhatsappRouteImport.update({
   id: '/taxas-whatsapp',
   path: '/taxas-whatsapp',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminTaxasCartaoRoute = AdminTaxasCartaoRouteImport.update({
+  id: '/taxas-cartao',
+  path: '/taxas-cartao',
   getParentRoute: () => AdminRoute,
 } as any)
 const AdminTaxasRoute = AdminTaxasRouteImport.update({
@@ -778,6 +784,7 @@ export interface FileRoutesByFullPath {
   '/admin/integracoes': typeof AdminIntegracoesRoute
   '/admin/notificacoes-teste': typeof AdminNotificacoesTesteRoute
   '/admin/taxas': typeof AdminTaxasRoute
+  '/admin/taxas-cartao': typeof AdminTaxasCartaoRoute
   '/admin/taxas-whatsapp': typeof AdminTaxasWhatsappRoute
   '/admin/tesouraria': typeof AdminTesourariaRoute
   '/admin/transacoes': typeof AdminTransacoesRoute
@@ -900,6 +907,7 @@ export interface FileRoutesByTo {
   '/admin/integracoes': typeof AdminIntegracoesRoute
   '/admin/notificacoes-teste': typeof AdminNotificacoesTesteRoute
   '/admin/taxas': typeof AdminTaxasRoute
+  '/admin/taxas-cartao': typeof AdminTaxasCartaoRoute
   '/admin/taxas-whatsapp': typeof AdminTaxasWhatsappRoute
   '/admin/tesouraria': typeof AdminTesourariaRoute
   '/admin/transacoes': typeof AdminTransacoesRoute
@@ -1019,6 +1027,7 @@ export interface FileRoutesById {
   '/admin/integracoes': typeof AdminIntegracoesRoute
   '/admin/notificacoes-teste': typeof AdminNotificacoesTesteRoute
   '/admin/taxas': typeof AdminTaxasRoute
+  '/admin/taxas-cartao': typeof AdminTaxasCartaoRoute
   '/admin/taxas-whatsapp': typeof AdminTaxasWhatsappRoute
   '/admin/tesouraria': typeof AdminTesourariaRoute
   '/admin/transacoes': typeof AdminTransacoesRoute
@@ -1146,6 +1155,7 @@ export interface FileRouteTypes {
     | '/admin/integracoes'
     | '/admin/notificacoes-teste'
     | '/admin/taxas'
+    | '/admin/taxas-cartao'
     | '/admin/taxas-whatsapp'
     | '/admin/tesouraria'
     | '/admin/transacoes'
@@ -1268,6 +1278,7 @@ export interface FileRouteTypes {
     | '/admin/integracoes'
     | '/admin/notificacoes-teste'
     | '/admin/taxas'
+    | '/admin/taxas-cartao'
     | '/admin/taxas-whatsapp'
     | '/admin/tesouraria'
     | '/admin/transacoes'
@@ -1386,6 +1397,7 @@ export interface FileRouteTypes {
     | '/admin/integracoes'
     | '/admin/notificacoes-teste'
     | '/admin/taxas'
+    | '/admin/taxas-cartao'
     | '/admin/taxas-whatsapp'
     | '/admin/tesouraria'
     | '/admin/transacoes'
@@ -1893,6 +1905,13 @@ declare module '@tanstack/react-router' {
       path: '/taxas-whatsapp'
       fullPath: '/admin/taxas-whatsapp'
       preLoaderRoute: typeof AdminTaxasWhatsappRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/taxas-cartao': {
+      id: '/admin/taxas-cartao'
+      path: '/taxas-cartao'
+      fullPath: '/admin/taxas-cartao'
+      preLoaderRoute: typeof AdminTaxasCartaoRouteImport
       parentRoute: typeof AdminRoute
     }
     '/admin/taxas': {
@@ -2465,6 +2484,7 @@ interface AdminRouteChildren {
   AdminIntegracoesRoute: typeof AdminIntegracoesRoute
   AdminNotificacoesTesteRoute: typeof AdminNotificacoesTesteRoute
   AdminTaxasRoute: typeof AdminTaxasRoute
+  AdminTaxasCartaoRoute: typeof AdminTaxasCartaoRoute
   AdminTaxasWhatsappRoute: typeof AdminTaxasWhatsappRoute
   AdminTesourariaRoute: typeof AdminTesourariaRoute
   AdminTransacoesRoute: typeof AdminTransacoesRoute
@@ -2480,6 +2500,7 @@ const AdminRouteChildren: AdminRouteChildren = {
   AdminIntegracoesRoute: AdminIntegracoesRoute,
   AdminNotificacoesTesteRoute: AdminNotificacoesTesteRoute,
   AdminTaxasRoute: AdminTaxasRoute,
+  AdminTaxasCartaoRoute: AdminTaxasCartaoRoute,
   AdminTaxasWhatsappRoute: AdminTaxasWhatsappRoute,
   AdminTesourariaRoute: AdminTesourariaRoute,
   AdminTransacoesRoute: AdminTransacoesRoute,
