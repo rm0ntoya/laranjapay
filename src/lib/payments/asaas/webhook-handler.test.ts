@@ -27,6 +27,15 @@ vi.mock('@/services/temporary-pix-key-credit', () => ({
   processTemporaryPixKeyPayment: (...args: unknown[]) => processTemporaryPixKeyPaymentMock(...args),
 }));
 
+const processCardWebhookMock = vi.fn(
+  async (..._args: unknown[]): Promise<{ processed: boolean; creditedUserId?: string }> => ({ processed: true, creditedUserId: undefined }),
+);
+const sendCardDeliveryIfEnabledMock = vi.fn(async (..._args: unknown[]) => {});
+vi.mock('@/services/card-checkout', () => ({
+  processCardWebhook: (...args: unknown[]) => processCardWebhookMock(...args),
+  sendCardDeliveryIfEnabled: (...args: unknown[]) => sendCardDeliveryIfEnabledMock(...args),
+}));
+
 // Hooks best-effort pós-pagamento — mockados p/ testar resiliência do ack-200 sem DB.
 // maybeAutoWithdraw default no-op (não usa pix); getPix/getAsaasAddressKeys dummies (evitam
 // getCredential→DB). importActual preserva os demais exports de instance usados pelo fluxo PIX.
@@ -102,6 +111,8 @@ describe('handleAsaasWebhook', () => {
     processBoletoWebhookMock.mockClear();
     fulfillBoletoDeliveryMock.mockClear();
     processTemporaryPixKeyPaymentMock.mockClear();
+    processCardWebhookMock.mockClear();
+    sendCardDeliveryIfEnabledMock.mockClear();
   });
 
   it('PAYMENT_RECEIVED liquida a cobrança (status paid + crédito)', async () => {
@@ -407,5 +418,130 @@ describe('handleAsaasWebhook — roteamento chave pix temporária (sem DB)', () 
     }));
     expect(res.status).toBe(200);
     expect(processTemporaryPixKeyPaymentMock).not.toHaveBeenCalled();
+  });
+});
+
+// Roteamento por prefixo 'card:' é lógica pura de dispatch — sem DB, mesmo padrão do
+// describe de roteamento boleto acima. processCardWebhook/sendCardDeliveryIfEnabled mockados.
+describe('handleAsaasWebhook — roteamento cartão (sem DB)', () => {
+  const cardId = '44444444-4444-4444-4444-444444444444';
+
+  beforeEach(() => {
+    processCardWebhookMock.mockClear();
+    sendCardDeliveryIfEnabledMock.mockClear();
+    processBoletoWebhookMock.mockClear();
+    processCardWebhookMock.mockResolvedValue({ processed: true, creditedUserId: undefined });
+    sendCardDeliveryIfEnabledMock.mockResolvedValue(undefined);
+  });
+
+  it('PAYMENT_CONFIRMED com externalReference "card:<uuid>" roteia pro processCardWebhook com event CONFIRMED e dispara sendCardDeliveryIfEnabled', async () => {
+    const res = await handleAsaasWebhook(
+      JSON.stringify({
+        id: 'evt_card_confirmed',
+        event: 'PAYMENT_CONFIRMED',
+        payment: { id: 'pay_card_1', externalReference: `card:${cardId}` },
+      }),
+    );
+    expect(res.status).toBe(200);
+    expect(processCardWebhookMock).toHaveBeenCalledTimes(1);
+    expect(processCardWebhookMock).toHaveBeenCalledWith(expect.anything(), {
+      providerEventId: 'evt_card_confirmed',
+      cardCobrancaId: cardId,
+      event: 'CONFIRMED',
+    });
+    expect(sendCardDeliveryIfEnabledMock).toHaveBeenCalledTimes(1);
+    expect(sendCardDeliveryIfEnabledMock).toHaveBeenCalledWith(expect.anything(), cardId);
+  });
+
+  it('PAYMENT_RECEIVED com externalReference "card:<uuid>" roteia com event RECEIVED e NÃO dispara entrega', async () => {
+    const res = await handleAsaasWebhook(
+      JSON.stringify({
+        id: 'evt_card_received',
+        event: 'PAYMENT_RECEIVED',
+        payment: { id: 'pay_card_2', externalReference: `card:${cardId}` },
+      }),
+    );
+    expect(res.status).toBe(200);
+    expect(processCardWebhookMock).toHaveBeenCalledTimes(1);
+    expect(processCardWebhookMock).toHaveBeenCalledWith(expect.anything(), {
+      providerEventId: 'evt_card_received',
+      cardCobrancaId: cardId,
+      event: 'RECEIVED',
+    });
+    expect(sendCardDeliveryIfEnabledMock).not.toHaveBeenCalled();
+  });
+
+  it('PAYMENT_CHARGEBACK_REQUESTED com externalReference "card:<uuid>" roteia com event CHARGEBACK', async () => {
+    const res = await handleAsaasWebhook(
+      JSON.stringify({
+        id: 'evt_card_chargeback',
+        event: 'PAYMENT_CHARGEBACK_REQUESTED',
+        payment: { id: 'pay_card_3', externalReference: `card:${cardId}` },
+      }),
+    );
+    expect(res.status).toBe(200);
+    expect(processCardWebhookMock).toHaveBeenCalledTimes(1);
+    expect(processCardWebhookMock).toHaveBeenCalledWith(expect.anything(), {
+      providerEventId: 'evt_card_chargeback',
+      cardCobrancaId: cardId,
+      event: 'CHARGEBACK',
+    });
+    expect(sendCardDeliveryIfEnabledMock).not.toHaveBeenCalled();
+  });
+
+  it('PAYMENT_REFUNDED com externalReference "card:<uuid>" roteia com event REFUNDED', async () => {
+    const res = await handleAsaasWebhook(
+      JSON.stringify({
+        id: 'evt_card_refunded',
+        event: 'PAYMENT_REFUNDED',
+        payment: { id: 'pay_card_4', externalReference: `card:${cardId}` },
+      }),
+    );
+    expect(res.status).toBe(200);
+    expect(processCardWebhookMock).toHaveBeenCalledTimes(1);
+    expect(processCardWebhookMock).toHaveBeenCalledWith(expect.anything(), {
+      providerEventId: 'evt_card_refunded',
+      cardCobrancaId: cardId,
+      event: 'REFUNDED',
+    });
+  });
+
+  it('evento card:* SEM mapeamento (ex. PAYMENT_UPDATED) é ack silencioso — não chama processCardWebhook nem cai no fluxo PIX/boleto', async () => {
+    const res = await handleAsaasWebhook(
+      JSON.stringify({
+        id: 'evt_card_unmapped',
+        event: 'PAYMENT_UPDATED',
+        payment: { id: 'pay_card_5', externalReference: `card:${cardId}` },
+      }),
+    );
+    expect(res.status).toBe(200);
+    expect(processCardWebhookMock).not.toHaveBeenCalled();
+    expect(processBoletoWebhookMock).not.toHaveBeenCalled();
+  });
+
+  it('evento card:* NÃO cai no fluxo de cobrança PIX/boleto (processBoletoWebhook não é chamado em PAYMENT_CONFIRMED)', async () => {
+    const res = await handleAsaasWebhook(
+      JSON.stringify({
+        id: 'evt_card_no_pix',
+        event: 'PAYMENT_CONFIRMED',
+        payment: { id: 'pay_card_6', externalReference: `card:${cardId}` },
+      }),
+    );
+    expect(res.status).toBe(200);
+    expect(processBoletoWebhookMock).not.toHaveBeenCalled();
+    expect(processCardWebhookMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('falha em sendCardDeliveryIfEnabled não quebra o ack-200', async () => {
+    sendCardDeliveryIfEnabledMock.mockRejectedValueOnce(new Error('delivery boom'));
+    const res = await handleAsaasWebhook(
+      JSON.stringify({
+        id: 'evt_card_delivery_fail',
+        event: 'PAYMENT_CONFIRMED',
+        payment: { id: 'pay_card_7', externalReference: `card:${cardId}` },
+      }),
+    );
+    expect(res.status).toBe(200);
+    expect(sendCardDeliveryIfEnabledMock).toHaveBeenCalledTimes(1);
   });
 });

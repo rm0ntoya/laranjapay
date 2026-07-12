@@ -55,6 +55,39 @@ export async function handleAsaasWebhook(rawBody: string): Promise<Response> {
 
   try {
     const externalRef = String(payment?.externalReference ?? '');
+
+    if (externalRef.startsWith('card:')) {
+      const cardCobrancaId = externalRef.slice('card:'.length);
+      const providerEventId = eventId || `${String(payment?.id)}:${event}`;
+      const map: Record<string, 'CONFIRMED' | 'RECEIVED' | 'REFUNDED' | 'CHARGEBACK'> = {
+        PAYMENT_CONFIRMED: 'CONFIRMED',
+        PAYMENT_RECEIVED: 'RECEIVED',
+        PAYMENT_REFUNDED: 'REFUNDED',
+        PAYMENT_CHARGEBACK_REQUESTED: 'CHARGEBACK',
+      };
+      const mapped = map[event];
+      if (mapped) {
+        try {
+          const { processCardWebhook } = await import('@/services/card-checkout');
+          await processCardWebhook(db, { providerEventId, cardCobrancaId, event: mapped });
+        } catch (err) {
+          if (!isNotFoundLikeError(err)) throw err;
+          console.error('[asaas-webhook/card] cobrança de cartão não encontrada (ack mesmo assim)', err);
+        }
+        // entrega digital na CONFIRMAÇÃO (comprador pagou; não espera a liquidação D+32).
+        if (mapped === 'CONFIRMED') {
+          try {
+            const { sendCardDeliveryIfEnabled } = await import('@/services/card-checkout');
+            await sendCardDeliveryIfEnabled(db, cardCobrancaId);
+          } catch (e) {
+            console.error('[asaas-webhook/card] delivery falhou', e);
+          }
+        }
+      }
+      // demais eventos card:* sem mapeamento (ex.: PAYMENT_UPDATED): ack silencioso.
+      return OK();
+    }
+
     if (externalRef.startsWith('boleto:')) {
       const boletoId = externalRef.slice('boleto:'.length);
       const providerEventId = eventId || `${String(payment?.id)}:${event}`;
