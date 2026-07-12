@@ -46,6 +46,88 @@ export type CardCheckoutResult =
   | { ok: true; cardCobrancaId: string; status: 'confirmed' | 'pending'; valorExibicaoCents: number; installmentCount: number }
   | { ok: false; refusedReason: string };
 
+export interface CardCheckoutInput {
+  slug: string;
+  payerName: string;
+  payerEmail: string;
+  payerCpf: string;
+  postalCode: string;
+  addressNumber: string;
+  phone: string;
+  amountCents?: number;
+  couponCode?: string;
+  installmentCount: number;
+  card: { holderName: string; number: string; expiryMonth: string; expiryYear: string; ccv: string };
+}
+
+/** Algoritmo de Luhn — valida o número do cartão antes de gastar uma chamada à Asaas. */
+export function luhnOk(num: string): boolean {
+  let sum = 0;
+  let dbl = false;
+  for (let i = num.length - 1; i >= 0; i--) {
+    let d = num.charCodeAt(i) - 48;
+    if (dbl) {
+      d *= 2;
+      if (d > 9) d -= 9;
+    }
+    sum += d;
+    dbl = !dbl;
+  }
+  return num.length >= 13 && num.length <= 19 && sum % 10 === 0;
+}
+
+/** Lógica completa do checkout de cartão: rate limit anti card-testing + validação
+ *  Luhn/validade + delegação a `criarCardCheckout`. Vive aqui (services/, só alcançado via
+ *  import dinâmico) e não em lib/api/payment-link.functions.ts — aquele arquivo é importado
+ *  estaticamente por componentes client (LinkEditor.tsx) pros outros server fns; um export
+ *  de função com corpo real ali puxaria essa cadeia pro bundle do navegador (e o driver
+ *  postgres, que não roda no client, quebrando o build). Testável sem depender de contexto
+ *  de request HTTP real — `getRequestHeaders()` do TanStack Start só resolve dentro de uma
+ *  requisição de verdade, então o handler resolve o IP e repassa como argumento aqui. */
+export async function processarCheckoutCartao(
+  db: DB,
+  cardClient: AsaasCardClient,
+  customersClient: AsaasCustomersClient,
+  ip: string,
+  data: CardCheckoutInput,
+): Promise<CardCheckoutResult> {
+  const { checkRateLimit } = await import('@/lib/server/rate-limit');
+  const { DomainError } = await import('@/lib/errors');
+
+  // anti card-testing: 5/min por IP e 10/h por link+IP.
+  if (
+    !checkRateLimit(`cardchk:${ip}`, { limit: 5, windowMs: 60_000 }) ||
+    !checkRateLimit(`cardchk:${data.slug}:${ip}`, { limit: 10, windowMs: 3_600_000 })
+  ) {
+    throw new DomainError('Muitas tentativas — aguarde um instante.', 'RATE_LIMITED');
+  }
+
+  if (!luhnOk(data.card.number)) {
+    throw new DomainError('Número de cartão inválido.', 'INVALID_CARD_NUMBER');
+  }
+
+  const now = new Date();
+  const expiry = new Date(Number(data.card.expiryYear), Number(data.card.expiryMonth), 0, 23, 59, 59);
+  if (expiry < now) {
+    throw new DomainError('Cartão vencido.', 'INVALID_CARD_EXPIRY');
+  }
+
+  return criarCardCheckout(db, cardClient, customersClient, {
+    slug: data.slug,
+    payerName: data.payerName,
+    payerEmail: data.payerEmail,
+    payerCpf: data.payerCpf,
+    postalCode: data.postalCode.replace(/\D/g, ''),
+    addressNumber: data.addressNumber,
+    phone: data.phone.replace(/\D/g, ''),
+    amountCents: data.amountCents,
+    couponCode: data.couponCode,
+    installmentCount: data.installmentCount,
+    remoteIp: ip,
+    card: data.card,
+  });
+}
+
 /** Cria a cobrança de CARTÃO de um checkout. Espelho de `criarCheckoutCobranca`/
  *  `criarBoletoCheckout` (payment-link.ts): transação com revalidação do link + pricing +
  *  inserts; a chamada externa (Asaas) fica FORA da transação, com rollback compensatório.

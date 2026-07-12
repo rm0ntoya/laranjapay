@@ -3,7 +3,7 @@ import { useState, useEffect, useMemo } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { getWhatsappFeeConfigFn, setWhatsappFeeConfigFn } from '@/lib/api/admin-whatsapp-fee.functions';
-import { aplicarFeeWhatsapp } from '@/services/whatsapp-fee';
+import { aplicarFeeWhatsapp } from '@/domain/fee/whatsapp-fee';
 
 export const Route = createFileRoute('/admin/taxas-whatsapp')({
   head: () => ({ meta: [{ title: 'Admin — Taxas WhatsApp' }] }),
@@ -52,8 +52,8 @@ function TaxasWhatsapp() {
   }), [fields]);
 
   const previewCents = 10000; // R$ 100,00
-  const platformExtra = aplicarFeeWhatsapp(previewCents, { ...parsed, id: 'global', updatedAt: new Date() }, false);
-  const ownExtra = aplicarFeeWhatsapp(previewCents, { ...parsed, id: 'global', updatedAt: new Date() }, true);
+  const platformExtra = aplicarFeeWhatsapp(previewCents, parsed, false);
+  const ownExtra = aplicarFeeWhatsapp(previewCents, parsed, true);
 
   const salvar = useMutation({
     mutationFn: () => setWhatsappFeeConfigFn({ data: parsed }),

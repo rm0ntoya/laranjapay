@@ -8,7 +8,8 @@ import { criarLink } from '@/services/payment-link';
 import { checkRateLimit, __resetRateLimits } from '@/lib/server/rate-limit';
 import type { AsaasCardChargeInput, AsaasCardClient } from '@/lib/payments/asaas/card';
 import type { AsaasCustomersClient } from '@/lib/payments/asaas/customers';
-import { cardCheckoutInputSchema, luhnOk, processarCheckoutCartao } from './payment-link.functions';
+import { cardCheckoutInputSchema } from './payment-link.functions';
+import { luhnOk, processarCheckoutCartao } from '@/services/card-checkout';
 
 // ── fakes (mesmo padrão de src/services/card-checkout.test.ts) ─────────────
 

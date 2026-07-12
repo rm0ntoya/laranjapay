@@ -2,6 +2,8 @@ import { eq } from 'drizzle-orm';
 import type { DB } from '@/db/client';
 import { whatsappFeeConfig, type WhatsappFeeConfig } from '@/db/schema';
 
+export { aplicarFeeWhatsapp } from '@/domain/fee/whatsapp-fee';
+
 const DEFAULT_CONFIG_VALUES = {
   id: 'global' as const,
   platformNumberPercentBps: 0,
@@ -37,13 +39,4 @@ export async function setWhatsappFeeConfig(
     updatedAt: new Date(),
   };
   await db.insert(whatsappFeeConfig).values(values).onConflictDoUpdate({ target: whatsappFeeConfig.id, set: values });
-}
-
-/** Calcula o fee ADICIONAL (em cents) cobrado por cima do fee normal de cash-in,
- *  aplicado quando a cobrança foi enviada por WhatsApp. Usa o par platform_* ou
- *  own_* conforme a origem do número (`ownNumber`). Percentual arredondado pra baixo. */
-export function aplicarFeeWhatsapp(baseCents: number, cfg: WhatsappFeeConfig, ownNumber: boolean): number {
-  const percentBps = ownNumber ? cfg.ownNumberPercentBps : cfg.platformNumberPercentBps;
-  const fixedCents = ownNumber ? cfg.ownNumberFixedCents : cfg.platformNumberFixedCents;
-  return Math.floor((percentBps * baseCents) / 10000) + fixedCents;
 }

@@ -1,10 +1,11 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
-import { ArrowLeft, ArrowUpRight, Check, CheckCircle2, Loader2, Zap, Gem, Landmark } from "lucide-react";
+import { ArrowLeft, ArrowUpRight, Check, CheckCircle2, Loader2, Zap, Gem, Landmark, ShieldCheck } from "lucide-react";
 import { formatBRL } from "@/lib/mock-data";
 import { cn } from "@/lib/utils";
 import { criarEnvioFn, consultarChavePixFn } from "@/lib/api/envio.functions";
+import { status2faFn } from "@/lib/api/two-factor.functions";
 import { isAmbiguousPixKey } from "@/domain/pix";
 import { getSendableWalletsFn } from "@/lib/api/wallets.functions";
 import type { WalletId } from "@/lib/payments/types";
@@ -232,6 +233,7 @@ function Enviar() {
   const [valor, setValor] = useState("");
   const [mensagem, setMensagem] = useState("");
   const [pin, setPin] = useState("");
+  const [totp, setTotp] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [confirmOpen, setConfirmOpen] = useState(false);
@@ -315,8 +317,27 @@ function Enviar() {
     setConfirmOpen(true);
   };
 
-  const finalizar = async () => {
+  // Confirmação do modal "Confirmar envio?" — só aqui checa 2FA (não no PIN nem antes),
+  // pra não atrasar a etapa do teclado com uma chamada de rede. Se 2FA ativo, manda pra
+  // etapa dedicada (step 4) em vez de enviar sem o código, que o backend sempre exige.
+  const handleConfirmar = async () => {
     setConfirmOpen(false);
+    let enabled = false;
+    try {
+      enabled = (await status2faFn()).enabled;
+    } catch {
+      enabled = false;
+    }
+    if (enabled) {
+      setTotp("");
+      setError("");
+      setStep(4);
+    } else {
+      void finalizar(undefined);
+    }
+  };
+
+  const finalizar = async (totpCode: string | undefined) => {
     setLoading(true);
     setError("");
     try {
@@ -327,6 +348,7 @@ function Enviar() {
           pixKeyType: tipoChave,
           recipientName: nome.trim(),
           securityKey: pin,
+          ...(totpCode ? { totpToken: totpCode } : {}),
           idempotencyKey: idempotencyKeyRef.current!,
           wallet,
         },
@@ -335,26 +357,35 @@ function Enviar() {
       setDone(true);
     } catch (err) {
       setLoading(false);
-      setStep(3);
       // permite uma nova tentativa gerar uma nova idempotencyKey apenas se o
       // erro não for transitório — mantemos a mesma chave para retries seguros
       const code = (err as { code?: string })?.code;
       const message = (err as { message?: string })?.message;
-      if (code === "SECURITY_KEY_INVALID") {
+      if (code === "TOTP_REQUIRED" || code === "TOTP_INVALID") {
+        setError(code === "TOTP_REQUIRED" ? "Digite o código do seu app autenticador." : "Código 2FA inválido.");
+        setTotp("");
+        setStep(4);
+      } else if (code === "SECURITY_KEY_INVALID") {
         setError("Chave de segurança incorreta.");
+        setStep(3);
       } else if (code === "NOT_VERIFIED") {
         setError("Verificação de identidade pendente.");
+        setStep(3);
       } else if (code === "PAYMENT_REJECTED" || code === "PAYMENT_PROVIDER_ERROR" || code === "PAYMENT_UNKNOWN_STATUS") {
         setError(message ?? "Não foi possível concluir o envio.");
+        setStep(3);
         // pagamento falhou/foi revertido — uma nova tentativa deve gerar nova chave
         idempotencyKeyRef.current = null;
       } else if (code === "INSUFFICIENT_FUNDS") {
         setError("Saldo insuficiente para esta transferência.");
+        setStep(3);
       } else if (code === "INVALID_AMOUNT" || code === "INVALID_RECIPIENT") {
         setError(message ?? "Dados do envio inválidos.");
+        setStep(3);
         idempotencyKeyRef.current = null;
       } else {
         setError(message ?? "Não foi possível concluir o envio. Tente novamente.");
+        setStep(3);
       }
     }
   };
@@ -646,6 +677,48 @@ function Enviar() {
                 )}
               </div>
             )}
+
+            {step === 4 && (
+              <div className="space-y-4">
+                <div className="flex items-center gap-3">
+                  <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-lp-orange/15 text-lp-orange-deep">
+                    <ShieldCheck className="h-5 w-5" />
+                  </span>
+                  <div>
+                    <p className="text-sm font-semibold text-foreground">Autenticação em duas etapas</p>
+                    <p className="text-xs text-muted-foreground">Código do seu aplicativo autenticador</p>
+                  </div>
+                </div>
+                {loading ? (
+                  <div className="grid place-items-center gap-3 py-8 text-center">
+                    <Loader2 className="h-10 w-10 animate-spin text-lp-orange-light" />
+                    <p className="text-sm font-medium text-foreground">Processando envio…</p>
+                  </div>
+                ) : (
+                  <>
+                    <input
+                      autoFocus
+                      inputMode="numeric"
+                      value={totp}
+                      maxLength={6}
+                      onChange={(e) => { setTotp(e.target.value.replace(/\D/g, "").slice(0, 6)); setError(""); }}
+                      placeholder="000000"
+                      className="h-14 w-full rounded-xl border border-border bg-background text-center text-2xl tracking-[0.4em] tabular-nums text-foreground outline-none focus:border-lp-orange-light focus:ring-2 focus:ring-lp-orange-light/40"
+                    />
+                    {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+                    <button
+                      onClick={() => {
+                        if (totp.length < 6) { setError("Informe o código de 6 dígitos."); return; }
+                        void finalizar(totp);
+                      }}
+                      className="flex h-12 w-full items-center justify-center rounded-xl bg-gradient-brand text-sm font-semibold text-primary-foreground"
+                    >
+                      Confirmar envio
+                    </button>
+                  </>
+                )}
+              </div>
+            )}
           </div>
         </div>
 
@@ -670,7 +743,7 @@ function Enviar() {
               <button onClick={() => setConfirmOpen(false)} className="h-11 flex-1 rounded-xl border border-border text-sm font-semibold text-foreground hover:bg-muted">
                 Cancelar
               </button>
-              <button onClick={finalizar} className="h-11 flex-1 rounded-xl bg-gradient-brand text-sm font-semibold text-primary-foreground">
+              <button onClick={handleConfirmar} className="h-11 flex-1 rounded-xl bg-gradient-brand text-sm font-semibold text-primary-foreground">
                 Confirmar
               </button>
             </div>

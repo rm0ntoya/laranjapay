@@ -1,10 +1,6 @@
 import { createServerFn } from '@tanstack/react-start';
 import { z } from 'zod';
 import { authMiddleware } from '@/lib/auth-middleware';
-import type { DB } from '@/db/client';
-import type { AsaasCardClient } from '@/lib/payments/asaas/card';
-import type { AsaasCustomersClient } from '@/lib/payments/asaas/customers';
-import type { CardCheckoutResult } from '@/services/card-checkout';
 
 /** Exportado pra teste de contrato do schema (ver payment-link-schema.test.ts): garante
  *  que `wallet` omitido não colapsa pra um default que sobrescreveria o valor no update. */
@@ -195,72 +191,6 @@ export const cardCheckoutInputSchema = z.object({
   }),
 });
 
-/** Algoritmo de Luhn — valida o número do cartão antes de gastar uma chamada à Asaas. */
-export function luhnOk(num: string): boolean {
-  let sum = 0;
-  let dbl = false;
-  for (let i = num.length - 1; i >= 0; i--) {
-    let d = num.charCodeAt(i) - 48;
-    if (dbl) {
-      d *= 2;
-      if (d > 9) d -= 9;
-    }
-    sum += d;
-    dbl = !dbl;
-  }
-  return num.length >= 13 && num.length <= 19 && sum % 10 === 0;
-}
-
-/** Lógica completa do checkout de cartão: rate limit anti card-testing + validação
- *  Luhn/validade + delegação a `criarCardCheckout`. Extraída do handler do server fn pra
- *  ser testável sem depender de contexto de request HTTP real — `getRequestHeaders()` do
- *  TanStack Start só resolve dentro de uma requisição de verdade (indisponível em teste
- *  unitário puro), então o handler resolve o IP e repassa como argumento aqui. */
-export async function processarCheckoutCartao(
-  db: DB,
-  cardClient: AsaasCardClient,
-  customersClient: AsaasCustomersClient,
-  ip: string,
-  data: z.infer<typeof cardCheckoutInputSchema>,
-): Promise<CardCheckoutResult> {
-  const { checkRateLimit } = await import('@/lib/server/rate-limit');
-  const { DomainError } = await import('@/lib/errors');
-
-  // anti card-testing: 5/min por IP e 10/h por link+IP.
-  if (
-    !checkRateLimit(`cardchk:${ip}`, { limit: 5, windowMs: 60_000 }) ||
-    !checkRateLimit(`cardchk:${data.slug}:${ip}`, { limit: 10, windowMs: 3_600_000 })
-  ) {
-    throw new DomainError('Muitas tentativas — aguarde um instante.', 'RATE_LIMITED');
-  }
-
-  if (!luhnOk(data.card.number)) {
-    throw new DomainError('Número de cartão inválido.', 'INVALID_CARD_NUMBER');
-  }
-
-  const now = new Date();
-  const expiry = new Date(Number(data.card.expiryYear), Number(data.card.expiryMonth), 0, 23, 59, 59);
-  if (expiry < now) {
-    throw new DomainError('Cartão vencido.', 'INVALID_CARD_EXPIRY');
-  }
-
-  const { criarCardCheckout } = await import('@/services/card-checkout');
-  return criarCardCheckout(db, cardClient, customersClient, {
-    slug: data.slug,
-    payerName: data.payerName,
-    payerEmail: data.payerEmail,
-    payerCpf: data.payerCpf,
-    postalCode: data.postalCode.replace(/\D/g, ''),
-    addressNumber: data.addressNumber,
-    phone: data.phone.replace(/\D/g, ''),
-    amountCents: data.amountCents,
-    couponCode: data.couponCode,
-    installmentCount: data.installmentCount,
-    remoteIp: ip,
-    card: data.card,
-  });
-}
-
 export const criarCheckoutCartaoFn = createServerFn({ method: 'POST' })
   .inputValidator(cardCheckoutInputSchema)
   .handler(async ({ data }) => {
@@ -275,5 +205,11 @@ export const criarCheckoutCartaoFn = createServerFn({ method: 'POST' })
     const { getAsaasCard, getAsaasCustomers } = await import('@/lib/payments/instance');
     const [cardClient, customersClient] = await Promise.all([getAsaasCard(), getAsaasCustomers()]);
 
+    // processarCheckoutCartao mora em services/card-checkout.ts (não neste arquivo) — este
+    // módulo é importado por componentes client (LinkEditor.tsx) pros outros server fns; um
+    // export de função com corpo real (mesmo só com imports dinâmicos dentro) no topo deste
+    // arquivo puxa a cadeia pro bundle do navegador e quebra o build (driver postgres não
+    // roda no client). Import dinâmico aqui mantém esse arquivo só com stubs/schema puros.
+    const { processarCheckoutCartao } = await import('@/services/card-checkout');
     return processarCheckoutCartao(getDb(), cardClient, customersClient, ip, data);
   });
