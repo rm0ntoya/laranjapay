@@ -13,9 +13,30 @@ import {
 import { setWalletSettings } from '@/services/platform-settings';
 import { criarLink } from '@/services/payment-link';
 import { getSaldo, getSaldoPorCarteira } from '@/services/ledger';
+import { setCardFeeConfig } from '@/services/card-fee';
 import type { AsaasCardChargeInput, AsaasCardClient } from '@/lib/payments/asaas/card';
 import type { AsaasCustomersClient } from '@/lib/payments/asaas/customers';
 import { criarCardCheckout, processCardWebhook } from './card-checkout';
+
+// card_settings/card_fee_tiers são singletons globais (id fixo), sem FK pra `users` —
+// truncateAll() não os limpa (evitar TRUNCATE nessas tabelas quando testes rodam em paralelo
+// contra o mesmo Postgres real causa deadlock entre workers). Testes que mutam a config
+// (aqui ou em card-fee.test.ts) podem vazar valores entre arquivos; resetar via UPDATE
+// idempotente (setCardFeeConfig) no beforeEach garante determinismo sem TRUNCATE.
+async function resetCardFeeDefaults() {
+  await setCardFeeConfig(testDb, {
+    tiers: [
+      { id: 'a_vista', costPercentBps: 299, costFixedCents: 49 },
+      { id: 'p2_6', costPercentBps: 349, costFixedCents: 49 },
+      { id: 'p7_12', costPercentBps: 399, costFixedCents: 49 },
+      { id: 'p13_21', costPercentBps: 429, costFixedCents: 49 },
+    ],
+    marginPercentBps: 0,
+    marginFixedCents: 0,
+    holdDays: 2,
+    minAmountCents: 500,
+  });
+}
 
 vi.mock('@/lib/email/send', () => ({
   sendDeliveryEmail: vi.fn().mockResolvedValue(undefined),
@@ -125,6 +146,7 @@ describe('criarCardCheckout', () => {
   beforeEach(async () => {
     await truncateAll();
     await setWalletSettings(testDb, { asaasEnabled: true });
+    await resetCardFeeDefaults();
   });
 
   it('link que não aceita cartão → CARD_NOT_ACCEPTED', async () => {
@@ -168,15 +190,16 @@ describe('criarCardCheckout', () => {
     expect(res.ok).toBe(true);
     if (!res.ok) return;
     expect(res.status).toBe('confirmed');
-    expect(res.valorExibicaoCents).toBe(10000);
+    // 3x > maxInstallmentsNoInterest (default 1) → repassa (cashInNet); tier p2_6 = 349bps+49.
+    expect(res.valorExibicaoCents).toBe(10413);
     expect(res.installmentCount).toBe(3);
 
     const [cob] = await testDb.select().from(cardCobrancas).where(eq(cardCobrancas.id, res.cardCobrancaId));
     expect(cob.status).toBe('confirmed');
     expect(cob.confirmedAt).not.toBeNull();
-    expect(cob.valorCents).toBe(10000);
-    expect(cob.taxaCents).toBe(250); // 2% + 50 centavos (DEFAULT_FEE_CONFIG.cashIn)
-    expect(cob.liquidoCents).toBe(9750);
+    expect(cob.valorCents).toBe(10413);
+    expect(cob.taxaCents).toBe(413); // tier p2_6 (349bps+49) sobre payerPaysCents 10413
+    expect(cob.liquidoCents).toBe(10000); // repassado: vendedor recebe o face cheio
     expect(cob.installmentCount).toBe(3);
     expect(cob.cardBrand).toBe('VISA');
     expect(cob.cardLast4).toBe('1111');
@@ -196,12 +219,12 @@ describe('criarCardCheckout', () => {
     expect(cardClient.calls[0].externalReference).toBe(`card:${cob.id}`);
     expect(cardClient.calls[0].remoteIp).toBe('203.0.113.10');
     expect(cardClient.calls[0].installmentCount).toBe(3);
-    expect(cardClient.calls[0].valueReais).toBe(100);
+    expect(cardClient.calls[0].valueReais).toBe(104.13);
 
     const [lp] = await testDb.select().from(linkPayments).where(eq(linkPayments.cardCobrancaId, cob.id));
     expect(lp).toBeDefined();
     expect(lp.status).toBe('paid');
-    expect(lp.grossAmountCents).toBe(10000);
+    expect(lp.grossAmountCents).toBe(10413);
 
     const [l] = await testDb.select().from(paymentLinks).where(eq(paymentLinks.id, link.id));
     expect(l.usedCount).toBe(1);
@@ -277,6 +300,59 @@ describe('criarCardCheckout', () => {
     const [l] = await testDb.select().from(paymentLinks).where(eq(paymentLinks.id, link.id));
     expect(l.usedCount).toBe(1);
   });
+
+  it('à vista (<= limite sem juros) ABSORVE: comprador paga face, vendedor recebe face - taxa', async () => {
+    const { user } = await createUser({ saldo: 0 });
+    const link = await createCardLink(user.id); // fixed 10000, maxInstallments 12
+    await testDb.update(paymentLinks).set({ maxInstallmentsNoInterest: 1 }).where(eq(paymentLinks.id, link.id));
+
+    const res = await criarCardCheckout(testDb, fakeCardClient(), fakeCustomersClient(), {
+      slug: link.slug, payerName: 'C', payerEmail: 'c@t.com', payerCpf: '11144477735',
+      postalCode: '01310100', addressNumber: '1', phone: '11999998888', installmentCount: 1,
+      remoteIp: '203.0.113.1', card: { holderName: 'C', number: '4111111111111111', expiryMonth: '12', expiryYear: '2099', ccv: '123' },
+    });
+    expect(res.ok).toBe(true); if (!res.ok) return;
+    // à vista: cost 299bps+49 => fee(10000)=ceil(10000*299/10000)+49 = 299+49 = 348
+    expect(res.valorExibicaoCents).toBe(10000); // comprador paga face
+    const [cob] = await testDb.select().from(cardCobrancas).where(eq(cardCobrancas.id, res.cardCobrancaId));
+    expect(cob.taxaCents).toBe(348);
+    expect(cob.liquidoCents).toBe(10000 - 348); // vendedor absorve
+  });
+
+  it('9x (> limite sem juros) REPASSA: comprador paga face + taxa, vendedor recebe face cheio', async () => {
+    const { user } = await createUser({ saldo: 0 });
+    const link = await createCardLink(user.id);
+    await testDb.update(paymentLinks).set({ maxInstallmentsNoInterest: 6 }).where(eq(paymentLinks.id, link.id));
+
+    const res = await criarCardCheckout(testDb, fakeCardClient(), fakeCustomersClient(), {
+      slug: link.slug, payerName: 'C', payerEmail: 'c@t.com', payerCpf: '11144477735',
+      postalCode: '01310100', addressNumber: '1', phone: '11999998888', installmentCount: 9,
+      remoteIp: '203.0.113.1', card: { holderName: 'C', number: '4111111111111111', expiryMonth: '12', expiryYear: '2099', ccv: '123' },
+    });
+    expect(res.ok).toBe(true); if (!res.ok) return;
+    const [cob] = await testDb.select().from(cardCobrancas).where(eq(cardCobrancas.id, res.cardCobrancaId));
+    // 7-12x: 399bps+49. cashInNet(10000, {399,49}) => vendedor recebe >= 10000
+    expect(cob.liquidoCents).toBeGreaterThanOrEqual(10000);
+    expect(cob.valorCents).toBeGreaterThan(10000); // comprador paga a mais
+  });
+
+  it('rejeita base abaixo do mínimo pós-cupom', async () => {
+    const { user } = await createUser({ saldo: 0 });
+    const link = await createCardLink(user.id);
+    // cupom que zera quase tudo → base < 500. (assume helper de cupom; se não houver, ajustar min via setCardFeeConfig e usar amount baixo em link 'open')
+    // Alternativa determinística: min alto via config.
+    const { setCardFeeConfig } = await import('@/services/card-fee');
+    await setCardFeeConfig(testDb, { tiers: [
+      { id: 'a_vista', costPercentBps: 299, costFixedCents: 49 }, { id: 'p2_6', costPercentBps: 349, costFixedCents: 49 },
+      { id: 'p7_12', costPercentBps: 399, costFixedCents: 49 }, { id: 'p13_21', costPercentBps: 429, costFixedCents: 49 },
+    ], marginPercentBps: 0, marginFixedCents: 0, holdDays: 2, minAmountCents: 20000 });
+
+    await expect(criarCardCheckout(testDb, fakeCardClient(), fakeCustomersClient(), {
+      slug: link.slug, payerName: 'C', payerEmail: 'c@t.com', payerCpf: '11144477735',
+      postalCode: '01310100', addressNumber: '1', phone: '11999998888', installmentCount: 1,
+      remoteIp: '203.0.113.1', card: { holderName: 'C', number: '4111111111111111', expiryMonth: '12', expiryYear: '2099', ccv: '123' },
+    })).rejects.toMatchObject({ code: 'AMOUNT_BELOW_MIN' });
+  });
 });
 
 describe('processCardWebhook — RECEIVED / chargeback / refund', () => {
@@ -286,6 +362,7 @@ describe('processCardWebhook — RECEIVED / chargeback / refund', () => {
   beforeEach(async () => {
     await truncateAll();
     await setWalletSettings(testDb, { asaasEnabled: true });
+    await resetCardFeeDefaults();
   });
 
   it('RECEIVED credita o líquido via creditCashIn uma única vez (idempotente) e marca received', async () => {
@@ -298,8 +375,8 @@ describe('processCardWebhook — RECEIVED / chargeback / refund', () => {
     });
     expect(r1).toEqual({ processed: true, creditedUserId: user.id });
 
-    expect(await getSaldo(testDb, user.id)).toBe(9750);
-    expect((await getSaldoPorCarteira(testDb, user.id)).asaas).toBe(9750);
+    expect(await getSaldo(testDb, user.id)).toBe(9652);
+    expect((await getSaldoPorCarteira(testDb, user.id)).asaas).toBe(9652);
 
     const [cob] = await testDb.select().from(cardCobrancas).where(eq(cardCobrancas.id, cardCobrancaId));
     expect(cob.status).toBe('received');
@@ -319,7 +396,7 @@ describe('processCardWebhook — RECEIVED / chargeback / refund', () => {
       cardCobrancaId,
       event: 'RECEIVED',
     });
-    expect(await getSaldo(testDb, user.id)).toBe(9750);
+    expect(await getSaldo(testDb, user.id)).toBe(9652);
 
     const txs = await testDb.select().from(transacoes).where(eq(transacoes.idempotencyKey, `cardcob:${cardCobrancaId}`));
     expect(txs).toHaveLength(1);
@@ -330,7 +407,7 @@ describe('processCardWebhook — RECEIVED / chargeback / refund', () => {
   it('CHARGEBACK após RECEIVED estorna o crédito (idempotente entre eventos), marca chargeback e notifica o vendedor', async () => {
     const { user, cardCobrancaId } = await approvedCheckout();
     await processCardWebhook(testDb, { providerEventId: 'evt_recv_1', cardCobrancaId, event: 'RECEIVED' });
-    expect(await getSaldo(testDb, user.id)).toBe(9750);
+    expect(await getSaldo(testDb, user.id)).toBe(9652);
 
     const r = await processCardWebhook(testDb, {
       providerEventId: 'evt_cb_1',
@@ -371,8 +448,8 @@ describe('processCardWebhook — RECEIVED / chargeback / refund', () => {
 
     await processCardWebhook(testDb, { providerEventId: 'evt_cb_1', cardCobrancaId, event: 'CHARGEBACK' });
 
-    expect(await getSaldo(testDb, user.id)).toBe(-9750);
-    expect((await getSaldoPorCarteira(testDb, user.id)).asaas).toBe(-9750);
+    expect(await getSaldo(testDb, user.id)).toBe(-9652);
+    expect((await getSaldoPorCarteira(testDb, user.id)).asaas).toBe(-9652);
   });
 
   it('CHARGEBACK antes do RECEIVED só marca status (não debita nada)', async () => {

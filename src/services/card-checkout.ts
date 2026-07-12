@@ -165,11 +165,16 @@ export async function criarCardCheckout(
       couponCode: args.couponCode,
     });
 
-    const { resolveFeeConfig } = await import('@/services/fee');
-    const feeCfg = await resolveFeeConfig(tx, l.userId, 'asaas');
-    const result =
-      l.feeMode === 'pass' ? cashInNet(base, feeCfg.cashIn) : cashInFace(base, feeCfg.cashIn);
-    const custoGatewayCents = fee(result.payerPaysCents, feeCfg.supplierCashIn);
+    const { resolveCardFee, getCardSettings } = await import('@/services/card-fee');
+    const { minAmountCents } = await getCardSettings(tx);
+    if (base < minAmountCents) {
+      throw new DomainError('valor abaixo do mínimo permitido', 'AMOUNT_BELOW_MIN');
+    }
+    const { charged, cost } = await resolveCardFee(tx, args.installmentCount);
+    // feeMode por parcela: até o limite sem juros o vendedor absorve; acima, repassa ao comprador.
+    const effectiveFeeMode = args.installmentCount <= l.maxInstallmentsNoInterest ? 'absorb' : 'pass';
+    const result = effectiveFeeMode === 'pass' ? cashInNet(base, charged) : cashInFace(base, charged);
+    const custoGatewayCents = fee(result.payerPaysCents, cost);
 
     const [row] = await tx
       .insert(cardCobrancas)
