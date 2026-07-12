@@ -40,14 +40,15 @@ export async function getGgpix(): Promise<PixProvider & TreasuryProvider> {
 }
 
 /**
- * accounts.onlyup.com.br e secureapi.onlyup-prod.onz.software resolvem pro MESMO servidor
- * (mesmo IP) — mas só secureapi aceita nosso certificado de cash-out no handshake mTLS.
- * As rotas documentadas (token e transferência), porém, só respondem sob o header
- * Host: accounts.onlyup.com.br. Confirmado testando manualmente linha a linha — sem essa
- * combinação exata, a API de accounts nunca autentica nem processa pagamento.
+ * HISTÓRICO: até ~2026-07-08 a infra da OnlyUp roteava pelo header Host — era preciso
+ * conectar em secureapi.onlyup-prod.onz.software (único SNI que aceitava nosso mTLS) e
+ * sobrescrever Host: accounts.onlyup.com.br. Em ~2026-07-12 eles passaram a rotear por
+ * SNI: o hack antigo caiu num backend default (404 genérico em toda rota, inclusive
+ * /pix/payments/dict) e o SNI accounts.onlyup.com.br passou a aceitar mTLS diretamente
+ * (verificado: handshake exige certificado de cliente). Conexão direta, sem override.
  */
-const ONLYUP_ACCOUNTS_HOST = 'secureapi.onlyup-prod.onz.software';
-const ONLYUP_ACCOUNTS_HOST_HEADER = 'accounts.onlyup.com.br';
+const ONLYUP_ACCOUNTS_HOST = 'accounts.onlyup.com.br';
+const ONLYUP_ACCOUNTS_HOST_HEADER = undefined;
 
 function buildOnlyUp(): PixProvider {
   const clientId = process.env.ONLYUP_CLIENT_ID;
