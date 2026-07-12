@@ -3,7 +3,7 @@ import type { DB } from '@/db/client';
 import type { PixProvider, PixKeyType } from '@/lib/payments/types';
 import { autoWithdrawalConfig, users } from '@/db/schema';
 import { cashOut as cashOutFee, aMax } from '@/domain/fee/fee-engine';
-import { getSaldo, debitCashOut, completeCashOut, reverseCashOut, setCashOutProviderRef } from '@/services/ledger';
+import { getSaldoPorCarteira, debitCashOut, completeCashOut, reverseCashOut, setCashOutProviderRef } from '@/services/ledger';
 import { DomainError } from '@/lib/errors';
 
 const PIX_KEY_TYPE_MAP: Record<string, PixKeyType> = {
@@ -67,7 +67,12 @@ export async function maybeAutoWithdraw(db: DB, pix: PixProvider, userId: string
     const [u] = await db.select({ kyc: users.kycStatus }).from(users).where(eq(users.id, userId));
     if (u?.kyc !== 'approved') return; // exige KYC aprovado, igual saque manual
 
-    const saldo = await getSaldo(db, userId);
+    // Varre só o saldo DA CARTEIRA do provedor que disparou o webhook — nunca o saldo
+    // combinado das duas carteiras, senão o sweep é dimensionado maior do que essa
+    // carteira específica realmente tem (debitCashOut então rejeita por saldo insuficiente
+    // mesmo com saldo total de sobra na outra carteira).
+    const porCarteira = await getSaldoPorCarteira(db, userId);
+    const saldo = porCarteira[pix.providerName];
     if (saldo < cfg.thresholdCents) return;
 
     const { resolveFeeConfig } = await import('@/services/fee');

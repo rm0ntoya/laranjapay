@@ -1,10 +1,11 @@
-import { createFileRoute, Link, useRouter } from "@tanstack/react-router";
+import { createFileRoute, useRouter } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Users, Plus, MoreVertical, Send, Pencil, Trash2, X, RefreshCcw } from "lucide-react";
 import { initials, avatarTint, type Contato } from "@/lib/mock-data";
 import { cn } from "@/lib/utils";
 import { listarContatosFn, criarContatoFn, removerContatoFn } from "@/lib/api/contatos.functions";
+import { useTransfer } from "@/components/app/TransferModals";
 import { PageHeader } from "@/components/ui-pro/PageHeader";
 import { EmptyState } from "@/components/ui-pro/EmptyState";
 import { DataTable, type DataTableColumn } from "@/components/ui-pro/DataTable";
@@ -27,6 +28,7 @@ export const Route = createFileRoute("/app/contatos")({
 function Contatos() {
   const initialList = Route.useLoaderData();
   const router = useRouter();
+  const { openSend } = useTransfer();
   const [list, setList] = useState<Contato[]>(initialList);
   const [editing, setEditing] = useState<Contato | null>(null);
   const [formOpen, setFormOpen] = useState(false);
@@ -118,10 +120,8 @@ function Contatos() {
             </button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="w-44">
-            <DropdownMenuItem asChild className="cursor-pointer gap-2">
-              <Link to="/app/enviar">
-                <Send className="h-4 w-4 text-lp-orange" /> Enviar PIX
-              </Link>
+            <DropdownMenuItem onClick={openSend} className="cursor-pointer gap-2">
+              <Send className="h-4 w-4 text-lp-orange" /> Enviar PIX
             </DropdownMenuItem>
             <DropdownMenuItem onClick={() => openEdit(c)} className="cursor-pointer gap-2">
               <Pencil className="h-4 w-4" /> Editar
