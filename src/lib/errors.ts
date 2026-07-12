@@ -4,9 +4,14 @@ export class DomainError extends Error {
     this.name = 'DomainError';
   }
 }
+// Rótulo público da carteira — nunca expor o nome do provedor real (onlyup/ggpix)
+// pro usuário final nem em respostas de API consumidas por terceiros.
+const PUBLIC_WALLET_LABEL: Record<string, string> = { onlyup: 'principal', ggpix: 'secundária' };
+
 export class InsufficientFundsError extends DomainError {
   constructor(wallet?: string) {
-    super(wallet ? `saldo insuficiente na carteira ${wallet}` : 'saldo insuficiente', 'INSUFFICIENT_FUNDS');
+    const label = wallet ? (PUBLIC_WALLET_LABEL[wallet] ?? wallet) : undefined;
+    super(label ? `saldo insuficiente na carteira ${label}` : 'saldo insuficiente', 'INSUFFICIENT_FUNDS');
   }
 }
 export class DailyLimitExceededError extends DomainError {

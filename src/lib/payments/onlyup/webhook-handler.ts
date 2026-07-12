@@ -1,6 +1,7 @@
 import { eq } from 'drizzle-orm';
 import { db } from '@/db/client';
 import { cobrancas } from '@/db/schema/cobrancas';
+import { transacoes } from '@/db/schema/transacoes';
 import { processCobrancaWebhook } from '@/services/cobranca';
 import { processTransferEvent } from '@/services/webhook';
 import { NotFoundError } from '@/lib/errors';
@@ -82,9 +83,29 @@ export async function handleOnlyUpWebhook(rawBody: string): Promise<Response> {
           console.error('[onlyup-webhook] notifyCobrancaPaid falhou', e);
         }
       } else if (ev.status === 'paid' || ev.status === 'failed' || ev.status === 'canceled') {
+        let resolvedTransacaoId = ev.externalId;
+
+        // A OnlyUp às vezes ecoa o próprio ID dela em vez do nosso x-idempotency-key
+        // (mesmo problema já visto no PIX_IN) — se externalId não é um UUID nosso,
+        // tenta achar a transação pelo providerRef gravado no cashOut (ver real.ts).
+        if (!UUID_RE.test(resolvedTransacaoId)) {
+          const [tx] = await db
+            .select({ id: transacoes.id })
+            .from(transacoes)
+            .where(eq(transacoes.providerRef, ev.providerRef));
+          if (!tx) {
+            console.warn('[onlyup-webhook] cash-out não encontrado para providerRef', ev.providerRef);
+            return new Response(JSON.stringify({ ok: true }), {
+              status: 200,
+              headers: { 'Content-Type': 'application/json' },
+            });
+          }
+          resolvedTransacaoId = tx.id;
+        }
+
         await processTransferEvent(db, {
           providerEventId,
-          transacaoId: ev.externalId,
+          transacaoId: resolvedTransacaoId,
           status: ev.status === 'paid' ? 'success' : 'failed',
           providerRef: ev.providerRef || undefined,
         });

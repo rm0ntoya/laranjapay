@@ -219,8 +219,14 @@ export function createRealOnlyUp(cfg: RealOnlyUpConfig): PixProvider {
         throw new Error(`onlyup: cashOut falhou (${status}): ${JSON.stringify(json).slice(0, 300)}`);
       }
 
+      // OnlyUp não documenta o nome do campo do ID dela na resposta do POST — tenta os
+      // candidatos usuais. Guardar esse ID é o que permite casar o webhook de confirmação
+      // depois, quando ela ecoa o próprio ID em vez do nosso x-idempotency-key.
+      const onlyUpId = json.id ?? json.transactionId ?? json.paymentId ?? json.txId;
+      const providerRef = onlyUpId != null ? `out:${onlyUpId}` : `out:${input.externalId}`;
+
       // 202 Accepted — assíncrono; status real vem via webhook
-      return { providerRef: `out:${input.externalId}`, status: 'pending' };
+      return { providerRef, status: 'pending' };
     },
 
     async getBalance(): Promise<BalanceResult> {

@@ -313,7 +313,7 @@ function SendModal({ open, onClose }: { open: boolean; onClose: () => void }) {
       const code = (err as { code?: string })?.code;
       // Erros de 2FA: volta pra etapa do código.
       if (code === "TOTP_REQUIRED" || code === "TOTP_INVALID") {
-        setError("Código 2FA inválido.");
+        setError(code === "TOTP_REQUIRED" ? "Digite o código do seu app autenticador." : "Código 2FA inválido.");
         setTotp("");
         setStep("totp");
         return;
@@ -756,7 +756,7 @@ export function SacarAgoraModal({
     } catch (err) {
       const code = (err as { code?: string })?.code;
       if (code === "TOTP_REQUIRED" || code === "TOTP_INVALID") {
-        setError("Código 2FA inválido.");
+        setError(code === "TOTP_REQUIRED" ? "Digite o código do seu app autenticador." : "Código 2FA inválido.");
         setTotp("");
         setStep("totp");
         return;

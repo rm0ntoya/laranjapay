@@ -4,7 +4,7 @@ import { webhookEventos, transacoes, apiApps, users } from '@/db/schema';
 import { creditCashIn, completeCashOut, reverseCashOut } from '@/services/ledger';
 import { criarNotificacao } from '@/services/notificacoes';
 import { enqueueWebhook } from '@/services/webhook-delivery';
-import { DomainError } from '@/lib/errors';
+import { DomainError, NotFoundError } from '@/lib/errors';
 import { formatBRL } from '@/domain/money';
 
 export interface PaymentEvent {
@@ -95,7 +95,7 @@ export async function processTransferEvent(db: DB, ev: TransferEvent): Promise<{
       valorBaseCents: transacoes.valorBaseCents,
       liquidoCents: transacoes.liquidoCents,
     }).from(transacoes).where(eq(transacoes.id, ev.transacaoId));
-    if (!transacao) throw new DomainError('transação não encontrada', 'TRANSACAO_NOT_FOUND');
+    if (!transacao) throw new NotFoundError('transação não encontrada');
 
     if (ev.status === 'success') {
       await completeCashOut(tx, ev.transacaoId, ev.providerRef ?? '');
