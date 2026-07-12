@@ -151,4 +151,22 @@ describe("payment-link service (CRUD + view)", () => {
       wallet: 'asaas', acceptsCard: true, maxInstallments: 6, maxInstallmentsNoInterest: 9,
     })).rejects.toMatchObject({ code: 'INVALID_NO_INTEREST' });
   });
+
+  it('previewCardInstallments: até o limite noInterest=true (buyer paga face); acima paga a mais', async () => {
+    const { user } = await createUser({ saldo: 0 });
+    const link = await criarLink(testDb, {
+      userId: user.id, title: 'Cartão', priceMode: 'fixed', amountCents: 10000,
+      wallet: 'asaas', acceptsCard: true, maxInstallments: 12, maxInstallmentsNoInterest: 3,
+    });
+    const { previewCardInstallments } = await import('@/services/payment-link');
+    const rows = await previewCardInstallments(testDb, { slug: link.slug });
+    expect(rows).toHaveLength(12);
+    const p1 = rows.find(r => r.installments === 1)!;
+    expect(p1.noInterest).toBe(true);
+    expect(p1.buyerTotalCents).toBe(10000); // absorve → comprador paga face
+    const p9 = rows.find(r => r.installments === 9)!;
+    expect(p9.noInterest).toBe(false);
+    expect(p9.buyerTotalCents).toBeGreaterThan(10000); // repassa → comprador paga a mais
+    expect(p9.perInstallmentCents).toBe(Math.round(p9.buyerTotalCents / 9));
+  });
 });

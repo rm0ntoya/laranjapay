@@ -169,6 +169,18 @@ export const getCheckoutStatusFn = createServerFn({ method: 'GET' })
     return getCheckoutStatus(getDb(), data.cobrancaId);
   });
 
+export const previewCardInstallmentsFn = createServerFn({ method: 'GET' })
+  .inputValidator(z.object({
+    slug: z.string().min(1).max(64),
+    amountCents: z.number().int().positive().optional(),
+    couponCode: z.string().max(40).optional(),
+  }))
+  .handler(async ({ data }) => {
+    const { getDb } = await import('@/lib/server/db.server');
+    const { previewCardInstallments } = await import('@/services/payment-link');
+    return previewCardInstallments(getDb(), data);
+  });
+
 // ---- Checkout de cartão (público, sem auth) ----
 
 /** Exportado pra teste de contrato (ver card-checkout.functions.test.ts). */

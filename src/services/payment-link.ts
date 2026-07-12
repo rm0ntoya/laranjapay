@@ -422,6 +422,29 @@ export async function resolveCheckoutPricing(
   return { baseCents, discountCents, couponId };
 }
 
+/** Preview de parcelas do cartão para exibição ao comprador: para cada parcela de 1 até
+ *  `maxInstallments` do link, calcula o valor total e por parcela, indicando se está dentro
+ *  do limite "sem juros" (lojista absorve a taxa) ou se o repasse é aplicado ao comprador. */
+export async function previewCardInstallments(
+  db: DB,
+  args: { slug: string; amountCents?: number; couponCode?: string },
+): Promise<{ installments: number; buyerTotalCents: number; perInstallmentCents: number; noInterest: boolean }[]> {
+  const { link: l } = await resolveCheckoutBySlug(db, args.slug);
+  const { baseCents: base } = await db.transaction((tx) =>
+    resolveCheckoutPricing(tx, l, { amountCents: args.amountCents, couponCode: args.couponCode }),
+  );
+  const { resolveCardFee } = await import("@/services/card-fee");
+
+  const rows: { installments: number; buyerTotalCents: number; perInstallmentCents: number; noInterest: boolean }[] = [];
+  for (let n = 1; n <= l.maxInstallments; n++) {
+    const { charged } = await resolveCardFee(db, n);
+    const noInterest = n <= l.maxInstallmentsNoInterest;
+    const buyerTotalCents = noInterest ? cashInFace(base, charged).payerPaysCents : cashInNet(base, charged).payerPaysCents;
+    rows.push({ installments: n, buyerTotalCents, perInstallmentCents: Math.round(buyerTotalCents / n), noInterest });
+  }
+  return rows;
+}
+
 /** Cria a cobrança PIX de um checkout. Transacional: revalida link (status/validade/maxUses),
  *  resolve preço, aplica cupom, calcula taxa por feeMode, insere cobrança + link_payment. */
 export async function criarCheckoutCobranca(
