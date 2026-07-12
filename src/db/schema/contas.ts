@@ -17,10 +17,11 @@ export const contas = pgTable('contas', {
   dailyLimitCents: bigint('daily_limit_cents', { mode: 'number' }).notNull().default(500000), // R$5000 default
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 }, (t) => ({
-  saldoNonNegative: check('saldo_disponivel_non_negative', sql`${t.saldoDisponivelCents} >= 0`),
+  // saldo_disponivel e saldo_asaas PODEM ficar negativos (migration 0074): chargeback de
+  // cartão é dívida do vendedor e debita mesmo pós-saque. Overdraft de saque continua
+  // bloqueado no UPDATE condicional de debitCashOut (ledger.ts).
   saldoOnlyupNonNegative: check('saldo_onlyup_non_negative', sql`${t.saldoOnlyupCents} >= 0`),
   saldoGgpixNonNegative: check('saldo_ggpix_non_negative', sql`${t.saldoGgpixCents} >= 0`),
-  saldoAsaasNonNegative: check('saldo_asaas_non_negative', sql`${t.saldoAsaasCents} >= 0`),
   saldoSumMatchesTotal: check('saldo_wallets_sum_total', sql`${t.saldoOnlyupCents} + ${t.saldoGgpixCents} + ${t.saldoAsaasCents} = ${t.saldoDisponivelCents}`),
   aLiberarNonNegative: check('saldo_a_liberar_non_negative', sql`${t.saldoALiberarCents} >= 0`),
 }));

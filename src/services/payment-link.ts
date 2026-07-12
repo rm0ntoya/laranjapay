@@ -1,4 +1,4 @@
-import { eq, and, desc, sql, count } from "drizzle-orm";
+import { eq, and, desc, sql, count, type SQL } from "drizzle-orm";
 import type { DB, Tx } from "@/db/client";
 import type { PixProvider, WalletId } from "@/lib/payments/types";
 import type { AsaasBoletoClient } from "@/lib/payments/asaas/boleto";
@@ -602,7 +602,12 @@ export async function criarBoletoCheckout(
   };
 }
 
-export async function sendDeliveryIfEnabled(db: DB, cobrancaId: string): Promise<void> {
+/** Entrega digital do link para UMA link_payment, localizada pelo predicado `where`
+ *  (ex.: `eq(linkPayments.cobrancaId, id)` ou `eq(linkPayments.cardCobrancaId, id)`).
+ *  Compartilhada entre o checkout PIX (`sendDeliveryIfEnabled`) e o de cartão
+ *  (`sendCardDeliveryIfEnabled` em card-checkout.ts). No-op se o link não tem entrega
+ *  ou o pagador não deixou email. */
+export async function sendDeliveryForLinkPayment(db: DB, where: SQL): Promise<void> {
   const row = await db
     .select({
       hasDelivery: paymentLinks.hasDelivery,
@@ -615,7 +620,7 @@ export async function sendDeliveryIfEnabled(db: DB, cobrancaId: string): Promise
     })
     .from(linkPayments)
     .innerJoin(paymentLinks, eq(linkPayments.paymentLinkId, paymentLinks.id))
-    .where(eq(linkPayments.cobrancaId, cobrancaId))
+    .where(where)
     .limit(1)
     .then((r) => r[0] ?? null);
 
@@ -629,6 +634,10 @@ export async function sendDeliveryIfEnabled(db: DB, cobrancaId: string): Promise
     customSubject: row.deliveryEmailSubject,
     customBody: row.deliveryEmailBody,
   });
+}
+
+export async function sendDeliveryIfEnabled(db: DB, cobrancaId: string): Promise<void> {
+  return sendDeliveryForLinkPayment(db, eq(linkPayments.cobrancaId, cobrancaId));
 }
 
 /** Status do checkout pra polling. Aceita tanto o id de uma cobrança PIX quanto o id de

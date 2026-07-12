@@ -519,6 +519,13 @@
       "when": 1783807100000,
       "tag": "0073_card_cobrancas",
       "breakpoints": true
+    },
+    {
+      "idx": 74,
+      "version": "7",
+      "when": 1783807200000,
+      "tag": "0074_saldo_negativo_chargeback",
+      "breakpoints": true
     }
   ]
 }
