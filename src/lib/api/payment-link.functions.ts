@@ -35,6 +35,8 @@ export const baseLinkInput = {
   deliveryEmailSubject: z.string().max(200).nullable().optional(),
   deliveryEmailBody: z.string().max(5000).nullable().optional(),
   acceptsBoleto: z.boolean().optional(),
+  acceptsCard: z.boolean().optional(),
+  maxInstallments: z.number().int().min(1).max(12).optional(),
 };
 
 export const listarLinksFn = createServerFn({ method: 'GET' })

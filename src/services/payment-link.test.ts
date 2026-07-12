@@ -106,4 +106,35 @@ describe("payment-link service (CRUD + view)", () => {
   it("getCheckoutView null para slug inexistente", async () => {
     expect(await getCheckoutView(testDb, "naoexiste00")).toBeNull();
   });
+
+  it("cria link com acceptsCard + maxInstallments e expõe no getCheckoutView", async () => {
+    const { user } = await createUser({});
+    const l = await criarLink(testDb, {
+      userId: user.id,
+      title: "Cartão",
+      priceMode: "fixed",
+      amountCents: 5000,
+      acceptsCard: true,
+      maxInstallments: 6,
+    });
+    expect(l.acceptsCard).toBe(true);
+    expect(l.maxInstallments).toBe(6);
+    const v = await getCheckoutView(testDb, l.slug);
+    expect(v!.acceptsCard).toBe(true);
+    expect(v!.maxInstallments).toBe(6);
+  });
+
+  it("rejeita maxInstallments fora do intervalo 1-12", async () => {
+    const { user } = await createUser({});
+    await expect(
+      criarLink(testDb, {
+        userId: user.id,
+        title: "Cartão",
+        priceMode: "fixed",
+        amountCents: 5000,
+        acceptsCard: true,
+        maxInstallments: 13,
+      }),
+    ).rejects.toMatchObject({ code: "INVALID_INSTALLMENTS" });
+  });
 });

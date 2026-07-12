@@ -34,6 +34,8 @@ export interface LinkEditorInitial {
   feeMode?: FeeMode;
   wallet?: WalletId;
   acceptsBoleto?: boolean;
+  acceptsCard?: boolean;
+  maxInstallments?: number;
   bannerAssetId?: string | null;
   primaryColor?: string;
   accentColor?: string;
@@ -73,6 +75,8 @@ export function LinkEditor({
   const [feeMode, setFeeMode] = useState<FeeMode>(initial.feeMode ?? "absorb");
   const [wallet, setWallet] = useState<WalletId>(initial.wallet ?? "onlyup");
   const [acceptsBoleto, setAcceptsBoleto] = useState(initial.acceptsBoleto ?? false);
+  const [acceptsCard, setAcceptsCard] = useState(initial.acceptsCard ?? false);
+  const [maxInstallments, setMaxInstallments] = useState(initial.maxInstallments ?? 1);
   const handleWalletChange = (w: WalletId) => {
     setWallet(w);
     if (w !== "asaas") setAcceptsBoleto(false);
@@ -147,6 +151,8 @@ export function LinkEditor({
     feeMode,
     wallet,
     acceptsBoleto: boletoDisponivel ? acceptsBoleto : false,
+    acceptsCard,
+    maxInstallments: acceptsCard ? maxInstallments : 1,
     bannerAssetId,
     primaryColor,
     accentColor,
@@ -412,6 +418,35 @@ export function LinkEditor({
                 O boleto está disponível apenas nos modelos de checkout <b>Formal</b> e{" "}
                 <b>Completo</b> (aba Modelo). Troque o modelo para oferecer boleto neste link.
               </p>
+            )}
+
+            <label className="flex items-center gap-3 rounded-xl border border-border p-3 text-sm">
+              <input
+                type="checkbox"
+                checked={acceptsCard}
+                onChange={(e) => setAcceptsCard(e.target.checked)}
+              />
+              <span>
+                <b>Aceitar cartão de crédito.</b> O comprador poderá pagar com cartão de crédito
+                (à vista ou parcelado) além do PIX neste link.
+              </span>
+            </label>
+
+            {acceptsCard && (
+              <div className="space-y-2">
+                <p className="text-sm font-medium">Parcelamento máximo</p>
+                <select
+                  value={maxInstallments}
+                  onChange={(e) => setMaxInstallments(parseInt(e.target.value, 10))}
+                  className="rounded-lg border border-border bg-background px-3 py-2 text-sm"
+                >
+                  {Array.from({ length: 12 }, (_, i) => i + 1).map((n) => (
+                    <option key={n} value={n}>
+                      {n === 1 ? "1x (à vista)" : `${n}x`}
+                    </option>
+                  ))}
+                </select>
+              </div>
             )}
           </div>
         )}

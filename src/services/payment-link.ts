@@ -60,6 +60,8 @@ export interface CriarLinkArgs {
   deliveryEmailSubject?: string | null;
   deliveryEmailBody?: string | null;
   acceptsBoleto?: boolean;
+  acceptsCard?: boolean;
+  maxInstallments?: number;
 }
 
 function validatePricing(args: CriarLinkArgs): void {
@@ -98,11 +100,19 @@ function validateAcceptsBoleto(args: { acceptsBoleto?: boolean; wallet?: WalletI
   }
 }
 
+function validateMaxInstallments(maxInstallments?: number): void {
+  if (maxInstallments === undefined) return;
+  if (!Number.isInteger(maxInstallments) || maxInstallments < 1 || maxInstallments > 12) {
+    throw new DomainError("parcelamento inválido", "INVALID_INSTALLMENTS");
+  }
+}
+
 export async function criarLink(db: DB, args: CriarLinkArgs): Promise<PaymentLink> {
   if (!args.title.trim()) throw new DomainError("título obrigatório", "INVALID_TITLE");
   validatePricing(args);
   validateColors(args);
   validateAcceptsBoleto(args);
+  validateMaxInstallments(args.maxInstallments);
   if (args.priceMode === "offer" && args.offerId) {
     const [o] = await db
       .select({ id: offers.id })
@@ -144,6 +154,8 @@ export async function criarLink(db: DB, args: CriarLinkArgs): Promise<PaymentLin
           deliveryEmailSubject: args.deliveryEmailSubject ?? null,
           deliveryEmailBody: args.deliveryEmailBody ?? null,
           acceptsBoleto: args.acceptsBoleto ?? false,
+          acceptsCard: args.acceptsCard ?? false,
+          maxInstallments: args.maxInstallments ?? 1,
         })
         .returning();
       return row;
@@ -192,6 +204,7 @@ export async function atualizarLink(db: DB, args: AtualizarLinkArgs): Promise<Pa
   const merged = { ...existing, ...args } as CriarLinkArgs;
   validatePricing(merged);
   validateAcceptsBoleto(merged);
+  validateMaxInstallments(args.maxInstallments);
   const [row] = await db
     .update(paymentLinks)
     .set({
@@ -222,6 +235,8 @@ export async function atualizarLink(db: DB, args: AtualizarLinkArgs): Promise<Pa
       deliveryEmailSubject: args.deliveryEmailSubject === undefined ? existing.deliveryEmailSubject : args.deliveryEmailSubject,
       deliveryEmailBody: args.deliveryEmailBody === undefined ? existing.deliveryEmailBody : args.deliveryEmailBody,
       acceptsBoleto: args.acceptsBoleto === undefined ? existing.acceptsBoleto : args.acceptsBoleto,
+      acceptsCard: args.acceptsCard === undefined ? existing.acceptsCard : args.acceptsCard,
+      maxInstallments: args.maxInstallments === undefined ? existing.maxInstallments : args.maxInstallments,
       updatedAt: new Date(),
     })
     .where(eq(paymentLinks.id, args.id))
@@ -271,6 +286,8 @@ export interface CheckoutView {
   avatarAssetId: string | null;
   subscriberCount: number;
   acceptsBoleto: boolean;
+  acceptsCard: boolean;
+  maxInstallments: number;
 }
 
 /** Dados públicos do checkout. NÃO expõe userId nem custo interno. */
@@ -325,6 +342,8 @@ export async function getCheckoutView(db: DB, slug: string): Promise<CheckoutVie
     avatarAssetId: userRow?.avatarAssetId ?? null,
     subscriberCount: Number(countRow?.cnt ?? 0),
     acceptsBoleto: l.acceptsBoleto,
+    acceptsCard: l.acceptsCard,
+    maxInstallments: l.maxInstallments,
   };
 }
 
