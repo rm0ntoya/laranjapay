@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeAll, beforeEach } from 'vitest';
-import { eq } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import { ensureMigrated, truncateAll, testDb } from '@/test/db';
 import { createUser } from '@/test/factories';
 import { cardCobrancas, contas } from '@/db/schema';
@@ -66,5 +66,46 @@ describe('card-balance-release', () => {
     await criarCobrancaRecebida(user.id, { availableAt: new Date(Date.now() + 60_000), liquido: 5000 });
     await criarCobrancaRecebida(user.id, { availableAt: new Date(Date.now() + 60_000), liquido: 3000 });
     expect(await getSaldoPendenteCartao(testDb, user.id)).toBe(8000);
+  });
+
+  // ── regressão: migration 0078 (backfill linhas `received` legadas, pré-feature) ────────────
+  //
+  // Antes desta feature (hold + liberação por cron), `card_cobrancas.status='received'` já
+  // era creditado IMEDIATAMENTE ao vendedor. Essas linhas legadas têm released_at IS NULL e
+  // available_at IS NULL (colunas não existiam quando foram criadas). Sem o backfill da
+  // migration 0078 (`UPDATE card_cobrancas SET released_at = received_at WHERE status =
+  // 'received' AND released_at IS NULL AND available_at IS NULL`), getSaldoPendenteCartao as
+  // contaria pra sempre como "Saldo Pendente" (dinheiro que já está disponível, contado de
+  // novo) e o cron nunca as liberaria (available_at IS NULL nunca satisfaz `<= now()`).
+  it('linha legada (released_at e available_at NULL, simulando pré-migration) some do saldo pendente após o backfill da migration 0078', async () => {
+    const { user } = await createUser({ saldo: 0 });
+    // Simula o estado ANTES do backfill: status='received', released_at/available_at NULL.
+    const [legacy] = await testDb.insert(cardCobrancas).values({
+      userId: user.id, valorCents: 10000, taxaCents: 300, liquidoCents: 9700, custoGatewayCents: 348,
+      installmentCount: 1, status: 'received', payerName: 'Legado', payerCpfCnpj: '11144477735',
+      payerEmail: 'legado@t.com', asaasPaymentId: 'pay_legacy_1', receivedAt: new Date(Date.now() - 30 * 86_400_000),
+      availableAt: null, releasedAt: null,
+    }).returning();
+
+    // Sem o backfill: conta como pendente pra sempre.
+    expect(await getSaldoPendenteCartao(testDb, user.id)).toBe(9700);
+    // Cron não libera (available_at IS NULL nunca <= now()).
+    const r = await liberarSaldoCartaoVencido(testDb);
+    expect(r.liberadas).toBe(0);
+
+    // Aplica exatamente a lógica de backfill da migration 0078 (data-migration não é
+    // re-executada por `ensureMigrated()` em cada teste — ela já rodou uma vez no schema
+    // de teste; aqui reproduzimos o efeito da UPDATE pra provar que ele resolve o caso).
+    await testDb.execute(sql`
+      UPDATE card_cobrancas SET released_at = received_at
+      WHERE status = 'received' AND released_at IS NULL AND available_at IS NULL
+    `);
+
+    // Após o backfill: released_at setado → exclui do saldo pendente, e o cron continua
+    // não tocando na linha (released_at IS NOT NULL a exclui do claim também).
+    expect(await getSaldoPendenteCartao(testDb, user.id)).toBe(0);
+    const [after] = await testDb.select().from(cardCobrancas).where(eq(cardCobrancas.id, legacy.id));
+    expect(after.releasedAt).not.toBeNull();
+    expect(after.releasedAt!.getTime()).toBe(after.receivedAt!.getTime());
   });
 });

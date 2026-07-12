@@ -1,6 +1,8 @@
 import { describe, it, expect, beforeAll, beforeEach } from "vitest";
+import { eq, sql } from "drizzle-orm";
 import { ensureMigrated, truncateAll, testDb } from "@/test/db";
 import { createUser } from "@/test/factories";
+import { paymentLinks } from "@/db/schema";
 import {
   criarLink,
   listarLinks,
@@ -168,5 +170,48 @@ describe("payment-link service (CRUD + view)", () => {
     expect(p9.noInterest).toBe(false);
     expect(p9.buyerTotalCents).toBeGreaterThan(10000); // repassa → comprador paga a mais
     expect(p9.perInstallmentCents).toBe(Math.round(p9.buyerTotalCents / 9));
+  });
+
+  // ── regressão: migration 0078 (backfill fee_mode='absorb' pré-existente) ───────────────────
+  //
+  // A migration 0077 setou max_installments_no_interest = 1 (novo default) pra TODOS os links
+  // existentes na época, inclusive os que já tinham fee_mode='absorb' — nesses, o vendedor
+  // sempre absorvia a taxa, em qualquer parcelamento, no comportamento antigo (estático, não
+  // ligado a installmentCount). A lógica de checkout desta feature deriva absorb/pass de
+  // `installmentCount <= maxInstallmentsNoInterest` e ignora fee_mode — sem o backfill da
+  // migration 0078, esses links passariam a repassar a taxa ao comprador em qualquer
+  // parcelamento >= 2x, uma mudança de comportamento silenciosa com impacto financeiro real.
+  // A migration 0078 eleva max_installments_no_interest = max_installments pra esses links
+  // (fee_mode='absorb' AND accepts_card=true), preservando o "absorve sempre" antigo. Links
+  // fee_mode='pass' não são afetados (ficam com o default 1, intenção original do plano).
+  it('migration 0078: link pré-existente fee_mode=absorb tem maxInstallmentsNoInterest elevado a maxInstallments (preserva comportamento antigo); fee_mode=pass não é afetado', async () => {
+    const { user } = await createUser({ saldo: 0 });
+
+    // Simula o estado pós-0077/pré-0078: link absorb criado ANTES desta feature, já com
+    // max_installments_no_interest=1 (o default que a 0077 backfilled).
+    const absorbLink = await criarLink(testDb, {
+      userId: user.id, title: 'Cartão Absorb', priceMode: 'fixed', amountCents: 10000,
+      wallet: 'asaas', acceptsCard: true, maxInstallments: 6, maxInstallmentsNoInterest: 1,
+    });
+    await testDb.execute(sql`UPDATE payment_links SET fee_mode = 'absorb' WHERE id = ${absorbLink.id}`);
+
+    // Link fee_mode=pass, mesmo cenário — não deve ser tocado pelo backfill.
+    const passLink = await criarLink(testDb, {
+      userId: user.id, title: 'Cartão Pass', priceMode: 'fixed', amountCents: 10000,
+      wallet: 'asaas', acceptsCard: true, maxInstallments: 6, maxInstallmentsNoInterest: 1,
+    });
+    await testDb.execute(sql`UPDATE payment_links SET fee_mode = 'pass' WHERE id = ${passLink.id}`);
+
+    // Aplica exatamente a lógica de backfill da migration 0078.
+    await testDb.execute(sql`
+      UPDATE payment_links SET max_installments_no_interest = max_installments
+      WHERE accepts_card = true AND fee_mode = 'absorb' AND max_installments_no_interest = 1
+    `);
+
+    const [absorbAfter] = await testDb.select().from(paymentLinks).where(eq(paymentLinks.id, absorbLink.id));
+    expect(absorbAfter.maxInstallmentsNoInterest).toBe(6); // preserva "absorve sempre"
+
+    const [passAfter] = await testDb.select().from(paymentLinks).where(eq(paymentLinks.id, passLink.id));
+    expect(passAfter.maxInstallmentsNoInterest).toBe(1); // default original, não afetado
   });
 });

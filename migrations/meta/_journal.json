@@ -547,6 +547,13 @@
       "when": 1783807500000,
       "tag": "0077_card_hold_and_no_interest",
       "breakpoints": true
+    },
+    {
+      "idx": 78,
+      "version": "7",
+      "when": 1783807600000,
+      "tag": "0078_backfill_legacy_card_hold_and_fee_mode",
+      "breakpoints": true
     }
   ]
 }
