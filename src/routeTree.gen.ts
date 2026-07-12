@@ -95,6 +95,7 @@ import { Route as ApiCronFunnelJobsRouteImport } from './routes/api/cron/funnel-
 import { Route as ApiCronFlowJobsRouteImport } from './routes/api/cron/flow-jobs'
 import { Route as ApiCronDeliverWebhooksRouteImport } from './routes/api/cron/deliver-webhooks'
 import { Route as ApiCronCobrancaRemindersRouteImport } from './routes/api/cron/cobranca-reminders'
+import { Route as ApiCronCardBalanceReleaseRouteImport } from './routes/api/cron/card-balance-release'
 import { Route as ApiCronBroadcastWhatsappRouteImport } from './routes/api/cron/broadcast-whatsapp'
 import { Route as ApiCronBroadcastEmailRouteImport } from './routes/api/cron/broadcast-email'
 import { Route as ApiCronBoletoRemindersRouteImport } from './routes/api/cron/boleto-reminders'
@@ -568,6 +569,12 @@ const ApiCronCobrancaRemindersRoute =
     path: '/api/cron/cobranca-reminders',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiCronCardBalanceReleaseRoute =
+  ApiCronCardBalanceReleaseRouteImport.update({
+    id: '/api/cron/card-balance-release',
+    path: '/api/cron/card-balance-release',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiCronBroadcastWhatsappRoute =
   ApiCronBroadcastWhatsappRouteImport.update({
     id: '/api/cron/broadcast-whatsapp',
@@ -828,6 +835,7 @@ export interface FileRoutesByFullPath {
   '/api/cron/boleto-reminders': typeof ApiCronBoletoRemindersRoute
   '/api/cron/broadcast-email': typeof ApiCronBroadcastEmailRoute
   '/api/cron/broadcast-whatsapp': typeof ApiCronBroadcastWhatsappRoute
+  '/api/cron/card-balance-release': typeof ApiCronCardBalanceReleaseRoute
   '/api/cron/cobranca-reminders': typeof ApiCronCobrancaRemindersRoute
   '/api/cron/deliver-webhooks': typeof ApiCronDeliverWebhooksRoute
   '/api/cron/flow-jobs': typeof ApiCronFlowJobsRoute
@@ -944,6 +952,7 @@ export interface FileRoutesByTo {
   '/api/cron/boleto-reminders': typeof ApiCronBoletoRemindersRoute
   '/api/cron/broadcast-email': typeof ApiCronBroadcastEmailRoute
   '/api/cron/broadcast-whatsapp': typeof ApiCronBroadcastWhatsappRoute
+  '/api/cron/card-balance-release': typeof ApiCronCardBalanceReleaseRoute
   '/api/cron/cobranca-reminders': typeof ApiCronCobrancaRemindersRoute
   '/api/cron/deliver-webhooks': typeof ApiCronDeliverWebhooksRoute
   '/api/cron/flow-jobs': typeof ApiCronFlowJobsRoute
@@ -1071,6 +1080,7 @@ export interface FileRoutesById {
   '/api/cron/boleto-reminders': typeof ApiCronBoletoRemindersRoute
   '/api/cron/broadcast-email': typeof ApiCronBroadcastEmailRoute
   '/api/cron/broadcast-whatsapp': typeof ApiCronBroadcastWhatsappRoute
+  '/api/cron/card-balance-release': typeof ApiCronCardBalanceReleaseRoute
   '/api/cron/cobranca-reminders': typeof ApiCronCobrancaRemindersRoute
   '/api/cron/deliver-webhooks': typeof ApiCronDeliverWebhooksRoute
   '/api/cron/flow-jobs': typeof ApiCronFlowJobsRoute
@@ -1199,6 +1209,7 @@ export interface FileRouteTypes {
     | '/api/cron/boleto-reminders'
     | '/api/cron/broadcast-email'
     | '/api/cron/broadcast-whatsapp'
+    | '/api/cron/card-balance-release'
     | '/api/cron/cobranca-reminders'
     | '/api/cron/deliver-webhooks'
     | '/api/cron/flow-jobs'
@@ -1315,6 +1326,7 @@ export interface FileRouteTypes {
     | '/api/cron/boleto-reminders'
     | '/api/cron/broadcast-email'
     | '/api/cron/broadcast-whatsapp'
+    | '/api/cron/card-balance-release'
     | '/api/cron/cobranca-reminders'
     | '/api/cron/deliver-webhooks'
     | '/api/cron/flow-jobs'
@@ -1441,6 +1453,7 @@ export interface FileRouteTypes {
     | '/api/cron/boleto-reminders'
     | '/api/cron/broadcast-email'
     | '/api/cron/broadcast-whatsapp'
+    | '/api/cron/card-balance-release'
     | '/api/cron/cobranca-reminders'
     | '/api/cron/deliver-webhooks'
     | '/api/cron/flow-jobs'
@@ -1530,6 +1543,7 @@ export interface RootRouteChildren {
   ApiCronBoletoRemindersRoute: typeof ApiCronBoletoRemindersRoute
   ApiCronBroadcastEmailRoute: typeof ApiCronBroadcastEmailRoute
   ApiCronBroadcastWhatsappRoute: typeof ApiCronBroadcastWhatsappRoute
+  ApiCronCardBalanceReleaseRoute: typeof ApiCronCardBalanceReleaseRoute
   ApiCronCobrancaRemindersRoute: typeof ApiCronCobrancaRemindersRoute
   ApiCronDeliverWebhooksRoute: typeof ApiCronDeliverWebhooksRoute
   ApiCronFlowJobsRoute: typeof ApiCronFlowJobsRoute
@@ -2180,6 +2194,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiCronCobrancaRemindersRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/cron/card-balance-release': {
+      id: '/api/cron/card-balance-release'
+      path: '/api/cron/card-balance-release'
+      fullPath: '/api/cron/card-balance-release'
+      preLoaderRoute: typeof ApiCronCardBalanceReleaseRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/cron/broadcast-whatsapp': {
       id: '/api/cron/broadcast-whatsapp'
       path: '/api/cron/broadcast-whatsapp'
@@ -2702,6 +2723,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiCronBoletoRemindersRoute: ApiCronBoletoRemindersRoute,
   ApiCronBroadcastEmailRoute: ApiCronBroadcastEmailRoute,
   ApiCronBroadcastWhatsappRoute: ApiCronBroadcastWhatsappRoute,
+  ApiCronCardBalanceReleaseRoute: ApiCronCardBalanceReleaseRoute,
   ApiCronCobrancaRemindersRoute: ApiCronCobrancaRemindersRoute,
   ApiCronDeliverWebhooksRoute: ApiCronDeliverWebhooksRoute,
   ApiCronFlowJobsRoute: ApiCronFlowJobsRoute,
