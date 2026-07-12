@@ -21,6 +21,9 @@ import {
 import { resolveCheckoutPricing, sendDeliveryForLinkPayment } from '@/services/payment-link';
 import { creditCashIn } from '@/services/ledger';
 import { DomainError, NotFoundError } from '@/lib/errors';
+import { luhnOk } from '@/domain/card';
+
+export { luhnOk };
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -58,22 +61,6 @@ export interface CardCheckoutInput {
   couponCode?: string;
   installmentCount: number;
   card: { holderName: string; number: string; expiryMonth: string; expiryYear: string; ccv: string };
-}
-
-/** Algoritmo de Luhn — valida o número do cartão antes de gastar uma chamada à Asaas. */
-export function luhnOk(num: string): boolean {
-  let sum = 0;
-  let dbl = false;
-  for (let i = num.length - 1; i >= 0; i--) {
-    let d = num.charCodeAt(i) - 48;
-    if (dbl) {
-      d *= 2;
-      if (d > 9) d -= 9;
-    }
-    sum += d;
-    dbl = !dbl;
-  }
-  return num.length >= 13 && num.length <= 19 && sum % 10 === 0;
 }
 
 /** Lógica completa do checkout de cartão: rate limit anti card-testing + validação
