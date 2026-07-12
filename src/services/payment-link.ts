@@ -1,5 +1,5 @@
 import { eq, and, desc, sql, count } from "drizzle-orm";
-import type { DB } from "@/db/client";
+import type { DB, Tx } from "@/db/client";
 import type { PixProvider, WalletId } from "@/lib/payments/types";
 import type { AsaasBoletoClient } from "@/lib/payments/asaas/boleto";
 import type { AsaasCustomersClient } from "@/lib/payments/asaas/customers";
@@ -348,6 +348,49 @@ export interface CheckoutResult {
   valorExibicaoCents: number; // o que o comprador paga
 }
 
+/** Pricing compartilhado do checkout (PIX/boleto/…): valida a oferta quando `priceMode`
+ *  é 'offer', resolve o preço-base e aplica o cupom. Lança INVALID_AMOUNT se o valor
+ *  final ficar <= 0. Roda dentro da transação de checkout do caller. */
+export async function resolveCheckoutPricing(
+  tx: Tx,
+  l: PaymentLink,
+  args: { amountCents?: number; couponCode?: string },
+): Promise<{ baseCents: number; discountCents: number; couponId: string | null }> {
+  let offerPriceCents: number | null = l.amountCents;
+  if (l.priceMode === "offer" && l.offerId) {
+    const [o] = await tx
+      .select({ price: offers.priceCents, isActive: offers.isActive })
+      .from(offers)
+      .where(eq(offers.id, l.offerId));
+    if (!o || !o.isActive) throw new DomainError("oferta indisponível", "OFFER_INACTIVE");
+    offerPriceCents = o.price ?? null;
+  }
+  const baseBefore = resolveBasePriceCents({
+    priceMode: l.priceMode,
+    amountCents: l.amountCents,
+    offerPriceCents,
+    buyerAmountCents: args.amountCents,
+    minAmountCents: l.minAmountCents,
+    maxAmountCents: l.maxAmountCents,
+  });
+
+  let discountCents = 0;
+  let couponId: string | null = null;
+  if (args.couponCode && args.couponCode.trim()) {
+    const v = await validateCoupon(tx, {
+      userId: l.userId,
+      paymentLinkId: l.id,
+      code: args.couponCode,
+      baseCents: baseBefore,
+    });
+    discountCents = v.discountCents;
+    couponId = v.coupon.id;
+  }
+  const baseCents = baseBefore - discountCents;
+  if (baseCents <= 0) throw new DomainError("valor final inválido", "INVALID_AMOUNT");
+  return { baseCents, discountCents, couponId };
+}
+
 /** Cria a cobrança PIX de um checkout. Transacional: revalida link (status/validade/maxUses),
  *  resolve preço, aplica cupom, calcula taxa por feeMode, insere cobrança + link_payment. */
 export async function criarCheckoutCobranca(
@@ -376,38 +419,10 @@ export async function criarCheckoutCobranca(
       payerCpf: args.payerCpf,
     });
 
-    let offerPriceCents: number | null = l.amountCents;
-    if (l.priceMode === "offer" && l.offerId) {
-      const [o] = await tx
-        .select({ price: offers.priceCents, isActive: offers.isActive })
-        .from(offers)
-        .where(eq(offers.id, l.offerId));
-      if (!o || !o.isActive) throw new DomainError("oferta indisponível", "OFFER_INACTIVE");
-      offerPriceCents = o.price ?? null;
-    }
-    const baseBefore = resolveBasePriceCents({
-      priceMode: l.priceMode,
-      amountCents: l.amountCents,
-      offerPriceCents,
-      buyerAmountCents: args.amountCents,
-      minAmountCents: l.minAmountCents,
-      maxAmountCents: l.maxAmountCents,
+    const { baseCents: base, discountCents, couponId } = await resolveCheckoutPricing(tx, l, {
+      amountCents: args.amountCents,
+      couponCode: args.couponCode,
     });
-
-    let discountCents = 0;
-    let couponId: string | null = null;
-    if (args.couponCode && args.couponCode.trim()) {
-      const v = await validateCoupon(tx, {
-        userId: l.userId,
-        paymentLinkId: l.id,
-        code: args.couponCode,
-        baseCents: baseBefore,
-      });
-      discountCents = v.discountCents;
-      couponId = v.coupon.id;
-    }
-    const base = baseBefore - discountCents;
-    if (base <= 0) throw new DomainError("valor final inválido", "INVALID_AMOUNT");
 
     const { resolveFeeConfig } = await import("@/services/fee");
     const feeCfg = await resolveFeeConfig(tx, l.userId);
@@ -528,38 +543,10 @@ export async function criarBoletoCheckout(
       payerCpf: args.payerCpf,
     });
 
-    let offerPriceCents: number | null = l.amountCents;
-    if (l.priceMode === "offer" && l.offerId) {
-      const [o] = await tx
-        .select({ price: offers.priceCents, isActive: offers.isActive })
-        .from(offers)
-        .where(eq(offers.id, l.offerId));
-      if (!o || !o.isActive) throw new DomainError("oferta indisponível", "OFFER_INACTIVE");
-      offerPriceCents = o.price ?? null;
-    }
-    const baseBefore = resolveBasePriceCents({
-      priceMode: l.priceMode,
-      amountCents: l.amountCents,
-      offerPriceCents,
-      buyerAmountCents: args.amountCents,
-      minAmountCents: l.minAmountCents,
-      maxAmountCents: l.maxAmountCents,
+    const { baseCents: base, discountCents, couponId } = await resolveCheckoutPricing(tx, l, {
+      amountCents: args.amountCents,
+      couponCode: args.couponCode,
     });
-
-    let discountCents = 0;
-    let couponId: string | null = null;
-    if (args.couponCode && args.couponCode.trim()) {
-      const v = await validateCoupon(tx, {
-        userId: l.userId,
-        paymentLinkId: l.id,
-        code: args.couponCode,
-        baseCents: baseBefore,
-      });
-      discountCents = v.discountCents;
-      couponId = v.coupon.id;
-    }
-    const base = baseBefore - discountCents;
-    if (base <= 0) throw new DomainError("valor final inválido", "INVALID_AMOUNT");
 
     // Respeita o feeMode do link (paridade com o checkout PIX): em 'pass', o pagador
     // paga a taxa por cima — o face impresso no boleto é o gross-up (`cashInNet`), de modo
