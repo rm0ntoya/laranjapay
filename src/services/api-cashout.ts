@@ -67,6 +67,9 @@ export async function handleApiCashout(
     custoGatewayCents,
     provider: pix.providerName,
     contraparte: input.recipientName,
+    pixKey: input.pixKey.trim(),
+    pixKeyType: input.keyType,
+    recipientDocument: input.recipientDocument?.replace(/\D/g, '') || undefined,
   });
 
   if (duplicate) {

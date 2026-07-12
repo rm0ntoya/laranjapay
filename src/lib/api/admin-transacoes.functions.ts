@@ -30,6 +30,32 @@ export const obterTransacaoAdminFn = createServerFn({ method: 'GET' }).middlewar
     return obterTransacaoAdmin(getDb(), data.id);
   });
 
+/** "Tentar novamente": reenvia cash-out que falhou com o mesmo destino e valores.
+ *  Trava anti-duplicata + audit no service (retryEnvioAdmin). idempotencyKey vem do
+ *  cliente (uma por clique) — duplo-submit do mesmo clique vira no-op. */
+export const adminRetryEnvioFn = createServerFn({ method: 'POST' }).middleware([adminMiddleware])
+  .inputValidator(z.object({ transacaoId: z.string().uuid(), idempotencyKey: z.string().uuid() }))
+  .handler(async ({ context, data }) => {
+    const { getDb } = await import('@/lib/server/db.server');
+    const db = getDb();
+    const { transacoes } = await import('@/db/schema');
+    const { eq } = await import('drizzle-orm');
+    const [orig] = await db.select({ provider: transacoes.provider }).from(transacoes).where(eq(transacoes.id, data.transacaoId));
+    const { DomainError } = await import('@/lib/errors');
+    if (!orig) throw new DomainError('transação não encontrada', 'NOT_FOUND');
+    const { getPixProvider } = await import('@/lib/payments/instance');
+    const { walletFromProvider } = await import('@/lib/payments/types');
+    const pix = await getPixProvider(walletFromProvider(orig.provider));
+    const { retryEnvioAdmin } = await import('@/services/envio');
+    const r = await retryEnvioAdmin(db, pix, {
+      transacaoId: data.transacaoId,
+      adminUserId: context.adminUserId,
+      idempotencyKey: data.idempotencyKey,
+    });
+    const { centsToReais } = await import('@/adapters/money');
+    return { transacaoId: r.transacaoId, status: r.status, valor: centsToReais(r.amountCents) };
+  });
+
 /** Consulta ao vivo no provedor (OnlyUp/GGPix) pra revelar quem de fato pagou — não depende do que foi salvo no webhook. */
 export const consultarPagadorFn = createServerFn({ method: 'GET' }).middleware([adminMiddleware])
   .inputValidator(z.object({ id: z.string() }))

@@ -28,6 +28,13 @@ export const transacoes = pgTable('transacoes', {
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   estornada: boolean('estornada').notNull().default(false),
   estornadaEm: timestamp('estornada_em', { withTimezone: true }),
+  // Destino do cash-out (persistido pra permitir "Tentar novamente" no admin).
+  // Linhas antigas têm null — sem dados, sem retry.
+  pixKey: text('pix_key'),
+  pixKeyType: text('pix_key_type'),
+  recipientDocument: text('recipient_document'),
+  // Transação original quando esta é uma retentativa disparada pelo admin.
+  retryOf: uuid('retry_of'),
 }, (t) => ({
   byUser: index('tx_user_idx').on(t.userId, t.createdAt),
   extIdIdx: index('transacoes_ext_id_idx').on(t.apiAppId, t.externalId),

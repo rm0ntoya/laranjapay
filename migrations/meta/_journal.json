@@ -526,6 +526,13 @@
       "when": 1783807200000,
       "tag": "0074_saldo_negativo_chargeback",
       "breakpoints": true
+    },
+    {
+      "idx": 75,
+      "version": "7",
+      "when": 1783807300000,
+      "breakpoints": true,
+      "tag": "0075_envio_retry"
     }
   ]
 }

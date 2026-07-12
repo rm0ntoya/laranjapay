@@ -100,6 +100,12 @@ export interface DebitCashOutArgs {
   custoGatewayCents: number;
   provider: Wallet;
   contraparte?: string;
+  /** Destino do envio — persistido pra habilitar "Tentar novamente" no admin. */
+  pixKey?: string;
+  pixKeyType?: string;
+  recipientDocument?: string;
+  /** Transação original quando este débito é uma retentativa admin. */
+  retryOf?: string;
 }
 
 /** Débito atômico de cash-out. ORDEM CRÍTICA (idempotência explícita antes de mutar saldo):
@@ -130,6 +136,8 @@ export async function debitCashOut(
       custoGatewayCents: args.custoGatewayCents, liquidoCents: -total,
       provider: args.provider,
       contraparte: args.contraparte, idempotencyKey: args.idempotencyKey,
+      pixKey: args.pixKey, pixKeyType: args.pixKeyType,
+      recipientDocument: args.recipientDocument, retryOf: args.retryOf,
     }).onConflictDoNothing({ target: transacoes.idempotencyKey }).returning();
 
     if (inserted.length === 0) {
