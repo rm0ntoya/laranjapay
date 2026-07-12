@@ -322,7 +322,7 @@ export async function processCardWebhook(
     if (dedupe.length === 0) return { processed: false };
 
     if (!UUID_RE.test(ev.cardCobrancaId)) throw new NotFoundError('cobrança de cartão não encontrada');
-    const [cob] = await tx.select().from(cardCobrancas).where(eq(cardCobrancas.id, ev.cardCobrancaId));
+    let [cob] = await tx.select().from(cardCobrancas).where(eq(cardCobrancas.id, ev.cardCobrancaId));
     if (!cob) throw new NotFoundError('cobrança de cartão não encontrada');
 
     if (ev.event === 'CONFIRMED') {
@@ -353,6 +353,26 @@ export async function processCardWebhook(
 
     // REFUNDED / CHARGEBACK
     const newStatus = ev.event === 'CHARGEBACK' ? 'chargeback' : 'refunded';
+
+    // Trava a linha ANTES de checar se o crédito existe: serializa contra o claim do cron
+    // (liberarSaldoCartaoVencido, card-balance-release.ts), que é um segundo writer na MESMA
+    // linha `card_cobrancas`. Sem isso: este handler pode ler "sem crédito ainda" numa
+    // transação separada do cron, o cron então claimar+creditar+commitar concorrentemente, e
+    // este handler terminar marcando status='chargeback' sem nunca reverter o crédito que
+    // passou a existir — perda financeira silenciosa. Com o FOR UPDATE aqui:
+    //  - se o chargeback trava primeiro, o UPDATE de claim do cron (WHERE status='received')
+    //    bloqueia até este commit; como o status já não é mais 'received', o claim do cron
+    //    afeta 0 linhas e ele corretamente não credita.
+    //  - se o cron trava primeiro (claim+credita+commit), esta SELECT FOR UPDATE só prossegue
+    //    depois, relê a linha (fresh read sob READ COMMITTED) e encontra o crédito `cardcob:`
+    //    já inserido, revertendo-o corretamente abaixo.
+    const [lockedCob] = await tx
+      .select()
+      .from(cardCobrancas)
+      .where(eq(cardCobrancas.id, cob.id))
+      .for('update');
+    if (!lockedCob) throw new NotFoundError('cobrança de cartão não encontrada');
+    cob = lockedCob;
 
     // Estorno só se o crédito do RECEIVED existe; a reversa é idempotente via `cardrev:` —
     // um segundo evento (ex.: REFUNDED depois de CHARGEBACK) não debita de novo.

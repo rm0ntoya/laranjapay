@@ -1,5 +1,7 @@
 import { describe, it, expect, beforeAll, beforeEach, vi } from 'vitest';
 import { eq } from 'drizzle-orm';
+import { drizzle } from 'drizzle-orm/postgres-js';
+import postgres from 'postgres';
 import { ensureMigrated, truncateAll, testDb } from '@/test/db';
 import { createUser } from '@/test/factories';
 import {
@@ -14,6 +16,7 @@ import { setWalletSettings } from '@/services/platform-settings';
 import { criarLink } from '@/services/payment-link';
 import { getSaldo, getSaldoPorCarteira, creditCashIn } from '@/services/ledger';
 import { setCardFeeConfig } from '@/services/card-fee';
+import * as schema from '@/db/schema';
 import type { AsaasCardChargeInput, AsaasCardClient } from '@/lib/payments/asaas/card';
 import type { AsaasCustomersClient } from '@/lib/payments/asaas/customers';
 import { criarCardCheckout, processCardWebhook } from './card-checkout';
@@ -493,4 +496,123 @@ describe('processCardWebhook — RECEIVED / chargeback / refund', () => {
     await processCardWebhook(testDb, { providerEventId: 'evt_recv_late', cardCobrancaId, event: 'RECEIVED' });
     expect(await getSaldo(testDb, user.id)).toBe(0);
   });
+
+  // ── regressão: corrida chargeback vs. cron de liberação (card-balance-release.ts) ──────────
+  //
+  // Bug corrigido: o handler de chargeback lia se já existia um crédito `cardcob:` numa
+  // transação separada da do cron (liberarSaldoCartaoVencido), sem travar a linha
+  // `card_cobrancas`. Se o cron claimasse+creditasse+commitasse ENTRE essa leitura e o UPDATE
+  // final de status do chargeback, o chargeback terminava marcando status='chargeback' sem
+  // nunca reverter o crédito que passou a existir — perda financeira silenciosa. O fix
+  // adiciona `SELECT ... FOR UPDATE` na linha `card_cobrancas` como primeira leitura do ramo
+  // de chargeback/estorno, serializando contra o claim do cron na mesma linha.
+
+  it('regressão sequencial: liberação (cron) ANTES do chargeback → chargeback ainda encontra e reverte o crédito', async () => {
+    // Ordenação "cron trava primeiro": não depende do novo lock (já passava antes do fix),
+    // mas serve de guarda de regressão.
+    const { user, cardCobrancaId } = await approvedCheckout();
+    await processCardWebhook(testDb, { providerEventId: 'evt_recv_1', cardCobrancaId, event: 'RECEIVED' });
+
+    const [cobBeforeRelease] = await testDb.select().from(cardCobrancas).where(eq(cardCobrancas.id, cardCobrancaId));
+    await creditCashIn(testDb, {
+      userId: user.id,
+      idempotencyKey: `cardcob:${cardCobrancaId}`,
+      valorBaseCents: cobBeforeRelease.valorCents,
+      taxaCents: cobBeforeRelease.taxaCents,
+      custoGatewayCents: cobBeforeRelease.custoGatewayCents,
+      provider: 'asaas',
+      contraparte: cobBeforeRelease.payerName,
+      providerRef: cobBeforeRelease.asaasPaymentId ?? 'evt_recv_1',
+    });
+    const liquido = cobBeforeRelease.liquidoCents;
+    expect(await getSaldo(testDb, user.id)).toBe(liquido);
+
+    await processCardWebhook(testDb, { providerEventId: 'evt_cb_1', cardCobrancaId, event: 'CHARGEBACK' });
+
+    expect(await getSaldo(testDb, user.id)).toBe(0);
+    const revs = await testDb.select().from(transacoes).where(eq(transacoes.idempotencyKey, `cardrev:${cardCobrancaId}`));
+    expect(revs).toHaveLength(1);
+  });
+
+  it('corrida real (lock contention): claim+crédito do cron em transação concorrente, ainda não commitada, bloqueia o chargeback via FOR UPDATE; ao commitar, chargeback prossegue e reverte corretamente', async () => {
+    const { user, cardCobrancaId } = await approvedCheckout();
+    await processCardWebhook(testDb, { providerEventId: 'evt_recv_1', cardCobrancaId, event: 'RECEIVED' });
+    const [cob] = await testDb.select().from(cardCobrancas).where(eq(cardCobrancas.id, cardCobrancaId));
+
+    // Segunda conexão física real (testDb usa pool max:1) pra simular o cron
+    // (liberarSaldoCartaoVencido) rodando concorrentemente, numa transação própria. Uma
+    // TERCEIRA conexão é usada só pra monitorar pg_stat_activity — cronSql fica ocupada
+    // segurando a transação aberta (sem commit) enquanto o teste espera, então uma query de
+    // monitoramento na MESMA conexão (pool max:1) ficaria enfileirada atrás da transação
+    // aberta e nunca retornaria (deadlock do próprio teste).
+    const url = process.env.DATABASE_URL_TEST!;
+    const cronSql = postgres(url, { max: 1 });
+    const cronDb = drizzle(cronSql, { schema });
+    const monitorSql = postgres(url, { max: 1 });
+
+    let resolveClaimed: () => void;
+    const claimed = new Promise<void>((res) => { resolveClaimed = res; });
+    let resolveGate: () => void;
+    const gate = new Promise<void>((res) => { resolveGate = res; });
+
+    const cronTxPromise = cronDb.transaction(async (tx) => {
+      // claim atômico (mesma condição de liberarSaldoCartaoVencido)
+      const claimedRows = await tx.update(cardCobrancas)
+        .set({ releasedAt: new Date() })
+        .where(eq(cardCobrancas.id, cob.id))
+        .returning();
+      expect(claimedRows).toHaveLength(1);
+      await creditCashIn(tx, {
+        userId: user.id,
+        idempotencyKey: `cardcob:${cob.id}`,
+        valorBaseCents: cob.valorCents,
+        taxaCents: cob.taxaCents,
+        custoGatewayCents: cob.custoGatewayCents,
+        provider: 'asaas',
+        contraparte: cob.payerName,
+        providerRef: cob.asaasPaymentId ?? 'evt_recv_1',
+      });
+      resolveClaimed();
+      // Segura a transação aberta (SEM commit) até o teste liberar o gate — é essa janela
+      // que deve bloquear o SELECT ... FOR UPDATE do handler de chargeback.
+      await gate;
+    });
+
+    await claimed;
+
+    const chargebackPromise = processCardWebhook(testDb, {
+      providerEventId: 'evt_cb_1',
+      cardCobrancaId,
+      event: 'CHARGEBACK',
+    });
+
+    // Confirma via pg_stat_activity que o chargeback está genuinamente bloqueado esperando
+    // o lock da linha (não é só um await qualquer) antes de liberar o gate do cron.
+    let blocked = false;
+    for (let i = 0; i < 40; i++) {
+      const rows = await monitorSql`
+        select count(*)::int as n from pg_stat_activity
+        where wait_event_type = 'Lock' and state = 'active' and query ilike '%card_cobrancas%'
+      `;
+      if ((rows[0] as { n: number }).n > 0) { blocked = true; break; }
+      await new Promise((r) => setTimeout(r, 50));
+    }
+    expect(blocked).toBe(true);
+
+    // Libera o cron: ele commita o claim+crédito. Só então o chargeback consegue o lock,
+    // relê a linha, ENCONTRA o crédito recém-commitado e reverte.
+    resolveGate!();
+    await cronTxPromise;
+    await chargebackPromise;
+
+    await cronSql.end();
+    await monitorSql.end();
+
+    expect(await getSaldo(testDb, user.id)).toBe(0);
+    const revs = await testDb.select().from(transacoes).where(eq(transacoes.idempotencyKey, `cardrev:${cardCobrancaId}`));
+    expect(revs).toHaveLength(1);
+    const [cobAfter] = await testDb.select().from(cardCobrancas).where(eq(cardCobrancas.id, cardCobrancaId));
+    expect(cobAfter.status).toBe('chargeback');
+    expect(cobAfter.releasedAt).not.toBeNull(); // claim do cron persistiu — só o crédito foi revertido
+  }, 15000);
 });
