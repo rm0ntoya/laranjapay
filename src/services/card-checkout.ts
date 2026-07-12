@@ -19,7 +19,6 @@ import {
   type EffectiveFieldModes,
 } from '@/domain/checkout-fields';
 import { resolveCheckoutPricing, sendDeliveryForLinkPayment } from '@/services/payment-link';
-import { creditCashIn } from '@/services/ledger';
 import { DomainError, NotFoundError } from '@/lib/errors';
 import { luhnOk } from '@/domain/card';
 
@@ -332,25 +331,21 @@ export async function processCardWebhook(
     }
 
     if (ev.event === 'RECEIVED') {
-      // RECEIVED tardio pós-estorno/chargeback (ou cobrança recusada) NÃO credita.
+      // RECEIVED tardio pós-estorno/chargeback (ou cobrança recusada) NÃO segura hold.
       if (cob.status !== 'pending' && cob.status !== 'confirmed' && cob.status !== 'received') {
         return { processed: true };
       }
       if (cob.status === 'pending') await confirmCardCobranca(tx, cob.id); // pulou o CONFIRMED
-      await creditCashIn(tx, {
-        userId: cob.userId,
-        idempotencyKey: `cardcob:${cob.id}`,
-        valorBaseCents: cob.valorCents,
-        taxaCents: cob.taxaCents,
-        custoGatewayCents: cob.custoGatewayCents,
-        provider: 'asaas',
-        contraparte: cob.payerName,
-        providerRef: cob.asaasPaymentId ?? ev.providerEventId,
-      });
+      // NÃO credita saldo aqui — o valor entra em "Saldo Pendente" e é liberado pelo cron
+      // card-balance-release após hold_days (evita pagar o vendedor antes do prazo). Idempotente:
+      // só marca available_at se ainda não estava 'received'.
       if (cob.status !== 'received') {
+        const { getCardSettings } = await import('@/services/card-fee');
+        const { holdDays } = await getCardSettings(tx);
+        const availableAt = new Date(Date.now() + holdDays * 24 * 60 * 60 * 1000);
         await tx
           .update(cardCobrancas)
-          .set({ status: 'received', receivedAt: new Date() })
+          .set({ status: 'received', receivedAt: new Date(), availableAt })
           .where(eq(cardCobrancas.id, cob.id));
       }
       return { processed: true, creditedUserId: cob.userId };

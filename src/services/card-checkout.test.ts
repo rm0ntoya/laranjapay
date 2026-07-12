@@ -12,7 +12,7 @@ import {
 } from '@/db/schema';
 import { setWalletSettings } from '@/services/platform-settings';
 import { criarLink } from '@/services/payment-link';
-import { getSaldo, getSaldoPorCarteira } from '@/services/ledger';
+import { getSaldo, getSaldoPorCarteira, creditCashIn } from '@/services/ledger';
 import { setCardFeeConfig } from '@/services/card-fee';
 import type { AsaasCardChargeInput, AsaasCardClient } from '@/lib/payments/asaas/card';
 import type { AsaasCustomersClient } from '@/lib/payments/asaas/customers';
@@ -365,7 +365,7 @@ describe('processCardWebhook — RECEIVED / chargeback / refund', () => {
     await resetCardFeeDefaults();
   });
 
-  it('RECEIVED credita o líquido via creditCashIn uma única vez (idempotente) e marca received', async () => {
+  it('RECEIVED marca available_at (hold) uma única vez e NÃO credita saldo — idempotente', async () => {
     const { user, cardCobrancaId } = await approvedCheckout();
 
     const r1 = await processCardWebhook(testDb, {
@@ -375,12 +375,16 @@ describe('processCardWebhook — RECEIVED / chargeback / refund', () => {
     });
     expect(r1).toEqual({ processed: true, creditedUserId: user.id });
 
-    expect(await getSaldo(testDb, user.id)).toBe(9652);
-    expect((await getSaldoPorCarteira(testDb, user.id)).asaas).toBe(9652);
+    // saldo NÃO muda no RECEIVED — a liberação é responsabilidade do cron (Task C2)
+    expect(await getSaldo(testDb, user.id)).toBe(0);
+    expect((await getSaldoPorCarteira(testDb, user.id)).asaas).toBe(0);
 
     const [cob] = await testDb.select().from(cardCobrancas).where(eq(cardCobrancas.id, cardCobrancaId));
     expect(cob.status).toBe('received');
     expect(cob.receivedAt).not.toBeNull();
+    expect(cob.availableAt).not.toBeNull();
+    expect(cob.releasedAt).toBeNull();
+    const firstAvailableAt = cob.availableAt!.getTime();
 
     // mesmo providerEventId → dedupe do evento, não reprocessa
     const dup = await processCardWebhook(testDb, {
@@ -390,24 +394,25 @@ describe('processCardWebhook — RECEIVED / chargeback / refund', () => {
     });
     expect(dup.processed).toBe(false);
 
-    // evento NOVO com o mesmo efeito → creditCashIn é idempotente, saldo não duplica
+    // evento NOVO de RECEIVED (ex.: reentrega de webhook) já está 'received' → não re-marca
+    // available_at nem credita de novo
     await processCardWebhook(testDb, {
       providerEventId: 'evt_recv_2',
       cardCobrancaId,
       event: 'RECEIVED',
     });
-    expect(await getSaldo(testDb, user.id)).toBe(9652);
+    expect(await getSaldo(testDb, user.id)).toBe(0);
+    const [cob2] = await testDb.select().from(cardCobrancas).where(eq(cardCobrancas.id, cardCobrancaId));
+    expect(cob2.availableAt!.getTime()).toBe(firstAvailableAt);
 
     const txs = await testDb.select().from(transacoes).where(eq(transacoes.idempotencyKey, `cardcob:${cardCobrancaId}`));
-    expect(txs).toHaveLength(1);
-    expect(txs[0].direcao).toBe('cash_in');
-    expect(txs[0].provider).toBe('asaas');
+    expect(txs).toHaveLength(0);
   });
 
-  it('CHARGEBACK após RECEIVED estorna o crédito (idempotente entre eventos), marca chargeback e notifica o vendedor', async () => {
+  it('CHARGEBACK após RECEIVED mas antes da liberação do saldo não debita nada (nunca foi creditado), marca chargeback e notifica o vendedor', async () => {
     const { user, cardCobrancaId } = await approvedCheckout();
     await processCardWebhook(testDb, { providerEventId: 'evt_recv_1', cardCobrancaId, event: 'RECEIVED' });
-    expect(await getSaldo(testDb, user.id)).toBe(9652);
+    expect(await getSaldo(testDb, user.id)).toBe(0);
 
     const r = await processCardWebhook(testDb, {
       providerEventId: 'evt_cb_1',
@@ -416,6 +421,7 @@ describe('processCardWebhook — RECEIVED / chargeback / refund', () => {
     });
     expect(r.processed).toBe(true);
 
+    // sem crédito prévio (RECEIVED não credita mais) → chargeback não tem o que reverter
     expect(await getSaldo(testDb, user.id)).toBe(0);
     expect((await getSaldoPorCarteira(testDb, user.id)).asaas).toBe(0);
 
@@ -423,22 +429,35 @@ describe('processCardWebhook — RECEIVED / chargeback / refund', () => {
     expect(cob.status).toBe('chargeback');
 
     const revs = await testDb.select().from(transacoes).where(eq(transacoes.idempotencyKey, `cardrev:${cardCobrancaId}`));
-    expect(revs).toHaveLength(1);
-    expect(revs[0].direcao).toBe('cash_out');
-    expect(revs[0].estado).toBe('completed');
+    expect(revs).toHaveLength(0);
 
     // notificação in-app pro vendedor
     const notifs = await testDb.select().from(notificacoes).where(eq(notificacoes.userId, user.id));
     expect(notifs.some((n) => n.tipo === 'card_chargeback')).toBe(true);
 
-    // evento NOVO de estorno não debita de novo (cardrev: é idempotente)
+    // evento NOVO de estorno não debita de novo
     await processCardWebhook(testDb, { providerEventId: 'evt_cb_2', cardCobrancaId, event: 'REFUNDED' });
     expect(await getSaldo(testDb, user.id)).toBe(0);
   });
 
-  it('CHARGEBACK após saque do vendedor deixa o saldo NEGATIVO (dívida — não bloqueia)', async () => {
+  it('CHARGEBACK após saldo já liberado (cron C2) e sacado pelo vendedor deixa o saldo NEGATIVO (dívida — não bloqueia)', async () => {
     const { user, cardCobrancaId } = await approvedCheckout();
     await processCardWebhook(testDb, { providerEventId: 'evt_recv_1', cardCobrancaId, event: 'RECEIVED' });
+
+    // simula a liberação feita pelo cron da Task C2 (ainda não implementado): credita o
+    // líquido usando a mesma idempotencyKey `cardcob:` que o RECEIVED usava antes desta task
+    const [cobBeforeRelease] = await testDb.select().from(cardCobrancas).where(eq(cardCobrancas.id, cardCobrancaId));
+    await creditCashIn(testDb, {
+      userId: user.id,
+      idempotencyKey: `cardcob:${cardCobrancaId}`,
+      valorBaseCents: cobBeforeRelease.valorCents,
+      taxaCents: cobBeforeRelease.taxaCents,
+      custoGatewayCents: cobBeforeRelease.custoGatewayCents,
+      provider: 'asaas',
+      contraparte: cobBeforeRelease.payerName,
+      providerRef: cobBeforeRelease.asaasPaymentId ?? 'evt_recv_1',
+    });
+    expect(await getSaldo(testDb, user.id)).toBe(9652);
 
     // vendedor "sacou" tudo: zera os saldos antes do chargeback
     await testDb
