@@ -10,6 +10,8 @@ import { createMockAsaas, createMockAsaasCustomers, createMockAsaasAddressKeys }
 import { createAsaasCustomers, type AsaasCustomersClient } from './asaas/customers';
 import { createAsaasBoleto, type AsaasBoletoClient } from './asaas/boleto';
 import { createMockAsaasBoleto } from './asaas/boleto.mock';
+import { createAsaasCard, type AsaasCardClient } from './asaas/card';
+import { createMockAsaasCard } from './asaas/card.mock';
 import { createAsaasAddressKeys, type AsaasAddressKeysClient } from './asaas/address-keys';
 import { getCredential } from '@/services/provider-credentials';
 
@@ -137,12 +139,13 @@ async function asaasConfig(): Promise<{ baseUrl: string; apiKey: string; proxyUr
   return { baseUrl, apiKey, proxyUrl: process.env.FIXIE_URL };
 }
 
-/** Zera os 4 clients Asaas cacheados. Chamado ao salvar credencial asaas ou trocar o
+/** Zera os 5 clients Asaas cacheados. Chamado ao salvar credencial asaas ou trocar o
  *  toggle sandbox — sem isso a troca só valia após o TTL de 60s expirar. */
 export function invalidateAsaasClients(): void {
   asaasCache = null;
   asaasCustomersCache = null;
   asaasBoletoCache = null;
+  asaasCardCache = null;
   asaasAddressKeysCache = null;
 }
 
@@ -172,6 +175,16 @@ export async function getAsaasBoleto(): Promise<AsaasBoletoClient> {
   const cfg = await asaasConfig();
   const value = cfg ? createAsaasBoleto(cfg) : createMockAsaasBoleto();
   asaasBoletoCache = { value, expiresAt: Date.now() + CACHE_TTL_MS };
+  return value;
+}
+
+let asaasCardCache: Cached<AsaasCardClient> | null = null;
+/** Client de cartão de crédito Asaas (real ou mock in-memory). */
+export async function getAsaasCard(): Promise<AsaasCardClient> {
+  if (asaasCardCache && asaasCardCache.expiresAt > Date.now()) return asaasCardCache.value;
+  const cfg = await asaasConfig();
+  const value = cfg ? createAsaasCard(cfg) : createMockAsaasCard();
+  asaasCardCache = { value, expiresAt: Date.now() + CACHE_TTL_MS };
   return value;
 }
 
