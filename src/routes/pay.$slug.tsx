@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { generateQrWithLogoDataUrl } from "@/lib/qrcode-with-logo";
 import { Loader2, Copy, Check, CheckCircle2, ShieldCheck, QrCode, Store, Lock, Unlock, Eye, CreditCard, ChevronDown, Construction, Mail, FileText, Zap, Wallet, ShoppingCart, Star } from "lucide-react";
-import { getCheckoutFn, criarCheckoutCobrancaFn, getCheckoutStatusFn, criarCheckoutCartaoFn } from "@/lib/api/payment-link.functions";
+import { getCheckoutFn, criarCheckoutCobrancaFn, getCheckoutStatusFn, criarCheckoutCartaoFn, previewCardInstallmentsFn } from "@/lib/api/payment-link.functions";
 import { subscribeLinkFn } from "@/lib/api/link-subscriber.functions";
 import { isValidCPF } from "@/domain/cpf";
 import { luhnOk, formatCardNumber, formatExpiry, isExpiryValid } from "@/domain/card";
@@ -100,6 +100,12 @@ function CardCheckoutForm({
   const maxInst = Math.max(1, maxInstallments);
   const numberDigits = number.replace(/\D/g, "");
 
+  const { data: parcelas } = useQuery({
+    queryKey: ["card-installments", slug, amountCents, couponCode],
+    queryFn: () => previewCardInstallmentsFn({ data: { slug, amountCents, couponCode: couponCode || undefined } }),
+    enabled: maxInst > 1 && amountCents != null,
+  });
+
   const mutation = useMutation({
     mutationFn: () => criarCheckoutCartaoFn({ data: {
       slug,
@@ -179,12 +185,14 @@ function CardCheckoutForm({
           <input autoComplete="cc-name" value={holderName} onChange={(e) => setHolderName(e.target.value)} placeholder="Como impresso" style={inputStyle} />
         </div>
       </div>
-      {maxInst > 1 && amountCents != null && (
+      {maxInst > 1 && parcelas && parcelas.length > 0 && (
         <div style={{ marginBottom: 10 }}>
           <label style={lbl}>Parcelamento</label>
           <select value={installments} onChange={(e) => setInstallments(Number(e.target.value))} style={{ ...inputStyle, appearance: "none" }}>
-            {Array.from({ length: maxInst }, (_, i) => i + 1).map((n) => (
-              <option key={n} value={n}>{n}× de {brl(amountCents / 100 / n)}{n === 1 ? " à vista" : " sem juros"}</option>
+            {parcelas.map((p) => (
+              <option key={p.installments} value={p.installments}>
+                {p.installments}× de {brl(p.perInstallmentCents / 100)} {p.noInterest ? "sem juros" : `(total ${brl(p.buyerTotalCents / 100)})`}
+              </option>
             ))}
           </select>
         </div>

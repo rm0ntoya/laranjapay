@@ -36,6 +36,7 @@ export interface LinkEditorInitial {
   acceptsBoleto?: boolean;
   acceptsCard?: boolean;
   maxInstallments?: number;
+  maxInstallmentsNoInterest?: number;
   bannerAssetId?: string | null;
   primaryColor?: string;
   accentColor?: string;
@@ -77,6 +78,7 @@ export function LinkEditor({
   const [acceptsBoleto, setAcceptsBoleto] = useState(initial.acceptsBoleto ?? false);
   const [acceptsCard, setAcceptsCard] = useState(initial.acceptsCard ?? false);
   const [maxInstallments, setMaxInstallments] = useState(initial.maxInstallments ?? 1);
+  const [maxInstallmentsNoInterest, setMaxInstallmentsNoInterest] = useState(initial.maxInstallmentsNoInterest ?? 1);
   const handleWalletChange = (w: WalletId) => {
     setWallet(w);
     if (w !== "asaas") setAcceptsBoleto(false);
@@ -153,6 +155,7 @@ export function LinkEditor({
     acceptsBoleto: boletoDisponivel ? acceptsBoleto : false,
     acceptsCard,
     maxInstallments: acceptsCard ? maxInstallments : 1,
+    maxInstallmentsNoInterest: acceptsCard ? Math.min(maxInstallmentsNoInterest, maxInstallments) : 1,
     bannerAssetId,
     primaryColor,
     accentColor,
@@ -446,6 +449,21 @@ export function LinkEditor({
                     </option>
                   ))}
                 </select>
+
+                <div className="mt-3">
+                  <p className="text-sm font-medium">Sem juros até</p>
+                  <select
+                    value={maxInstallmentsNoInterest}
+                    onChange={(e) => setMaxInstallmentsNoInterest(Number(e.target.value))}
+                    className="mt-1 w-full rounded-xl border border-border bg-background px-3 py-2 text-sm"
+                  >
+                    {Array.from({ length: maxInstallments }, (_, i) => i + 1).map((n) => (
+                      <option key={n} value={n}>
+                        {n}x sem juros{n < maxInstallments ? ` (acima de ${n}x, juros pro comprador)` : " (todas sem juros)"}
+                      </option>
+                    ))}
+                  </select>
+                </div>
               </div>
             )}
           </div>
