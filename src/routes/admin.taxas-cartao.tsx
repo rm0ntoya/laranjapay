@@ -20,7 +20,7 @@ function TaxasCartao() {
   const { data, isLoading } = useQuery({ queryKey: ['admin-card-fee'], queryFn: () => getCardFeeConfigFn() });
 
   const [costs, setCosts] = useState<Record<string, { p: string; f: string }>>({});
-  const [marginP, setMarginP] = useState(''); const [marginF, setMarginF] = useState('');
+  const [marginP, setMarginP] = useState('');
   const [holdDays, setHoldDays] = useState(''); const [minAmount, setMinAmount] = useState('');
 
   useEffect(() => {
@@ -28,7 +28,7 @@ function TaxasCartao() {
     const c: Record<string, { p: string; f: string }> = {};
     for (const t of data.tiers) c[t.id] = { p: String(t.costPercentBps / 100), f: String(t.costFixedCents / 100) };
     setCosts(c);
-    setMarginP(String(data.marginPercentBps / 100)); setMarginF(String(data.marginFixedCents / 100));
+    setMarginP(String(data.marginPercentBps / 100));
     setHoldDays(String(data.holdDays)); setMinAmount(String(data.minAmountCents / 100));
   }, [data]);
 
@@ -40,7 +40,6 @@ function TaxasCartao() {
         costFixedCents: Math.round(parseNum(costs[t.id]?.f ?? '0') * 100),
       })),
       marginPercentBps: Math.round(parseNum(marginP) * 100),
-      marginFixedCents: Math.round(parseNum(marginF) * 100),
       holdDays: Math.round(parseNum(holdDays)),
       minAmountCents: Math.round(parseNum(minAmount) * 100),
     } }),
@@ -65,7 +64,8 @@ function TaxasCartao() {
         <p className="text-base font-semibold text-foreground">Custo por faixa (Asaas)</p>
         {data.tiers.map((t) => {
           const p = parseNum(costs[t.id]?.p ?? '0'), f = parseNum(costs[t.id]?.f ?? '0');
-          const cobradoP = p + parseNum(marginP), cobradoF = f + parseNum(marginF);
+          const m = parseNum(marginP);
+          const cobradoP = p + m, cobradoF = f * (1 + m / 100);
           return (
             <div key={t.id} className="grid grid-cols-[1fr_1fr_1fr] items-end gap-3">
               <label className="block text-sm">{TIER_LABEL[t.id]} — custo %
@@ -82,9 +82,12 @@ function TaxasCartao() {
 
       <section className="space-y-4 rounded-2xl border border-border bg-card p-5">
         <p className="text-base font-semibold text-foreground">Margem e liquidação</p>
+        <p className="text-xs text-muted-foreground">
+          A margem soma no percentual (ex: custo 2.99% + margem 3% = 5.99%) e multiplica o valor fixo
+          (ex: R$ 0,49 × 1,03 = R$ 0,5047).
+        </p>
         <div className="grid grid-cols-2 gap-3">
-          <label className="block text-sm">Margem % (soma no custo)<input value={marginP} onChange={(e) => setMarginP(e.target.value)} inputMode="decimal" className={inputCls} /></label>
-          <label className="block text-sm">Margem fixa R$<input value={marginF} onChange={(e) => setMarginF(e.target.value)} inputMode="decimal" className={inputCls} /></label>
+          <label className="block text-sm">Margem %<input value={marginP} onChange={(e) => setMarginP(e.target.value)} inputMode="decimal" className={inputCls} /></label>
           <label className="block text-sm">Dias de saldo pendente<input value={holdDays} onChange={(e) => setHoldDays(e.target.value)} inputMode="numeric" className={inputCls} /></label>
           <label className="block text-sm">Valor mínimo R$<input value={minAmount} onChange={(e) => setMinAmount(e.target.value)} inputMode="decimal" className={inputCls} /></label>
         </div>

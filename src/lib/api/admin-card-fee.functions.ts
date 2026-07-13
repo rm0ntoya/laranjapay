@@ -27,7 +27,6 @@ export const setCardFeeConfigFn = createServerFn({ method: 'POST' }).middleware(
   .inputValidator(z.object({
     tiers: z.array(tierSchema).length(4),
     marginPercentBps: z.number().int().min(0).max(10000),
-    marginFixedCents: z.number().int().min(0),
     holdDays: z.number().int().min(0).max(90),
     minAmountCents: z.number().int().min(0),
   }))

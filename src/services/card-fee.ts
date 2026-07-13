@@ -23,18 +23,19 @@ export async function getCardFeeTiers(db: AnyDb): Promise<CardFeeTierRow[]> {
 export interface SetCardFeeArgs {
   tiers: { id: string; costPercentBps: number; costFixedCents: number }[];
   marginPercentBps: number;
-  marginFixedCents: number;
   holdDays: number;
   minAmountCents: number;
 }
 
+/** Margem única: soma no percentual (cost+margin) e multiplica o fixo
+ *  (cost*(1+margin)) — um só número de margem cobre as duas partes. */
 export async function setCardFeeConfig(db: AnyDb, args: SetCardFeeArgs): Promise<void> {
   for (const t of args.tiers) {
     await db.update(cardFeeTiers).set({
       costPercentBps: t.costPercentBps,
       costFixedCents: t.costFixedCents,
       chargedPercentBps: t.costPercentBps + args.marginPercentBps,
-      chargedFixedCents: t.costFixedCents + args.marginFixedCents,
+      chargedFixedCents: Math.round(t.costFixedCents * (1 + args.marginPercentBps / 10000)),
       updatedAt: new Date(),
     }).where(eq(cardFeeTiers.id, t.id));
   }
@@ -42,7 +43,7 @@ export async function setCardFeeConfig(db: AnyDb, args: SetCardFeeArgs): Promise
     .values({
       id: 'global',
       marginPercentBps: args.marginPercentBps,
-      marginFixedCents: args.marginFixedCents,
+      marginFixedCents: 0,
       holdDays: args.holdDays,
       minAmountCents: args.minAmountCents,
       updatedAt: new Date(),
@@ -51,7 +52,7 @@ export async function setCardFeeConfig(db: AnyDb, args: SetCardFeeArgs): Promise
       target: cardSettings.id,
       set: {
         marginPercentBps: args.marginPercentBps,
-        marginFixedCents: args.marginFixedCents,
+        marginFixedCents: 0,
         holdDays: args.holdDays,
         minAmountCents: args.minAmountCents,
         updatedAt: new Date(),

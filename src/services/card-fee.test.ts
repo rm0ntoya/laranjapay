@@ -16,7 +16,6 @@ async function resetCardFeeDefaults() {
       { id: 'p13_21', costPercentBps: 429, costFixedCents: 49 },
     ],
     marginPercentBps: 0,
-    marginFixedCents: 0,
     holdDays: 2,
     minAmountCents: 500,
   });
@@ -63,11 +62,11 @@ describe('card-fee', () => {
         { id: 'p7_12', costPercentBps: 399, costFixedCents: 49 },
         { id: 'p13_21', costPercentBps: 429, costFixedCents: 49 },
       ],
-      marginPercentBps: 150, marginFixedCents: 20, holdDays: 3, minAmountCents: 1000,
+      marginPercentBps: 150, holdDays: 3, minAmountCents: 1000,
     });
     const aVista = await resolveCardFee(testDb, 1);
-    expect(aVista.charged).toEqual({ percentBps: 299 + 150, fixedCents: 49 + 20 });
+    expect(aVista.charged).toEqual({ percentBps: 299 + 150, fixedCents: Math.round(49 * (1 + 150 / 10000)) });
     expect(aVista.cost).toEqual({ percentBps: 299, fixedCents: 49 });
-    expect(await getCardSettings(testDb)).toEqual({ marginPercentBps: 150, marginFixedCents: 20, holdDays: 3, minAmountCents: 1000 });
+    expect(await getCardSettings(testDb)).toEqual({ marginPercentBps: 150, marginFixedCents: 0, holdDays: 3, minAmountCents: 1000 });
   });
 });

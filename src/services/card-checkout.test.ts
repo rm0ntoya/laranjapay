@@ -35,7 +35,6 @@ async function resetCardFeeDefaults() {
       { id: 'p13_21', costPercentBps: 429, costFixedCents: 49 },
     ],
     marginPercentBps: 0,
-    marginFixedCents: 0,
     holdDays: 2,
     minAmountCents: 500,
   });
@@ -348,7 +347,7 @@ describe('criarCardCheckout', () => {
     await setCardFeeConfig(testDb, { tiers: [
       { id: 'a_vista', costPercentBps: 299, costFixedCents: 49 }, { id: 'p2_6', costPercentBps: 349, costFixedCents: 49 },
       { id: 'p7_12', costPercentBps: 399, costFixedCents: 49 }, { id: 'p13_21', costPercentBps: 429, costFixedCents: 49 },
-    ], marginPercentBps: 0, marginFixedCents: 0, holdDays: 2, minAmountCents: 20000 });
+    ], marginPercentBps: 0, holdDays: 2, minAmountCents: 20000 });
 
     await expect(criarCardCheckout(testDb, fakeCardClient(), fakeCustomersClient(), {
       slug: link.slug, payerName: 'C', payerEmail: 'c@t.com', payerCpf: '11144477735',
