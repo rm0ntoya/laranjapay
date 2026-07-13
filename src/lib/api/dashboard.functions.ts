@@ -149,6 +149,7 @@ export const getDashboardFn = createServerFn({ method: 'GET' })
         d7: trendD7,
         d30: trendD30,
       },
+      saldoPendenteCartao: centsToReais(resumo.saldoALiberarCents),
       transacoes: transacoesView,
       autoWithdraw: toAutoWithdrawView(autoWithdrawCfg),
     };

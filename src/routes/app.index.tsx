@@ -39,7 +39,7 @@ const WALLET_LABELS = { asaas: "PIX Turbo", onlyup: "PIX Principal", ggpix: "PIX
 const WALLET_GRID_COLS: Record<number, string> = { 1: "grid-cols-1", 2: "grid-cols-2", 3: "grid-cols-3" };
 
 function Dashboard() {
-  const { user, saldoPorCarteira, walletsEnabled, variacaoDia, statsHoje, trend, transacoes, autoWithdraw } = Route.useLoaderData();
+  const { user, saldoPorCarteira, walletsEnabled, variacaoDia, statsHoje, trend, transacoes, autoWithdraw, saldoPendenteCartao } = Route.useLoaderData();
   // Carteira "relevante" pro breakdown: ativa OU com saldo (desativada mas com
   // dinheiro parado nela ainda merece aparecer, só pra saque). Com 1 ou 0
   // relevantes, o breakdown é redundante com o saldo total — não mostra.
@@ -124,6 +124,12 @@ function Dashboard() {
                 {hidden ? "R$ ••••••" : formatBRL(user.saldo)}
               </p>
 
+              {saldoPendenteCartao > 0 && (
+                <p className="mt-1 text-sm text-primary-foreground/70">
+                  + {hidden ? "R$ •••" : formatBRL(saldoPendenteCartao)} pendente (cartão em liberação)
+                </p>
+              )}
+
               <VariacaoDia hidden={hidden} variacaoDia={variacaoDia} />
 
               <div className={cn("mt-5 grid gap-3", WALLET_GRID_COLS[relevantWallets.length] ?? "grid-cols-3")}>
@@ -161,6 +167,11 @@ function Dashboard() {
                 <p className="mt-1 text-3xl font-bold tabular-nums sm:text-4xl">
                   {hidden ? "R$ ••••••" : formatBRL(user.saldo)}
                 </p>
+                {saldoPendenteCartao > 0 && (
+                  <p className="mt-1 text-xs text-primary-foreground/70">
+                    + {hidden ? "R$ •••" : formatBRL(saldoPendenteCartao)} pendente (cartão em liberação)
+                  </p>
+                )}
               </div>
               <VariacaoDia hidden={hidden} variacaoDia={variacaoDia} />
             </div>
