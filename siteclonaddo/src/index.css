@@ -1,0 +1,127 @@
+@import 'tailwindcss';
+
+@theme {
+  --font-sans: 'Geist', sans-serif;
+  --font-mono: 'Geist Mono', monospace;
+
+  --color-ink: #050505;
+  --color-panel: #0d0906;
+  --color-brand: #ff6a00;
+  --color-brand-soft: #f97316;
+  --color-brand-glow: #ffb566;
+
+  --animate-marquee: marquee 30s linear infinite;
+  --animate-marquee-reverse: marquee-reverse 34s linear infinite;
+
+  @keyframes marquee {
+    from {
+      transform: translateX(0);
+    }
+    to {
+      transform: translateX(-50%);
+    }
+  }
+  @keyframes marquee-reverse {
+    from {
+      transform: translateX(-50%);
+    }
+    to {
+      transform: translateX(0);
+    }
+  }
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  background: var(--color-ink);
+  color: rgba(255, 255, 255, 0.87);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  overflow-x: hidden;
+}
+
+::selection {
+  background: rgba(255, 106, 0, 0.35);
+  color: #fff;
+}
+
+::-webkit-scrollbar {
+  width: 10px;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.12);
+  border-radius: 8px;
+}
+::-webkit-scrollbar-track {
+  background: #050505;
+}
+
+/* vertical marquee for testimonial columns */
+@keyframes marquee-y {
+  from {
+    transform: translateY(0);
+  }
+  to {
+    transform: translateY(-50%);
+  }
+}
+@keyframes marquee-y-reverse {
+  from {
+    transform: translateY(-50%);
+  }
+  to {
+    transform: translateY(0);
+  }
+}
+.marquee-y {
+  animation: marquee-y 38s linear infinite;
+}
+.marquee-y-reverse {
+  animation: marquee-y-reverse 44s linear infinite;
+}
+.marquee-pause:hover .marquee-y,
+.marquee-pause:hover .marquee-y-reverse,
+.marquee-pause:hover [class*='animate-marquee'] {
+  animation-play-state: paused;
+}
+
+/* nav mono links */
+.nav-link {
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.6);
+  transition: color 0.2s ease;
+}
+.nav-link:hover {
+  color: #fff;
+}
+
+/* orange glow CTA */
+.btn-brand {
+  background: linear-gradient(180deg, #ff8a3d 0%, #ff6a00 55%, #e85d00 100%);
+  box-shadow:
+    0 0 24px rgba(255, 106, 0, 0.45),
+    inset 0 1px 0 rgba(255, 255, 255, 0.35);
+  transition:
+    box-shadow 0.25s ease,
+    transform 0.25s ease,
+    filter 0.25s ease;
+}
+.btn-brand:hover {
+  box-shadow:
+    0 0 42px rgba(255, 106, 0, 0.65),
+    inset 0 1px 0 rgba(255, 255, 255, 0.4);
+  filter: brightness(1.06);
+  transform: translateY(-1px);
+}
+
+.glass-card {
+  background: rgba(255, 255, 255, 0.02);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  backdrop-filter: blur(6px);
+}
