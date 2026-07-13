@@ -7,6 +7,8 @@ import PrimeirosPassos from '../components/painel/PrimeirosPassos'
 import StatCards from '../components/painel/StatCards'
 import SaqueAutomatico from '../components/painel/SaqueAutomatico'
 import GraficoRecebimentos from '../components/painel/GraficoRecebimentos'
+import AtividadeRecente from '../components/painel/AtividadeRecente'
+import TopVendedores from '../components/painel/TopVendedores'
 
 export default function PainelPage() {
   return (
@@ -30,6 +32,11 @@ export default function PainelPage() {
         <StatCards />
         <SaqueAutomatico />
         <GraficoRecebimentos />
+
+        <div className="grid gap-6 lg:grid-cols-[1.5fr_1fr]">
+          <AtividadeRecente />
+          <TopVendedores />
+        </div>
 
         <BannerAlerta
           icon={Smartphone}
