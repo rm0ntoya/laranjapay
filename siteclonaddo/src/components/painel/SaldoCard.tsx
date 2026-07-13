@@ -1,0 +1,73 @@
+import { useState } from 'react'
+import { Eye, EyeOff, ArrowUpRight, ArrowDownRight } from 'lucide-react'
+import ColorBends from '../reactbits/ColorBends/ColorBends'
+import { painelMock, formatBRL } from '../../lib/painel-mock'
+
+const carteiras = [
+  { key: 'principal', label: 'PIX Principal' },
+  { key: 'plus', label: 'PIX Plus' },
+] as const
+
+export default function SaldoCard() {
+  const [hidden, setHidden] = useState(false)
+  const { saldoReais, saldoPorCarteira, saldoPendenteCartao, variacaoDia } = painelMock
+  const DeltaIcon = variacaoDia.direction === 'down' ? ArrowDownRight : ArrowUpRight
+  const sinal = variacaoDia.direction === 'down' ? '−' : '+'
+  const mask = 'R$ ••••••'
+
+  return (
+    <div className="relative isolate overflow-hidden rounded-3xl border border-white/[0.08] bg-[#0b0704]/60 p-6 backdrop-blur-xl sm:p-7">
+      <div className="pointer-events-none absolute inset-0 -z-10 opacity-40">
+        <ColorBends
+          color="#ff6a00"
+          speed={0.15}
+          frequency={0.8}
+          noise={0.12}
+          bandWidth={0.12}
+          rotation={110}
+          fadeTop={0.7}
+          iterations={1}
+          intensity={1.1}
+        />
+      </div>
+      <div className="pointer-events-none absolute inset-0 -z-10 bg-gradient-to-br from-[#0b0704]/40 via-transparent to-[#0b0704]/70" />
+
+      <div className="flex items-center justify-between">
+        <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-white/50">Saldo disponível</p>
+        <button
+          onClick={() => setHidden((v) => !v)}
+          aria-label={hidden ? 'Mostrar saldo' : 'Ocultar saldo'}
+          className="grid h-10 w-10 place-items-center rounded-full bg-white/[0.06] text-white/70 transition-[background-color,color,transform] duration-150 hover:bg-white/[0.12] hover:text-white active:scale-[0.96]"
+        >
+          {hidden ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+        </button>
+      </div>
+
+      <p className="mt-2.5 text-4xl font-semibold tabular-nums tracking-tight sm:text-5xl">
+        {hidden ? mask : formatBRL(saldoReais)}
+      </p>
+
+      <p className="mt-2 inline-flex items-center gap-1.5 text-sm font-medium text-white/80">
+        <DeltaIcon className="h-4 w-4 text-[#ff8a3d]" />
+        {hidden ? '••• hoje' : `${sinal} ${formatBRL(Math.abs(variacaoDia.valor))} hoje (${sinal}${variacaoDia.pct.toFixed(1)}%)`}
+      </p>
+
+      {saldoPendenteCartao > 0 && (
+        <p className="mt-1 text-[13px] text-white/50">
+          + {hidden ? 'R$ •••' : formatBRL(saldoPendenteCartao)} pendente (cartão em liberação)
+        </p>
+      )}
+
+      <div className="mt-5 grid grid-cols-2 gap-3">
+        {carteiras.map((c) => (
+          <div key={c.key} className="min-w-0 rounded-2xl border border-white/[0.06] bg-white/[0.03] px-4 py-3">
+            <p className="truncate font-mono text-[10px] uppercase tracking-[0.14em] text-white/45">{c.label}</p>
+            <p className="mt-1 truncate text-lg font-semibold tabular-nums">
+              {hidden ? 'R$ •••' : formatBRL(saldoPorCarteira[c.key])}
+            </p>
+          </div>
+        ))}
+      </div>
+    </div>
+  )
+}
