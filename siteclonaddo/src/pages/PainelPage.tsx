@@ -1,5 +1,9 @@
+import { ShieldCheck, Smartphone } from 'lucide-react'
 import PainelShell from '../components/painel/PainelShell'
 import SaldoCard from '../components/painel/SaldoCard'
+import AcoesRapidas from '../components/painel/AcoesRapidas'
+import BannerAlerta from '../components/painel/BannerAlerta'
+import PrimeirosPassos from '../components/painel/PrimeirosPassos'
 
 export default function PainelPage() {
   return (
@@ -7,9 +11,26 @@ export default function PainelPage() {
       <div className="space-y-6">
         <div>
           <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-white/40">Painel</p>
-          <h2 className="mt-1.5 text-3xl font-medium tracking-tight">Olá, {'Ruan'} 👋</h2>
+          <h2 className="mt-1.5 text-3xl font-medium tracking-tight text-balance">Olá, {'Ruan'} 👋</h2>
         </div>
+
+        <BannerAlerta
+          icon={ShieldCheck}
+          titulo="Verifique sua conta"
+          texto="Confirme seus dados pra liberar saques sem limite."
+          cta="Verificar"
+        />
+
+        <PrimeirosPassos />
         <SaldoCard />
+        <AcoesRapidas />
+
+        <BannerAlerta
+          icon={Smartphone}
+          titulo="Conecte seu WhatsApp"
+          texto="Cobre clientes e receba confirmações direto no WhatsApp."
+          cta="Conectar"
+        />
       </div>
     </PainelShell>
   )
