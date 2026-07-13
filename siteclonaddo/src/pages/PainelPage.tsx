@@ -6,6 +6,7 @@ import BannerAlerta from '../components/painel/BannerAlerta'
 import PrimeirosPassos from '../components/painel/PrimeirosPassos'
 import StatCards from '../components/painel/StatCards'
 import SaqueAutomatico from '../components/painel/SaqueAutomatico'
+import GraficoRecebimentos from '../components/painel/GraficoRecebimentos'
 
 export default function PainelPage() {
   return (
@@ -28,6 +29,7 @@ export default function PainelPage() {
         <AcoesRapidas />
         <StatCards />
         <SaqueAutomatico />
+        <GraficoRecebimentos />
 
         <BannerAlerta
           icon={Smartphone}
