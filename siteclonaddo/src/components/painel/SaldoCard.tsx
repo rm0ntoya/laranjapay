@@ -47,13 +47,13 @@ export default function SaldoCard() {
         {hidden ? mask : formatBRL(saldoReais)}
       </p>
 
-      <p className="mt-2 inline-flex items-center gap-1.5 text-sm font-medium text-white/80">
+      <p className="mt-2 inline-flex items-center gap-1.5 text-sm font-medium tabular-nums text-white/80">
         <DeltaIcon className="h-4 w-4 text-[#ff8a3d]" />
         {hidden ? '••• hoje' : `${sinal} ${formatBRL(Math.abs(variacaoDia.valor))} hoje (${sinal}${variacaoDia.pct.toFixed(1)}%)`}
       </p>
 
       {saldoPendenteCartao > 0 && (
-        <p className="mt-1 text-[13px] text-white/50">
+        <p className="mt-1 text-[13px] tabular-nums text-white/50">
           + {hidden ? 'R$ •••' : formatBRL(saldoPendenteCartao)} pendente (cartão em liberação)
         </p>
       )}

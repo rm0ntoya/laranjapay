@@ -20,7 +20,7 @@ export default function BannerAlerta({
         <p className="text-sm font-semibold text-white">{titulo}</p>
         <p className="text-[13px] text-white/55">{texto}</p>
       </div>
-      <button className="shrink-0 rounded-xl border border-white/[0.14] px-4 py-2 font-mono text-[12px] uppercase tracking-[0.08em] text-white/85 transition-[color,transform] hover:border-white/[0.3] hover:text-white active:scale-[0.96]">
+      <button className="shrink-0 rounded-xl border border-white/[0.14] px-4 py-2 font-mono text-[12px] uppercase tracking-[0.08em] text-white/85 transition-[color,border-color,transform] duration-150 hover:border-white/[0.3] hover:text-white active:scale-[0.96]">
         {cta}
       </button>
     </div>

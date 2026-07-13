@@ -21,7 +21,7 @@ export default function SaqueAutomatico() {
             : 'Configure pra sacar sozinho quando bater o valor.'}
         </p>
       </div>
-      <button className="shrink-0 rounded-xl border border-white/[0.14] px-4 py-2 font-mono text-[12px] uppercase tracking-[0.08em] text-white/85 transition-colors hover:border-white/[0.3] hover:text-white">
+      <button className="shrink-0 rounded-xl border border-white/[0.14] px-4 py-2 font-mono text-[12px] uppercase tracking-[0.08em] text-white/85 transition-[color,border-color,transform] duration-150 hover:border-white/[0.3] hover:text-white active:scale-[0.96]">
         Ajustar
       </button>
     </div>

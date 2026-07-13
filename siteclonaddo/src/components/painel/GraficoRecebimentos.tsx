@@ -32,7 +32,7 @@ export default function GraficoRecebimentos() {
         <div>
           <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-white/40">Recebimentos</p>
           <p className="mt-1 text-xl font-semibold tabular-nums">{formatBRL(total)}</p>
-          <p className="text-[12px] text-white/40">no período · pico {formatBRL(max)}</p>
+          <p className="text-[12px] tabular-nums text-white/40">no período · pico {formatBRL(max)}</p>
         </div>
         <div className="flex rounded-xl border border-white/[0.08] bg-white/[0.02] p-1">
           {(['7', '30'] as const).map((r) => (

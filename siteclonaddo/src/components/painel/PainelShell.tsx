@@ -188,7 +188,7 @@ export default function PainelShell({ children, title }: { children: ReactNode; 
               <button
                 key={it.label}
                 onClick={'onClick' in it ? it.onClick : undefined}
-                className="flex flex-col items-center gap-1 py-2.5 text-[11px] font-medium text-white/55"
+                className="flex flex-col items-center gap-1 py-2.5 text-[11px] font-medium text-white/55 transition-colors hover:text-white active:scale-[0.96]"
               >
                 <span className={`grid h-9 w-9 place-items-center rounded-full ${'primary' in it && it.primary ? 'btn-brand text-white' : ''}`}>
                   <Icon className="h-5 w-5" />
