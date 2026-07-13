@@ -4,6 +4,8 @@ import SaldoCard from '../components/painel/SaldoCard'
 import AcoesRapidas from '../components/painel/AcoesRapidas'
 import BannerAlerta from '../components/painel/BannerAlerta'
 import PrimeirosPassos from '../components/painel/PrimeirosPassos'
+import StatCards from '../components/painel/StatCards'
+import SaqueAutomatico from '../components/painel/SaqueAutomatico'
 
 export default function PainelPage() {
   return (
@@ -24,6 +26,8 @@ export default function PainelPage() {
         <PrimeirosPassos />
         <SaldoCard />
         <AcoesRapidas />
+        <StatCards />
+        <SaqueAutomatico />
 
         <BannerAlerta
           icon={Smartphone}
