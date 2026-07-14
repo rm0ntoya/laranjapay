@@ -19,6 +19,7 @@ import ProdutoDetalhePage from './pages/ProdutoDetalhePage.tsx'
 import MeusFluxosPage from './pages/MeusFluxosPage.tsx'
 import FunilEditorPage from './pages/FunilEditorPage.tsx'
 import ExtratoPage from './pages/ExtratoPage.tsx'
+import ConquistasPage from './pages/ConquistasPage.tsx'
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
@@ -41,6 +42,7 @@ createRoot(document.getElementById('root')!).render(
         <Route path="/painel/meus-fluxos" element={<MeusFluxosPage />} />
         <Route path="/painel/meus-fluxos/:id" element={<FunilEditorPage />} />
         <Route path="/painel/extrato" element={<ExtratoPage />} />
+        <Route path="/painel/conquistas" element={<ConquistasPage />} />
       </Routes>
     </BrowserRouter>
   </StrictMode>,

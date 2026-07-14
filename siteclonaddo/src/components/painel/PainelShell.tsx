@@ -39,7 +39,7 @@ const NAV: NavGroup[] = [
     heading: 'Comunidade',
     items: [
       { label: 'Contatos', icon: Users },
-      { label: 'Conquistas', icon: Trophy },
+      { label: 'Conquistas', icon: Trophy, to: '/painel/conquistas' },
       { label: 'Afiliados', icon: Gift },
     ],
   },
