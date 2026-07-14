@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import { Zap, Gem, Copy, Check, ArrowDownLeft, Clock, Percent } from 'lucide-react'
+import { AnimatePresence, motion } from 'motion/react'
+import { Zap, Gem, Copy, Check, ArrowDownLeft, Clock, Percent, QrCode, Loader2, X } from 'lucide-react'
 import PainelShell from '../components/painel/PainelShell'
 import { formatBRL, painelMock } from '../lib/painel-mock'
 
@@ -49,17 +50,30 @@ export default function ReceberPage() {
   const [valor, setValor] = useState('')
   const [descricao, setDescricao] = useState('')
   const [copied, setCopied] = useState(false)
+  const [gerado, setGerado] = useState(false)
   const [received, setReceived] = useState(false)
+  const [modalOpen, setModalOpen] = useState(false)
 
   const numericValor = Number(valor.replace(/\D/g, '')) / 100
   const hasValor = numericValor >= WALLET_MIN_REAIS
   const preview = hasValor ? calcularTaxa(numericValor, feeMode) : null
   const codigoPix = `00020126580014BR.GOV.BCB.PIX0136laranjapay-mock-520400005303986540${numericValor.toFixed(2)}5802BR5913LARANJAPAY6009SAOPAULO`
 
+  function invalidar() {
+    setGerado(false)
+    setReceived(false)
+    setModalOpen(false)
+  }
+
+  function confirmarPagamento() {
+    setReceived(true)
+    setModalOpen(true)
+  }
+
   function handleValorChange(raw: string) {
     const digits = raw.replace(/\D/g, '').slice(0, 9)
     setValor(digits ? formatBRL(Number(digits) / 100).replace('R$', '').trim() : '')
-    setReceived(false)
+    invalidar()
   }
 
   function handleCopy() {
@@ -111,7 +125,10 @@ export default function ReceberPage() {
               {(['principal', 'plus'] as Wallet[]).map((w) => (
                 <button
                   key={w}
-                  onClick={() => setWallet(w)}
+                  onClick={() => {
+                    setWallet(w)
+                    invalidar()
+                  }}
                   className={`flex items-center gap-2 rounded-lg px-4 py-2 text-[13px] font-medium transition-colors ${
                     wallet === w ? 'bg-[#ff6a00] text-white' : 'text-white/55 hover:text-white'
                   }`}
@@ -161,7 +178,10 @@ export default function ReceberPage() {
                 type="button"
                 role="switch"
                 aria-checked={feeMode === 'pass'}
-                onClick={() => setFeeMode(feeMode === 'pass' ? 'absorb' : 'pass')}
+                onClick={() => {
+                  setFeeMode(feeMode === 'pass' ? 'absorb' : 'pass')
+                  invalidar()
+                }}
                 className={`relative h-6 w-11 shrink-0 rounded-full transition-colors ${feeMode === 'pass' ? 'bg-[#ff6a00]' : 'bg-white/[0.12]'}`}
               >
                 <span
@@ -183,7 +203,7 @@ export default function ReceberPage() {
             </div>
           </div>
 
-          {/* Live QR preview */}
+          {/* Resumo / QR */}
           <div className="lg:sticky lg:top-6">
             <div className="rounded-3xl border border-white/[0.08] bg-black/40 p-6 text-center backdrop-blur-xl">
               {received ? (
@@ -194,6 +214,40 @@ export default function ReceberPage() {
                   <p className="text-lg font-semibold text-white">Pagamento recebido</p>
                   <p className="text-sm tabular-nums text-white/55">{formatBRL(numericValor)} caiu na {WALLET_LABEL[wallet]}</p>
                 </div>
+              ) : gerado ? (
+                <>
+                  <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-white/40">Aguardando pagamento</p>
+                  <p className="mt-1.5 text-3xl font-semibold tabular-nums text-white">{formatBRL(numericValor)}</p>
+                  {descricao && <p className="mt-1 truncate text-[13px] text-white/50">{descricao}</p>}
+
+                  <div className="mt-5 flex justify-center">
+                    <PseudoQR seed={codigoPix} />
+                  </div>
+
+                  <div className="mt-4">
+                    <button
+                      onClick={handleCopy}
+                      className="flex h-11 w-full items-center justify-center gap-2 rounded-xl border border-white/[0.1] bg-white/[0.03] text-[13px] font-medium text-white/80 transition-colors hover:border-white/20 hover:text-white"
+                    >
+                      {copied ? <Check className="h-4 w-4 text-emerald-400" /> : <Copy className="h-4 w-4" />}
+                      {copied ? 'Copiado!' : 'Copiar código PIX'}
+                    </button>
+                  </div>
+
+                  <div className="mt-4 flex items-center justify-center gap-2 rounded-xl bg-[#ffb566]/[0.1] py-2.5 text-[13px] font-medium text-[#ffb566]">
+                    <Loader2 className="h-4 w-4 animate-spin motion-reduce:animate-none" /> Aguardando confirmação
+                  </div>
+
+                  <button onClick={confirmarPagamento} className="mt-3 text-xs font-medium text-[#ff8a3d] hover:underline">
+                    (Simular pagamento recebido)
+                  </button>
+                  <button
+                    onClick={() => setGerado(false)}
+                    className="mt-3 block w-full text-xs font-medium text-white/40 hover:text-white/70"
+                  >
+                    Cancelar cobrança
+                  </button>
+                </>
               ) : (
                 <>
                   <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-white/40">Prévia da cobrança</p>
@@ -202,19 +256,11 @@ export default function ReceberPage() {
                   </p>
                   {descricao && hasValor && <p className="mt-1 truncate text-[13px] text-white/50">{descricao}</p>}
 
-                  <div className="mt-5 flex justify-center">
-                    <PseudoQR seed={codigoPix} dim={!hasValor} />
-                  </div>
-
-                  <div className="mt-4">
-                    <button
-                      onClick={handleCopy}
-                      disabled={!hasValor}
-                      className="flex h-11 w-full items-center justify-center gap-2 rounded-xl border border-white/[0.1] bg-white/[0.03] text-[13px] font-medium text-white/80 transition-colors hover:border-white/20 hover:text-white disabled:opacity-40"
-                    >
-                      {copied ? <Check className="h-4 w-4 text-emerald-400" /> : <Copy className="h-4 w-4" />}
-                      {copied ? 'Copiado!' : 'Copiar código PIX'}
-                    </button>
+                  <div className="mt-5 grid h-[176px] place-items-center rounded-2xl border border-dashed border-white/[0.12] bg-white/[0.02]">
+                    <div className="text-white/25">
+                      <QrCode className="mx-auto h-9 w-9" />
+                      <p className="mt-2 text-[12px]">O QR é gerado ao confirmar</p>
+                    </div>
                   </div>
 
                   {preview && (
@@ -230,14 +276,13 @@ export default function ReceberPage() {
                     </div>
                   )}
 
-                  {hasValor && (
-                    <button
-                      onClick={() => setReceived(true)}
-                      className="mt-4 text-xs font-medium text-[#ff8a3d] hover:underline"
-                    >
-                      (Simular pagamento recebido)
-                    </button>
-                  )}
+                  <button
+                    onClick={() => setGerado(true)}
+                    disabled={!hasValor}
+                    className="btn-brand mt-4 flex h-12 w-full items-center justify-center gap-2 rounded-xl text-sm font-semibold text-white disabled:opacity-40"
+                  >
+                    Gerar cobrança
+                  </button>
                 </>
               )}
             </div>
@@ -261,6 +306,89 @@ export default function ReceberPage() {
           </div>
         </div>
       </div>
+
+      <AnimatePresence>
+        {modalOpen && (
+          <motion.div
+            className="fixed inset-0 z-[70] grid place-items-center bg-black/70 backdrop-blur-sm"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.2 }}
+            onClick={() => setModalOpen(false)}
+          >
+            <motion.div
+              onClick={(e) => e.stopPropagation()}
+              className="relative mx-4 w-full max-w-sm overflow-hidden rounded-3xl border border-white/[0.1] bg-[#0a0705] p-8 text-center shadow-[0_40px_120px_-30px_rgba(0,0,0,0.8)]"
+              initial={{ opacity: 0, scale: 0.85, y: 20 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.9, y: 10 }}
+              transition={{ type: 'spring', stiffness: 300, damping: 24 }}
+            >
+              <button
+                onClick={() => setModalOpen(false)}
+                aria-label="Fechar"
+                className="absolute right-4 top-4 grid h-8 w-8 place-items-center rounded-full text-white/40 transition-colors hover:bg-white/[0.06] hover:text-white"
+              >
+                <X className="h-4 w-4" />
+              </button>
+
+              <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-emerald-500/[0.08] via-transparent to-transparent" />
+
+              <motion.span
+                className="relative mx-auto grid h-20 w-20 place-items-center rounded-full bg-emerald-500/15 text-emerald-400"
+                initial={{ scale: 0 }}
+                animate={{ scale: 1 }}
+                transition={{ type: 'spring', stiffness: 260, damping: 16, delay: 0.1 }}
+              >
+                <motion.span
+                  className="absolute inset-0 rounded-full border border-emerald-400/30"
+                  initial={{ scale: 1, opacity: 0.6 }}
+                  animate={{ scale: 1.6, opacity: 0 }}
+                  transition={{ duration: 1.1, repeat: Infinity, ease: 'easeOut' }}
+                />
+                <Check className="h-10 w-10" strokeWidth={2.5} />
+              </motion.span>
+
+              <motion.p
+                initial={{ opacity: 0, y: 8 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ delay: 0.2, duration: 0.4 }}
+                className="relative mt-5 font-mono text-[11px] uppercase tracking-[0.14em] text-emerald-400/80"
+              >
+                Pagamento confirmado
+              </motion.p>
+              <motion.p
+                initial={{ opacity: 0, y: 8 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ delay: 0.28, duration: 0.4 }}
+                className="relative mt-1.5 text-4xl font-semibold tabular-nums tracking-tight text-white"
+              >
+                {formatBRL(numericValor)}
+              </motion.p>
+              <motion.p
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                transition={{ delay: 0.36, duration: 0.4 }}
+                className="relative mt-1.5 text-sm text-white/50"
+              >
+                Creditado na {WALLET_LABEL[wallet]}
+                {descricao && ` · ${descricao}`}
+              </motion.p>
+
+              <motion.button
+                initial={{ opacity: 0, y: 8 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ delay: 0.44, duration: 0.4 }}
+                onClick={() => setModalOpen(false)}
+                className="btn-brand relative mt-6 flex h-11 w-full items-center justify-center rounded-xl text-sm font-semibold text-white"
+              >
+                Continuar
+              </motion.button>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </PainelShell>
   )
 }
