@@ -6,6 +6,7 @@ import Testimonials from './sections/Testimonials'
 import Showcase from './sections/Showcase'
 import GetStarted from './sections/GetStarted'
 import FeeComparison from './sections/FeeComparison'
+import Jester from './sections/Jester'
 import Partnership from './sections/Partnership'
 import BoldStatement from './sections/BoldStatement'
 import FinalCTA from './sections/FinalCTA'
@@ -22,6 +23,7 @@ export default function App() {
       <Showcase />
       <GetStarted />
       <FeeComparison />
+      <Jester />
       <Partnership />
       <BoldStatement />
       <FinalCTA />

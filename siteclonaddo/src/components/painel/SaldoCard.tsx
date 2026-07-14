@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Eye, EyeOff, ArrowUpRight, ArrowDownRight } from 'lucide-react'
-import ColorBends from '../reactbits/ColorBends/ColorBends'
+import Dither from '../reactbits/Dither/Dither'
 import { painelMock, formatBRL } from '../../lib/painel-mock'
 
 const carteiras = [
@@ -18,16 +18,15 @@ export default function SaldoCard() {
   return (
     <div className="relative isolate overflow-hidden rounded-3xl border border-white/[0.08] bg-[#0b0704]/60 p-6 backdrop-blur-xl sm:p-7">
       <div className="pointer-events-none absolute inset-0 -z-10 opacity-40">
-        <ColorBends
-          color="#ff6a00"
-          speed={0.15}
-          frequency={0.8}
-          noise={0.12}
-          bandWidth={0.12}
-          rotation={110}
-          fadeTop={0.7}
-          iterations={1}
-          intensity={1.1}
+        <Dither
+          waveColor={[0.9764705882352941, 0.45098039215686275, 0.08627450980392157]}
+          disableAnimation={false}
+          enableMouseInteraction={true}
+          mouseRadius={0.3}
+          colorNum={4}
+          waveAmplitude={0.3}
+          waveFrequency={3}
+          waveSpeed={0.05}
         />
       </div>
       <div className="pointer-events-none absolute inset-0 -z-10 bg-gradient-to-br from-[#0b0704]/40 via-transparent to-[#0b0704]/70" />
