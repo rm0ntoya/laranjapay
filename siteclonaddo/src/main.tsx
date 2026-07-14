@@ -7,6 +7,8 @@ import AuthPage from './pages/AuthPage.tsx'
 import PainelPage from './pages/PainelPage.tsx'
 import ReceberPage from './pages/ReceberPage.tsx'
 import EnviarPage from './pages/EnviarPage.tsx'
+import TransferirPage from './pages/TransferirPage.tsx'
+import SaqueAutomaticoPage from './pages/SaqueAutomaticoPage.tsx'
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
@@ -17,6 +19,8 @@ createRoot(document.getElementById('root')!).render(
         <Route path="/painel" element={<PainelPage />} />
         <Route path="/painel/receber" element={<ReceberPage />} />
         <Route path="/painel/enviar" element={<EnviarPage />} />
+        <Route path="/painel/transferir" element={<TransferirPage />} />
+        <Route path="/painel/saque-automatico" element={<SaqueAutomaticoPage />} />
       </Routes>
     </BrowserRouter>
   </StrictMode>,

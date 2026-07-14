@@ -18,8 +18,8 @@ const NAV: NavGroup[] = [
       { label: 'Início', icon: Home, to: '/painel' },
       { label: 'Receber', icon: ArrowDownLeft, to: '/painel/receber' },
       { label: 'Enviar', icon: ArrowUpRight, to: '/painel/enviar' },
-      { label: 'Transferir', icon: ArrowLeftRight },
-      { label: 'Saque Automático', icon: Zap },
+      { label: 'Transferir', icon: ArrowLeftRight, to: '/painel/transferir' },
+      { label: 'Saque Automático', icon: Zap, to: '/painel/saque-automatico' },
     ],
   },
   {
