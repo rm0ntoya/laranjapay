@@ -1,17 +1,15 @@
 import { createFileRoute, useRouter } from "@tanstack/react-router";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Cell, Pie, PieChart, ResponsiveContainer, Tooltip as RTooltip } from "recharts";
+import { motion } from "framer-motion";
 import { Hash, Receipt, RefreshCcw, TrendingUp, Wallet } from "lucide-react";
 import { formatBRL } from "@/lib/mock-data";
 import { getRelatoriosFn, type PeriodoRelatorio } from "@/lib/api/relatorios.functions";
-import { PageHeader } from "@/components/ui-pro/PageHeader";
-import { StatCard } from "@/components/ui-pro/StatCard";
-import { TrendChart, type TrendChartPoint } from "@/components/ui-pro/TrendChart";
-import { SegmentedControl } from "@/components/ui-pro/SegmentedControl";
-import { EmptyState } from "@/components/ui-pro/EmptyState";
-import { DataTable, type DataTableColumn } from "@/components/ui-pro/DataTable";
-import { SkeletonBlock, SkeletonCard, SkeletonTableRows } from "@/components/ui-pro/SkeletonBlock";
+import { GlassCard } from "@/components/ui-pro/glass/GlassCard";
+import { GlassStat } from "@/components/ui-pro/glass/GlassStat";
+import { SectionLabel } from "@/components/ui-pro/glass/SectionLabel";
+import { Banner } from "@/components/ui-pro/glass/Banner";
+import { SkeletonBlock, SkeletonTableRows } from "@/components/ui-pro/SkeletonBlock";
 
 export const Route = createFileRoute("/app/relatorios")({
   head: () => ({ meta: [{ title: "Relatórios — LaranjaPay" }] }),
@@ -31,7 +29,7 @@ const ORIGEM_LABELS: Record<string, string> = {
   api: "API",
   outro: "Outro",
 };
-const DONUT_COLORS = ["var(--chart-1)", "var(--chart-2)", "var(--chart-3)", "var(--chart-4)", "var(--chart-5)"];
+const DONUT_COLORS = ["#ff6a00", "#ffb566", "#34d399", "#7dd3fc", "#a78bfa"];
 
 function Relatorios() {
   const initialData = Route.useLoaderData();
@@ -48,20 +46,28 @@ function Relatorios() {
   const showSkeleton = isLoading && !data;
 
   return (
-    <div className="space-y-6">
-      <PageHeader title="Relatórios" subtitle="Visão analítica das suas movimentações.">
-        <SegmentedControl
-          aria-label="Período do relatório"
-          size="sm"
-          value={periodo}
-          onChange={setPeriodo}
-          options={[
-            { value: "7", label: "7 dias" },
-            { value: "30", label: "30 dias" },
-            { value: "90", label: "90 dias" },
-          ]}
-        />
-      </PageHeader>
+    <div className="mx-auto max-w-6xl space-y-6">
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <SectionLabel>Analytics</SectionLabel>
+          <h2 className="mt-1.5 text-2xl font-medium tracking-tight text-white sm:text-3xl">Relatórios</h2>
+          <p className="mt-1.5 text-sm text-white/55">Visão analítica das suas movimentações.</p>
+        </div>
+        <div className="inline-flex rounded-xl border border-white/[0.08] bg-white/[0.02] p-1" aria-label="Período do relatório" role="group">
+          {(["7", "30", "90"] as PeriodoRelatorio[]).map((p) => (
+            <button
+              key={p}
+              onClick={() => setPeriodo(p)}
+              aria-pressed={periodo === p}
+              className={`rounded-lg px-3.5 py-2 text-[13px] font-medium transition-colors ${
+                periodo === p ? "bg-[#ff6a00] text-white" : "text-white/55 hover:text-white"
+              }`}
+            >
+              {p} dias
+            </button>
+          ))}
+        </div>
+      </div>
 
       {showSkeleton ? (
         <RelatoriosBodySkeleton />
@@ -75,197 +81,197 @@ function Relatorios() {
 }
 
 function RelatoriosBody({ data }: { data: RelatoriosData }) {
-  const trendData: TrendChartPoint[] = data.receitaTrend;
-  const trendIsEmpty = trendData.every((p) => p.value === 0);
+  const trendPoints = data.receitaTrend;
+  const trendIsEmpty = trendPoints.every((p) => p.value === 0);
 
-  const walletTotal = data.walletBreakdown.reduce((s, w) => s + w.valor, 0);
-  const origemTotal = data.origemBreakdown.reduce((s, o) => s + o.valor, 0);
-
-  const contraparteColumns: DataTableColumn<ContraparteRow>[] = [
-    {
-      id: "contraparte",
-      header: "Contraparte",
-      cell: (r) => <span className="font-semibold text-foreground">{r.contraparte}</span>,
-      sortValue: (r) => r.contraparte,
-    },
-    {
-      id: "qtd",
-      header: "Transações",
-      align: "right",
-      cell: (r) => <span className="tabular-nums text-foreground">{r.qtd}</span>,
-      sortValue: (r) => r.qtd,
-    },
-    {
-      id: "cashIn",
-      header: "Recebido",
-      monetary: true,
-      cell: (r) => (
-        <span className="font-medium text-success">{r.cashIn > 0 ? formatBRL(r.cashIn) : "—"}</span>
-      ),
-      sortValue: (r) => r.cashIn,
-    },
-    {
-      id: "cashOut",
-      header: "Enviado",
-      monetary: true,
-      cell: (r) => <span className="font-medium text-foreground">{r.cashOut > 0 ? formatBRL(r.cashOut) : "—"}</span>,
-      sortValue: (r) => r.cashOut,
-    },
-    {
-      id: "valor",
-      header: "Volume total",
-      monetary: true,
-      cell: (r) => <span className="font-bold text-foreground">{formatBRL(r.valor)}</span>,
-      sortValue: (r) => r.valor,
-    },
-  ];
+  const walletItems = data.walletBreakdown.map((w, i) => ({
+    key: w.provider,
+    label: WALLET_LABELS[w.provider] ?? w.provider,
+    valor: w.valor,
+    color: DONUT_COLORS[i % DONUT_COLORS.length],
+  }));
+  const origemItems = data.origemBreakdown.map((o, i) => ({
+    key: o.origem,
+    label: ORIGEM_LABELS[o.origem] ?? o.origem,
+    valor: o.valor,
+    color: DONUT_COLORS[i % DONUT_COLORS.length],
+  }));
+  const walletTotal = walletItems.reduce((s, w) => s + w.valor, 0);
+  const origemTotal = origemItems.reduce((s, o) => s + o.valor, 0);
 
   return (
-    <div className="space-y-6">
-      {/* Resumo do período */}
+    <motion.div
+      initial={{ opacity: 0, y: 8 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
+      className="space-y-6"
+    >
+      {/* Stats principais */}
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <StatCard label="Volume movimentado" value={formatBRL(data.summary.volume)} icon={TrendingUp} />
-        <StatCard label="Taxas pagas" value={formatBRL(data.summary.taxas)} icon={Receipt} />
-        <StatCard label="Ticket médio" value={formatBRL(data.summary.ticketMedio)} icon={Wallet} />
-        <StatCard label="Transações" value={String(data.summary.totalTransacoes)} icon={Hash} />
+        <GlassStat label="Volume movimentado" value={formatBRL(data.summary.volume)} icon={<TrendingUp className="h-4 w-4" />} />
+        <GlassStat label="Taxas pagas" value={formatBRL(data.summary.taxas)} icon={<Receipt className="h-4 w-4" />} />
+        <GlassStat label="Ticket médio" value={formatBRL(data.summary.ticketMedio)} icon={<Wallet className="h-4 w-4" />} />
+        <GlassStat label="Transações" value={String(data.summary.totalTransacoes)} icon={<Hash className="h-4 w-4" />} />
       </div>
 
       {/* Receita no período */}
-      <div className="rounded-2xl border border-border bg-card p-4">
-        <div className="mb-3 px-1">
-          <h2 className="text-base font-semibold text-foreground">Receita no período</h2>
-          <p className="text-xs text-muted-foreground">Evolução dos valores recebidos (cash-in)</p>
+      <GlassCard>
+        <p className="text-sm font-semibold text-white">Receita no período</p>
+        <p className="mt-0.5 text-[13px] text-white/45">Evolução dos valores recebidos (cash-in)</p>
+        <div className="mt-4">
+          {trendIsEmpty ? (
+            <div className="flex flex-col items-center gap-2 py-14 text-center">
+              <p className="text-sm text-white/50">Sem receita no período</p>
+              <p className="max-w-xs text-[12.5px] text-white/35">
+                Assim que você receber um pagamento, o gráfico aparece aqui.
+              </p>
+            </div>
+          ) : (
+            <TrendMiniChart points={trendPoints} />
+          )}
         </div>
-        {trendIsEmpty ? (
-          <EmptyState
-            variant="inbox"
-            title="Sem receita no período"
-            description="Assim que você receber um pagamento, o gráfico aparece aqui."
-          />
-        ) : (
-          <TrendChart data={trendData} valueFormatter={formatBRL} label="Receita" height={240} />
-        )}
-      </div>
+      </GlassCard>
 
-      {/* Breakdowns: carteira + origem */}
-      <div className="grid gap-4 sm:grid-cols-2">
-        <div className="rounded-2xl border border-border bg-card p-4">
-          <h2 className="mb-3 text-base font-semibold text-foreground">Por carteira</h2>
+      {/* Breakdowns */}
+      <div className="grid gap-6 sm:grid-cols-2">
+        <GlassCard>
+          <p className="mb-4 text-sm font-semibold text-white">Por carteira</p>
           {walletTotal === 0 ? (
-            <EmptyState
-              variant="default"
-              title="Sem movimentação"
-              description="Nenhuma transação processada no período."
-            />
+            <BreakdownEmpty text="Nenhuma transação processada no período." />
           ) : (
-            <DonutBreakdown
-              items={data.walletBreakdown.map((w) => ({
-                key: w.provider,
-                label: WALLET_LABELS[w.provider] ?? w.provider,
-                valor: w.valor,
-              }))}
-              total={walletTotal}
-            />
+            <Donut items={walletItems} total={walletTotal} />
           )}
-        </div>
-
-        <div className="rounded-2xl border border-border bg-card p-4">
-          <h2 className="mb-3 text-base font-semibold text-foreground">Origem dos recebimentos</h2>
+        </GlassCard>
+        <GlassCard>
+          <p className="mb-4 text-sm font-semibold text-white">Origem dos recebimentos</p>
           {origemTotal === 0 ? (
-            <EmptyState
-              variant="default"
-              title="Sem recebimentos"
-              description="Nenhum recebimento (cash-in) no período."
-            />
+            <BreakdownEmpty text="Nenhum recebimento (cash-in) no período." />
           ) : (
-            <DonutBreakdown
-              items={data.origemBreakdown.map((o) => ({
-                key: o.origem,
-                label: ORIGEM_LABELS[o.origem] ?? o.origem,
-                valor: o.valor,
-              }))}
-              total={origemTotal}
-            />
+            <Donut items={origemItems} total={origemTotal} />
           )}
-        </div>
+        </GlassCard>
       </div>
 
       {/* Top contrapartes */}
-      <div className="rounded-2xl border border-border bg-card p-4">
-        <h2 className="mb-3 text-base font-semibold text-foreground">Top contrapartes</h2>
-        <DataTable
-          data={data.topContrapartes}
-          columns={contraparteColumns}
-          keyExtractor={(r) => r.contraparte}
-          pageSize={0}
-          initialSort={{ columnId: "valor", direction: "desc" }}
-          emptyState={
-            <EmptyState
-              variant="search"
-              title="Nenhuma contraparte no período"
-              description="Assim que houver transações com contraparte identificada, elas aparecem aqui."
-            />
-          }
-        />
-      </div>
-    </div>
+      <GlassCard>
+        <p className="mb-4 text-sm font-semibold text-white">Top contrapartes</p>
+        {data.topContrapartes.length === 0 ? (
+          <BreakdownEmpty text="Assim que houver transações com contraparte identificada, elas aparecem aqui." />
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-sm">
+              <thead>
+                <tr className="border-b border-white/[0.06] font-mono text-[10px] uppercase tracking-wide text-white/35">
+                  <th className="pb-2.5 pr-4 font-medium">Contraparte</th>
+                  <th className="pb-2.5 pr-4 font-medium">Transações</th>
+                  <th className="pb-2.5 pr-4 font-medium">Recebido</th>
+                  <th className="pb-2.5 pr-4 font-medium">Enviado</th>
+                  <th className="pb-2.5 font-medium">Volume total</th>
+                </tr>
+              </thead>
+              <tbody>
+                {data.topContrapartes.map((c: ContraparteRow) => (
+                  <tr key={c.contraparte} className="border-b border-white/[0.04] last:border-0">
+                    <td className="py-3 pr-4 font-semibold text-white/85">{c.contraparte}</td>
+                    <td className="py-3 pr-4 tabular-nums text-white/70">{c.qtd}</td>
+                    <td className="py-3 pr-4 tabular-nums text-emerald-400">{c.cashIn > 0 ? formatBRL(c.cashIn) : "—"}</td>
+                    <td className="py-3 pr-4 tabular-nums text-white/70">{c.cashOut > 0 ? formatBRL(c.cashOut) : "—"}</td>
+                    <td className="py-3 font-semibold tabular-nums text-white">{formatBRL(c.valor)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </GlassCard>
+
+      {/* Banner */}
+      <Banner
+        src="/images/relatorios-banner.png"
+        alt="Pintura de um grupo de ilusionistas, em tons de laranja"
+      >
+        <SectionLabel className="text-[#ff8a3d]">Nada de mágica</SectionLabel>
+        <h3 className="text-xl font-medium tracking-tight text-white sm:text-2xl">Todo número, rastreável</h3>
+        <p className="max-w-sm text-[13.5px] leading-relaxed text-white/60">
+          De cada recebimento até o pagamento aprovado — você vê exatamente onde o dinheiro nasce.
+        </p>
+      </Banner>
+    </motion.div>
   );
 }
 
-function DonutBreakdown({
+function TrendMiniChart({ points }: { points: RelatoriosData["receitaTrend"] }) {
+  const w = 640;
+  const h = 200;
+  const pad = 24;
+  const max = Math.max(...points.map((p) => p.value), 1);
+  const stepX = points.length > 1 ? (w - pad * 2) / (points.length - 1) : 0;
+  const coords = points.map(
+    (p, i) => [pad + i * stepX, h - pad - (p.value / max) * (h - pad * 2)] as const,
+  );
+  const line = coords.map(([x, y], i) => `${i === 0 ? "M" : "L"} ${x} ${y}`).join(" ");
+  const area = `${line} L ${coords[coords.length - 1][0]} ${h - pad} L ${coords[0][0]} ${h - pad} Z`;
+  return (
+    <svg viewBox={`0 0 ${w} ${h}`} className="w-full" preserveAspectRatio="none" role="img" aria-label="Gráfico de receita no período">
+      <defs>
+        <linearGradient id="relatorio-area" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stopColor="#ff6a00" stopOpacity="0.35" />
+          <stop offset="100%" stopColor="#ff6a00" stopOpacity="0" />
+        </linearGradient>
+      </defs>
+      <path d={area} fill="url(#relatorio-area)" />
+      <path d={line} fill="none" stroke="#ff8a3d" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+function Donut({
   items,
   total,
 }: {
-  items: { key: string; label: string; valor: number }[];
+  items: { key: string; label: string; valor: number; color: string }[];
   total: number;
 }) {
+  const r = 40;
+  const circ = 2 * Math.PI * r;
+  let acc = 0;
   return (
     <div className="flex flex-col items-center gap-5 sm:flex-row">
-      <div className="h-40 w-40 shrink-0" role="img" aria-label="Gráfico de distribuição">
-        <ResponsiveContainer width="100%" height="100%">
-          <PieChart>
-            <Pie
-              data={items}
-              dataKey="valor"
-              nameKey="label"
-              innerRadius="62%"
-              outerRadius="100%"
-              paddingAngle={items.length > 1 ? 2 : 0}
-              stroke="var(--card)"
-              strokeWidth={2}
-              isAnimationActive={false}
-            >
-              {items.map((item, i) => (
-                <Cell key={item.key} fill={DONUT_COLORS[i % DONUT_COLORS.length]} />
-              ))}
-            </Pie>
-            <RTooltip
-              formatter={(value: number, name: string) => [formatBRL(value), name]}
-              contentStyle={{
-                borderRadius: 12,
-                border: "1px solid var(--border)",
-                background: "var(--popover)",
-                fontSize: 12,
-              }}
+      <svg viewBox="0 0 100 100" className="h-36 w-36 shrink-0 -rotate-90" role="img" aria-label="Gráfico de distribuição">
+        <circle cx="50" cy="50" r={r} fill="none" stroke="rgba(255,255,255,0.06)" strokeWidth="14" />
+        {items.map((item) => {
+          const pct = total > 0 ? item.valor / total : 0;
+          const dash = pct * circ;
+          const offset = acc;
+          acc += dash;
+          return (
+            <circle
+              key={item.key}
+              cx="50"
+              cy="50"
+              r={r}
+              fill="none"
+              stroke={item.color}
+              strokeWidth="14"
+              strokeDasharray={`${dash} ${circ - dash}`}
+              strokeDashoffset={-offset}
+              strokeLinecap="butt"
             />
-          </PieChart>
-        </ResponsiveContainer>
-      </div>
+          );
+        })}
+      </svg>
       <ul className="w-full min-w-0 space-y-2">
-        {items.map((item, i) => {
+        {items.map((item) => {
           const pct = total > 0 ? (item.valor / total) * 100 : 0;
           return (
             <li key={item.key} className="flex items-center justify-between gap-2 text-sm">
               <span className="flex min-w-0 items-center gap-2">
-                <span
-                  className="h-2.5 w-2.5 shrink-0 rounded-full"
-                  style={{ backgroundColor: DONUT_COLORS[i % DONUT_COLORS.length] }}
-                />
-                <span className="truncate text-foreground">{item.label}</span>
+                <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: item.color }} />
+                <span className="truncate text-white/75">{item.label}</span>
               </span>
               <span className="shrink-0 text-right">
-                <span className="font-semibold tabular-nums text-foreground">{pct.toFixed(0)}%</span>
-                <span className="ml-1.5 text-xs tabular-nums text-muted-foreground">{formatBRL(item.valor)}</span>
+                <span className="font-semibold tabular-nums text-white">{pct.toFixed(0)}%</span>
+                <span className="ml-1.5 font-mono text-[11px] tabular-nums text-white/40">{formatBRL(item.valor)}</span>
               </span>
             </li>
           );
@@ -275,13 +281,22 @@ function DonutBreakdown({
   );
 }
 
+function BreakdownEmpty({ text }: { text: string }) {
+  return (
+    <div className="flex flex-col items-center gap-2 py-10 text-center">
+      <p className="text-sm text-white/50">Sem movimentação</p>
+      <p className="max-w-xs text-[12.5px] text-white/35">{text}</p>
+    </div>
+  );
+}
+
 function InlineError({ onRetry }: { onRetry: () => void }) {
   return (
     <div className="mx-auto max-w-md py-16 text-center">
-      <p className="text-sm text-muted-foreground">Não foi possível carregar os relatórios deste período.</p>
+      <p className="text-sm text-white/50">Não foi possível carregar os relatórios deste período.</p>
       <button
         onClick={onRetry}
-        className="mt-4 inline-flex items-center gap-1.5 rounded-full bg-lp-orange px-4 py-2 text-sm font-semibold text-primary-foreground transition-colors hover:bg-lp-orange-deep"
+        className="mt-4 inline-flex items-center gap-1.5 rounded-full bg-[#ff6a00] px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-[#c24f00]"
       >
         <RefreshCcw className="h-4 w-4" /> Tentar novamente
       </button>
@@ -294,18 +309,15 @@ function RelatoriosBodySkeleton() {
     <div className="space-y-6">
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         {Array.from({ length: 4 }).map((_, i) => (
-          <SkeletonCard key={i} />
+          <SkeletonBlock key={i} height={92} className="rounded-3xl" />
         ))}
       </div>
-      <div className="rounded-2xl border border-border bg-card p-4">
-        <SkeletonBlock variant="line" width="30%" height="1.25rem" className="mb-4" />
-        <SkeletonBlock height={200} />
+      <SkeletonBlock height={260} className="rounded-3xl" />
+      <div className="grid gap-6 sm:grid-cols-2">
+        <SkeletonBlock height={220} className="rounded-3xl" />
+        <SkeletonBlock height={220} className="rounded-3xl" />
       </div>
-      <div className="grid gap-4 sm:grid-cols-2">
-        <SkeletonBlock height={220} className="rounded-2xl" />
-        <SkeletonBlock height={220} className="rounded-2xl" />
-      </div>
-      <div className="rounded-2xl border border-border bg-card p-4">
+      <div className="rounded-3xl border border-white/[0.08] bg-black/40 p-5 sm:p-6">
         <SkeletonBlock variant="line" width="30%" height="1.25rem" className="mb-4" />
         <SkeletonTableRows rows={5} columns={5} />
       </div>
@@ -315,13 +327,14 @@ function RelatoriosBodySkeleton() {
 
 function RelatoriosSkeleton() {
   return (
-    <div className="space-y-6">
-      <div className="space-y-4">
+    <div className="mx-auto max-w-6xl space-y-6">
+      <div className="flex flex-wrap items-end justify-between gap-4">
         <div className="space-y-2">
-          <SkeletonBlock variant="line" width={140} height="1.75rem" />
+          <SkeletonBlock variant="line" width={90} height="0.75rem" />
+          <SkeletonBlock variant="line" width={160} height="1.75rem" />
           <SkeletonBlock variant="line" width={240} height="0.875rem" />
         </div>
-        <SkeletonBlock width={220} height={36} className="rounded-full" />
+        <SkeletonBlock width={190} height={40} className="rounded-xl" />
       </div>
       <RelatoriosBodySkeleton />
     </div>
@@ -332,13 +345,13 @@ function RelatoriosError({ reset }: { reset: () => void }) {
   const router = useRouter();
   return (
     <div className="mx-auto max-w-md py-16 text-center">
-      <p className="text-sm text-muted-foreground">Não foi possível carregar os relatórios.</p>
+      <p className="text-sm text-white/50">Não foi possível carregar os relatórios.</p>
       <button
         onClick={() => {
           router.invalidate();
           reset();
         }}
-        className="mt-4 inline-flex items-center gap-1.5 rounded-full bg-lp-orange px-4 py-2 text-sm font-semibold text-primary-foreground transition-colors hover:bg-lp-orange-deep"
+        className="mt-4 inline-flex items-center gap-1.5 rounded-full bg-[#ff6a00] px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-[#c24f00]"
       >
         <RefreshCcw className="h-4 w-4" /> Tentar novamente
       </button>
