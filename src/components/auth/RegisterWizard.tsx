@@ -126,12 +126,15 @@ function Field({
 }: FieldProps) {
   return (
     <div className="space-y-1.5">
-      <label htmlFor={id} className="flex items-center gap-1 text-xs font-medium text-foreground/70">
+      <label
+        htmlFor={id}
+        className="flex items-center gap-1 font-mono text-[11px] uppercase tracking-[0.1em] text-white/40"
+      >
         {label}
-        {required && <span className="text-lp-orange">*</span>}
+        {required && <span className="text-[#ff8a3d]">*</span>}
       </label>
       <div className="relative">
-        <div className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-foreground/40">{icon}</div>
+        <div className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-white/30">{icon}</div>
         <input
           id={id}
           name={id}
@@ -149,15 +152,15 @@ function Field({
             onBlur?.();
           }}
           className={cn(
-            "h-11 w-full rounded-xl border bg-background/60 pl-10 pr-10 text-sm text-foreground outline-none transition-all duration-300 placeholder:text-foreground/40 disabled:opacity-60",
+            "h-11 w-full rounded-xl border bg-white/[0.03] pl-10 pr-10 text-[16px] text-white outline-none transition-colors duration-300 placeholder:text-white/25 disabled:opacity-60 sm:text-sm",
             focused === id
-              ? "border-lp-orange-light shadow-glow-mint"
-              : "border-border hover:border-lp-orange-light/50",
+              ? "border-[#ff6a00]/50"
+              : "border-white/[0.1] hover:border-[#ff6a00]/30",
           )}
         />
         {trailing && <div className="absolute right-3 top-1/2 -translate-y-1/2">{trailing}</div>}
       </div>
-      {hint && <p className="text-[11px] text-foreground/50">{hint}</p>}
+      {hint && <p className="text-[11px] text-white/40">{hint}</p>}
     </div>
   );
 }
@@ -187,12 +190,15 @@ function SelectField({
 }: SelectFieldProps) {
   return (
     <div className="space-y-1.5">
-      <label htmlFor={id} className="flex items-center gap-1 text-xs font-medium text-foreground/70">
+      <label
+        htmlFor={id}
+        className="flex items-center gap-1 font-mono text-[11px] uppercase tracking-[0.1em] text-white/40"
+      >
         {label}
-        {required && <span className="text-lp-orange">*</span>}
+        {required && <span className="text-[#ff8a3d]">*</span>}
       </label>
       <div className="relative">
-        <div className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-foreground/40">{icon}</div>
+        <div className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-white/30">{icon}</div>
         <select
           id={id}
           name={id}
@@ -202,23 +208,23 @@ function SelectField({
           onFocus={() => setFocused(id)}
           onBlur={() => setFocused(null)}
           className={cn(
-            "h-11 w-full appearance-none rounded-xl border bg-background/60 pl-10 pr-8 text-sm outline-none transition-all duration-300",
-            value ? "text-foreground" : "text-foreground/40",
+            "h-11 w-full appearance-none rounded-xl border bg-white/[0.03] pl-10 pr-8 text-sm outline-none transition-colors duration-300",
+            value ? "text-white" : "text-white/40",
             focused === id
-              ? "border-lp-orange-light shadow-glow-mint"
-              : "border-border hover:border-lp-orange-light/50",
+              ? "border-[#ff6a00]/50"
+              : "border-white/[0.1] hover:border-[#ff6a00]/30",
           )}
         >
           <option value="" disabled>
             {placeholder}
           </option>
           {options.map((o) => (
-            <option key={o} value={o} className="bg-card text-foreground">
+            <option key={o} value={o} className="bg-[#111] text-white">
               {o}
             </option>
           ))}
         </select>
-        <div className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-foreground/40">
+        <div className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-white/40">
           <svg width="12" height="12" viewBox="0 0 12 12" fill="none">
             <path d="M2.5 4.5L6 8l3.5-3.5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
           </svg>
@@ -253,9 +259,9 @@ function Stepper({ current }: { current: number }) {
                 <div
                   className={cn(
                     "flex h-8 w-8 items-center justify-center rounded-full border text-xs font-semibold transition-all duration-300",
-                    done && "border-transparent bg-gradient-brand text-primary-foreground shadow-soft",
-                    active && "border-lp-orange-light bg-lp-orange-light/10 text-lp-orange shadow-glow-mint",
-                    !done && !active && "border-border bg-background/60 text-foreground/40",
+                    done && "border-transparent bg-gradient-brand text-white",
+                    active && "border-[#ff6a00]/60 bg-[#ff6a00]/10 text-[#ff8a3d]",
+                    !done && !active && "border-white/[0.1] bg-white/[0.03] text-white/40",
                   )}
                   aria-current={active ? "step" : undefined}
                 >
@@ -264,14 +270,14 @@ function Stepper({ current }: { current: number }) {
                 <span
                   className={cn(
                     "text-[10px] font-medium transition-colors sm:text-[11px]",
-                    active ? "text-foreground" : "text-foreground/40",
+                    active ? "text-white" : "text-white/40",
                   )}
                 >
                   {s.label}
                 </span>
               </li>
               {i < STEPS.length - 1 && (
-                <li className="mx-1 -mt-4 h-0.5 flex-1 overflow-hidden rounded-full bg-border sm:mx-2">
+                <li className="mx-1 -mt-4 h-0.5 flex-1 overflow-hidden rounded-full bg-white/[0.08] sm:mx-2">
                   <motion.div
                     className="h-full bg-gradient-brand"
                     initial={false}
@@ -312,8 +318,8 @@ function StepShell({
       transition={{ duration: 0.28, ease: "easeOut" }}
     >
       <div className="mb-5 text-center">
-        <h1 className="text-2xl font-bold text-foreground">{title}</h1>
-        <p className="mt-1 text-sm text-foreground/60">{subtitle}</p>
+        <h1 className="text-2xl font-medium tracking-tight text-white">{title}</h1>
+        <p className="mt-1 text-sm text-white/45">{subtitle}</p>
       </div>
       {children}
     </motion.div>
@@ -323,14 +329,14 @@ function StepShell({
 function ErrorBanner({ message }: { message: string | null }) {
   if (!message) return null;
   return (
-    <div className="mb-3.5 rounded-xl border border-destructive/30 bg-destructive/10 px-3.5 py-2.5 text-sm text-destructive">
+    <div className="mb-3.5 rounded-xl border border-[#ff8a3d]/30 bg-[#ff8a3d]/10 px-3.5 py-2.5 text-sm text-[#ff8a3d]">
       {message}
     </div>
   );
 }
 
 const primaryBtn =
-  "flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-gradient-brand text-sm font-semibold text-primary-foreground shadow-soft transition-transform hover:scale-[1.02] disabled:cursor-not-allowed disabled:opacity-70 disabled:hover:scale-100";
+  "flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-gradient-brand text-sm font-semibold text-white transition-transform hover:scale-[1.02] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-70 disabled:hover:scale-100";
 
 /* ------------------------------------------------------------------ */
 /* Main wizard                                                         */
@@ -661,7 +667,7 @@ export default function RegisterWizard({ onLoginClick }: { onLoginClick: () => v
                   <button
                     type="button"
                     onClick={() => setShowPassword((v) => !v)}
-                    className="text-foreground/40 transition-colors hover:text-foreground"
+                    className="text-white/40 transition-colors hover:text-white"
                     aria-label={showPassword ? "Ocultar senha" : "Mostrar senha"}
                   >
                     {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
@@ -702,20 +708,20 @@ export default function RegisterWizard({ onLoginClick }: { onLoginClick: () => v
                 setFocused={setFocused}
               />
 
-              <label className="flex cursor-pointer items-start gap-2.5 pt-1 text-sm text-foreground/70">
+              <label className="flex cursor-pointer items-start gap-2.5 pt-1 text-sm text-white/60">
                 <input
                   type="checkbox"
                   checked={acceptedTerms}
                   onChange={(e) => setAcceptedTerms(e.target.checked)}
-                  className="mt-0.5 h-4 w-4 shrink-0 rounded border-border accent-lp-orange-light"
+                  className="mt-0.5 h-4 w-4 shrink-0 rounded border-white/20 bg-transparent accent-[#ff6a00]"
                 />
                 <span>
                   Li e aceito os{" "}
-                  <Link to="/termos" className="font-medium text-lp-orange hover:underline">
+                  <Link to="/termos" className="font-medium text-[#ff8a3d] hover:underline">
                     Termos de Uso
                   </Link>{" "}
                   e a{" "}
-                  <Link to="/privacidade" className="font-medium text-lp-orange hover:underline">
+                  <Link to="/privacidade" className="font-medium text-[#ff8a3d] hover:underline">
                     Política de PLD
                   </Link>
                   .
@@ -734,9 +740,9 @@ export default function RegisterWizard({ onLoginClick }: { onLoginClick: () => v
               </button>
             </form>
 
-            <p className="mt-6 text-center text-sm text-foreground/60">
+            <p className="mt-6 text-center text-sm text-white/45">
               Já tem uma conta?{" "}
-              <button type="button" onClick={onLoginClick} className="font-semibold text-lp-orange hover:underline">
+              <button type="button" onClick={onLoginClick} className="font-medium text-[#ff8a3d] hover:underline">
                 Entrar
               </button>
             </p>
@@ -768,7 +774,7 @@ export default function RegisterWizard({ onLoginClick }: { onLoginClick: () => v
                 setFocused={setFocused}
                 trailing={
                   cepLoading ? (
-                    <RotateCw className="h-4 w-4 animate-spin text-foreground/40" />
+                    <RotateCw className="h-4 w-4 animate-spin text-white/40" />
                   ) : undefined
                 }
                 hint={cepError ?? "Preenchemos o endereço automaticamente"}
@@ -867,7 +873,7 @@ export default function RegisterWizard({ onLoginClick }: { onLoginClick: () => v
           >
             <form onSubmit={submitStep3} className="space-y-4">
               <div className="space-y-1.5">
-                <label htmlFor="code" className="text-xs font-medium text-foreground/70">
+                <label htmlFor="code" className="font-mono text-[11px] uppercase tracking-[0.1em] text-white/40">
                   Código de verificação
                 </label>
                 <input
@@ -880,17 +886,17 @@ export default function RegisterWizard({ onLoginClick }: { onLoginClick: () => v
                   placeholder="000000"
                   aria-required
                   className={cn(
-                    "h-14 w-full rounded-xl border bg-background/60 text-center text-2xl font-semibold tracking-[0.5em] text-foreground outline-none transition-all duration-300 placeholder:text-foreground/30",
+                    "h-14 w-full rounded-xl border bg-white/[0.03] text-center text-2xl font-semibold tracking-[0.5em] text-white outline-none transition-colors duration-300 placeholder:text-white/25",
                     focused === "code"
-                      ? "border-lp-orange-light shadow-glow-mint"
-                      : "border-border hover:border-lp-orange-light/50",
+                      ? "border-[#ff6a00]/50"
+                      : "border-white/[0.1] hover:border-[#ff6a00]/30",
                   )}
                   onFocus={() => setFocused("code")}
                   onBlur={() => setFocused(null)}
                 />
               </div>
 
-              {resendMsg && <p className="text-center text-sm text-lp-orange">{resendMsg}</p>}
+              {resendMsg && <p className="text-center text-sm text-[#ff8a3d]">{resendMsg}</p>}
 
               <button type="submit" disabled={loading || code.length !== 6} className={primaryBtn}>
                 {loading ? (
@@ -907,7 +913,7 @@ export default function RegisterWizard({ onLoginClick }: { onLoginClick: () => v
                 type="button"
                 onClick={resendCode}
                 disabled={resendCooldown > 0}
-                className="w-full text-center text-sm text-foreground/60 transition-colors hover:text-foreground disabled:opacity-50"
+                className="w-full text-center text-sm text-white/50 transition-colors hover:text-white disabled:opacity-50"
               >
                 {resendCooldown > 0 ? `Reenviar código em ${resendCooldown}s` : "Reenviar código"}
               </button>
@@ -924,24 +930,24 @@ export default function RegisterWizard({ onLoginClick }: { onLoginClick: () => v
           >
             <div className="space-y-5">
               <div className="flex justify-center">
-                <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-gradient-brand shadow-soft">
-                  <ShieldCheck className="h-8 w-8 text-primary-foreground" />
+                <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-gradient-brand">
+                  <ShieldCheck className="h-8 w-8 text-white" />
                 </div>
               </div>
 
-              <div className="rounded-xl border border-border bg-background/60 p-4 text-sm text-foreground/70">
-                <p className="mb-2 font-medium text-foreground">Como funciona</p>
+              <div className="rounded-xl border border-white/[0.1] bg-white/[0.03] p-4 text-sm text-white/60">
+                <p className="mb-2 font-medium text-white">Como funciona</p>
                 <ul className="space-y-1.5">
                   <li className="flex items-start gap-2">
-                    <Check className="mt-0.5 h-4 w-4 shrink-0 text-lp-orange" />
+                    <Check className="mt-0.5 h-4 w-4 shrink-0 text-[#ff8a3d]" />
                     Tenha um documento oficial em mãos (RG, CNH ou passaporte).
                   </li>
                   <li className="flex items-start gap-2">
-                    <Check className="mt-0.5 h-4 w-4 shrink-0 text-lp-orange" />
+                    <Check className="mt-0.5 h-4 w-4 shrink-0 text-[#ff8a3d]" />
                     Faremos uma selfie para confirmar que é você.
                   </li>
                   <li className="flex items-start gap-2">
-                    <Check className="mt-0.5 h-4 w-4 shrink-0 text-lp-orange" />
+                    <Check className="mt-0.5 h-4 w-4 shrink-0 text-[#ff8a3d]" />
                     Processo seguro com nosso parceiro Didit.
                   </li>
                 </ul>
@@ -961,7 +967,7 @@ export default function RegisterWizard({ onLoginClick }: { onLoginClick: () => v
               <button
                 type="button"
                 onClick={() => navigate({ to: "/app" })}
-                className="flex w-full items-center justify-center gap-1.5 text-sm text-foreground/50 transition-colors hover:text-foreground"
+                className="flex w-full items-center justify-center gap-1.5 text-sm text-white/50 transition-colors hover:text-white"
               >
                 <ArrowLeft className="h-3.5 w-3.5" />
                 Pular por enquanto
@@ -979,9 +985,9 @@ export default function RegisterWizard({ onLoginClick }: { onLoginClick: () => v
                   initial={{ scale: 0, rotate: -20 }}
                   animate={{ scale: 1, rotate: 0 }}
                   transition={{ type: "spring", stiffness: 260, damping: 18 }}
-                  className="flex h-20 w-20 items-center justify-center rounded-full bg-gradient-brand shadow-soft"
+                  className="flex h-20 w-20 items-center justify-center rounded-full bg-gradient-brand"
                 >
-                  <PartyPopper className="h-10 w-10 text-primary-foreground" />
+                  <PartyPopper className="h-10 w-10 text-white" />
                 </motion.div>
               </div>
               <button type="button" onClick={() => navigate({ to: "/app" })} className={primaryBtn}>

@@ -1,8 +1,8 @@
 "use client";
 
 import React, { useState } from "react";
-import { motion, useMotionValue, useTransform } from "framer-motion";
-import { User, Lock, Eye, EyeOff, ArrowRight } from "lucide-react";
+import { motion } from "framer-motion";
+import { ArrowRight } from "lucide-react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { cn } from "@/lib/utils";
 import laranjaPayLogo from "@/assets/laranajapay-logo.png";
@@ -14,60 +14,114 @@ import RegisterWizard from "@/components/auth/RegisterWizard";
 
 type Mode = "login" | "register";
 
-interface FieldProps {
-  icon: React.ReactNode;
-  type?: string;
-  placeholder: string;
-  value: string;
-  onChange: (v: string) => void;
-  name: string;
-  focused: string | null;
-  setFocused: (n: string | null) => void;
-  trailing?: React.ReactNode;
-  autoComplete?: string;
+const inputCls =
+  "w-full rounded-xl border border-white/[0.1] bg-white/[0.03] px-4 py-3 text-[16px] text-white placeholder-white/25 outline-none transition-colors focus:border-[#ff6a00]/50 sm:text-[14.5px]";
+
+function Field({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <label className="block">
+      <span className="mb-1.5 block font-mono text-[11px] uppercase tracking-[0.1em] text-white/40">
+        {label}
+      </span>
+      {children}
+    </label>
+  );
 }
 
-function Field({
-  icon,
-  type = "text",
-  placeholder,
-  value,
-  onChange,
-  name,
-  focused,
-  setFocused,
-  trailing,
-  autoComplete,
-}: FieldProps) {
+/* ------------------------------------------------------------------ */
+/* Left cinematic brand panel (pure CSS — no WebGL dependency)         */
+/* ------------------------------------------------------------------ */
+
+function BrandPanel() {
   return (
-    <div className="relative">
-      <div className="absolute left-3 top-1/2 -translate-y-1/2 text-foreground/40">{icon}</div>
-      <input
-        type={type}
-        name={name}
-        autoComplete={autoComplete}
-        value={value}
-        placeholder={placeholder}
-        onChange={(e) => onChange(e.target.value)}
-        onFocus={() => setFocused(name)}
-        onBlur={() => setFocused(null)}
-        className={cn(
-          "h-11 w-full rounded-xl border bg-background/60 pl-10 pr-10 text-[16px] text-foreground outline-none transition-[border-color,box-shadow] duration-300 placeholder:text-foreground/40 sm:text-sm",
-          focused === name
-            ? "border-lp-orange-light shadow-glow-mint"
-            : "border-border hover:border-lp-orange-light/50",
-        )}
+    <div className="relative hidden overflow-hidden bg-[#050505] md:block">
+      {/* base gradient */}
+      <div
+        className="absolute inset-0"
+        style={{
+          background:
+            "linear-gradient(15deg, #7a2f00 0%, #ff6a00 45%, #ffb566 75%, #ff8a3d 100%)",
+        }}
       />
-      {trailing && <div className="absolute right-3 top-1/2 flex -translate-y-1/2 items-center">{trailing}</div>}
+      {/* animated blinds overlay */}
+      <motion.div
+        aria-hidden
+        className="absolute inset-0 mix-blend-overlay"
+        style={{
+          backgroundImage:
+            "repeating-linear-gradient(90deg, rgba(0,0,0,0.28) 0px, rgba(0,0,0,0.28) 2px, transparent 2px, transparent 54px)",
+        }}
+        animate={{ backgroundPositionX: ["0px", "54px"] }}
+        transition={{ duration: 9, repeat: Infinity, ease: "linear" }}
+      />
+      {/* drifting spotlight */}
+      <motion.div
+        aria-hidden
+        className="absolute inset-0 mix-blend-lighten"
+        animate={{
+          background: [
+            "radial-gradient(600px circle at 30% 30%, rgba(255,180,120,0.55), transparent 60%)",
+            "radial-gradient(600px circle at 70% 60%, rgba(255,180,120,0.55), transparent 60%)",
+            "radial-gradient(600px circle at 30% 30%, rgba(255,180,120,0.55), transparent 60%)",
+          ],
+        }}
+        transition={{ duration: 12, repeat: Infinity, ease: "easeInOut" }}
+      />
+      {/* grain / vignette */}
+      <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-black/30" />
+
+      <div className="pointer-events-none relative flex h-full flex-col justify-between p-12 lg:p-16">
+        <Link to="/" className="pointer-events-auto flex w-fit items-center gap-2.5">
+          <img src={laranjaPayLogo} alt="LaranjaPay" className="h-9 w-auto" />
+        </Link>
+
+        <div>
+          <h2 className="max-w-md text-4xl font-medium leading-[1.1] tracking-tight text-white lg:text-5xl">
+            Comece a receber hoje.
+          </h2>
+          <p className="mt-4 max-w-sm text-white/80">
+            Conta aprovada em minutos. Sem mensalidade, sem burocracia — taxa só quando você vende.
+          </p>
+          <ul className="mt-8 space-y-3">
+            {[
+              "PIX instantâneo, saque 24/7",
+              "Antifraude embutido",
+              "Taxas até 4x menores que o mercado",
+            ].map((t) => (
+              <li key={t} className="flex items-center gap-2.5 text-[14.5px] text-white/90">
+                <svg
+                  width="16"
+                  height="16"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  className="shrink-0"
+                >
+                  <path d="M20 6 9 17l-5-5" />
+                </svg>
+                {t}
+              </li>
+            ))}
+          </ul>
+        </div>
+
+        <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-white/50">
+          +2.4M processados via PIX
+        </p>
+      </div>
     </div>
   );
 }
+
+/* ------------------------------------------------------------------ */
+/* Main auth screen                                                    */
+/* ------------------------------------------------------------------ */
 
 export default function AuthCard() {
   const [mode, setMode] = useState<Mode>("login");
   const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
-  const [focused, setFocused] = useState<string | null>(null);
   const navigate = useNavigate();
 
   const [usuario, setUsuario] = useState("");
@@ -80,21 +134,6 @@ export default function AuthCard() {
   const [fpCode, setFpCode] = useState("");
   const [fpNew, setFpNew] = useState("");
   const [fpMsg, setFpMsg] = useState("");
-
-  const mouseX = useMotionValue(0);
-  const mouseY = useMotionValue(0);
-  const rotateX = useTransform(mouseY, [-300, 300], [8, -8]);
-  const rotateY = useTransform(mouseX, [-300, 300], [-8, 8]);
-
-  const handleMouseMove = (e: React.MouseEvent) => {
-    const rect = e.currentTarget.getBoundingClientRect();
-    mouseX.set(e.clientX - rect.left - rect.width / 2);
-    mouseY.set(e.clientY - rect.top - rect.height / 2);
-  };
-  const handleMouseLeave = () => {
-    mouseX.set(0);
-    mouseY.set(0);
-  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -118,37 +157,27 @@ export default function AuthCard() {
     }
   };
 
-
   const isRegister = mode === "register";
 
   return (
-    <main className="relative flex min-h-screen items-center justify-center overflow-hidden bg-background px-4 py-12">
-      {/* Brand background glows */}
-      <div className="pointer-events-none absolute inset-0" style={{ background: "var(--gradient-hero)" }} />
-      <div className="pointer-events-none absolute -left-32 top-1/4 h-96 w-96 rounded-full bg-lp-orange-light/20 blur-3xl" />
-      <div className="pointer-events-none absolute -right-32 bottom-1/4 h-96 w-96 rounded-full bg-lp-orange/20 blur-3xl" />
+    <div className="grid min-h-screen bg-[#050505] md:grid-cols-2">
+      <BrandPanel />
 
-      <motion.div
-        initial={{ opacity: 0, y: 20 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.5 }}
-        onMouseMove={handleMouseMove}
-        onMouseLeave={handleMouseLeave}
-        style={{ rotateX, rotateY, transformPerspective: 1200 }}
-        className="relative z-10 w-full max-w-md"
-      >
-        <div className="rounded-3xl border border-border bg-card/80 p-8 shadow-elevated backdrop-blur-xl">
-          {/* Logo */}
-          <Link to="/" className="mb-6 flex items-center justify-center gap-2.5">
-            <img src={laranjaPayLogo} alt="LaranjaPay" className="h-14 w-auto" />
+      {/* Right — forms */}
+      <div className="flex items-center justify-center px-6 py-16">
+        <div className="w-full max-w-sm">
+          {/* mobile logo */}
+          <Link to="/" className="mb-8 flex items-center gap-2.5 md:hidden">
+            <img src={laranjaPayLogo} alt="LaranjaPay" className="h-8 w-auto" />
           </Link>
 
           {forgot ? (
             <div className="space-y-3.5">
-              <h1 className="text-2xl font-bold text-balance text-foreground">Redefinir senha</h1>
+              <h1 className="text-2xl font-medium tracking-tight text-white">Redefinir senha</h1>
+              {error && <p className="text-sm text-[#ff8a3d]">{error}</p>}
               {fpStep === "email" ? (
                 <>
-                  <p className="text-sm text-foreground/60">
+                  <p className="text-sm text-white/50">
                     Informe seu email. Se houver conta, enviaremos um código de 6 dígitos.
                   </p>
                   <input
@@ -156,7 +185,7 @@ export default function AuthCard() {
                     onChange={(e) => setFpEmail(e.target.value)}
                     type="email"
                     placeholder="E-mail"
-                    className="h-11 w-full rounded-xl border border-border bg-background px-3 text-[16px] text-foreground outline-none focus:border-lp-orange-light sm:text-sm"
+                    className={inputCls}
                   />
                   <button
                     onClick={async () => {
@@ -164,31 +193,33 @@ export default function AuthCard() {
                       setFpStep("reset");
                       setFpMsg("Se o email existir, o código foi enviado.");
                     }}
-                    className="h-11 w-full rounded-xl bg-gradient-brand text-sm font-semibold text-primary-foreground"
+                    className="w-full rounded-xl bg-gradient-brand py-3.5 font-mono text-[13px] font-medium uppercase tracking-[0.1em] text-white"
                   >
                     Enviar código
                   </button>
                 </>
               ) : (
                 <>
-                  {fpMsg && <p className="text-sm text-foreground/60">{fpMsg}</p>}
+                  {fpMsg && <p className="text-sm text-white/50">{fpMsg}</p>}
                   <input
                     value={fpCode}
                     onChange={(e) => setFpCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
                     inputMode="numeric"
                     placeholder="Código de 6 dígitos"
-                    className="h-11 w-full rounded-xl border border-border bg-background px-3 text-[16px] text-foreground outline-none focus:border-lp-orange-light sm:text-sm"
+                    className={inputCls}
                   />
                   <input
                     value={fpNew}
                     onChange={(e) => setFpNew(e.target.value)}
                     type="password"
                     placeholder="Nova senha (mín. 8)"
-                    className="h-11 w-full rounded-xl border border-border bg-background px-3 text-[16px] text-foreground outline-none focus:border-lp-orange-light sm:text-sm"
+                    className={inputCls}
                   />
                   <button
                     onClick={async () => {
-                      const r = await confirmPasswordResetFn({ data: { email: fpEmail, code: fpCode, newPassword: fpNew } });
+                      const r = await confirmPasswordResetFn({
+                        data: { email: fpEmail, code: fpCode, newPassword: fpNew },
+                      });
                       if (r.ok) {
                         setForgot(false);
                         setMode("login");
@@ -198,7 +229,7 @@ export default function AuthCard() {
                       }
                     }}
                     disabled={fpCode.length !== 6 || fpNew.length < 8}
-                    className="h-11 w-full rounded-xl bg-gradient-brand text-sm font-semibold text-primary-foreground disabled:opacity-60"
+                    className="w-full rounded-xl bg-gradient-brand py-3.5 font-mono text-[13px] font-medium uppercase tracking-[0.1em] text-white disabled:opacity-60"
                   >
                     Redefinir senha
                   </button>
@@ -206,141 +237,141 @@ export default function AuthCard() {
               )}
               <button
                 type="button"
-                onClick={() => { setForgot(false); setFpStep("email"); setFpMsg(""); }}
-                className="w-full text-center text-sm text-muted-foreground hover:text-foreground"
+                onClick={() => {
+                  setForgot(false);
+                  setFpStep("email");
+                  setFpMsg("");
+                  setError(null);
+                }}
+                className="w-full text-center text-sm text-white/50 transition-colors hover:text-white"
               >
                 Voltar ao login
               </button>
             </div>
           ) : (
-          <>
-          {/* Mode toggle */}
-          <div className="mb-6 grid grid-cols-2 gap-1 rounded-full border border-border bg-muted/50 p-1">
-            {(["login", "register"] as Mode[]).map((m) => (
-              <button
-                key={m}
-                type="button"
-                onClick={() => setMode(m)}
-                className={cn(
-                  "relative rounded-full py-2 text-sm font-semibold transition-[color,transform] active:scale-[0.96]",
-                  mode === m ? "text-primary-foreground" : "text-foreground/60 hover:text-foreground",
-                )}
-              >
-                {mode === m && (
-                  <motion.span
-                    layoutId="auth-pill"
-                    className="absolute inset-0 rounded-full bg-gradient-brand shadow-soft"
-                    transition={{ type: "spring", stiffness: 400, damping: 32 }}
-                  />
-                )}
-                <span className="relative z-10">{m === "login" ? "Entrar" : "Criar conta"}</span>
-              </button>
-            ))}
-          </div>
-
-          {isRegister ? (
-            <RegisterWizard onLoginClick={() => setMode("login")} />
-          ) : (
             <>
-              <div className="mb-6 text-center">
-                <h1 className="text-2xl font-bold text-balance text-foreground">Bem-vindo de volta</h1>
-                <p className="mt-1 text-sm text-foreground/60">
-                  Entre para acessar sua conta LaranjaPay
-                </p>
+              {/* Tab switcher */}
+              <div className="flex rounded-xl border border-white/[0.08] bg-white/[0.02] p-1">
+                {(["login", "register"] as Mode[]).map((m) => (
+                  <button
+                    key={m}
+                    type="button"
+                    onClick={() => setMode(m)}
+                    className={cn(
+                      "flex-1 rounded-lg py-2.5 font-mono text-[12.5px] uppercase tracking-[0.08em] transition-colors",
+                      mode === m ? "bg-white text-black" : "text-white/50 hover:text-white",
+                    )}
+                  >
+                    {m === "login" ? "Entrar" : "Criar conta"}
+                  </button>
+                ))}
               </div>
 
-              {error && (
-                <div className="mb-3.5 rounded-xl border border-destructive/30 bg-destructive/10 px-3.5 py-2.5 text-sm text-destructive">
-                  {error}
+              {isRegister ? (
+                <div className="mt-8">
+                  <RegisterWizard onLoginClick={() => setMode("login")} />
                 </div>
-              )}
+              ) : (
+                <>
+                  <div className="mt-8">
+                    <h1 className="text-2xl font-medium tracking-tight text-white">
+                      Bem-vindo de volta
+                    </h1>
+                    <p className="mt-1.5 text-sm text-white/45">Entre pra ver seu painel.</p>
+                  </div>
 
-              <form onSubmit={handleSubmit} className="space-y-3.5">
-                <Field
-                  icon={<User className="h-4 w-4" />}
-                  name="usuario"
-                  placeholder="E-mail ou usuário"
-                  value={usuario}
-                  onChange={setUsuario}
-                  focused={focused}
-                  setFocused={setFocused}
-                  autoComplete="username"
-                />
+                  {error && (
+                    <div className="mt-6 rounded-xl border border-[#ff8a3d]/30 bg-[#ff8a3d]/10 px-3.5 py-2.5 text-sm text-[#ff8a3d]">
+                      {error}
+                    </div>
+                  )}
 
-                <Field
-                  icon={<Lock className="h-4 w-4" />}
-                  name="senha"
-                  type={showPassword ? "text" : "password"}
-                  placeholder="Senha"
-                  value={senha}
-                  onChange={setSenha}
-                  focused={focused}
-                  setFocused={setFocused}
-                  autoComplete="current-password"
-                  trailing={
+                  <form onSubmit={handleSubmit} className="mt-6 space-y-4">
+                    <Field label="E-mail, usuário ou CPF">
+                      <input
+                        className={inputCls}
+                        type="text"
+                        autoComplete="username"
+                        placeholder="voce@email.com"
+                        value={usuario}
+                        onChange={(e) => setUsuario(e.target.value)}
+                      />
+                    </Field>
+                    <Field label="Senha">
+                      <div className="relative">
+                        <input
+                          className={cn(inputCls, "pr-12")}
+                          type={showPassword ? "text" : "password"}
+                          autoComplete="current-password"
+                          placeholder="••••••••"
+                          value={senha}
+                          onChange={(e) => setSenha(e.target.value)}
+                        />
+                        <button
+                          type="button"
+                          onClick={() => setShowPassword((v) => !v)}
+                          className="absolute right-3 top-1/2 -translate-y-1/2 font-mono text-[10px] uppercase tracking-[0.08em] text-white/40 transition-colors hover:text-white"
+                          aria-label={showPassword ? "Ocultar senha" : "Mostrar senha"}
+                        >
+                          {showPassword ? "Ocultar" : "Ver"}
+                        </button>
+                      </div>
+                    </Field>
+                    <div className="flex items-center justify-between">
+                      <label className="flex cursor-pointer items-center gap-2 text-[13px] text-white/50">
+                        <input
+                          type="checkbox"
+                          checked={rememberMe}
+                          onChange={(e) => setRememberMeState(e.target.checked)}
+                          className="h-3.5 w-3.5 rounded border-white/20 bg-transparent accent-[#ff6a00]"
+                        />
+                        Manter conectado
+                      </label>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setForgot(true);
+                          setFpStep("email");
+                          setFpMsg("");
+                          setError(null);
+                        }}
+                        className="text-[13px] text-white/50 transition-colors hover:text-white"
+                      >
+                        Esqueci minha senha
+                      </button>
+                    </div>
+                    <button
+                      type="submit"
+                      disabled={isLoading}
+                      className="flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-brand py-3.5 font-mono text-[13px] font-medium uppercase tracking-[0.1em] text-white transition-transform hover:scale-[1.01] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-70 disabled:hover:scale-100"
+                    >
+                      {isLoading ? (
+                        <ButtonLoadingContent text="Entrando" />
+                      ) : (
+                        <>
+                          Entrar
+                          <ArrowRight className="h-4 w-4" />
+                        </>
+                      )}
+                    </button>
+                  </form>
+
+                  <p className="mt-6 text-center text-sm text-white/45">
+                    Ainda não tem conta?{" "}
                     <button
                       type="button"
-                      onClick={() => setShowPassword((v) => !v)}
-                      className="relative text-foreground/40 transition-colors after:absolute after:-inset-3 hover:text-foreground"
-                      aria-label={showPassword ? "Ocultar senha" : "Mostrar senha"}
+                      onClick={() => setMode("register")}
+                      className="font-medium text-[#ff8a3d] hover:underline"
                     >
-                      {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                      Criar conta
                     </button>
-                  }
-                />
-
-                <div className="flex items-center justify-between text-sm">
-                  <label className="flex cursor-pointer items-center gap-2 text-foreground/60">
-                    <input
-                      type="checkbox"
-                      checked={rememberMe}
-                      onChange={(e) => setRememberMeState(e.target.checked)}
-                      className="h-4 w-4 rounded border-border accent-lp-orange-light"
-                    />
-                    Lembrar de mim
-                  </label>
-                  <button
-                    type="button"
-                    onClick={() => { setForgot(true); setFpStep("email"); setFpMsg(""); }}
-                    className="font-medium text-lp-orange hover:underline"
-                  >
-                    Esqueceu a senha?
-                  </button>
-                </div>
-
-                <button
-                  type="submit"
-                  disabled={isLoading}
-                  className="mt-2 flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-gradient-brand text-sm font-semibold text-primary-foreground shadow-soft transition-transform hover:scale-[1.02] active:scale-[0.96] disabled:cursor-not-allowed disabled:opacity-70 disabled:hover:scale-100 disabled:active:scale-100"
-                >
-                  {isLoading ? (
-                    <ButtonLoadingContent text="Entrando" />
-                  ) : (
-                    <>
-                      Entrar
-                      <ArrowRight className="h-4 w-4" />
-                    </>
-                  )}
-                </button>
-              </form>
-
-              <p className="mt-6 text-center text-sm text-foreground/60">
-                Ainda não tem conta?{" "}
-                <button
-                  type="button"
-                  onClick={() => setMode("register")}
-                  className="font-semibold text-lp-orange hover:underline"
-                >
-                  Criar conta
-                </button>
-              </p>
+                  </p>
+                </>
+              )}
             </>
           )}
-          </>
-          )}
         </div>
-      </motion.div>
-    </main>
-
+      </div>
+    </div>
   );
 }
