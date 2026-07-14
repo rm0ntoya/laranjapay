@@ -84,6 +84,23 @@ export default function LinkPagamentoListaPage() {
           ))}
         </div>
 
+        {/* Banner */}
+        <div className="relative isolate overflow-hidden rounded-3xl border border-white/[0.08]">
+          <img
+            src="/images/links-banner.png"
+            alt="Pintura de uma máscara de palhaço com losangos azuis, em tons de laranja"
+            className="h-[180px] w-full object-cover sm:h-[220px]"
+          />
+          <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#050505] via-[#050505]/55 to-transparent" />
+          <div className="absolute inset-0 flex flex-col justify-center gap-2 px-6 sm:max-w-md sm:px-9">
+            <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-[#ff8a3d]">Sempre no controle</p>
+            <h3 className="text-xl font-medium tracking-tight text-white sm:text-2xl">Pause, edite ou apague quando quiser</h3>
+            <p className="max-w-sm text-[13.5px] leading-relaxed text-white/60">
+              Cada link é seu — sem multa de cancelamento, sem letra miúda.
+            </p>
+          </div>
+        </div>
+
         <div className="relative">
           <Search className="absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-white/30" />
           <input

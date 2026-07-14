@@ -11,6 +11,8 @@ import TransferirPage from './pages/TransferirPage.tsx'
 import SaqueAutomaticoPage from './pages/SaqueAutomaticoPage.tsx'
 import LinkPagamentoPage from './pages/LinkPagamentoPage.tsx'
 import LinkPagamentoListaPage from './pages/LinkPagamentoListaPage.tsx'
+import CobrarEmailPage from './pages/CobrarEmailPage.tsx'
+import CobrarWhatsAppPage from './pages/CobrarWhatsAppPage.tsx'
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
@@ -25,6 +27,8 @@ createRoot(document.getElementById('root')!).render(
         <Route path="/painel/saque-automatico" element={<SaqueAutomaticoPage />} />
         <Route path="/painel/link-pagamento" element={<LinkPagamentoListaPage />} />
         <Route path="/painel/link-pagamento/novo" element={<LinkPagamentoPage />} />
+        <Route path="/painel/cobrar-email" element={<CobrarEmailPage />} />
+        <Route path="/painel/cobrar-whatsapp" element={<CobrarWhatsAppPage />} />
       </Routes>
     </BrowserRouter>
   </StrictMode>,
