@@ -95,6 +95,23 @@ export default function ProdutosPage() {
           </p>
         </div>
 
+        {/* Banner */}
+        <div className="relative isolate overflow-hidden rounded-3xl border border-white/[0.08]">
+          <img
+            src="/images/produtos-banner.png"
+            alt="Pintura de um homem de expressão calculista, em tons de laranja"
+            className="h-[180px] w-full object-cover sm:h-[220px]"
+          />
+          <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#050505] via-[#050505]/55 to-transparent" />
+          <div className="absolute inset-0 flex flex-col justify-center gap-2 px-6 sm:max-w-md sm:px-9">
+            <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-[#ff8a3d]">Estratégia de preço</p>
+            <h3 className="text-xl font-medium tracking-tight text-white sm:text-2xl">Um produto, várias portas de entrada</h3>
+            <p className="max-w-sm text-[13.5px] leading-relaxed text-white/60">
+              Crie ofertas diferentes pro mesmo produto — lançamento, carrinho fechado, upsell — e gere um link pra cada uma.
+            </p>
+          </div>
+        </div>
+
         {produtos.length === 0 ? (
           <div className="rounded-3xl border border-dashed border-white/[0.12] bg-white/[0.02] py-16 text-center">
             <Package className="mx-auto h-8 w-8 text-white/20" />

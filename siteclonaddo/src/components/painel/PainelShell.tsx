@@ -29,7 +29,7 @@ const NAV: NavGroup[] = [
       { label: 'Cobrar por Email', icon: Mail, to: '/painel/cobrar-email' },
       { label: 'Cobrar por WhatsApp', icon: MessageCircle, to: '/painel/cobrar-whatsapp' },
       { label: 'Produtos', icon: Package, to: '/painel/produtos' },
-      { label: 'Meus Fluxos', icon: Workflow },
+      { label: 'Meus Fluxos', icon: Workflow, to: '/painel/meus-fluxos' },
       { label: 'Extrato', icon: Receipt },
       { label: 'Relatórios', icon: BarChart3, to: '/painel/relatorios' },
       { label: 'Inscritos', icon: Users },

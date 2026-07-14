@@ -16,6 +16,8 @@ import CobrarWhatsAppPage from './pages/CobrarWhatsAppPage.tsx'
 import RelatoriosPage from './pages/RelatoriosPage.tsx'
 import ProdutosPage from './pages/ProdutosPage.tsx'
 import ProdutoDetalhePage from './pages/ProdutoDetalhePage.tsx'
+import MeusFluxosPage from './pages/MeusFluxosPage.tsx'
+import FunilEditorPage from './pages/FunilEditorPage.tsx'
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
@@ -35,6 +37,8 @@ createRoot(document.getElementById('root')!).render(
         <Route path="/painel/relatorios" element={<RelatoriosPage />} />
         <Route path="/painel/produtos" element={<ProdutosPage />} />
         <Route path="/painel/produtos/:id" element={<ProdutoDetalhePage />} />
+        <Route path="/painel/meus-fluxos" element={<MeusFluxosPage />} />
+        <Route path="/painel/meus-fluxos/:id" element={<FunilEditorPage />} />
       </Routes>
     </BrowserRouter>
   </StrictMode>,
