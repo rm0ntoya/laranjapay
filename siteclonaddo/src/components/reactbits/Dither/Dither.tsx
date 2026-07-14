@@ -192,6 +192,7 @@ function DitheredWaves({
   mouseRadius,
 }: DitheredWavesProps) {
   const mesh = useRef<THREE.Mesh>(null)
+  const materialRef = useRef<THREE.ShaderMaterial>(null)
   const mouseRef = useRef(new THREE.Vector2())
   const { viewport, size, gl } = useThree()
 
@@ -211,15 +212,20 @@ function DitheredWaves({
     const dpr = gl.getPixelRatio()
     const w = Math.floor(size.width * dpr)
     const h = Math.floor(size.height * dpr)
-    const res = waveUniformsRef.current.resolution.value
-    if (res.x !== w || res.y !== h) {
+    const res = materialRef.current?.uniforms.resolution.value
+    if (res && (res.x !== w || res.y !== h)) {
       res.set(w, h)
     }
   }, [size, gl])
 
   const prevColor = useRef([...waveColor])
   useFrame(({ clock }) => {
-    const u = waveUniformsRef.current
+    // Write straight onto the live material's uniforms — the object passed via the
+    // `uniforms` prop is only used by three.js to seed the material at construction
+    // time, mutating our external ref afterward does not reach the GPU-bound copy.
+    const mat = materialRef.current
+    if (!mat) return
+    const u = mat.uniforms
 
     if (!disableAnimation) {
       u.time.value = clock.getElapsedTime()
@@ -254,6 +260,7 @@ function DitheredWaves({
       <mesh ref={mesh} scale={[viewport.width, viewport.height, 1]}>
         <planeGeometry args={[1, 1]} />
         <shaderMaterial
+          ref={materialRef}
           vertexShader={waveVertexShader}
           fragmentShader={waveFragmentShader}
           uniforms={waveUniformsRef.current}
