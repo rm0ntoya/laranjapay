@@ -1,8 +1,12 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
+import { motion } from "framer-motion";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { Mail, MessageCircle, Loader2 } from "lucide-react";
+import {
+  Mail, MessageCircle, Loader2, Clock, Percent, Gift, Check, AlertTriangle, Sparkles,
+} from "lucide-react";
+import { Banner, SectionLabel } from "@/components/ui-pro/glass";
 import {
   listChargeMessageConfigsFn,
   upsertChargeMessageConfigFn,
@@ -38,13 +42,44 @@ const VARS_LEGEND = [
   ["{{bump_link}}", "link pra aceitar o order bump"],
 ] as const;
 
-function VariablesLegend() {
+const inputCls =
+  "h-10 w-full rounded-lg border border-white/[0.08] bg-white/[0.03] px-3.5 text-[13px] text-white outline-none transition-colors focus:border-[#ff6a00]/50";
+
+function formatDelay(min: number) {
+  if (min < 60) return `${min} min`;
+  if (min < 60 * 24) return `${Math.round(min / 60)} h`;
+  return `${Math.round(min / (60 * 24))} d`;
+}
+
+function Toggle({ checked, onChange }: { checked: boolean; onChange: (v: boolean) => void }) {
   return (
-    <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
+    <button
+      type="button"
+      role="switch"
+      aria-checked={checked}
+      onClick={() => onChange(!checked)}
+      className={`relative h-6 w-11 shrink-0 rounded-full transition-colors ${checked ? "bg-[#ff6a00]" : "bg-white/[0.12]"}`}
+    >
+      <span
+        className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-all ${checked ? "left-[calc(100%-1.375rem)]" : "left-0.5"}`}
+      />
+    </button>
+  );
+}
+
+function VariablesLegend({ onInsert }: { onInsert?: (v: string) => void }) {
+  return (
+    <div className="mt-2 flex flex-wrap gap-1.5">
       {VARS_LEGEND.map(([v, desc]) => (
-        <span key={v}>
-          <code className="rounded bg-muted px-1 py-0.5 text-foreground">{v}</code> {desc}
-        </span>
+        <button
+          key={v}
+          type="button"
+          title={desc}
+          onClick={() => onInsert?.(v)}
+          className="rounded-md bg-white/[0.05] px-2 py-1 font-mono text-[10.5px] text-white/45 transition-colors hover:bg-[#ff6a00]/15 hover:text-[#ff8a3d]"
+        >
+          {v}
+        </button>
       ))}
     </div>
   );
@@ -68,6 +103,9 @@ function StepEditor({
   );
   const [discountPercent, setDiscountPercent] = useState(row?.discountPercent?.toString() ?? "");
   const [enabled, setEnabled] = useState(row?.enabled ?? false);
+  const [bumpEnabled, setBumpEnabled] = useState(
+    !!(row?.bumpTitle || row?.bumpAmountCents),
+  );
   const [bumpTitle, setBumpTitle] = useState(row?.bumpTitle ?? "");
   const [bumpDescription, setBumpDescription] = useState(row?.bumpDescription ?? "");
   const [bumpValorReais, setBumpValorReais] = useState(
@@ -76,8 +114,9 @@ function StepEditor({
 
   const mut = useMutation({
     mutationFn: () => {
-      const bumpTitleTrimmed = bumpTitle.trim();
-      const bumpValorTrimmed = bumpValorReais.trim();
+      const bumpOn = bumpEnabled;
+      const bumpTitleTrimmed = bumpOn ? bumpTitle.trim() : "";
+      const bumpValorTrimmed = bumpOn ? bumpValorReais.trim() : "";
       const bumpAmountCents = bumpValorTrimmed
         ? Math.round(Number(bumpValorTrimmed.replace(",", ".")) * 100)
         : null;
@@ -91,7 +130,7 @@ function StepEditor({
           discountPercent: discountPercent.trim() ? Number(discountPercent) : null,
           enabled,
           bumpTitle: bumpTitleTrimmed || null,
-          bumpDescription: bumpDescription.trim() || null,
+          bumpDescription: bumpOn ? bumpDescription.trim() || null : null,
           bumpAmountCents,
         },
       });
@@ -113,109 +152,134 @@ function StepEditor({
     },
   });
 
+  const delayNum = Number(delayMinutes) || 0;
+
   return (
-    <div className="rounded-xl border border-border p-4">
-      <div className="mb-3 flex items-center justify-between">
-        <h3 className="text-sm font-semibold text-foreground">Lembrete {step}</h3>
-        <label className="flex items-center gap-2 text-xs text-muted-foreground">
-          <input type="checkbox" checked={enabled} onChange={(e) => setEnabled(e.target.checked)} />
-          Ativo
-        </label>
-      </div>
-      <div className="grid gap-3 sm:grid-cols-2">
-        <div>
-          <label className="mb-1 block text-xs font-medium text-muted-foreground">Enviar após (minutos)</label>
-          <input
-            type="number"
-            min={1}
-            value={delayMinutes}
-            onChange={(e) => setDelayMinutes(e.target.value)}
-            className="h-10 w-full rounded-lg border border-border bg-background px-3 text-sm text-foreground outline-none focus:border-lp-orange-light"
-          />
-        </div>
-        <div>
-          <label className="mb-1 block text-xs font-medium text-muted-foreground">Desconto (%) — opcional</label>
-          <input
-            type="number"
-            min={0}
-            max={100}
-            value={discountPercent}
-            onChange={(e) => setDiscountPercent(e.target.value)}
-            placeholder="ex: 10"
-            className="h-10 w-full rounded-lg border border-border bg-background px-3 text-sm text-foreground outline-none focus:border-lp-orange-light"
-          />
-        </div>
-      </div>
-      <div className="mt-3">
-        <label className="mb-1 block text-xs font-medium text-muted-foreground">Mensagem</label>
-        <textarea
-          value={messageTemplate}
-          onChange={(e) => setMessageTemplate(e.target.value)}
-          rows={4}
-          className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm text-foreground outline-none focus:border-lp-orange-light"
-        />
-        <VariablesLegend />
+    <div className="relative flex gap-5 pb-8 last:pb-0">
+      <div className="relative z-10 flex shrink-0 flex-col items-center">
+        <span
+          className={`grid h-14 w-14 place-items-center rounded-full border-2 font-mono text-[15px] font-semibold ${
+            enabled
+              ? "border-[#ff8a3d] bg-gradient-to-b from-[#ff8a3d] to-[#c24f00] text-white shadow-[0_0_20px_-4px_rgba(255,106,0,0.6)]"
+              : "border-white/[0.12] bg-white/[0.03] text-white/30"
+          }`}
+        >
+          {step}
+        </span>
+        {step > 1 && (
+          <span className="mt-1 flex items-center gap-1 font-mono text-[10px] text-white/35">
+            <Clock className="h-3 w-3" /> +{formatDelay(delayNum)}
+          </span>
+        )}
       </div>
 
-      <div className="mt-4 rounded-lg border border-dashed border-border p-3">
-        <p className="mb-2 text-xs font-semibold text-foreground">Order bump (oferta adicional) — opcional</p>
+      <div className="flex-1 rounded-2xl border border-white/[0.08] bg-white/[0.02] p-4">
+        <div className="mb-3.5 flex items-center justify-between gap-3">
+          <p className="text-[14px] font-semibold text-white">Lembrete {step}</p>
+          <Toggle checked={enabled} onChange={setEnabled} />
+        </div>
+
         <div className="grid gap-3 sm:grid-cols-2">
           <div>
-            <label className="mb-1 block text-xs font-medium text-muted-foreground">Título</label>
+            <label className="mb-1.5 flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-[0.1em] text-white/40">
+              <Clock className="h-3 w-3" /> Enviar após (minutos)
+            </label>
             <input
-              type="text"
-              value={bumpTitle}
-              onChange={(e) => setBumpTitle(e.target.value)}
-              placeholder="ex: Suporte prioritário"
-              className="h-10 w-full rounded-lg border border-border bg-background px-3 text-sm text-foreground outline-none focus:border-lp-orange-light"
+              type="number"
+              min={1}
+              value={delayMinutes}
+              onChange={(e) => setDelayMinutes(e.target.value)}
+              className={`${inputCls} tabular-nums`}
             />
           </div>
           <div>
-            <label className="mb-1 block text-xs font-medium text-muted-foreground">Valor adicional (R$)</label>
+            <label className="mb-1.5 flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-[0.1em] text-white/40">
+              <Percent className="h-3 w-3" /> Desconto (%) — opcional
+            </label>
             <input
-              type="text"
-              inputMode="decimal"
-              value={bumpValorReais}
-              onChange={(e) => setBumpValorReais(e.target.value)}
-              placeholder="ex: 19,90"
-              className="h-10 w-full rounded-lg border border-border bg-background px-3 text-sm text-foreground outline-none focus:border-lp-orange-light"
+              type="number"
+              min={0}
+              max={100}
+              value={discountPercent}
+              onChange={(e) => setDiscountPercent(e.target.value)}
+              placeholder="ex: 10"
+              className={`${inputCls} tabular-nums`}
             />
           </div>
         </div>
-        <div className="mt-3">
-          <label className="mb-1 block text-xs font-medium text-muted-foreground">Descrição — opcional</label>
-          <textarea
-            value={bumpDescription}
-            onChange={(e) => setBumpDescription(e.target.value)}
-            rows={2}
-            placeholder="Detalhe rápido do que o pagador está adicionando"
-            className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm text-foreground outline-none focus:border-lp-orange-light"
-          />
-        </div>
-        <p className="mt-2 text-xs text-muted-foreground">
-          Se preenchido, um link de aceite é acrescentado automaticamente na mensagem (WhatsApp) e num bloco
-          visual no email — use <code className="rounded bg-muted px-1 py-0.5 text-foreground">{"{{bump_link}}"}</code> na
-          mensagem pra escolher onde ele aparece.
-        </p>
-      </div>
 
-      <div className="mt-3 flex gap-2">
-        <button
-          onClick={() => mut.mutate()}
-          disabled={mut.isPending || !messageTemplate.trim()}
-          className="h-9 rounded-lg bg-gradient-brand px-4 text-sm font-semibold text-primary-foreground disabled:opacity-60"
-        >
-          {mut.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : "Salvar"}
-        </button>
-        {row && (
+        <div className="mt-3">
+          <label className="mb-1.5 block font-mono text-[10px] uppercase tracking-[0.1em] text-white/40">
+            Mensagem
+          </label>
+          <textarea
+            rows={3}
+            value={messageTemplate}
+            onChange={(e) => setMessageTemplate(e.target.value)}
+            className="w-full resize-none rounded-lg border border-white/[0.08] bg-white/[0.03] px-3.5 py-2.5 text-[13px] leading-relaxed text-white outline-none focus:border-[#ff6a00]/50"
+          />
+          <VariablesLegend onInsert={(v) => setMessageTemplate((m) => `${m} ${v}`)} />
+        </div>
+
+        <div className="mt-3.5 rounded-xl border border-white/[0.06] bg-black/20 p-3">
+          <div className="flex items-center justify-between gap-3">
+            <p className="flex items-center gap-1.5 text-[12.5px] font-medium text-white/70">
+              <Gift className="h-3.5 w-3.5 text-[#ff8a3d]" /> Order bump nesse lembrete
+            </p>
+            <Toggle checked={bumpEnabled} onChange={setBumpEnabled} />
+          </div>
+          {bumpEnabled && (
+            <>
+              <div className="mt-3 grid gap-2.5 sm:grid-cols-2">
+                <input
+                  value={bumpTitle}
+                  onChange={(e) => setBumpTitle(e.target.value)}
+                  placeholder="Título do bump"
+                  className={`${inputCls} h-9 text-[12.5px]`}
+                />
+                <input
+                  inputMode="decimal"
+                  value={bumpValorReais}
+                  onChange={(e) => setBumpValorReais(e.target.value)}
+                  placeholder="Valor (R$)"
+                  className={`${inputCls} h-9 text-[12.5px] tabular-nums`}
+                />
+                <textarea
+                  rows={2}
+                  value={bumpDescription}
+                  onChange={(e) => setBumpDescription(e.target.value)}
+                  placeholder="Descrição curta do bump"
+                  className="sm:col-span-2 w-full resize-none rounded-lg border border-white/[0.08] bg-white/[0.03] px-3 py-2 text-[12.5px] text-white outline-none focus:border-[#ff6a00]/50"
+                />
+              </div>
+              <p className="mt-2 text-[11px] leading-relaxed text-white/35">
+                Se preenchido, um link de aceite é acrescentado automaticamente na mensagem (WhatsApp) e num
+                bloco visual no email — use{" "}
+                <code className="rounded bg-white/[0.06] px-1 py-0.5 font-mono text-white/60">{"{{bump_link}}"}</code>{" "}
+                na mensagem pra escolher onde ele aparece.
+              </p>
+            </>
+          )}
+        </div>
+
+        <div className="mt-3.5 flex gap-2">
           <button
-            onClick={() => del.mutate()}
-            disabled={del.isPending}
-            className="h-9 rounded-lg border border-border px-4 text-sm font-semibold text-foreground hover:bg-muted"
+            onClick={() => mut.mutate()}
+            disabled={mut.isPending || !messageTemplate.trim()}
+            className="btn-brand flex h-9 items-center justify-center gap-1.5 rounded-lg px-4 text-[13px] font-semibold text-white disabled:opacity-60"
           >
-            Remover
+            {mut.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : "Salvar"}
           </button>
-        )}
+          {row && (
+            <button
+              onClick={() => del.mutate()}
+              disabled={del.isPending}
+              className="h-9 rounded-lg border border-white/[0.08] px-4 text-[13px] font-semibold text-white/80 transition-colors hover:bg-white/[0.04]"
+            >
+              Remover
+            </button>
+          )}
+        </div>
       </div>
     </div>
   );
@@ -240,28 +304,42 @@ function ThankYouEditor({ channel, row, onSaved }: { channel: Channel; row?: Con
   });
 
   return (
-    <div className="rounded-xl border border-border p-4">
-      <div className="mb-3 flex items-center justify-between">
-        <h3 className="text-sm font-semibold text-foreground">Mensagem de agradecimento</h3>
-        <label className="flex items-center gap-2 text-xs text-muted-foreground">
-          <input type="checkbox" checked={enabled} onChange={(e) => setEnabled(e.target.checked)} />
-          Ativo
-        </label>
+    <div className="relative flex gap-5">
+      <div className="relative z-10 flex shrink-0 flex-col items-center">
+        <span
+          className={`grid h-14 w-14 place-items-center rounded-full border-2 ${
+            enabled
+              ? "border-emerald-400/60 bg-gradient-to-b from-emerald-500/80 to-emerald-700/60 text-white shadow-[0_0_20px_-4px_rgba(16,185,129,0.6)]"
+              : "border-white/[0.12] bg-white/[0.03] text-white/30"
+          }`}
+        >
+          <Sparkles className="h-5 w-5" />
+        </span>
+        <span className="mt-1 flex items-center gap-1 font-mono text-[10px] text-white/35">
+          <Check className="h-3 w-3" /> ao pagar
+        </span>
       </div>
-      <textarea
-        value={messageTemplate}
-        onChange={(e) => setMessageTemplate(e.target.value)}
-        rows={3}
-        className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm text-foreground outline-none focus:border-lp-orange-light"
-      />
-      <VariablesLegend />
-      <button
-        onClick={() => mut.mutate()}
-        disabled={mut.isPending || !messageTemplate.trim()}
-        className="mt-3 h-9 rounded-lg bg-gradient-brand px-4 text-sm font-semibold text-primary-foreground disabled:opacity-60"
-      >
-        {mut.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : "Salvar"}
-      </button>
+
+      <div className="flex-1 rounded-2xl border border-white/[0.08] bg-white/[0.02] p-4">
+        <div className="mb-3 flex items-center justify-between gap-3">
+          <p className="text-[14px] font-semibold text-white">Mensagem de agradecimento</p>
+          <Toggle checked={enabled} onChange={setEnabled} />
+        </div>
+        <textarea
+          rows={2}
+          value={messageTemplate}
+          onChange={(e) => setMessageTemplate(e.target.value)}
+          className="w-full resize-none rounded-lg border border-white/[0.08] bg-white/[0.03] px-3.5 py-2.5 text-[13px] leading-relaxed text-white outline-none focus:border-[#ff6a00]/50"
+        />
+        <VariablesLegend onInsert={(v) => setMessageTemplate((m) => `${m} ${v}`)} />
+        <button
+          onClick={() => mut.mutate()}
+          disabled={mut.isPending || !messageTemplate.trim()}
+          className="btn-brand mt-3 flex h-9 items-center justify-center gap-1.5 rounded-lg px-4 text-[13px] font-semibold text-white disabled:opacity-60"
+        >
+          {mut.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : "Salvar"}
+        </button>
+      </div>
     </div>
   );
 }
@@ -271,17 +349,23 @@ function ChannelPanel({ channel, configs, onSaved }: { channel: Channel; configs
   const thankYou = configs.find((c) => c.channel === channel && c.kind === "thank_you");
 
   return (
-    <div className="space-y-4">
-      {[1, 2, 3].map((step) => (
-        <StepEditor
-          key={step}
-          channel={channel}
-          step={step as 1 | 2 | 3}
-          row={reminders.find((r) => r.stepNumber === step)}
-          onSaved={onSaved}
-        />
-      ))}
-      <ThankYouEditor channel={channel} row={thankYou} onSaved={onSaved} />
+    <div className="relative rounded-3xl border border-white/[0.08] bg-black/40 p-6 backdrop-blur-xl">
+      <h3 className="mb-6 font-mono text-[11px] uppercase tracking-[0.14em] text-white/40">
+        Sequência de disparo
+      </h3>
+      <div className="relative space-y-0">
+        <div className="absolute left-[27px] top-3 bottom-3 w-px bg-gradient-to-b from-[#ff6a00]/50 via-white/10 to-white/5" />
+        {[1, 2, 3].map((step) => (
+          <StepEditor
+            key={`${channel}-${step}`}
+            channel={channel}
+            step={step as 1 | 2 | 3}
+            row={reminders.find((r) => r.stepNumber === step)}
+            onSaved={onSaved}
+          />
+        ))}
+        <ThankYouEditor key={`${channel}-thanks`} channel={channel} row={thankYou} onSaved={onSaved} />
+      </div>
     </div>
   );
 }
@@ -303,52 +387,53 @@ function RecentDispatches() {
   });
 
   return (
-    <div className="rounded-xl border border-border p-4">
-      <h2 className="mb-3 text-sm font-semibold text-foreground">Últimos disparos</h2>
+    <div className="rounded-2xl border border-white/[0.08] bg-black/40 p-4 backdrop-blur-xl">
+      <p className="mb-3 font-mono text-[11px] uppercase tracking-[0.14em] text-white/40">Últimos disparos</p>
       {isLoading ? (
         <div className="flex justify-center py-6">
-          <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
+          <Loader2 className="h-5 w-5 animate-spin text-white/40" />
         </div>
       ) : logs.length === 0 ? (
-        <p className="text-sm text-muted-foreground">Nenhum disparo registrado ainda.</p>
+        <p className="text-[13px] text-white/50">Nenhum disparo registrado ainda.</p>
       ) : (
-        <ul className="divide-y divide-border">
-          {logs.map((log) => (
-            <li key={log.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2 text-sm">
-              <span className="text-xs text-muted-foreground">
-                {new Date(log.createdAt).toLocaleString("pt-BR")}
-              </span>
-              <span className="flex items-center gap-1 text-foreground">
-                {log.channel === "email" ? <Mail className="h-3.5 w-3.5" /> : <MessageCircle className="h-3.5 w-3.5" />}
-                {log.channel === "email" ? "Email" : "WhatsApp"}
-              </span>
-              <span className="text-muted-foreground">
-                {log.kind === "thank_you" ? "Agradecimento" : `Lembrete ${log.stepNumber}`}
-              </span>
-              <span
-                className={`rounded-full px-2 py-0.5 text-xs font-semibold ${
-                  log.success
-                    ? "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400"
-                    : "bg-red-500/15 text-red-600 dark:text-red-400"
-                }`}
-              >
-                {log.success ? "Enviado" : "Falhou"}
-              </span>
-              {!log.success && log.error && (
-                <span className="w-full truncate text-xs text-red-600/80 dark:text-red-400/80" title={log.error}>
-                  {log.error}
-                </span>
-              )}
-            </li>
-          ))}
-        </ul>
+        <div className="max-h-[420px] space-y-2 overflow-y-auto pr-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          {logs.map((log) => {
+            const Icon = log.channel === "email" ? Mail : MessageCircle;
+            const label = log.kind === "thank_you" ? "Agradecimento" : `Lembrete ${log.stepNumber}`;
+            return (
+              <div key={log.id} className="rounded-xl border border-white/[0.06] bg-white/[0.02] p-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-1.5 text-[12px] font-medium text-white/80">
+                    <Icon className="h-3.5 w-3.5 text-white/40" /> {label}
+                  </div>
+                  <span
+                    className={`flex items-center gap-1 rounded-full px-1.5 py-0.5 text-[10px] font-semibold ${
+                      log.success ? "bg-emerald-500/15 text-emerald-400" : "bg-red-500/15 text-red-400"
+                    }`}
+                  >
+                    {log.success ? <Check className="h-2.5 w-2.5" /> : <AlertTriangle className="h-2.5 w-2.5" />}
+                    {log.success ? "Enviado" : "Falhou"}
+                  </span>
+                </div>
+                <p className="mt-1 font-mono text-[10.5px] text-white/35">
+                  {new Date(log.createdAt).toLocaleString("pt-BR")}
+                </p>
+                {!log.success && log.error && (
+                  <p className="mt-1 truncate text-[11px] text-red-400/70" title={log.error}>
+                    {log.error}
+                  </p>
+                )}
+              </div>
+            );
+          })}
+        </div>
       )}
     </div>
   );
 }
 
 function LembretesPage() {
-  const [tab, setTab] = useState<Channel>("email");
+  const [canal, setCanal] = useState<Channel>("email");
   const queryClient = useQueryClient();
 
   const { data: configs = [], isLoading } = useQuery({
@@ -359,39 +444,70 @@ function LembretesPage() {
   const onSaved = () => queryClient.invalidateQueries({ queryKey: ["charge-message-configs"] });
 
   return (
-    <div className="mx-auto max-w-3xl space-y-6 p-4 sm:p-6">
+    <div className="mx-auto max-w-6xl space-y-6">
       <div>
-        <h1 className="text-xl font-bold text-foreground">Lembretes de cobrança</h1>
-        <p className="mt-1 text-sm text-muted-foreground">
+        <SectionLabel>Automação de cobrança</SectionLabel>
+        <h2 className="mt-1.5 text-3xl font-medium tracking-tight text-balance text-white">
+          Lembretes de pagamento
+        </h2>
+        <p className="mt-1.5 text-sm text-white/55">
           Configure até 3 lembretes automáticos por canal para cobranças PIX pendentes, com desconto
           opcional, e uma mensagem de agradecimento enviada quando o pagamento é confirmado.
         </p>
       </div>
 
-      <div className="flex gap-2 border-b border-border">
-        <button
-          onClick={() => setTab("email")}
-          className={`flex items-center gap-2 px-4 py-2 text-sm font-semibold ${tab === "email" ? "border-b-2 border-lp-orange-light text-foreground" : "text-muted-foreground"}`}
-        >
-          <Mail className="h-4 w-4" /> Email
-        </button>
-        <button
-          onClick={() => setTab("whatsapp")}
-          className={`flex items-center gap-2 px-4 py-2 text-sm font-semibold ${tab === "whatsapp" ? "border-b-2 border-lp-orange-light text-foreground" : "text-muted-foreground"}`}
-        >
-          <MessageCircle className="h-4 w-4" /> WhatsApp
-        </button>
-      </div>
+      <Banner
+        src="/images/email-banner.png"
+        alt="Pintura em tons de laranja representando comunicação e mensagens"
+      >
+        <SectionLabel className="text-[#ff8a3d]">Recuperação automática</SectionLabel>
+        <h3 className="text-xl font-medium tracking-tight text-white sm:text-2xl">
+          Nunca mais perca uma cobrança pendente
+        </h3>
+        <p className="max-w-sm text-[13.5px] leading-relaxed text-white/60">
+          Dispare lembretes com desconto crescente, no horário certo, sem levantar um dedo.
+        </p>
+      </Banner>
 
-      {isLoading ? (
-        <div className="flex justify-center py-12">
-          <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+      <div className="grid gap-6 lg:grid-cols-[1fr_320px]">
+        <div className="space-y-6">
+          <div className="flex gap-1.5 rounded-xl border border-white/[0.08] bg-white/[0.02] p-1.5">
+            {([
+              { key: "email" as const, label: "Email", icon: Mail },
+              { key: "whatsapp" as const, label: "WhatsApp", icon: MessageCircle },
+            ]).map((c) => (
+              <button
+                key={c.key}
+                onClick={() => setCanal(c.key)}
+                className={`flex flex-1 items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-[13px] font-medium transition-colors ${
+                  canal === c.key ? "bg-[#ff6a00] text-white" : "text-white/55 hover:bg-white/[0.04] hover:text-white"
+                }`}
+              >
+                <c.icon className="h-4 w-4" /> {c.label}
+              </button>
+            ))}
+          </div>
+
+          {isLoading ? (
+            <div className="flex justify-center py-12">
+              <Loader2 className="h-6 w-6 animate-spin text-white/40" />
+            </div>
+          ) : (
+            <motion.div
+              key={canal}
+              initial={{ opacity: 0, y: 6 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
+            >
+              <ChannelPanel channel={canal} configs={configs} onSaved={onSaved} />
+            </motion.div>
+          )}
         </div>
-      ) : (
-        <ChannelPanel channel={tab} configs={configs} onSaved={onSaved} />
-      )}
 
-      <RecentDispatches />
+        <div className="space-y-4 lg:sticky lg:top-24 lg:self-start">
+          <RecentDispatches />
+        </div>
+      </div>
     </div>
   );
 }
