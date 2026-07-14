@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom'
 import TextPressure from '../components/TextPressure'
 
 export default function Footer() {
@@ -46,11 +47,23 @@ export default function Footer() {
               <li><a href="#" className="transition-colors hover:text-white">Suporte</a></li>
             </ul>
           </div>
+          <div>
+            <div className="font-mono text-[11.5px] uppercase tracking-[0.16em] text-white/35">
+              Legal
+            </div>
+            <ul className="mt-4 space-y-2.5 text-[14.5px] text-white/60">
+              <li><Link to="/docs" className="transition-colors hover:text-white">Documentação da API</Link></li>
+              <li><Link to="/termos" className="transition-colors hover:text-white">Termos de Uso</Link></li>
+              <li><Link to="/privacidade" className="transition-colors hover:text-white">Privacidade</Link></li>
+            </ul>
+          </div>
         </div>
       </div>
       <div className="mx-auto flex max-w-[1720px] flex-col gap-2 border-t border-white/[0.05] px-6 py-6 font-mono text-[12.5px] text-white/35 md:flex-row md:justify-between lg:px-14">
         <span>Feito com 🧡 no Brasil</span>
-        <span>© 2026 LaranjaPay · Termos</span>
+        <span>
+          © 2026 LaranjaPay · <Link to="/termos" className="transition-colors hover:text-white">Termos</Link>
+        </span>
       </div>
     </footer>
   )

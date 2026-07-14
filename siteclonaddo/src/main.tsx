@@ -29,6 +29,9 @@ import MeuWhatsAppPage from './pages/MeuWhatsAppPage.tsx'
 import LembretesPage from './pages/LembretesPage.tsx'
 import SegurancaPage from './pages/SegurancaPage.tsx'
 import AjudaPage from './pages/AjudaPage.tsx'
+import TermosPage from './pages/TermosPage.tsx'
+import PrivacidadePage from './pages/PrivacidadePage.tsx'
+import DocsPage from './pages/DocsPage.tsx'
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
@@ -61,6 +64,9 @@ createRoot(document.getElementById('root')!).render(
         <Route path="/painel/lembretes" element={<LembretesPage />} />
         <Route path="/painel/seguranca" element={<SegurancaPage />} />
         <Route path="/painel/ajuda" element={<AjudaPage />} />
+        <Route path="/termos" element={<TermosPage />} />
+        <Route path="/privacidade" element={<PrivacidadePage />} />
+        <Route path="/docs" element={<DocsPage />} />
       </Routes>
     </BrowserRouter>
   </StrictMode>,
