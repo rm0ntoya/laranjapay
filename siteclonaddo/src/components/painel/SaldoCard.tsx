@@ -21,7 +21,7 @@ export default function SaldoCard() {
         <Dither
           waveColor={[0.9764705882352941, 0.45098039215686275, 0.08627450980392157]}
           disableAnimation={false}
-          enableMouseInteraction={true}
+          enableMouseInteraction={false}
           mouseRadius={0.3}
           colorNum={4}
           waveAmplitude={0.3}
