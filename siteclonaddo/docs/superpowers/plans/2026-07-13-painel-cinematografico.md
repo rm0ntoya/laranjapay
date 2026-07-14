@@ -86,8 +86,8 @@ const d30: TrendPoint[] = Array.from({ length: 30 }, (_, i) => {
 
 export const painelMock = {
   user: {
-    nome: 'Ruan Pablo',
-    primeiroNome: 'Ruan',
+    nome: 'Kauan Montana',
+    primeiroNome: 'Kauan',
     kycStatus: 'pending' as 'pending' | 'approved',
     iniciais: 'RP',
   },
@@ -112,7 +112,7 @@ export const painelMock = {
     { id: 't4', tipo: 'cash_in', valor: 89.9, contraparte: 'Ana Costa', descricao: 'Rifa #12', data: '2026-07-12T21:47:00Z', status: 'concluido' },
     { id: 't5', tipo: 'cash_in', valor: 590.0, contraparte: 'Carlos Mendes', descricao: 'Pedido #1039', data: '2026-07-12T18:15:00Z', status: 'pendente' },
   ] satisfies Transacao[],
-  autoWithdraw: { enabled: true, chavePix: 'ruan@email.com', thresholdReais: 500 },
+  autoWithdraw: { enabled: true, chavePix: 'kauan@email.com', thresholdReais: 500 },
   notificacoes: [
     { id: 'n1', titulo: 'Pagamento recebido', mensagem: 'R$ 297,00 de Maria Silva', tempo: 'há 2 min', lida: false },
     { id: 'n2', titulo: 'Saque concluído', mensagem: 'R$ 1.200,00 na sua conta', tempo: 'há 5 h', lida: false },
@@ -551,7 +551,7 @@ export default function PainelPage() {
       <div className="space-y-6">
         <div>
           <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-white/40">Painel</p>
-          <h2 className="mt-1.5 text-3xl font-medium tracking-tight">Olá, {'Ruan'} 👋</h2>
+          <h2 className="mt-1.5 text-3xl font-medium tracking-tight">Olá, {'Kauan'} 👋</h2>
         </div>
         <SaldoCard />
       </div>
@@ -715,7 +715,7 @@ export default function PainelPage() {
       <div className="space-y-6">
         <div>
           <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-white/40">Painel</p>
-          <h2 className="mt-1.5 text-3xl font-medium tracking-tight">Olá, Ruan 👋</h2>
+          <h2 className="mt-1.5 text-3xl font-medium tracking-tight">Olá, Kauan Montana 👋</h2>
         </div>
 
         <BannerAlerta

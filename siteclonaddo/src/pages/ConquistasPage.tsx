@@ -3,25 +3,9 @@ import {
   Trophy, Lock, ShieldCheck, Receipt, Link2, ArrowUpRight, Star, Crown, Check,
 } from 'lucide-react'
 import PainelShell from '../components/painel/PainelShell'
-import LightRays from '../components/reactbits/LightRays/LightRays'
+import SideRays from '../components/reactbits/SideRays/SideRays'
 import { formatBRL } from '../lib/painel-mock'
-
-const TOTAL_RECEBIDO = 187450
-
-const TIERS = [
-  { valor: 10_000, label: 'R$ 10k' },
-  { valor: 100_000, label: 'R$ 100k' },
-  { valor: 500_000, label: 'R$ 500k' },
-  { valor: 1_000_000, label: 'R$ 1M' },
-  { valor: 5_000_000, label: 'R$ 5M' },
-  { valor: 10_000_000, label: 'R$ 10M' },
-]
-
-const proximoTier = TIERS.find((t) => t.valor > TOTAL_RECEBIDO)
-const tierAnterior = [...TIERS].reverse().find((t) => t.valor <= TOTAL_RECEBIDO)
-const progressoPct = proximoTier
-  ? Math.round((((TOTAL_RECEBIDO - (tierAnterior?.valor ?? 0)) / (proximoTier.valor - (tierAnterior?.valor ?? 0))) * 100))
-  : 100
+import { TOTAL_RECEBIDO, TIERS, proximoTier, progressoPct } from '../lib/conquistas'
 
 const ACOES = [
   { titulo: 'Verificação concluída', descricao: 'Identidade confirmada', icone: ShieldCheck, desbloqueada: true },
@@ -64,20 +48,19 @@ function TierBadge({ tier, unlocked, current }: { tier: (typeof TIERS)[number]; 
 export default function ConquistasPage() {
   return (
     <PainelShell title="Conquistas">
-      <div className="pointer-events-none fixed inset-0 z-[100] opacity-70">
-        <LightRays
-          raysOrigin="top-center"
-          raysColor="#ff6a00"
-          raysSpeed={1.1}
-          lightSpread={0.7}
-          rayLength={1.5}
-          followMouse
-          mouseInfluence={0.1}
-          noiseAmount={0.06}
-          distortion={0.04}
-          pulsating
-          fadeDistance={1.1}
-          saturation={1.1}
+      <div className="pointer-events-none fixed inset-0 z-[100]">
+        <SideRays
+          speed={2.5}
+          rayColor1="#F97316"
+          rayColor2="#F97316"
+          intensity={2}
+          spread={2}
+          origin="top-right"
+          tilt={0}
+          saturation={1.5}
+          blend={0.75}
+          falloff={1.6}
+          opacity={0.8}
         />
       </div>
 
@@ -122,7 +105,7 @@ export default function ConquistasPage() {
         <section>
           <h2 className="mb-5 font-mono text-[11px] uppercase tracking-[0.14em] text-white/40">Marcos de volume</h2>
           <div className="relative overflow-x-auto pb-2">
-            <div className="relative flex min-w-max items-start gap-4 px-2 sm:gap-8">
+            <div className="relative mx-auto flex w-fit items-start justify-center gap-4 px-2 sm:gap-8">
               <div className="absolute left-8 right-8 top-8 h-px bg-gradient-to-r from-[#ff6a00]/60 via-white/10 to-white/5 sm:top-10" />
               {TIERS.map((t) => (
                 <TierBadge

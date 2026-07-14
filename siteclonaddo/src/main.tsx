@@ -20,6 +20,15 @@ import MeusFluxosPage from './pages/MeusFluxosPage.tsx'
 import FunilEditorPage from './pages/FunilEditorPage.tsx'
 import ExtratoPage from './pages/ExtratoPage.tsx'
 import ConquistasPage from './pages/ConquistasPage.tsx'
+import ContatosPage from './pages/ContatosPage.tsx'
+import InscritosPage from './pages/InscritosPage.tsx'
+import AfiliadosPage from './pages/AfiliadosPage.tsx'
+import ApiPage from './pages/ApiPage.tsx'
+import ApiAppDetalhePage from './pages/ApiAppDetalhePage.tsx'
+import MeuWhatsAppPage from './pages/MeuWhatsAppPage.tsx'
+import LembretesPage from './pages/LembretesPage.tsx'
+import SegurancaPage from './pages/SegurancaPage.tsx'
+import AjudaPage from './pages/AjudaPage.tsx'
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
@@ -43,6 +52,15 @@ createRoot(document.getElementById('root')!).render(
         <Route path="/painel/meus-fluxos/:id" element={<FunilEditorPage />} />
         <Route path="/painel/extrato" element={<ExtratoPage />} />
         <Route path="/painel/conquistas" element={<ConquistasPage />} />
+        <Route path="/painel/contatos" element={<ContatosPage />} />
+        <Route path="/painel/inscritos" element={<InscritosPage />} />
+        <Route path="/painel/afiliados" element={<AfiliadosPage />} />
+        <Route path="/painel/api" element={<ApiPage />} />
+        <Route path="/painel/api/:id" element={<ApiAppDetalhePage />} />
+        <Route path="/painel/meu-whatsapp" element={<MeuWhatsAppPage />} />
+        <Route path="/painel/lembretes" element={<LembretesPage />} />
+        <Route path="/painel/seguranca" element={<SegurancaPage />} />
+        <Route path="/painel/ajuda" element={<AjudaPage />} />
       </Routes>
     </BrowserRouter>
   </StrictMode>,
