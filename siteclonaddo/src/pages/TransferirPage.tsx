@@ -265,8 +265,8 @@ export default function TransferirPage() {
         {/* Banner */}
         <div className="relative isolate overflow-hidden rounded-3xl border border-white/[0.08]">
           <img
-            src="/images/painel-elite.png"
-            alt="Retratos de figuras icônicas do cinema"
+            src="/images/transferir-banner.png"
+            alt="Pintura de um homem de boné, olhar direto, em tons de laranja"
             className="h-[200px] w-full object-cover sm:h-[240px]"
           />
           <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#050505] via-[#050505]/55 to-transparent" />

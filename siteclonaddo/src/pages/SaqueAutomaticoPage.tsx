@@ -62,8 +62,8 @@ export default function SaqueAutomaticoPage() {
         {/* Banner */}
         <div className="relative isolate overflow-hidden rounded-3xl border border-white/[0.08]">
           <img
-            src="/images/receber-banner.png"
-            alt="Pintura de um rosto parcialmente coberto pelo braço, olhar atento, em tons de laranja"
+            src="/images/saque-banner.png"
+            alt="Pintura de um homem de óculos, olhar direto, em tons de laranja"
             className="h-[180px] w-full object-cover sm:h-[220px]"
           />
           <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#050505] via-[#050505]/55 to-transparent" />
