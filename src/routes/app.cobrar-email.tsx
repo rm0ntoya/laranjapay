@@ -1,10 +1,13 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { motion } from "framer-motion";
 import { toast } from "sonner";
-import { Mail, Loader2, CheckCircle2, AlertTriangle, Clock, XCircle } from "lucide-react";
-import { cn } from "@/lib/utils";
+import {
+  Mail, Send, Loader2, CheckCircle2, Clock, XCircle, Zap, Gem, BellRing, QrCode,
+} from "lucide-react";
 import { formatBRL } from "@/lib/mock-data";
+import { Banner } from "@/components/ui-pro/glass";
 import { criarCobrancaEmailFn, listarCobrancasEmailFn } from "@/lib/api/cobranca-email.functions";
 
 export const Route = createFileRoute("/app/cobrar-email")({
@@ -15,24 +18,18 @@ export const Route = createFileRoute("/app/cobrar-email")({
 const DEFAULT_PRIMARY = "#E25A12";
 const DEFAULT_ACCENT = "#C24A0E";
 
-function StatusBadge({ status }: { status: "pending" | "paid" | "expired" }) {
-  if (status === "paid") {
-    return (
-      <span className="inline-flex items-center gap-1.5 rounded-full bg-success/15 px-2.5 py-1 text-xs font-semibold text-success">
-        <CheckCircle2 className="h-3.5 w-3.5" /> Pago
-      </span>
-    );
-  }
-  if (status === "expired") {
-    return (
-      <span className="inline-flex items-center gap-1.5 rounded-full bg-destructive/15 px-2.5 py-1 text-xs font-semibold text-destructive">
-        <XCircle className="h-3.5 w-3.5" /> Expirado
-      </span>
-    );
-  }
+type ServerStatus = "pending" | "paid" | "expired";
+
+function StatusBadge({ status }: { status: ServerStatus }) {
+  const map = {
+    paid: { icon: CheckCircle2, cls: "bg-emerald-500/15 text-emerald-400", label: "Pago" },
+    pending: { icon: Clock, cls: "bg-[#ffb566]/15 text-[#ffb566]", label: "Pendente" },
+    expired: { icon: XCircle, cls: "bg-red-500/15 text-red-400", label: "Expirado" },
+  } as const;
+  const { icon: Icon, cls, label } = map[status] ?? map.pending;
   return (
-    <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-500/15 px-2.5 py-1 text-xs font-semibold text-amber-600">
-      <Clock className="h-3.5 w-3.5" /> Pendente
+    <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 font-mono text-[10px] uppercase tracking-wide ${cls}`}>
+      <Icon className="h-3 w-3" /> {label}
     </span>
   );
 }
@@ -42,8 +39,6 @@ function CobrarEmailPage() {
   const [valor, setValor] = useState("");
   const [recipientEmail, setRecipientEmail] = useState("");
   const [descricao, setDescricao] = useState("");
-  const [primaryColor, setPrimaryColor] = useState(DEFAULT_PRIMARY);
-  const [accentColor, setAccentColor] = useState(DEFAULT_ACCENT);
   const [wallet, setWallet] = useState<"onlyup" | "ggpix">("onlyup");
   const [remindersEnabled, setRemindersEnabled] = useState(true);
   const [result, setResult] = useState<{ valor: number; recipientEmail: string; emailSent: boolean } | null>(null);
@@ -68,8 +63,8 @@ function CobrarEmailPage() {
           valorReais: numericValor,
           recipientEmail: recipientEmail.trim(),
           descricao: descricao || undefined,
-          primaryColor,
-          accentColor,
+          primaryColor: DEFAULT_PRIMARY,
+          accentColor: DEFAULT_ACCENT,
           wallet,
           remindersEnabled,
         },
@@ -92,7 +87,8 @@ function CobrarEmailPage() {
   });
 
   const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-  const canSubmit = numericValor > 0 && EMAIL_RE.test(recipientEmail.trim());
+  const emailValido = EMAIL_RE.test(recipientEmail.trim());
+  const canSubmit = numericValor > 0 && emailValido;
 
   const submit = () => {
     setError("");
@@ -101,7 +97,7 @@ function CobrarEmailPage() {
       setError("Informe o valor da cobrança.");
       return;
     }
-    if (!EMAIL_RE.test(recipientEmail.trim())) {
+    if (!emailValido) {
       setError("Informe um email válido do destinatário.");
       return;
     }
@@ -109,189 +105,213 @@ function CobrarEmailPage() {
   };
 
   return (
-    <div className="mx-auto max-w-3xl space-y-6">
+    <div className="mx-auto max-w-6xl space-y-6">
       <div>
-        <h1 className="flex items-center gap-2 text-2xl font-bold text-foreground">
-          <Mail className="h-6 w-6 text-lp-orange" /> Cobrar por Email
-        </h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Envie uma cobrança PIX diretamente para o email de quem vai pagar — com QR code e código copia-e-cola prontos.
+        <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-white/40">Vendas</p>
+        <h2 className="mt-1.5 text-3xl font-medium tracking-tight text-balance text-white">Cobrar por e-mail</h2>
+        <p className="mt-1.5 text-sm text-white/55">
+          Envia uma cobrança PIX direto pro e-mail de quem vai pagar, com QR code e código copia-e-cola prontos.
         </p>
       </div>
 
-      <div className="rounded-3xl border border-border bg-card p-6">
-        <div className="grid gap-4 sm:grid-cols-2">
-          <div className="space-y-1.5">
-            <label className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Valor</label>
+      <div className="grid gap-6 lg:grid-cols-[1fr_360px] lg:items-start">
+        <div className="rounded-3xl border border-white/[0.08] bg-black/40 p-6 backdrop-blur-xl sm:p-7">
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div>
+              <label className="mb-1.5 block font-mono text-[11px] uppercase tracking-[0.1em] text-white/40">Valor</label>
+              <div className="relative">
+                <span className="absolute left-4 top-1/2 -translate-y-1/2 text-base font-semibold text-white/40">R$</span>
+                <input
+                  value={valor}
+                  onChange={(e) => handleValorChange(e.target.value)}
+                  inputMode="decimal"
+                  placeholder="0,00"
+                  className="h-12 w-full rounded-xl border border-white/[0.08] bg-white/[0.03] pl-11 pr-4 text-base font-semibold tabular-nums text-white outline-none transition-colors focus:border-[#ff6a00]/50"
+                />
+              </div>
+            </div>
+            <div>
+              <label className="mb-1.5 block font-mono text-[11px] uppercase tracking-[0.1em] text-white/40">
+                E-mail do destinatário
+              </label>
+              <input
+                value={recipientEmail}
+                onChange={(e) => setRecipientEmail(e.target.value)}
+                type="email"
+                placeholder="cliente@email.com"
+                className="h-12 w-full rounded-xl border border-white/[0.08] bg-white/[0.03] px-4 text-sm text-white outline-none transition-colors focus:border-[#ff6a00]/50"
+              />
+            </div>
+          </div>
+
+          <div className="mt-4">
+            <label className="mb-1.5 block font-mono text-[11px] uppercase tracking-[0.1em] text-white/40">Carteira de recebimento</label>
+            <div className="inline-flex rounded-xl border border-white/[0.08] bg-white/[0.02] p-1">
+              {([
+                { key: "onlyup" as const, label: "PIX Principal", Icon: Zap },
+                { key: "ggpix" as const, label: "PIX Plus", Icon: Gem },
+              ]).map(({ key, label, Icon }) => (
+                <button
+                  key={key}
+                  type="button"
+                  onClick={() => setWallet(key)}
+                  className={`flex items-center gap-2 rounded-lg px-4 py-2 text-[13px] font-medium transition-colors ${
+                    wallet === key ? "bg-[#ff6a00] text-white" : "text-white/55 hover:text-white"
+                  }`}
+                >
+                  <Icon className="h-3.5 w-3.5" />
+                  {label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="mt-4">
+            <label className="mb-1.5 block font-mono text-[11px] uppercase tracking-[0.1em] text-white/40">
+              Descrição <span className="normal-case tracking-normal text-white/30">(opcional)</span>
+            </label>
             <input
-              value={valor}
-              onChange={(e) => handleValorChange(e.target.value)}
-              inputMode="decimal"
-              placeholder="0,00"
-              className="w-full rounded-xl border border-border bg-background px-4 py-3 text-base font-medium text-foreground outline-none focus:border-lp-orange"
+              value={descricao}
+              onChange={(e) => setDescricao(e.target.value.slice(0, 140))}
+              placeholder="Ex.: Fatura #123"
+              className="h-11 w-full rounded-xl border border-white/[0.08] bg-white/[0.03] px-4 text-sm text-white outline-none transition-colors focus:border-[#ff6a00]/50"
             />
           </div>
-          <div className="space-y-1.5">
-            <label className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Email do destinatário</label>
+
+          <label className="mt-4 flex items-center gap-3 rounded-xl border border-white/[0.08] bg-white/[0.02] p-3.5 text-sm">
             <input
-              value={recipientEmail}
-              onChange={(e) => setRecipientEmail(e.target.value)}
-              type="email"
-              placeholder="cliente@email.com"
-              className="w-full rounded-xl border border-border bg-background px-4 py-3 text-base font-medium text-foreground outline-none focus:border-lp-orange"
+              type="checkbox"
+              checked={remindersEnabled}
+              onChange={(e) => setRemindersEnabled(e.target.checked)}
+              className="h-4 w-4 accent-[#ff6a00]"
             />
-          </div>
-        </div>
-
-        <div className="mt-4 space-y-1.5">
-          <label className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Carteira de recebimento</label>
-          <div className="grid grid-cols-2 gap-2">
-            <button
-              type="button"
-              onClick={() => setWallet("onlyup")}
-              className={cn(
-                "rounded-xl border px-4 py-2.5 text-sm font-medium transition-colors",
-                wallet === "onlyup"
-                  ? "border-lp-orange bg-lp-orange/10 text-lp-orange"
-                  : "border-border bg-background text-muted-foreground",
-              )}
-            >
-              PIX Principal
-            </button>
-            <button
-              type="button"
-              onClick={() => setWallet("ggpix")}
-              className={cn(
-                "rounded-xl border px-4 py-2.5 text-sm font-medium transition-colors",
-                wallet === "ggpix"
-                  ? "border-lp-orange bg-lp-orange/10 text-lp-orange"
-                  : "border-border bg-background text-muted-foreground",
-              )}
-            >
-              PIX Plus
-            </button>
-          </div>
-        </div>
-
-        <div className="mt-4 space-y-1.5">
-          <label className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-            Descrição <span className="normal-case tracking-normal text-muted-foreground/70">(opcional)</span>
+            <span className="flex items-center gap-1.5 text-white/70">
+              <BellRing className="h-3.5 w-3.5 text-white/40" />
+              <span className="font-medium text-white/90">Enviar lembretes automáticos</span> se o cliente não pagar em 24h.
+            </span>
           </label>
-          <input
-            value={descricao}
-            onChange={(e) => setDescricao(e.target.value.slice(0, 140))}
-            placeholder="Ex.: Pedido #123"
-            className="w-full rounded-xl border border-border bg-background px-4 py-3 text-base font-medium text-foreground outline-none focus:border-lp-orange"
-          />
-        </div>
 
-        <div className="mt-4 grid gap-4 sm:grid-cols-2">
-          <div className="space-y-1.5">
-            <label className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Cor principal</label>
-            <div className="flex items-center gap-2">
-              <input
-                type="color"
-                value={primaryColor}
-                onChange={(e) => setPrimaryColor(e.target.value)}
-                className="h-11 w-14 cursor-pointer rounded-lg border border-border bg-background"
-              />
-              <span className="text-sm text-muted-foreground">{primaryColor}</span>
-            </div>
-          </div>
-          <div className="space-y-1.5">
-            <label className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Cor de destaque</label>
-            <div className="flex items-center gap-2">
-              <input
-                type="color"
-                value={accentColor}
-                onChange={(e) => setAccentColor(e.target.value)}
-                className="h-11 w-14 cursor-pointer rounded-lg border border-border bg-background"
-              />
-              <span className="text-sm text-muted-foreground">{accentColor}</span>
-            </div>
-          </div>
-        </div>
+          {error && <p className="mt-4 text-sm text-red-400">{error}</p>}
 
-        <label className="mt-4 flex items-center gap-2 text-sm text-muted-foreground">
-          <input
-            type="checkbox"
-            checked={remindersEnabled}
-            onChange={(e) => setRemindersEnabled(e.target.checked)}
-          />
-          Enviar lembretes automáticos
-        </label>
-
-        {error && <p className="mt-4 text-sm text-destructive">{error}</p>}
-
-        <button
-          onClick={submit}
-          disabled={criar.isPending || !canSubmit}
-          className="mt-5 flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-brand py-3.5 text-sm font-semibold text-primary-foreground disabled:opacity-50 sm:w-auto sm:px-8"
-        >
-          {criar.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Mail className="h-4 w-4" />}
-          {criar.isPending ? "Enviando…" : "Enviar cobrança por email"}
-        </button>
-
-        {result && (
-          <div
-            className={cn(
-              "mt-4 flex items-start gap-3 rounded-xl border p-4",
-              result.emailSent ? "border-success/30 bg-success/10" : "border-amber-500/30 bg-amber-500/10",
-            )}
+          <button
+            onClick={submit}
+            disabled={criar.isPending || !canSubmit}
+            className="mt-5 flex h-12 items-center justify-center gap-2 rounded-xl bg-gradient-brand px-8 text-sm font-semibold text-primary-foreground disabled:opacity-40"
           >
-            {result.emailSent ? (
-              <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-success" />
-            ) : (
-              <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-amber-600" />
-            )}
-            <p className="text-sm text-foreground">
-              Cobrança de <span className="font-semibold">{formatBRL(result.valor)}</span> criada para{" "}
-              <span className="font-semibold">{result.recipientEmail}</span>.{" "}
-              {result.emailSent ? "Email enviado com sucesso." : "O envio do email falhou — tente novamente."}
+            {criar.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
+            {criar.isPending ? "Enviando…" : "Enviar cobrança por e-mail"}
+          </button>
+
+          {result && (
+            <div
+              className={`mt-4 flex items-start gap-3 rounded-xl border p-4 ${
+                result.emailSent
+                  ? "border-emerald-500/25 bg-emerald-500/[0.08]"
+                  : "border-amber-500/30 bg-amber-500/10"
+              }`}
+            >
+              <CheckCircle2 className={`mt-0.5 h-5 w-5 shrink-0 ${result.emailSent ? "text-emerald-400" : "text-amber-500"}`} />
+              <p className="text-sm text-white/80">
+                Cobrança de <span className="font-semibold text-white">{formatBRL(result.valor)}</span> criada pra{" "}
+                <span className="font-semibold text-white">{result.recipientEmail}</span>.{" "}
+                {result.emailSent ? "Email enviado com sucesso." : "O envio do email falhou — tente novamente."}
+              </p>
+            </div>
+          )}
+        </div>
+
+        {/* Preview do email */}
+        <div className="lg:sticky lg:top-6">
+          <div className="rounded-3xl border border-white/[0.08] bg-black/40 p-5 backdrop-blur-xl">
+            <p className="mb-3 flex items-center gap-1.5 font-mono text-[11px] uppercase tracking-[0.14em] text-white/40">
+              <Mail className="h-3.5 w-3.5" /> Prévia do e-mail
             </p>
+            <div className="overflow-hidden rounded-2xl border border-white/[0.08] bg-[#0d0906]">
+              <div className="space-y-1 border-b border-white/[0.06] px-4 py-3 text-[12px]">
+                <p className="text-white/40">
+                  De: <span className="text-white/70">LaranjaPay &lt;cobrancas@laranjapay.com&gt;</span>
+                </p>
+                <p className="text-white/40">
+                  Para: <span className="text-white/70">{recipientEmail || "cliente@email.com"}</span>
+                </p>
+                <p className="text-white/40">
+                  Assunto: <span className="text-white/70">Você recebeu uma cobrança{descricao ? ` — ${descricao}` : ""}</span>
+                </p>
+              </div>
+              <div className="p-5 text-center">
+                <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-white/35">Valor a pagar</p>
+                <p className="mt-1 text-3xl font-semibold tabular-nums text-white">
+                  {numericValor > 0 ? formatBRL(numericValor) : "R$ 0,00"}
+                </p>
+                <div className="mx-auto mt-4 grid h-24 w-24 place-items-center rounded-xl border border-white/[0.1] bg-white/[0.03] text-white/25">
+                  <QrCode className="h-9 w-9" />
+                </div>
+                <div className="btn-brand mt-4 flex h-10 w-full items-center justify-center rounded-lg bg-gradient-brand text-[13px] font-semibold text-primary-foreground">
+                  Pagar com PIX
+                </div>
+              </div>
+            </div>
           </div>
-        )}
+        </div>
       </div>
 
-      <div className="rounded-3xl border border-border bg-card p-6">
-        <h2 className="mb-4 text-lg font-semibold text-foreground">Cobranças enviadas</h2>
+      {/* Histórico */}
+      <div className="rounded-3xl border border-white/[0.08] bg-black/40 p-6 backdrop-blur-xl">
+        <h3 className="mb-4 text-sm font-semibold text-white">Cobranças enviadas</h3>
         {listLoading ? (
           <div className="grid place-items-center py-10">
-            <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+            <Loader2 className="h-6 w-6 animate-spin text-white/40" />
           </div>
         ) : cobrancas.length === 0 ? (
-          <p className="py-8 text-center text-sm text-muted-foreground">Nenhuma cobrança por email enviada ainda.</p>
+          <p className="py-8 text-center text-sm text-white/40">Nenhuma cobrança por e-mail enviada ainda.</p>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm">
               <thead>
-                <tr className="border-b border-border text-xs uppercase tracking-wide text-muted-foreground">
-                  <th className="pb-2 pr-4 font-medium">Destinatário</th>
-                  <th className="pb-2 pr-4 font-medium">Valor</th>
-                  <th className="pb-2 pr-4 font-medium">Descrição</th>
-                  <th className="pb-2 pr-4 font-medium">Status</th>
-                  <th className="pb-2 font-medium">Enviado em</th>
+                <tr className="border-b border-white/[0.06] font-mono text-[10px] uppercase tracking-wide text-white/35">
+                  <th className="pb-2.5 pr-4 font-medium">Destinatário</th>
+                  <th className="pb-2.5 pr-4 font-medium">Valor</th>
+                  <th className="pb-2.5 pr-4 font-medium">Descrição</th>
+                  <th className="pb-2.5 pr-4 font-medium">Status</th>
+                  <th className="pb-2.5 font-medium">Enviado em</th>
                 </tr>
               </thead>
               <tbody>
                 {cobrancas.map((c) => (
-                  <tr key={c.id} className="border-b border-border/60 last:border-0">
-                    <td className="py-3 pr-4 font-medium text-foreground">{c.recipientEmail}</td>
-                    <td className="py-3 pr-4 text-foreground">{formatBRL(c.valorReais)}</td>
-                    <td className="py-3 pr-4 text-muted-foreground">{c.descricao ?? "—"}</td>
+                  <motion.tr
+                    key={c.id}
+                    initial={{ opacity: 0 }}
+                    animate={{ opacity: 1 }}
+                    className="border-b border-white/[0.04] last:border-0"
+                  >
+                    <td className="py-3 pr-4 font-medium text-white/85">{c.recipientEmail}</td>
+                    <td className="py-3 pr-4 tabular-nums text-white/70">{formatBRL(c.valorReais)}</td>
+                    <td className="py-3 pr-4 text-white/45">{c.descricao ?? "—"}</td>
                     <td className="py-3 pr-4">
-                      <StatusBadge status={c.status as "pending" | "paid" | "expired"} />
+                      <StatusBadge status={c.status as ServerStatus} />
                     </td>
-                    <td className="py-3 text-muted-foreground">
+                    <td className="py-3 text-white/40">
                       {c.emailSentAt ? new Date(c.emailSentAt).toLocaleString("pt-BR") : "Não enviado"}
                     </td>
-                  </tr>
+                  </motion.tr>
                 ))}
               </tbody>
             </table>
           </div>
         )}
       </div>
+
+      {/* Banner */}
+      <Banner
+        src="/images/email-banner.png"
+        alt="Pintura de uma máscara com bigode e capuz vermelho, em tons de laranja"
+      >
+        <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-[#ff8a3d]">Direto na caixa de entrada</p>
+        <h3 className="text-xl font-medium tracking-tight text-white sm:text-2xl">Cobrança que ninguém ignora</h3>
+        <p className="max-w-sm text-[13.5px] leading-relaxed text-white/60">
+          QR code, código copia-e-cola e lembrete automático — tudo isso já dentro do e-mail que o cliente recebe.
+        </p>
+      </Banner>
     </div>
   );
 }
