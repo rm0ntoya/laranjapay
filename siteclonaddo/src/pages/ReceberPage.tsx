@@ -292,8 +292,8 @@ export default function ReceberPage() {
         {/* Banner */}
         <div className="relative isolate overflow-hidden rounded-3xl border border-white/[0.08]">
           <img
-            src="/images/bobo-da-corte.png"
-            alt="Pintura de um bobo da corte sentado sozinho à mesa, referência ao tema de taxas escondidas"
+            src="/images/receber-banner.png"
+            alt="Pintura de um rosto parcialmente coberto pelo braço, olhar atento, em tons de laranja"
             className="h-[200px] w-full object-cover sm:h-[240px]"
           />
           <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#050505] via-[#050505]/55 to-transparent" />
