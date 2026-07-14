@@ -6,6 +6,7 @@ import App from './App.tsx'
 import AuthPage from './pages/AuthPage.tsx'
 import PainelPage from './pages/PainelPage.tsx'
 import ReceberPage from './pages/ReceberPage.tsx'
+import EnviarPage from './pages/EnviarPage.tsx'
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
@@ -15,6 +16,7 @@ createRoot(document.getElementById('root')!).render(
         <Route path="/entrar" element={<AuthPage />} />
         <Route path="/painel" element={<PainelPage />} />
         <Route path="/painel/receber" element={<ReceberPage />} />
+        <Route path="/painel/enviar" element={<EnviarPage />} />
       </Routes>
     </BrowserRouter>
   </StrictMode>,

@@ -17,7 +17,7 @@ const NAV: NavGroup[] = [
     items: [
       { label: 'Início', icon: Home, to: '/painel' },
       { label: 'Receber', icon: ArrowDownLeft, to: '/painel/receber' },
-      { label: 'Enviar', icon: ArrowUpRight },
+      { label: 'Enviar', icon: ArrowUpRight, to: '/painel/enviar' },
       { label: 'Transferir', icon: ArrowLeftRight },
       { label: 'Saque Automático', icon: Zap },
     ],
@@ -189,7 +189,7 @@ export default function PainelShell({ children, title }: { children: ReactNode; 
           {[
             { label: 'Início', icon: Home, to: '/painel' },
             { label: 'Receber', icon: ArrowDownLeft, to: '/painel/receber' },
-            { label: 'Enviar', icon: ArrowUpRight, primary: true },
+            { label: 'Enviar', icon: ArrowUpRight, primary: true, to: '/painel/enviar' },
             { label: 'Extrato', icon: Receipt },
             { label: 'Mais', icon: MoreHorizontal, onClick: () => setMoreOpen(true) },
           ].map((it) => {
