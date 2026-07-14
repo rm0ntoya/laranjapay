@@ -34,12 +34,12 @@ const ACOES = [
 
 function TierBadge({ tier, unlocked, current }: { tier: (typeof TIERS)[number]; unlocked: boolean; current: boolean }) {
   return (
-    <div className="flex shrink-0 flex-col items-center gap-2.5">
+    <div className="flex shrink-0 flex-col items-center gap-2">
       <div className="relative">
         {current && (
           <motion.span
-            className="absolute inset-0 rounded-full bg-[#ff6a00]/40 blur-md"
-            animate={{ scale: [1, 1.3, 1], opacity: [0.6, 0.2, 0.6] }}
+            className="absolute inset-0 rounded-full bg-[#ffb566]/30 blur-md"
+            animate={{ scale: [1, 1.18, 1], opacity: [0.5, 0.15, 0.5] }}
             transition={{ duration: 2, repeat: Infinity, ease: 'easeInOut' }}
           />
         )}
@@ -47,13 +47,16 @@ function TierBadge({ tier, unlocked, current }: { tier: (typeof TIERS)[number]; 
           className={`relative grid h-16 w-16 place-items-center rounded-full border-2 transition-colors sm:h-20 sm:w-20 ${
             unlocked
               ? 'border-[#ff8a3d] bg-gradient-to-b from-[#ff8a3d] to-[#c24f00] text-white shadow-[0_0_30px_-5px_rgba(255,106,0,0.7)]'
-              : 'border-white/[0.12] bg-white/[0.03] text-white/25'
+              : current
+                ? 'border-[#ffb566]/50 bg-white/[0.04] text-[#ffb566]/70'
+                : 'border-white/[0.12] bg-white/[0.03] text-white/25'
           }`}
         >
           {unlocked ? <Trophy className="h-7 w-7 sm:h-8 sm:w-8" /> : <Lock className="h-6 w-6" />}
         </span>
       </div>
-      <p className={`font-mono text-[12px] font-semibold tabular-nums ${unlocked ? 'text-white' : 'text-white/35'}`}>{tier.label}</p>
+      <p className={`font-mono text-[12px] font-semibold tabular-nums ${unlocked ? 'text-white' : current ? 'text-[#ffb566]/80' : 'text-white/35'}`}>{tier.label}</p>
+      {current && <p className="font-mono text-[9px] uppercase tracking-[0.12em] text-[#ffb566]/60">próxima</p>}
     </div>
   )
 }

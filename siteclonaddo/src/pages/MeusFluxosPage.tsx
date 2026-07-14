@@ -40,8 +40,8 @@ export default function MeusFluxosPage() {
         {/* Banner */}
         <div className="relative isolate overflow-hidden rounded-3xl border border-white/[0.08]">
           <img
-            src="/images/bobo-da-corte.png"
-            alt="Pintura de um bobo da corte sentado sozinho à mesa, em tons de laranja"
+            src="/images/fluxos-banner.png"
+            alt="Pintura de dois homens cochichando, em tons de laranja"
             className="h-[180px] w-full object-cover sm:h-[220px]"
           />
           <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#050505] via-[#050505]/55 to-transparent" />
