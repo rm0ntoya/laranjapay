@@ -1,7 +1,6 @@
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { useState, useEffect, useRef } from 'react';
-import { Menu, X, Sun, Moon, ArrowRight, ChevronRight } from 'lucide-react';
-import { useTheme } from '@/hooks/use-theme';
+import { Menu, X, ArrowRight, ChevronRight, BookOpen } from 'lucide-react';
 import laranjaPayLogo from '@/assets/laranajapay-logo.png';
 
 export const Route = createFileRoute('/docs')({
@@ -161,7 +160,6 @@ function Divider() {
 
 /* ─── Navbar ─────────────────────────────────────────────────────────── */
 function Navbar({ lang, setLang }: { lang: Lang; setLang: (l: Lang) => void }) {
-  const { dark, toggle } = useTheme();
   const [scrolled, setScrolled] = useState(false);
   const [open, setOpen] = useState(false);
 
@@ -175,7 +173,7 @@ function Navbar({ lang, setLang }: { lang: Lang; setLang: (l: Lang) => void }) {
   return (
     <header
       className={`fixed inset-x-0 top-0 z-50 transition-all duration-300 ${
-        scrolled ? 'border-b border-border/70 bg-background/80 backdrop-blur-xl' : 'bg-transparent'
+        scrolled ? 'border-b border-white/[0.08] bg-black/60 backdrop-blur-xl' : 'bg-transparent'
       }`}
     >
       <nav className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-5 py-3.5">
@@ -195,12 +193,6 @@ function Navbar({ lang, setLang }: { lang: Lang; setLang: (l: Lang) => void }) {
             className="rounded-full border border-border px-3 py-1.5 text-xs font-semibold text-foreground/70 transition-colors hover:bg-muted"
           >
             {lang === 'pt' ? 'EN' : 'PT'}
-          </button>
-          <button
-            onClick={toggle}
-            className="grid h-9 w-9 place-items-center rounded-full border border-border text-foreground/70 transition-colors hover:bg-muted"
-          >
-            {dark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
           </button>
           <Link
             to="/auth"
@@ -1207,10 +1199,35 @@ function DocsPage() {
   }, []);
 
   return (
-    <div className="min-h-screen bg-background">
+    <div className="dark min-h-screen bg-[#050505] text-white">
       <Navbar lang={lang} setLang={setLang} />
 
-      <div className="mx-auto max-w-7xl px-5 pt-28 pb-0">
+      {/* Banner hero cinematográfico */}
+      <div className="relative isolate overflow-hidden">
+        <img
+          src="/images/produtos-banner.png"
+          alt="Documentação da API LaranjaPay"
+          className="h-[240px] w-full object-cover sm:h-[280px]"
+        />
+        <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#050505] via-[#050505]/50 to-transparent" />
+        <div className="pointer-events-none absolute inset-0 flex flex-col justify-end px-5 pb-8">
+          <div className="mx-auto w-full max-w-7xl">
+            <div className="mb-3 inline-flex items-center gap-2 rounded-full border border-[#ff8a3d]/25 bg-[#ff8a3d]/[0.08] px-3 py-1 font-mono text-[11px] uppercase tracking-[0.12em] text-[#ff8a3d]">
+              <BookOpen className="h-3.5 w-3.5" /> {lang === 'pt' ? 'API pública' : 'Public API'}
+            </div>
+            <h1 className="text-balance text-3xl font-semibold tracking-tight sm:text-4xl">
+              {lang === 'pt' ? 'Documentação da API' : 'API Documentation'}
+            </h1>
+            <p className="mt-2 max-w-lg text-[14.5px] text-white/60">
+              {lang === 'pt'
+                ? 'Receba, envie e concilie pagamentos PIX direto no seu sistema. REST + JSON, autenticação OAuth2.'
+                : 'Receive, send and reconcile PIX payments straight from your system. REST + JSON, OAuth2 auth.'}
+            </p>
+          </div>
+        </div>
+      </div>
+
+      <div className="mx-auto max-w-7xl px-5 pt-10 pb-0">
         <div className="flex gap-12">
           <Sidebar lang={lang} active={activeSection} />
           <Content lang={lang} />
