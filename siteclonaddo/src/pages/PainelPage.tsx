@@ -9,6 +9,7 @@ import SaqueAutomatico from '../components/painel/SaqueAutomatico'
 import GraficoRecebimentos from '../components/painel/GraficoRecebimentos'
 import AtividadeRecente from '../components/painel/AtividadeRecente'
 import TopVendedores from '../components/painel/TopVendedores'
+import { painelMock } from '../lib/painel-mock'
 
 export default function PainelPage() {
   return (
@@ -16,7 +17,7 @@ export default function PainelPage() {
       <div className="space-y-6">
         <div>
           <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-white/40">Painel</p>
-          <h2 className="mt-1.5 text-3xl font-medium tracking-tight text-balance">Olá, {'Ruan'} 👋</h2>
+          <h2 className="mt-1.5 text-3xl font-medium tracking-tight text-balance">Olá, {painelMock.user.primeiroNome} 👋</h2>
         </div>
 
         <BannerAlerta
