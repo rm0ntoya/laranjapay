@@ -1,4 +1,4 @@
-import { useState, useCallback, type ReactNode } from "react";
+import { useState, useCallback, useLayoutEffect, type ReactNode } from "react";
 import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import {
@@ -12,8 +12,6 @@ import {
   ShieldCheck,
   HelpCircle,
   Bell,
-  Sun,
-  Moon,
   MoreHorizontal,
   LogOut,
   X,
@@ -38,7 +36,6 @@ import { SidebarNavGroups, type SidebarNavGroup } from "@/components/ui/sidebar-
 import { listarNotificacoesFn, marcarLidaFn } from "@/lib/api/notificacoes.functions";
 import { logoutFn } from "@/lib/api/auth.functions";
 import { getPartnerStatusFn } from "@/lib/api/partner.functions";
-import { useTheme } from "@/hooks/use-theme";
 import { useIdleTimeout, clearRememberMe } from "@/hooks/useIdleTimeout";
 import { VerificationBanner } from "@/components/app/VerificationBanner";
 import { WhatsappPromptBanner } from "@/components/app/WhatsappPromptBanner";
@@ -189,7 +186,12 @@ function NotificationBell() {
 function Shell({ children }: { children: ReactNode }) {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const title = PAGE_TITLES[pathname] ?? "LaranjaPay";
-  const { dark, toggle } = useTheme();
+  // O painel agora é sempre escuro (redesign cinematográfico) — força a classe
+  // 'dark' independente de preferência salva, sem toggle claro/escuro.
+  useLayoutEffect(() => {
+    document.documentElement.classList.add("dark");
+  }, []);
+  const dark = true;
   const { openSend, openReceive } = useTransfer();
   const [moreOpen, setMoreOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
@@ -252,7 +254,7 @@ function Shell({ children }: { children: ReactNode }) {
       {/* Desktop sidebar */}
       <aside
         className={cn(
-          "fixed inset-y-0 left-0 z-30 hidden flex-col border-r border-border bg-sidebar transition-[width] duration-300 lg:flex",
+          "fixed inset-y-0 left-0 z-30 hidden flex-col border-r border-white/[0.08] bg-black/40 backdrop-blur-xl transition-[width] duration-300 lg:flex",
           sidebarW,
         )}
       >
@@ -290,21 +292,6 @@ function Shell({ children }: { children: ReactNode }) {
         </div>
         <div className="space-y-1 border-t border-border p-3">
           <button
-            onClick={toggle}
-            title={collapsed ? (dark ? "Modo Claro" : "Modo Escuro") : undefined}
-            className={cn(
-              "flex w-full items-center gap-3 rounded-xl border border-border px-3 py-2.5 text-sm font-medium text-sidebar-foreground/80 transition-colors hover:bg-muted",
-              collapsed && "justify-center px-0",
-            )}
-          >
-            {dark ? (
-              <Sun className="h-5 w-5 shrink-0 text-lp-orange" />
-            ) : (
-              <Moon className="h-5 w-5 shrink-0 text-lp-orange" />
-            )}
-            {!collapsed && (dark ? "Modo Claro" : "Modo Escuro")}
-          </button>
-          <button
             onClick={() => setManagerOpen(true)}
             title={collapsed ? "Falar com gerente" : undefined}
             className={cn(
@@ -331,7 +318,7 @@ function Shell({ children }: { children: ReactNode }) {
       {/* Top bar */}
       <header
         className={cn(
-          "sticky top-0 z-20 flex h-16 items-center justify-between gap-3 border-b border-border bg-background/85 px-4 backdrop-blur-xl transition-[padding] duration-300",
+          "sticky top-0 z-20 flex h-16 items-center justify-between gap-3 border-b border-white/[0.08] bg-black/40 px-4 backdrop-blur-xl transition-[padding] duration-300",
           contentPad,
         )}
       >
@@ -341,13 +328,6 @@ function Shell({ children }: { children: ReactNode }) {
         </div>
         <div className="flex items-center gap-2">
           <MetaWidget />
-          <button
-            onClick={toggle}
-            aria-label="Alternar tema"
-            className="grid h-11 w-11 place-items-center rounded-xl text-foreground/70 transition-colors hover:bg-muted hover:text-foreground"
-          >
-            {dark ? <Sun className="h-5 w-5" /> : <Moon className="h-5 w-5" />}
-          </button>
           <NotificationBell />
           <ProfileMenu />
         </div>
@@ -364,7 +344,7 @@ function Shell({ children }: { children: ReactNode }) {
 
       {/* Mobile bottom nav */}
       <nav
-        className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-background/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl lg:hidden"
+        className="fixed inset-x-0 bottom-0 z-30 border-t border-white/[0.08] bg-black/70 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl lg:hidden"
         style={{ transform: "translateZ(0)" }}
       >
         <div className="mx-auto grid max-w-md grid-cols-5">
@@ -423,10 +403,10 @@ function Shell({ children }: { children: ReactNode }) {
       {moreOpen && (
         <div className="fixed inset-0 z-50 lg:hidden">
           <div className="absolute inset-0 bg-foreground/40" onClick={() => setMoreOpen(false)} />
-          <div className="absolute inset-x-0 bottom-0 max-h-[85dvh] overflow-y-auto rounded-t-3xl border-t border-border bg-card p-4 pb-8 shadow-elevated animate-in slide-in-from-bottom">
-            <div className="sticky -top-4 -mt-4 mb-3 flex items-center justify-between bg-card pb-3 pt-4">
-              <p className="text-sm font-semibold text-foreground">Mais opções</p>
-              <button onClick={() => setMoreOpen(false)} aria-label="Fechar" className="grid h-9 w-9 place-items-center rounded-lg hover:bg-muted">
+          <div className="absolute inset-x-0 bottom-0 max-h-[85dvh] overflow-y-auto rounded-t-3xl border-t border-white/[0.08] bg-[#0a0705] p-4 pb-8 shadow-elevated animate-in slide-in-from-bottom">
+            <div className="sticky -top-4 -mt-4 mb-3 flex items-center justify-between bg-[#0a0705] pb-3 pt-4">
+              <p className="text-sm font-semibold text-white">Mais opções</p>
+              <button onClick={() => setMoreOpen(false)} aria-label="Fechar" className="grid h-9 w-9 place-items-center rounded-lg text-white/50 hover:bg-white/[0.06]">
                 <X className="h-5 w-5" />
               </button>
             </div>
