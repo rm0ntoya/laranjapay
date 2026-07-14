@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import type { ReactNode } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useLocation } from 'react-router-dom'
 import {
   Home, ArrowDownLeft, ArrowUpRight, ArrowLeftRight, Zap, Link2, Mail,
   MessageCircle, Package, Workflow, Receipt, BarChart3, Users, Trophy, Gift,
@@ -9,14 +9,14 @@ import {
 } from 'lucide-react'
 import { painelMock } from '../../lib/painel-mock'
 
-type NavItem = { label: string; icon: typeof Home; active?: boolean }
+type NavItem = { label: string; icon: typeof Home; to?: string }
 type NavGroup = { heading?: string; items: NavItem[] }
 
 const NAV: NavGroup[] = [
   {
     items: [
-      { label: 'Início', icon: Home, active: true },
-      { label: 'Receber', icon: ArrowDownLeft },
+      { label: 'Início', icon: Home, to: '/painel' },
+      { label: 'Receber', icon: ArrowDownLeft, to: '/painel/receber' },
       { label: 'Enviar', icon: ArrowUpRight },
       { label: 'Transferir', icon: ArrowLeftRight },
       { label: 'Saque Automático', icon: Zap },
@@ -57,16 +57,25 @@ const NAV: NavGroup[] = [
 
 function NavLink({ item, collapsed }: { item: NavItem; collapsed: boolean }) {
   const Icon = item.icon
+  const { pathname } = useLocation()
+  const active = item.to ? pathname === item.to : false
+  const className = `group flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-[13.5px] font-medium transition-colors ${
+    active ? 'bg-white/[0.05] text-white' : 'text-white/55 hover:bg-white/[0.03] hover:text-white'
+  } ${collapsed ? 'justify-center px-0' : ''}`
+  const iconClass = `h-[18px] w-[18px] shrink-0 ${active ? 'text-[#ff8a3d]' : 'text-white/45 group-hover:text-white/70'}`
+
+  if (item.to) {
+    return (
+      <Link to={item.to} title={collapsed ? item.label : undefined} className={className}>
+        <Icon className={iconClass} />
+        {!collapsed && <span className="truncate">{item.label}</span>}
+      </Link>
+    )
+  }
+
   return (
-    <button
-      title={collapsed ? item.label : undefined}
-      className={`group flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-[13.5px] font-medium transition-colors ${
-        item.active
-          ? 'bg-white/[0.05] text-white'
-          : 'text-white/55 hover:bg-white/[0.03] hover:text-white'
-      } ${collapsed ? 'justify-center px-0' : ''}`}
-    >
-      <Icon className={`h-[18px] w-[18px] shrink-0 ${item.active ? 'text-[#ff8a3d]' : 'text-white/45 group-hover:text-white/70'}`} />
+    <button title={collapsed ? item.label : undefined} className={className}>
+      <Icon className={iconClass} />
       {!collapsed && <span className="truncate">{item.label}</span>}
     </button>
   )
@@ -75,6 +84,7 @@ function NavLink({ item, collapsed }: { item: NavItem; collapsed: boolean }) {
 export default function PainelShell({ children, title }: { children: ReactNode; title: string }) {
   const [collapsed, setCollapsed] = useState(false)
   const [moreOpen, setMoreOpen] = useState(false)
+  const { pathname } = useLocation()
   const unread = painelMock.notificacoes.filter((n) => !n.lida).length
 
   const sidebarW = collapsed ? 'lg:w-[4.75rem]' : 'lg:w-64'
@@ -177,23 +187,40 @@ export default function PainelShell({ children, title }: { children: ReactNode; 
       <nav className="fixed inset-x-0 bottom-0 z-30 border-t border-white/[0.06] bg-black/70 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl lg:hidden">
         <div className="mx-auto grid max-w-md grid-cols-5">
           {[
-            { label: 'Início', icon: Home },
-            { label: 'Receber', icon: ArrowDownLeft },
+            { label: 'Início', icon: Home, to: '/painel' },
+            { label: 'Receber', icon: ArrowDownLeft, to: '/painel/receber' },
             { label: 'Enviar', icon: ArrowUpRight, primary: true },
             { label: 'Extrato', icon: Receipt },
             { label: 'Mais', icon: MoreHorizontal, onClick: () => setMoreOpen(true) },
           ].map((it) => {
             const Icon = it.icon
-            return (
-              <button
-                key={it.label}
-                onClick={'onClick' in it ? it.onClick : undefined}
-                className="flex flex-col items-center gap-1 py-2.5 text-[11px] font-medium text-white/55 transition-colors hover:text-white active:scale-[0.96]"
-              >
-                <span className={`grid h-9 w-9 place-items-center rounded-full ${'primary' in it && it.primary ? 'btn-brand text-white' : ''}`}>
+            const active = 'to' in it && it.to === pathname
+            const content = (
+              <>
+                <span
+                  className={`grid h-9 w-9 place-items-center rounded-full ${
+                    'primary' in it && it.primary ? 'btn-brand text-white' : active ? 'text-[#ff8a3d]' : ''
+                  }`}
+                >
                   <Icon className="h-5 w-5" />
                 </span>
                 {it.label}
+              </>
+            )
+            const className = `flex flex-col items-center gap-1 py-2.5 text-[11px] font-medium transition-colors active:scale-[0.96] ${
+              active ? 'text-white' : 'text-white/55 hover:text-white'
+            }`
+            return typeof it.to === 'string' ? (
+              <Link key={it.label} to={it.to} className={className}>
+                {content}
+              </Link>
+            ) : (
+              <button
+                key={it.label}
+                onClick={'onClick' in it ? it.onClick : undefined}
+                className={className}
+              >
+                {content}
               </button>
             )
           })}
