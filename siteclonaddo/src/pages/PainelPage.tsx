@@ -17,10 +17,11 @@ const glow = {
   glowColor: '24 100 55',
   backgroundColor: 'transparent',
   colors: ['#ff6a00', '#ff8a3d', '#ffb566'],
-  glowRadius: 18,
-  glowIntensity: 1.1,
-  coneSpread: 30,
-  edgeSensitivity: 25,
+  glowRadius: 10,
+  glowIntensity: 0.9,
+  coneSpread: 12,
+  edgeSensitivity: 70,
+  fillOpacity: 0,
 }
 
 export default function PainelPage() {
