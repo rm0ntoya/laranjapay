@@ -9,6 +9,7 @@ import SaqueAutomatico from '../components/painel/SaqueAutomatico'
 import GraficoRecebimentos from '../components/painel/GraficoRecebimentos'
 import AtividadeRecente from '../components/painel/AtividadeRecente'
 import TopVendedores from '../components/painel/TopVendedores'
+import EliteBanner from '../components/painel/EliteBanner'
 import { painelMock } from '../lib/painel-mock'
 
 export default function PainelPage() {
@@ -38,6 +39,8 @@ export default function PainelPage() {
           <AtividadeRecente />
           <TopVendedores />
         </div>
+
+        <EliteBanner />
 
         <BannerAlerta
           icon={Smartphone}

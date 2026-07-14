@@ -7,7 +7,6 @@ import Showcase from './sections/Showcase'
 import GetStarted from './sections/GetStarted'
 import FeeComparison from './sections/FeeComparison'
 import Jester from './sections/Jester'
-import PokerBanner from './sections/PokerBanner'
 import Partnership from './sections/Partnership'
 import BoldStatement from './sections/BoldStatement'
 import FinalCTA from './sections/FinalCTA'
@@ -25,7 +24,6 @@ export default function App() {
       <GetStarted />
       <FeeComparison />
       <Jester />
-      <PokerBanner />
       <Partnership />
       <BoldStatement />
       <FinalCTA />
