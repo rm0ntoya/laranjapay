@@ -1,10 +1,13 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
+import { motion } from "framer-motion";
 import { toast } from "sonner";
-import { Zap, Loader2, KeyRound, UserRound, Info } from "lucide-react";
+import { Zap, Loader2, KeyRound, UserRound, Info, Check } from "lucide-react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { formatBRL } from "@/lib/mock-data";
-import { cn } from "@/lib/utils";
+import { GlassCard } from "@/components/ui-pro/glass/GlassCard";
+import { SectionLabel } from "@/components/ui-pro/glass/SectionLabel";
+import { Banner } from "@/components/ui-pro/glass/Banner";
 import {
   getAutoWithdrawalFn,
   saveAutoWithdrawalFn,
@@ -49,6 +52,7 @@ function SaqueAutomatico() {
   const [recipientDocument, setRecipientDocument] = useState("");
   const [lastRunAt, setLastRunAt] = useState<unknown>(null);
   const [error, setError] = useState("");
+  const [justSaved, setJustSaved] = useState(false);
 
   const query = useQuery({
     queryKey: ["auto-withdrawal"],
@@ -96,6 +100,8 @@ function SaqueAutomatico() {
       }),
     onSuccess: () => {
       toast.success("Configuração salva!");
+      setJustSaved(true);
+      setTimeout(() => setJustSaved(false), 2200);
       query.refetch();
     },
     onError: (err) => {
@@ -159,14 +165,14 @@ function SaqueAutomatico() {
   };
 
   const inputCls =
-    "h-11 w-full rounded-xl border border-border bg-background px-4 text-sm text-foreground outline-none transition-colors focus:border-lp-orange-light focus:ring-2 focus:ring-lp-orange-light/30";
-  const labelCls = "mb-1.5 block text-xs font-semibold uppercase tracking-wide text-muted-foreground";
+    "h-11 w-full rounded-xl border border-white/[0.08] bg-white/[0.03] px-4 text-sm text-white outline-none transition-colors focus:border-[#ff6a00]/50";
+  const labelCls = "mb-1.5 block font-mono text-[11px] uppercase tracking-[0.1em] text-white/40";
 
   const lastRun = formatDate(lastRunAt);
 
   if (query.isLoading) {
     return (
-      <div className="flex items-center gap-2 py-20 text-sm text-muted-foreground">
+      <div className="flex items-center gap-2 py-20 text-sm text-white/45">
         <Loader2 className="h-4 w-4 animate-spin" /> Carregando…
       </div>
     );
@@ -174,10 +180,10 @@ function SaqueAutomatico() {
   if (query.isError) {
     return (
       <div className="mx-auto max-w-md space-y-3 py-20 text-center">
-        <p className="text-sm text-destructive">Não foi possível carregar a configuração.</p>
+        <p className="text-sm text-red-400">Não foi possível carregar a configuração.</p>
         <button
           onClick={() => query.refetch()}
-          className="h-10 rounded-xl border border-border px-4 text-sm font-semibold text-foreground hover:bg-muted"
+          className="h-10 rounded-xl border border-white/[0.08] px-4 text-sm font-semibold text-white hover:bg-white/[0.04]"
         >
           Tentar novamente
         </button>
@@ -186,62 +192,57 @@ function SaqueAutomatico() {
   }
 
   return (
-    <div className="mx-auto w-full max-w-5xl space-y-6">
+    <motion.div
+      initial={{ opacity: 0, y: 8 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.4, ease: "easeOut" }}
+      className="mx-auto max-w-6xl space-y-6"
+    >
       {/* Cabeçalho */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-foreground">Saque Automático</h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Não deixe dinheiro parado — varra seu saldo automaticamente.
-          </p>
+          <SectionLabel>Configuração</SectionLabel>
+          <h2 className="mt-1.5 text-3xl font-medium tracking-tight text-balance text-white">
+            Saque automático
+          </h2>
         </div>
         <span
-          className={cn(
-            "inline-flex items-center gap-2 rounded-full px-3 py-1.5 text-xs font-semibold",
-            enabled
-              ? "bg-success/15 text-success"
-              : "bg-muted text-muted-foreground",
-          )}
+          className={`inline-flex items-center gap-2 rounded-full px-3.5 py-1.5 text-xs font-semibold ${
+            enabled ? "bg-emerald-500/15 text-emerald-400" : "bg-white/[0.06] text-white/45"
+          }`}
         >
-          <span className={cn("h-1.5 w-1.5 rounded-full", enabled ? "bg-success" : "bg-muted-foreground")} />
+          <span className={`h-1.5 w-1.5 rounded-full ${enabled ? "bg-emerald-400" : "bg-white/40"}`} />
           {enabled ? "Ativo" : "Inativo"}
         </span>
       </div>
 
       {/* Banner */}
-      <div className="relative overflow-hidden rounded-2xl border border-border bg-card p-6">
-        <div
-          className="pointer-events-none absolute -right-16 -top-16 h-48 w-48 rounded-full opacity-[0.12]"
-          style={{ background: "var(--gradient-brand)" }}
-        />
-        <div className="relative flex items-start gap-4">
-          <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-lp-orange/15 text-lp-orange-light">
-            <Zap className="h-6 w-6" />
-          </span>
-          <div>
-            <h2 className="text-lg font-semibold text-foreground">Automatize seus saques</h2>
-            <p className="mt-1 max-w-2xl text-sm leading-relaxed text-muted-foreground">
-              Quando o saldo da sua conta atingir o valor definido, enviamos o disponível
-              automaticamente para a chave PIX cadastrada — descontando apenas a taxa.
-            </p>
-          </div>
-        </div>
-      </div>
+      <Banner
+        src="/images/saque-banner.png"
+        alt="Pintura de um homem de óculos, olhar direto, em tons de laranja"
+      >
+        <SectionLabel className="text-[#ff8a3d]">Zero esforço</SectionLabel>
+        <h3 className="text-xl font-medium tracking-tight text-white sm:text-2xl">
+          Não deixe dinheiro parado
+        </h3>
+        <p className="max-w-sm text-[13.5px] leading-relaxed text-white/60">
+          Assim que o saldo bater o gatilho, a gente varre tudo pra sua chave PIX — sem você
+          precisar lembrar.
+        </p>
+      </Banner>
 
-      {/* Grid principal */}
       <div className="grid gap-6 lg:grid-cols-[1.15fr_1fr]">
         {/* Regra de saque */}
-        <section className="rounded-2xl border border-border bg-card p-6">
+        <GlassCard>
           <div className="mb-5 flex items-center gap-2">
-            <Zap className="h-4 w-4 text-lp-orange-light" />
-            <h3 className="text-sm font-semibold text-foreground">Regra de saque</h3>
+            <Zap className="h-4 w-4 text-[#ff8a3d]" />
+            <h3 className="text-sm font-semibold text-white">Regra de saque</h3>
           </div>
 
-          {/* Toggle */}
-          <label className="flex cursor-pointer items-center justify-between gap-3 rounded-xl border border-border bg-background px-4 py-3.5">
+          <label className="flex cursor-pointer items-center justify-between gap-3 rounded-xl border border-white/[0.08] bg-white/[0.02] px-4 py-3.5">
             <span>
-              <span className="block text-sm font-medium text-foreground">Saque por limite</span>
-              <span className="block text-xs text-muted-foreground">Quando saldo ≥ gatilho, dispara o saque</span>
+              <span className="block text-sm font-medium text-white/85">Saque por limite</span>
+              <span className="block text-[12px] text-white/45">Quando saldo ≥ gatilho, dispara o saque</span>
             </span>
             <button
               type="button"
@@ -249,47 +250,48 @@ function SaqueAutomatico() {
               aria-checked={enabled}
               disabled={toggleMutation.isPending}
               onClick={handleToggle}
-              className={cn(
-                "relative h-6 w-11 shrink-0 rounded-full transition-colors disabled:opacity-60",
-                enabled ? "bg-gradient-brand" : "bg-muted-foreground/30",
-              )}
+              className={`relative h-6 w-11 shrink-0 rounded-full transition-colors disabled:opacity-60 ${
+                enabled ? "bg-[#ff6a00]" : "bg-white/[0.12]"
+              }`}
             >
               <span
-                className={cn(
-                  "absolute top-0.5 h-5 w-5 rounded-full bg-white shadow-soft transition-transform",
-                  enabled ? "translate-x-[1.375rem]" : "translate-x-0.5",
-                )}
+                className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-all ${
+                  enabled ? "left-[calc(100%-1.375rem)]" : "left-0.5"
+                }`}
               />
             </button>
           </label>
 
-          {/* Valor gatilho */}
           <div className="mt-5">
             <label className={labelCls}>Valor gatilho</label>
             <div className="relative">
-              <span className="absolute left-4 top-1/2 -translate-y-1/2 text-base font-semibold text-muted-foreground">R$</span>
+              <span className="absolute left-4 top-1/2 -translate-y-1/2 text-base font-semibold text-white/40">R$</span>
               <input
                 inputMode="numeric"
                 value={threshold}
                 onChange={(e) => handleThresholdChange(e.target.value)}
                 placeholder="0,00"
-                className="h-14 w-full rounded-xl border border-border bg-background pl-12 pr-4 text-2xl font-bold tabular-nums text-foreground outline-none transition-colors focus:border-lp-orange-light focus:ring-2 focus:ring-lp-orange-light/30"
+                className="h-14 w-full rounded-xl border border-white/[0.08] bg-white/[0.03] pl-12 pr-4 text-2xl font-semibold tabular-nums text-white outline-none transition-colors focus:border-[#ff6a00]/50"
               />
             </div>
-            <p className="mt-1.5 text-xs text-muted-foreground">Saca todo o saldo disponível ao atingir este valor.</p>
+            <p className="mt-1.5 text-xs text-white/45">Saca todo o saldo disponível ao atingir este valor.</p>
           </div>
 
-          <div className="mt-5 flex items-start gap-2 rounded-xl border border-warning/30 bg-warning/10 p-3 text-xs leading-relaxed text-warning-foreground">
+          <div className="mt-5 flex items-start gap-2 rounded-xl border border-[#ffb566]/25 bg-[#ffb566]/[0.08] p-3 text-xs leading-relaxed text-[#ffb566]">
             <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-            <span>O saque respeita o saldo disponível na sua conta; varre até o máximo possível descontada a taxa.</span>
+            <span>O saque respeita o saldo disponível na conta; varre até o máximo possível, descontada a taxa.</span>
           </div>
-        </section>
+
+          <div className="mt-4 rounded-xl border border-white/[0.06] bg-white/[0.02] px-4 py-3 text-[13px] text-white/45">
+            {lastRun ? `Último saque automático: ${lastRun}` : "Nenhum saque automático executado ainda."}
+          </div>
+        </GlassCard>
 
         {/* Conta de destino */}
-        <section className="rounded-2xl border border-border bg-card p-6">
+        <GlassCard>
           <div className="mb-5 flex items-center gap-2">
-            <UserRound className="h-4 w-4 text-lp-orange-light" />
-            <h3 className="text-sm font-semibold text-foreground">Conta de destino</h3>
+            <UserRound className="h-4 w-4 text-[#ff8a3d]" />
+            <h3 className="text-sm font-semibold text-white">Conta de destino</h3>
           </div>
 
           <div className="space-y-4">
@@ -301,9 +303,11 @@ function SaqueAutomatico() {
             <div className="grid grid-cols-2 gap-3">
               <div>
                 <label className={labelCls}>Tipo de chave</label>
-                <select value={pixKeyType} onChange={(e) => setPixKeyType(e.target.value as PixKeyType)} className={inputCls + " appearance-none"}>
+                <select value={pixKeyType} onChange={(e) => setPixKeyType(e.target.value as PixKeyType)} className={`${inputCls} appearance-none`}>
                   {PIX_KEY_TYPES.map((t) => (
-                    <option key={t.value} value={t.value}>{t.label}</option>
+                    <option key={t.value} value={t.value} className="bg-[#0a0705]">
+                      {t.label}
+                    </option>
                   ))}
                 </select>
               </div>
@@ -322,32 +326,45 @@ function SaqueAutomatico() {
             <div>
               <label className={labelCls}>Chave PIX</label>
               <div className="relative">
-                <KeyRound className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-                <input value={pixKey} onChange={(e) => setPixKey(e.target.value)} placeholder="Chave PIX do recebedor" className={inputCls + " pl-10"} />
+                <KeyRound className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-white/30" />
+                <input
+                  value={pixKey}
+                  onChange={(e) => setPixKey(e.target.value)}
+                  placeholder="Chave PIX do recebedor"
+                  className={`${inputCls} pl-10`}
+                />
               </div>
-              <p className="mt-1.5 text-xs text-muted-foreground">
+              <p className="mt-1.5 text-xs text-white/40">
                 {docRequired ? "CPF/CNPJ obrigatório para e-mail, telefone ou aleatória." : "CPF/CNPJ opcional para chaves CPF/CNPJ."}
               </p>
             </div>
           </div>
-        </section>
+        </GlassCard>
       </div>
 
-      {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+      {error && <p role="alert" className="text-sm text-red-400">{error}</p>}
 
       {/* Rodapé de ação */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-card px-6 py-4">
-        <p className="text-xs text-muted-foreground">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-white/[0.08] bg-black/30 px-6 py-4">
+        <p className="text-xs text-white/45">
           {lastRun ? `Último saque automático: ${lastRun}` : "Nenhum saque automático executado ainda."}
         </p>
         <button
           onClick={salvar}
           disabled={mutation.isPending}
-          className="flex h-11 min-w-40 items-center justify-center gap-2 rounded-xl bg-gradient-brand px-6 text-sm font-semibold text-primary-foreground transition-transform hover:scale-[1.01] disabled:opacity-70"
+          className="btn-brand flex h-11 min-w-40 items-center justify-center gap-2 rounded-xl px-6 text-sm font-semibold text-white disabled:opacity-70"
         >
-          {mutation.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : "Salvar configuração"}
+          {mutation.isPending ? (
+            <Loader2 className="h-4 w-4 animate-spin" />
+          ) : justSaved ? (
+            <>
+              <Check className="h-4 w-4" /> Salvo!
+            </>
+          ) : (
+            "Salvar configuração"
+          )}
         </button>
       </div>
-    </div>
+    </motion.div>
   );
 }
