@@ -31,14 +31,14 @@ function WhatsappCard({ whatsapp, onSaved }: { whatsapp: string | null; onSaved:
     onError: () => toast.error("Não foi possível salvar o WhatsApp."),
   });
   return (
-    <section className="rounded-3xl border border-border bg-card p-6 shadow-soft">
+    <section className="rounded-3xl border border-white/[0.08] bg-black/40 p-6 backdrop-blur-xl">
       <div className="mb-2 flex items-center gap-3">
-        <span className="grid h-10 w-10 place-items-center rounded-xl bg-lp-orange/15 text-lp-orange-deep">
+        <span className="grid h-10 w-10 place-items-center rounded-xl bg-[#ff6a00]/15 text-[#ff8a3d]">
           <Smartphone className="h-5 w-5" />
         </span>
-        <h2 className="text-base font-semibold text-foreground">WhatsApp</h2>
+        <h2 className="font-mono text-[13px] uppercase tracking-[0.14em] text-white">WhatsApp</h2>
       </div>
-      <p className="mb-4 text-sm text-muted-foreground">
+      <p className="mb-4 text-sm text-white/50">
         Receba novidades e use recursos futuros que dependem do seu número.
       </p>
       <div className="space-y-3">
@@ -47,12 +47,12 @@ function WhatsappCard({ whatsapp, onSaved }: { whatsapp: string | null; onSaved:
           onChange={(e) => setValue(formatWhatsapp(e.target.value))}
           inputMode="tel"
           placeholder="(11) 99999-9999"
-          className="h-11 w-full rounded-xl border border-border bg-background px-3 text-sm text-foreground outline-none focus:border-lp-orange-light"
+          className="h-11 w-full rounded-xl border border-white/10 bg-white/[0.03] px-3 text-sm text-white outline-none placeholder:text-white/30 focus:border-[#ff6a00]"
         />
         <button
           onClick={() => mut.mutate()}
           disabled={digits.length < 10 || mut.isPending}
-          className="h-11 rounded-xl bg-gradient-brand px-5 text-sm font-semibold text-primary-foreground disabled:opacity-60"
+          className="h-11 rounded-xl bg-gradient-to-r from-[#ff6a00] to-[#ff8a3d] px-5 text-sm font-semibold text-white shadow-[0_8px_24px_-8px_rgba(255,106,0,0.6)] disabled:opacity-60"
         >
           {mut.isPending ? "Salvando..." : "Salvar"}
         </button>
@@ -83,14 +83,14 @@ function ComunicadosCard({ receberComunicados }: { receberComunicados: boolean }
   };
 
   return (
-    <section className="rounded-3xl border border-border bg-card p-6 shadow-soft">
+    <section className="rounded-3xl border border-white/[0.08] bg-black/40 p-6 backdrop-blur-xl">
       <div className="flex items-center gap-3">
-        <span className="grid h-10 w-10 place-items-center rounded-xl bg-lp-orange/15 text-lp-orange-deep">
+        <span className="grid h-10 w-10 place-items-center rounded-xl bg-[#ff6a00]/15 text-[#ff8a3d]">
           <Bell className="h-5 w-5" />
         </span>
         <div className="flex-1">
-          <h2 className="text-base font-semibold text-foreground">Comunicados da LaranjaPay</h2>
-          <p className="text-xs text-muted-foreground">
+          <h2 className="font-mono text-[13px] uppercase tracking-[0.14em] text-white">Comunicados da LaranjaPay</h2>
+          <p className="text-xs text-white/50">
             Novidades e promoções por WhatsApp e email. Você continua recebendo avisos importantes da sua conta.
           </p>
         </div>
@@ -109,12 +109,12 @@ function AlterarSenhaCard() {
     onError: () => toast.error("Senha atual incorreta."),
   });
   return (
-    <section className="rounded-3xl border border-border bg-card p-6 shadow-soft">
+    <section className="rounded-3xl border border-white/[0.08] bg-black/40 p-6 backdrop-blur-xl">
       <div className="mb-4 flex items-center gap-3">
-        <span className="grid h-10 w-10 place-items-center rounded-xl bg-lp-orange/15 text-lp-orange-deep">
+        <span className="grid h-10 w-10 place-items-center rounded-xl bg-[#ff6a00]/15 text-[#ff8a3d]">
           <Lock className="h-5 w-5" />
         </span>
-        <h2 className="text-base font-semibold text-foreground">Alterar senha</h2>
+        <h2 className="font-mono text-[13px] uppercase tracking-[0.14em] text-white">Alterar senha</h2>
       </div>
       <div className="space-y-3">
         <input
@@ -122,19 +122,19 @@ function AlterarSenhaCard() {
           onChange={(e) => setCur(e.target.value)}
           type="password"
           placeholder="Senha atual"
-          className="h-11 w-full rounded-xl border border-border bg-background px-4 text-sm text-foreground outline-none focus:border-lp-orange-light focus:ring-2 focus:ring-lp-orange-light/40"
+          className="h-11 w-full rounded-xl border border-white/10 bg-white/[0.03] px-4 text-sm text-white outline-none placeholder:text-white/30 focus:border-[#ff6a00] focus:ring-2 focus:ring-[#ff6a00]/30"
         />
         <input
           value={nova}
           onChange={(e) => setNova(e.target.value)}
           type="password"
           placeholder="Nova senha (mín. 8)"
-          className="h-11 w-full rounded-xl border border-border bg-background px-4 text-sm text-foreground outline-none focus:border-lp-orange-light focus:ring-2 focus:ring-lp-orange-light/40"
+          className="h-11 w-full rounded-xl border border-white/10 bg-white/[0.03] px-4 text-sm text-white outline-none placeholder:text-white/30 focus:border-[#ff6a00] focus:ring-2 focus:ring-[#ff6a00]/30"
         />
         <button
           disabled={!cur || nova.length < 8 || mut.isPending}
           onClick={() => mut.mutate()}
-          className="flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-gradient-brand px-5 text-sm font-semibold text-primary-foreground disabled:opacity-60"
+          className="flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#ff6a00] to-[#ff8a3d] px-5 text-sm font-semibold text-white shadow-[0_8px_24px_-8px_rgba(255,106,0,0.6)] disabled:opacity-60"
         >
           {mut.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
           Salvar
@@ -253,27 +253,27 @@ function TwoFactorCard() {
   };
 
   const tokenInputCls =
-    "h-12 w-full rounded-xl border border-border bg-background text-center text-xl tracking-[0.4em] tabular-nums text-foreground outline-none focus:border-lp-orange-light focus:ring-2 focus:ring-lp-orange-light/40";
+    "h-12 w-full rounded-xl border border-white/10 bg-white/[0.03] text-center text-xl tracking-[0.4em] tabular-nums text-white outline-none placeholder:text-white/30 focus:border-[#ff6a00] focus:ring-2 focus:ring-[#ff6a00]/30";
 
   return (
-    <section className="rounded-3xl border border-border bg-card p-6 shadow-soft">
+    <section className="rounded-3xl border border-white/[0.08] bg-black/40 p-6 backdrop-blur-xl">
       <div className="mb-2 flex items-center gap-3">
-        <span className="grid h-10 w-10 place-items-center rounded-xl bg-lp-orange/15 text-lp-orange-deep">
+        <span className="grid h-10 w-10 place-items-center rounded-xl bg-[#ff6a00]/15 text-[#ff8a3d]">
           <Smartphone className="h-5 w-5" />
         </span>
         <div className="flex-1">
-          <h2 className="text-base font-semibold text-foreground">Autenticação em duas etapas (2FA)</h2>
-          <p className="text-xs text-muted-foreground">Use um app autenticador (Google Authenticator, Authy).</p>
+          <h2 className="font-mono text-[13px] uppercase tracking-[0.14em] text-white">Autenticação em duas etapas (2FA)</h2>
+          <p className="text-xs text-white/50">Use um app autenticador (Google Authenticator, Authy).</p>
         </div>
         {enabled && stage === "idle" && (
-          <span className="inline-flex items-center gap-1 rounded-full bg-success/15 px-2.5 py-1 text-xs font-semibold text-success">
+          <span className="inline-flex items-center gap-1 rounded-full border border-emerald-400/20 bg-emerald-400/10 px-2.5 py-1 text-xs font-semibold text-emerald-300">
             <ShieldCheck className="h-3.5 w-3.5" /> Ativo
           </span>
         )}
       </div>
 
       {enabled === null && (
-        <div className="flex items-center gap-2 py-3 text-sm text-muted-foreground">
+        <div className="flex items-center gap-2 py-3 text-sm text-white/50">
           <Loader2 className="h-4 w-4 animate-spin" /> Carregando…
         </div>
       )}
@@ -283,7 +283,7 @@ function TwoFactorCard() {
         <button
           onClick={iniciar}
           disabled={busy}
-          className="mt-3 inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-gradient-brand px-5 text-sm font-semibold text-primary-foreground disabled:opacity-60"
+          className="mt-3 inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#ff6a00] to-[#ff8a3d] px-5 text-sm font-semibold text-white shadow-[0_8px_24px_-8px_rgba(255,106,0,0.6)] disabled:opacity-60"
         >
           {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
           Ativar 2FA
@@ -293,24 +293,24 @@ function TwoFactorCard() {
       {/* SETUP: QR + secret + código */}
       {stage === "setup" && (
         <div className="mt-3 space-y-4">
-          <p className="text-sm text-muted-foreground">
+          <p className="text-sm text-white/50">
             Escaneie o QR code com seu aplicativo autenticador ou insira a chave manualmente.
           </p>
           <div className="flex justify-center">
             {qrDataUrl ? (
-              <div className="rounded-2xl border border-border bg-white p-3">
+              <div className="rounded-2xl border border-white/10 bg-white p-3">
                 <img src={qrDataUrl} alt="QR code 2FA" width={200} height={200} />
               </div>
             ) : (
-              <div className="grid h-[220px] w-[220px] place-items-center rounded-2xl border border-border bg-muted/40">
-                <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+              <div className="grid h-[220px] w-[220px] place-items-center rounded-2xl border border-white/10 bg-white/[0.03]">
+                <Loader2 className="h-6 w-6 animate-spin text-white/40" />
               </div>
             )}
           </div>
           <div>
-            <p className="mb-1.5 text-sm font-medium text-foreground">Chave manual</p>
+            <p className="mb-1.5 font-mono text-[11px] uppercase tracking-[0.14em] text-white/40">Chave manual</p>
             <div className="flex items-stretch gap-2">
-              <code className="min-w-0 flex-1 truncate rounded-xl border border-border bg-muted/50 px-3 py-2.5 text-xs text-foreground">
+              <code className="min-w-0 flex-1 truncate rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2.5 text-xs text-white">
                 {secret}
               </code>
               <button
@@ -318,14 +318,14 @@ function TwoFactorCard() {
                   navigator.clipboard?.writeText(secret);
                   toast.success("Chave copiada!");
                 }}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-3 text-sm font-semibold text-primary-foreground"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-white/10 bg-white/[0.05] px-3 text-sm font-semibold text-white hover:bg-white/[0.08]"
               >
                 <Copy className="h-4 w-4" /> Copiar
               </button>
             </div>
           </div>
           <div>
-            <label className="mb-1.5 block text-sm font-medium text-foreground">Código do aplicativo</label>
+            <label className="mb-1.5 block font-mono text-[11px] uppercase tracking-[0.14em] text-white/40">Código do aplicativo</label>
             <input
               autoFocus
               inputMode="numeric"
@@ -339,7 +339,7 @@ function TwoFactorCard() {
               className={tokenInputCls}
             />
             {error && (
-              <p role="alert" className="mt-1.5 text-sm text-destructive">
+              <p role="alert" className="mt-1.5 text-sm text-red-400">
                 {error}
               </p>
             )}
@@ -353,14 +353,14 @@ function TwoFactorCard() {
                 setToken("");
                 setError(null);
               }}
-              className="h-11 flex-1 rounded-xl border border-border text-sm font-semibold text-foreground hover:bg-muted"
+              className="h-11 flex-1 rounded-xl border border-white/10 text-sm font-semibold text-white hover:bg-white/[0.05]"
             >
               Cancelar
             </button>
             <button
               onClick={ativar}
               disabled={busy}
-              className="inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-gradient-brand text-sm font-semibold text-primary-foreground disabled:opacity-60"
+              className="inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#ff6a00] to-[#ff8a3d] text-sm font-semibold text-white shadow-[0_8px_24px_-8px_rgba(255,106,0,0.6)] disabled:opacity-60"
             >
               {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
               Ativar
@@ -372,16 +372,16 @@ function TwoFactorCard() {
       {/* RECOVERY CODES */}
       {stage === "recovery" && (
         <div className="mt-3 space-y-4">
-          <div className="flex items-start gap-2 rounded-xl bg-warning/15 p-3 text-sm text-warning-foreground">
+          <div className="flex items-start gap-2 rounded-xl border border-amber-400/20 bg-amber-400/10 p-3 text-sm text-amber-200">
             <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
             <p>
               Guarde estes códigos de recuperação em local seguro. Cada código é de uso único e eles
               <span className="font-semibold"> só aparecem agora</span>.
             </p>
           </div>
-          <div className="grid grid-cols-2 gap-2 rounded-xl border border-border bg-muted/40 p-3">
+          <div className="grid grid-cols-2 gap-2 rounded-xl border border-white/10 bg-white/[0.03] p-3">
             {recoveryCodes.map((c) => (
-              <code key={c} className="text-center font-mono text-sm tracking-wide text-foreground">
+              <code key={c} className="text-center font-mono text-sm tracking-wide text-white">
                 {c}
               </code>
             ))}
@@ -391,13 +391,13 @@ function TwoFactorCard() {
               navigator.clipboard?.writeText(recoveryCodes.join("\n"));
               toast.success("Códigos copiados!");
             }}
-            className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-xl border border-border text-sm font-semibold text-foreground hover:bg-muted"
+            className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-xl border border-white/10 text-sm font-semibold text-white hover:bg-white/[0.05]"
           >
             <Copy className="h-4 w-4" /> Copiar todos
           </button>
           <button
             onClick={concluir}
-            className="h-11 w-full rounded-xl bg-gradient-brand text-sm font-semibold text-primary-foreground"
+            className="h-11 w-full rounded-xl bg-gradient-to-r from-[#ff6a00] to-[#ff8a3d] text-sm font-semibold text-white shadow-[0_8px_24px_-8px_rgba(255,106,0,0.6)]"
           >
             Concluir
           </button>
@@ -414,13 +414,13 @@ function TwoFactorCard() {
                 setDisableError(null);
                 setDisableToken("");
               }}
-              className="inline-flex items-center gap-2 text-sm font-medium text-destructive hover:underline"
+              className="inline-flex items-center gap-2 text-sm font-medium text-red-400 hover:underline"
             >
               Desativar 2FA
             </button>
           ) : (
-            <div className="space-y-3 rounded-xl border border-border bg-muted/30 p-4">
-              <label className="block text-sm font-medium text-foreground">
+            <div className="space-y-3 rounded-xl border border-white/10 bg-white/[0.03] p-4">
+              <label className="block text-sm font-medium text-white">
                 Confirme com um código do aplicativo para desativar
               </label>
               <input
@@ -436,7 +436,7 @@ function TwoFactorCard() {
                 className={tokenInputCls}
               />
               {disableError && (
-                <p role="alert" className="text-sm text-destructive">
+                <p role="alert" className="text-sm text-red-400">
                   {disableError}
                 </p>
               )}
@@ -447,14 +447,14 @@ function TwoFactorCard() {
                     setDisableToken("");
                     setDisableError(null);
                   }}
-                  className="h-11 flex-1 rounded-xl border border-border text-sm font-semibold text-foreground hover:bg-muted"
+                  className="h-11 flex-1 rounded-xl border border-white/10 text-sm font-semibold text-white hover:bg-white/[0.05]"
                 >
                   Cancelar
                 </button>
                 <button
                   onClick={desativar}
                   disabled={busy}
-                  className="inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-destructive text-sm font-semibold text-destructive-foreground disabled:opacity-60"
+                  className="inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-red-500/90 text-sm font-semibold text-white hover:bg-red-500 disabled:opacity-60"
                 >
                   {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
                   Desativar
@@ -487,7 +487,7 @@ function SegurancaSkeleton() {
       <div className="mt-6 grid gap-5 lg:grid-cols-[minmax(0,1fr)_320px] lg:items-start">
         <div className="space-y-5">
           {Array.from({ length: 3 }).map((_, i) => (
-            <div key={i} className="rounded-3xl border border-border bg-card p-6">
+            <div key={i} className="rounded-3xl border border-white/[0.08] bg-black/40 p-6 backdrop-blur-xl">
               <SkeletonBlock variant="line" width="40%" height="1.125rem" className="mb-4" />
               <SkeletonBlock height={44} className="mb-3" />
               <SkeletonBlock height={44} />
@@ -496,7 +496,7 @@ function SegurancaSkeleton() {
         </div>
         <div className="space-y-5">
           {Array.from({ length: 2 }).map((_, i) => (
-            <div key={i} className="rounded-3xl border border-border bg-card p-6">
+            <div key={i} className="rounded-3xl border border-white/[0.08] bg-black/40 p-6 backdrop-blur-xl">
               <SkeletonBlock variant="circle" width={40} height={40} className="mb-3" />
               <SkeletonBlock variant="line" width="60%" height="0.875rem" />
             </div>
@@ -511,13 +511,13 @@ function SegurancaError({ reset }: { reset: () => void }) {
   const router = useRouter();
   return (
     <div className="mx-auto max-w-md py-16 text-center">
-      <p className="text-sm text-muted-foreground">Não foi possível carregar suas configurações de segurança.</p>
+      <p className="text-sm text-white/50">Não foi possível carregar suas configurações de segurança.</p>
       <button
         onClick={() => {
           router.invalidate();
           reset();
         }}
-        className="mt-4 inline-flex items-center gap-1.5 rounded-full bg-lp-orange px-4 py-2 text-sm font-semibold text-primary-foreground transition-colors hover:bg-lp-orange-deep"
+        className="mt-4 inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-[#ff6a00] to-[#ff8a3d] px-4 py-2 text-sm font-semibold text-white shadow-[0_8px_24px_-8px_rgba(255,106,0,0.6)] transition-opacity hover:opacity-90"
       >
         <RefreshCcw className="h-4 w-4" /> Tentar novamente
       </button>
@@ -529,19 +529,19 @@ function PasswordInput({ label, value, onChange, helper }: { label: string; valu
   const [show, setShow] = useState(false);
   return (
     <div>
-      <label className="mb-1.5 block text-sm font-medium text-foreground">{label}</label>
+      <label className="mb-1.5 block font-mono text-[11px] uppercase tracking-[0.14em] text-white/40">{label}</label>
       <div className="relative">
         <input
           type={show ? "text" : "password"}
           value={value}
           onChange={(e) => onChange(e.target.value)}
-          className="h-11 w-full rounded-xl border border-border bg-background px-4 pr-11 text-sm text-foreground outline-none focus:border-lp-orange-light focus:ring-2 focus:ring-lp-orange-light/40"
+          className="h-11 w-full rounded-xl border border-white/10 bg-white/[0.03] px-4 pr-11 text-sm text-white outline-none placeholder:text-white/30 focus:border-[#ff6a00] focus:ring-2 focus:ring-[#ff6a00]/30"
         />
-        <button type="button" onClick={() => setShow((v) => !v)} aria-label={show ? "Ocultar" : "Mostrar"} className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground">
+        <button type="button" onClick={() => setShow((v) => !v)} aria-label={show ? "Ocultar" : "Mostrar"} className="absolute right-3 top-1/2 -translate-y-1/2 text-white/40 hover:text-white/70">
           {show ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
         </button>
       </div>
-      {helper && <p className="mt-1 text-xs text-muted-foreground">{helper}</p>}
+      {helper && <p className="mt-1 text-xs text-white/50">{helper}</p>}
     </div>
   );
 }
@@ -633,14 +633,14 @@ function Seguranca() {
 
       {/* KYC reprovado: contestação — prioridade alta, largura total */}
       {status.kycStatus === "rejected" && (
-        <div className="mt-6 space-y-3 rounded-3xl border border-warning/30 bg-warning/10 p-5">
+        <div className="mt-6 space-y-3 rounded-3xl border border-amber-400/25 bg-amber-400/10 p-5 backdrop-blur-xl">
           <div className="flex items-center gap-2">
-            <AlertTriangle className="h-4 w-4 shrink-0 text-warning-foreground" />
-            <span className="font-semibold text-warning-foreground">Verificação reprovada</span>
+            <AlertTriangle className="h-4 w-4 shrink-0 text-amber-300" />
+            <span className="font-semibold text-amber-200">Verificação reprovada</span>
           </div>
-          <p className="text-sm text-warning-foreground/90">Sua verificação de identidade não foi aprovada.</p>
+          <p className="text-sm text-amber-100/80">Sua verificação de identidade não foi aprovada.</p>
           {contestSent ? (
-            <p className="flex items-center gap-1.5 text-sm font-medium text-success">
+            <p className="flex items-center gap-1.5 text-sm font-medium text-emerald-300">
               <ShieldCheck className="h-4 w-4" /> Contestação enviada! Nossa equipe entrará em contato.
             </p>
           ) : showContest ? (
@@ -649,22 +649,22 @@ function Seguranca() {
                 value={contestMsg}
                 onChange={(e) => setContestMsg(e.target.value)}
                 placeholder="Descreva por que acredita que a reprovação foi um erro..."
-                className="w-full resize-none rounded-xl border border-border bg-background p-3 text-sm text-foreground outline-none focus:border-lp-orange-light"
+                className="w-full resize-none rounded-xl border border-white/10 bg-white/[0.03] p-3 text-sm text-white outline-none placeholder:text-white/30 focus:border-[#ff6a00]"
                 rows={4}
               />
               <div className="flex gap-3">
-                <button onClick={() => setShowContest(false)} className="rounded-xl border border-border px-4 py-2 text-sm text-foreground hover:bg-muted">Cancelar</button>
+                <button onClick={() => setShowContest(false)} className="rounded-xl border border-white/10 px-4 py-2 text-sm text-white hover:bg-white/[0.05]">Cancelar</button>
                 <button
                   onClick={() => contestMut.mutate()}
                   disabled={contestMut.isPending || contestMsg.length < 10}
-                  className="rounded-xl bg-foreground px-4 py-2 text-sm font-semibold text-background disabled:opacity-50"
+                  className="rounded-xl bg-gradient-to-r from-[#ff6a00] to-[#ff8a3d] px-4 py-2 text-sm font-semibold text-white shadow-[0_8px_24px_-8px_rgba(255,106,0,0.6)] disabled:opacity-50"
                 >
                   {contestMut.isPending ? "Enviando..." : "Enviar contestação"}
                 </button>
               </div>
             </div>
           ) : (
-            <button onClick={() => setShowContest(true)} className="rounded-xl bg-warning px-4 py-2 text-sm font-semibold text-warning-foreground">
+            <button onClick={() => setShowContest(true)} className="rounded-xl bg-amber-400/90 px-4 py-2 text-sm font-semibold text-black hover:bg-amber-400">
               Contestar reprovação
             </button>
           )}
@@ -675,26 +675,26 @@ function Seguranca() {
         {/* Coluna principal — ações de segurança */}
         <div className="space-y-5">
           {/* Status de segurança */}
-          <section className="rounded-3xl border border-border bg-card p-6 shadow-soft">
-            <h2 className="mb-3 text-base font-semibold text-foreground">Status de segurança</h2>
+          <section className="rounded-3xl border border-white/[0.08] bg-black/40 p-6 backdrop-blur-xl">
+            <h2 className="mb-3 font-mono text-[13px] uppercase tracking-[0.14em] text-white">Status de segurança</h2>
             <ul className="space-y-2">
-              <li className="flex items-center gap-3 rounded-xl bg-muted/30 px-3 py-2.5 text-sm">
+              <li className="flex items-center gap-3 rounded-xl border border-white/[0.06] bg-white/[0.03] px-3 py-2.5 text-sm">
                 {pinStatus.docOk ? (
-                  <ShieldCheck className="h-4 w-4 shrink-0 text-success" />
+                  <ShieldCheck className="h-4 w-4 shrink-0 text-emerald-400" />
                 ) : (
-                  <ShieldAlert className="h-4 w-4 shrink-0 text-muted-foreground" />
+                  <ShieldAlert className="h-4 w-4 shrink-0 text-white/40" />
                 )}
-                <span className="text-foreground">Documentos verificados (KYC)</span>
-                <span className="ml-auto shrink-0 text-xs font-medium text-muted-foreground">{pinStatus.docOk ? "Concluído" : "Pendente"}</span>
+                <span className="text-white">Documentos verificados (KYC)</span>
+                <span className="ml-auto shrink-0 text-xs font-medium text-white/50">{pinStatus.docOk ? "Concluído" : "Pendente"}</span>
               </li>
-              <li className="flex items-center gap-3 rounded-xl bg-muted/30 px-3 py-2.5 text-sm">
+              <li className="flex items-center gap-3 rounded-xl border border-white/[0.06] bg-white/[0.03] px-3 py-2.5 text-sm">
                 {pinStatus.pinOk ? (
-                  <ShieldCheck className="h-4 w-4 shrink-0 text-success" />
+                  <ShieldCheck className="h-4 w-4 shrink-0 text-emerald-400" />
                 ) : (
-                  <ShieldAlert className="h-4 w-4 shrink-0 text-muted-foreground" />
+                  <ShieldAlert className="h-4 w-4 shrink-0 text-white/40" />
                 )}
-                <span className="text-foreground">Chave de segurança (PIN)</span>
-                <span className="ml-auto shrink-0 text-xs font-medium text-muted-foreground">{pinStatus.pinOk ? "Configurada" : "Pendente"}</span>
+                <span className="text-white">Chave de segurança (PIN)</span>
+                <span className="ml-auto shrink-0 text-xs font-medium text-white/50">{pinStatus.pinOk ? "Configurada" : "Pendente"}</span>
               </li>
             </ul>
           </section>
@@ -705,12 +705,12 @@ function Seguranca() {
           <TwoFactorCard />
 
           {/* Chave de segurança */}
-          <section className="rounded-3xl border border-border bg-card p-6 shadow-soft">
+          <section className="rounded-3xl border border-white/[0.08] bg-black/40 p-6 backdrop-blur-xl">
             <div className="mb-2 flex items-center gap-3">
-              <span className="grid h-10 w-10 place-items-center rounded-xl bg-lp-orange/15 text-lp-orange-deep"><KeyRound className="h-5 w-5" /></span>
-              <h2 className="text-base font-semibold text-foreground">Chave de segurança (PIX)</h2>
+              <span className="grid h-10 w-10 place-items-center rounded-xl bg-[#ff6a00]/15 text-[#ff8a3d]"><KeyRound className="h-5 w-5" /></span>
+              <h2 className="font-mono text-[13px] uppercase tracking-[0.14em] text-white">Chave de segurança (PIX)</h2>
             </div>
-            <p className="mb-4 text-sm text-muted-foreground">
+            <p className="mb-4 text-sm text-white/50">
               Esta chave de 6 dígitos é exigida para confirmar transferências PIX. Mantenha-a em segredo.
             </p>
             <div className="space-y-4">
@@ -720,7 +720,7 @@ function Seguranca() {
               )}
               <PasswordInput label={pinStatus.pinOk ? "Nova chave (6 dígitos)" : "Chave de segurança (6 dígitos)"} value={k2} onChange={(v) => setK2(v.replace(/\D/g, "").slice(0, 6))} />
               <PasswordInput label="Confirmar a chave" value={k3} onChange={(v) => setK3(v.replace(/\D/g, "").slice(0, 6))} />
-              <button onClick={handleSalvarPin} disabled={savingPin} className="flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-gradient-brand text-sm font-semibold text-primary-foreground disabled:opacity-60">
+              <button onClick={handleSalvarPin} disabled={savingPin} className="flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#ff6a00] to-[#ff8a3d] text-sm font-semibold text-white shadow-[0_8px_24px_-8px_rgba(255,106,0,0.6)] disabled:opacity-60">
                 {savingPin ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
                 {savingPin ? "Salvando..." : pinStatus.pinOk ? "Atualizar chave de segurança" : "Definir chave de segurança"}
               </button>
@@ -731,22 +731,22 @@ function Seguranca() {
         {/* Coluna lateral — perfil e preferências */}
         <div className="space-y-5">
           {/* Avatar / Perfil */}
-          <section className="rounded-3xl border border-border bg-card p-6 shadow-soft">
-            <h2 className="mb-4 text-base font-semibold text-foreground">Foto de perfil</h2>
+          <section className="rounded-3xl border border-white/[0.08] bg-black/40 p-6 backdrop-blur-xl">
+            <h2 className="mb-4 font-mono text-[13px] uppercase tracking-[0.14em] text-white">Foto de perfil</h2>
             <div className="flex items-center gap-4">
               {status.avatarAssetId ? (
-                <img src={`/api/link-asset/${status.avatarAssetId}`} className="h-16 w-16 rounded-full object-cover" alt="avatar" />
+                <img src={`/api/link-asset/${status.avatarAssetId}`} className="h-16 w-16 rounded-full object-cover ring-2 ring-white/10" alt="avatar" />
               ) : (
-                <div className="flex h-16 w-16 items-center justify-center rounded-full bg-gradient-to-br from-purple-500 to-pink-500 text-2xl font-bold text-white">
+                <div className="flex h-16 w-16 items-center justify-center rounded-full bg-gradient-to-br from-[#ff6a00] to-[#ff8a3d] text-2xl font-bold text-white">
                   {status.fullName?.[0]?.toUpperCase() ?? 'U'}
                 </div>
               )}
               <div>
-                <p className="text-sm font-medium text-foreground">{status.fullName ?? 'Sem nome'}</p>
+                <p className="text-sm font-medium text-white">{status.fullName ?? 'Sem nome'}</p>
                 <button
                   onClick={() => avatarRef.current?.click()}
                   disabled={uploadingAvatar}
-                  className="mt-1 text-xs text-primary hover:underline disabled:opacity-50"
+                  className="mt-1 text-xs text-[#ff8a3d] hover:underline disabled:opacity-50"
                 >
                   {uploadingAvatar ? 'Enviando...' : 'Alterar foto'}
                 </button>
@@ -766,9 +766,9 @@ function Seguranca() {
           <ComunicadosCard receberComunicados={status.receberComunicados} />
 
           {/* Sessões */}
-          <section className="rounded-3xl border border-border bg-card p-6 shadow-soft">
-            <h2 className="mb-3 text-base font-semibold text-foreground">Sessões</h2>
-            <button onClick={() => setLogoutOpen(true)} className="inline-flex items-center gap-2 text-sm font-medium text-destructive hover:underline">
+          <section className="rounded-3xl border border-white/[0.08] bg-black/40 p-6 backdrop-blur-xl">
+            <h2 className="mb-3 font-mono text-[13px] uppercase tracking-[0.14em] text-white">Sessões</h2>
+            <button onClick={() => setLogoutOpen(true)} className="inline-flex items-center gap-2 text-sm font-medium text-red-400 hover:underline">
               <LogOut className="h-4 w-4" /> Sair de todos os dispositivos
             </button>
           </section>
@@ -777,13 +777,13 @@ function Seguranca() {
 
       {logoutOpen && (
         <div className="fixed inset-0 z-50 grid place-items-center p-4">
-          <div className="absolute inset-0 bg-foreground/40" onClick={() => setLogoutOpen(false)} />
-          <div className="relative w-full max-w-sm rounded-3xl border border-border bg-card p-6 shadow-elevated">
-            <h3 className="text-lg font-semibold text-foreground">Sair de todos os dispositivos?</h3>
-            <p className="mt-2 text-sm text-muted-foreground">Você precisará entrar novamente em todos os aparelhos.</p>
+          <div className="absolute inset-0 bg-black/70 backdrop-blur-sm" onClick={() => setLogoutOpen(false)} />
+          <div className="relative w-full max-w-sm rounded-3xl border border-white/[0.08] bg-black/60 p-6 backdrop-blur-xl shadow-[0_24px_64px_-16px_rgba(0,0,0,0.8)]">
+            <h3 className="text-lg font-semibold text-white">Sair de todos os dispositivos?</h3>
+            <p className="mt-2 text-sm text-white/50">Você precisará entrar novamente em todos os aparelhos.</p>
             <div className="mt-5 flex gap-2">
-              <button onClick={() => setLogoutOpen(false)} className="h-11 flex-1 rounded-xl border border-border text-sm font-semibold text-foreground hover:bg-muted">Cancelar</button>
-              <button onClick={() => { setLogoutOpen(false); toast.success("Sessões encerradas."); }} className="h-11 flex-1 rounded-xl bg-destructive text-sm font-semibold text-destructive-foreground">Sair de tudo</button>
+              <button onClick={() => setLogoutOpen(false)} className="h-11 flex-1 rounded-xl border border-white/10 text-sm font-semibold text-white hover:bg-white/[0.05]">Cancelar</button>
+              <button onClick={() => { setLogoutOpen(false); toast.success("Sessões encerradas."); }} className="h-11 flex-1 rounded-xl bg-red-500/90 text-sm font-semibold text-white hover:bg-red-500">Sair de tudo</button>
             </div>
           </div>
         </div>
