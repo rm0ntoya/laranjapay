@@ -12,8 +12,8 @@ export const Route = createFileRoute("/app/links/$linkId")({
 function EditarLink() {
   const { linkId } = Route.useParams();
   const { data: link, isLoading } = useQuery({ queryKey: ["payment-link", linkId], queryFn: () => getLinkFn({ data: { id: linkId } }) });
-  if (isLoading) return <p className="text-sm text-muted-foreground">Carregando...</p>;
-  if (!link) return <p className="text-sm text-muted-foreground">Link não encontrado.</p>;
+  if (isLoading) return <p className="text-sm text-white/50">Carregando...</p>;
+  if (!link) return <p className="text-sm text-white/50">Link não encontrado.</p>;
   return (
     <LinkEditor
       mode="editar"

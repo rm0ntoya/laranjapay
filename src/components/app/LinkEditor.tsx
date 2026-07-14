@@ -213,8 +213,8 @@ export function LinkEditor({
       onClick={() => setTab(id)}
       className={
         tab === id
-          ? "rounded-lg bg-gradient-brand px-3 py-1.5 text-sm font-medium text-primary-foreground"
-          : "rounded-lg px-3 py-1.5 text-sm font-medium text-muted-foreground hover:bg-muted"
+          ? "rounded-lg bg-[#ff6a00] px-3.5 py-2 text-[13px] font-medium text-white transition-colors"
+          : "rounded-lg px-3.5 py-2 text-[13px] font-medium text-white/55 transition-colors hover:text-white"
       }
     >
       {label}
@@ -222,23 +222,23 @@ export function LinkEditor({
   );
 
   return (
-    <div className="grid gap-6 lg:grid-cols-[1fr_380px]">
+    <div className="mx-auto grid max-w-6xl gap-6 lg:grid-cols-[1fr_380px] lg:items-start">
       <div className="space-y-5">
         <input
           value={title}
           onChange={(e) => setTitle(e.target.value)}
           placeholder="Título do link (ex.: Consultoria 1h)"
-          className="w-full rounded-xl border border-border bg-background px-4 py-3 text-lg font-semibold"
+          className="h-12 w-full rounded-xl border border-white/[0.08] bg-white/[0.03] px-4 text-[15px] font-medium text-white outline-none transition-colors focus:border-[#ff6a00]/50"
         />
         <textarea
           value={description}
           onChange={(e) => setDescription(e.target.value)}
           placeholder="Descrição (opcional)"
           rows={2}
-          className="w-full rounded-xl border border-border bg-background px-4 py-3 text-sm"
+          className="w-full resize-none rounded-xl border border-white/[0.08] bg-white/[0.03] px-4 py-3 text-sm text-white outline-none transition-colors focus:border-[#ff6a00]/50"
         />
 
-        <div className="flex flex-wrap gap-1 rounded-xl border border-border p-1">
+        <div className="flex flex-wrap gap-1 rounded-xl border border-white/[0.08] bg-white/[0.02] p-1">
           {tabBtn("preco", "Preço")}
           {tabBtn("aparencia", "Aparência")}
           {tabBtn("regras", "Regras")}
@@ -249,16 +249,16 @@ export function LinkEditor({
         </div>
 
         {tab === "preco" && (
-          <div className="space-y-4 rounded-2xl border border-border bg-card p-5">
-            <div className="flex flex-wrap gap-2">
+          <div className="space-y-4 rounded-3xl border border-white/[0.08] bg-black/40 p-6 backdrop-blur-xl">
+            <div className="inline-flex flex-wrap gap-2 rounded-xl border border-white/[0.08] bg-white/[0.02] p-1">
               {(["fixed", "open", "offer"] as PriceMode[]).map((m) => (
                 <button
                   key={m}
                   onClick={() => setPriceMode(m)}
                   className={
                     priceMode === m
-                      ? "rounded-lg border-2 border-primary px-3 py-2 text-sm font-medium"
-                      : "rounded-lg border border-border px-3 py-2 text-sm text-muted-foreground"
+                      ? "rounded-lg bg-[#ff6a00] px-3.5 py-2 text-[13px] font-medium text-white transition-colors"
+                      : "rounded-lg px-3.5 py-2 text-[13px] font-medium text-white/55 transition-colors hover:text-white"
                   }
                 >
                   {m === "fixed"
@@ -270,50 +270,50 @@ export function LinkEditor({
               ))}
             </div>
             {priceMode === "fixed" && (
-              <label className="block text-sm">
+              <label className="block text-sm text-white/70">
                 Valor (R$)
                 <input
                   value={amount}
                   onChange={(e) => setAmount(e.target.value)}
                   inputMode="decimal"
                   placeholder="0,00"
-                  className="mt-1 w-full rounded-xl border border-border bg-background px-4 py-2.5"
+                  className="mt-1 w-full rounded-xl border border-white/[0.08] bg-white/[0.03] text-white outline-none transition-colors focus:border-[#ff6a00]/50 px-4 py-2.5"
                 />
-                <span className="mt-1 block text-xs text-muted-foreground">
+                <span className="mt-1 block text-xs text-white/45">
                   Valor mínimo: R$ 5,00
                 </span>
               </label>
             )}
             {priceMode === "open" && (
               <div className="grid grid-cols-2 gap-3">
-                <label className="block text-sm">
+                <label className="block text-sm text-white/70">
                   Mínimo (R$)
                   <input
                     value={min}
                     onChange={(e) => setMin(e.target.value)}
                     inputMode="decimal"
                     placeholder="0,00"
-                    className="mt-1 w-full rounded-xl border border-border bg-background px-4 py-2.5"
+                    className="mt-1 w-full rounded-xl border border-white/[0.08] bg-white/[0.03] text-white outline-none transition-colors focus:border-[#ff6a00]/50 px-4 py-2.5"
                   />
-                  <span className="mt-1 block text-xs text-muted-foreground">
+                  <span className="mt-1 block text-xs text-white/45">
                     Mínimo permitido: R$ 5,00
                   </span>
                 </label>
-                <label className="block text-sm">
+                <label className="block text-sm text-white/70">
                   Máximo (R$)
                   <input
                     value={max}
                     onChange={(e) => setMax(e.target.value)}
                     inputMode="decimal"
                     placeholder="0,00"
-                    className="mt-1 w-full rounded-xl border border-border bg-background px-4 py-2.5"
+                    className="mt-1 w-full rounded-xl border border-white/[0.08] bg-white/[0.03] text-white outline-none transition-colors focus:border-[#ff6a00]/50 px-4 py-2.5"
                   />
                 </label>
               </div>
             )}
             {priceMode === "offer" && (
               <label
-                className="block text-sm font-medium text-foreground"
+                className="block text-sm font-medium text-white/70"
                 htmlFor="link-offer-select"
               >
                 Oferta
@@ -321,7 +321,7 @@ export function LinkEditor({
                   id="link-offer-select"
                   value={offerId}
                   onChange={(e) => setOfferId(e.target.value)}
-                  className="mt-1 w-full rounded-xl border border-border bg-background px-4 py-2.5 text-sm"
+                  className="mt-1 w-full rounded-xl border border-white/[0.08] bg-white/[0.03] text-white outline-none transition-colors focus:border-[#ff6a00]/50 px-4 py-2.5 text-sm"
                 >
                   <option value="">Selecione...</option>
                   {ofertas.map((o) => (
@@ -331,15 +331,16 @@ export function LinkEditor({
                   ))}
                 </select>
                 {ofertas.length === 0 && (
-                  <span className="mt-1 block text-xs text-muted-foreground">
+                  <span className="mt-1 block text-xs text-white/45">
                     Nenhuma oferta ativa. Crie um produto e defina um preço em "Produtos" primeiro.
                   </span>
                 )}
               </label>
             )}
-            <label className="flex items-center gap-3 rounded-xl border border-border p-3 text-sm">
+            <label className="flex items-center gap-3 rounded-xl border border-white/[0.08] bg-white/[0.02] p-3.5 text-sm text-white/70">
               <input
                 type="checkbox"
+                className="h-4 w-4 accent-[#ff6a00]"
                 checked={feeMode === "pass"}
                 onChange={(e) => setFeeMode(e.target.checked ? "pass" : "absorb")}
               />
@@ -352,9 +353,9 @@ export function LinkEditor({
         )}
 
         {tab === "aparencia" && (
-          <div className="space-y-4 rounded-2xl border border-border bg-card p-5">
+          <div className="space-y-4 rounded-3xl border border-white/[0.08] bg-black/40 p-6 backdrop-blur-xl">
             <div>
-              <p className="text-sm font-medium">Banner do checkout</p>
+              <p className="text-sm font-medium text-white">Banner do checkout</p>
               <input
                 ref={fileRef}
                 type="file"
@@ -365,7 +366,7 @@ export function LinkEditor({
               <button
                 onClick={() => fileRef.current?.click()}
                 disabled={uploading}
-                className="mt-2 inline-flex items-center gap-2 rounded-xl border border-border px-4 py-2.5 text-sm"
+                className="mt-2 inline-flex items-center gap-2 rounded-xl border border-white/[0.08] bg-white/[0.02] px-4 py-2.5 text-sm text-white/80 transition-colors hover:border-white/20"
               >
                 {uploading ? (
                   <Loader2 className="h-4 w-4 animate-spin" />
@@ -376,22 +377,22 @@ export function LinkEditor({
               </button>
             </div>
             <div className="grid grid-cols-2 gap-4">
-              <label className="block text-sm">
+              <label className="block text-sm text-white/70">
                 Cor primária
                 <input
                   type="color"
                   value={primaryColor}
                   onChange={(e) => setPrimaryColor(e.target.value)}
-                  className="mt-1 h-10 w-full rounded-lg border border-border"
+                  className="mt-1 h-10 w-full cursor-pointer rounded-lg border border-white/[0.08] bg-transparent"
                 />
               </label>
-              <label className="block text-sm">
+              <label className="block text-sm text-white/70">
                 Cor de destaque
                 <input
                   type="color"
                   value={accentColor}
                   onChange={(e) => setAccentColor(e.target.value)}
-                  className="mt-1 h-10 w-full rounded-lg border border-border"
+                  className="mt-1 h-10 w-full cursor-pointer rounded-lg border border-white/[0.08] bg-transparent"
                 />
               </label>
             </div>
@@ -399,63 +400,63 @@ export function LinkEditor({
         )}
 
         {tab === "regras" && (
-          <div className="space-y-4 rounded-2xl border border-border bg-card p-5">
-            <label className="block text-sm">
+          <div className="space-y-4 rounded-3xl border border-white/[0.08] bg-black/40 p-6 backdrop-blur-xl">
+            <label className="block text-sm text-white/70">
               Validade (opcional)
               <input
                 type="date"
                 value={expiresAt}
                 onChange={(e) => setExpiresAt(e.target.value)}
-                className="mt-1 w-full rounded-xl border border-border bg-background px-4 py-2.5"
+                className="mt-1 w-full rounded-xl border border-white/[0.08] bg-white/[0.03] text-white outline-none transition-colors focus:border-[#ff6a00]/50 px-4 py-2.5"
               />
             </label>
-            <label className="block text-sm">
+            <label className="block text-sm text-white/70">
               Limite de pagamentos (opcional)
               <input
                 value={maxUses}
                 onChange={(e) => setMaxUses(e.target.value.replace(/\D/g, ""))}
                 inputMode="numeric"
                 placeholder="ilimitado"
-                className="mt-1 w-full rounded-xl border border-border bg-background px-4 py-2.5"
+                className="mt-1 w-full rounded-xl border border-white/[0.08] bg-white/[0.03] text-white outline-none transition-colors focus:border-[#ff6a00]/50 px-4 py-2.5"
               />
             </label>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-              <label className="block text-sm" htmlFor="field-mode-name">
+              <label className="block text-sm text-white/70" htmlFor="field-mode-name">
                 Nome
                 <select
                   id="field-mode-name"
                   aria-label="Nome"
                   value={nameFieldMode}
                   onChange={(e) => setNameFieldMode(e.target.value as FieldMode)}
-                  className="mt-1 w-full rounded-xl border border-border bg-background px-3 py-2 text-sm"
+                  className="mt-1 w-full rounded-xl border border-white/[0.08] bg-white/[0.03] text-white outline-none transition-colors focus:border-[#ff6a00]/50 px-3 py-2 text-sm"
                 >
                   <option value="off">Não coletar</option>
                   <option value="optional">Opcional</option>
                   <option value="required">Obrigatório</option>
                 </select>
               </label>
-              <label className="block text-sm" htmlFor="field-mode-email">
+              <label className="block text-sm text-white/70" htmlFor="field-mode-email">
                 Email
                 <select
                   id="field-mode-email"
                   aria-label="Email"
                   value={emailFieldMode}
                   onChange={(e) => setEmailFieldMode(e.target.value as FieldMode)}
-                  className="mt-1 w-full rounded-xl border border-border bg-background px-3 py-2 text-sm"
+                  className="mt-1 w-full rounded-xl border border-white/[0.08] bg-white/[0.03] text-white outline-none transition-colors focus:border-[#ff6a00]/50 px-3 py-2 text-sm"
                 >
                   <option value="off">Não coletar</option>
                   <option value="optional">Opcional</option>
                   <option value="required">Obrigatório</option>
                 </select>
               </label>
-              <label className="block text-sm" htmlFor="field-mode-cpf">
+              <label className="block text-sm text-white/70" htmlFor="field-mode-cpf">
                 CPF
                 <select
                   id="field-mode-cpf"
                   aria-label="CPF"
                   value={cpfFieldMode}
                   onChange={(e) => setCpfFieldMode(e.target.value as FieldMode)}
-                  className="mt-1 w-full rounded-xl border border-border bg-background px-3 py-2 text-sm"
+                  className="mt-1 w-full rounded-xl border border-white/[0.08] bg-white/[0.03] text-white outline-none transition-colors focus:border-[#ff6a00]/50 px-3 py-2 text-sm"
                 >
                   <option value="off">Não coletar</option>
                   <option value="optional">Opcional</option>
@@ -467,9 +468,9 @@ export function LinkEditor({
         )}
 
         {tab === "modelo" && (
-          <div className="space-y-5 rounded-2xl border border-border bg-card p-5">
-            <p className="text-sm font-medium text-foreground">Modelo de checkout</p>
-            <div className="grid grid-cols-2 gap-3">
+          <div className="space-y-5 rounded-3xl border border-white/[0.08] bg-black/40 p-6 backdrop-blur-xl">
+            <p className="text-sm font-medium text-white">Modelo de checkout</p>
+            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
               {([
                 { id: "simples", title: "Simples / Express", subtitle: "mínimo de fricção, ideal para produtos digitais", emoji: "⚡" },
                 { id: "formal", title: "Formal / Corporativo", subtitle: "2 colunas, todos os campos, aspecto profissional", emoji: "🏢" },
@@ -479,31 +480,31 @@ export function LinkEditor({
                 <button
                   key={t.id}
                   onClick={() => setCheckoutTemplate(t.id)}
-                  className={`flex flex-col items-start gap-1.5 rounded-xl border-2 p-4 text-left transition-all ${
+                  className={`flex flex-col items-start gap-1.5 rounded-2xl border p-4 text-left transition-colors ${
                     checkoutTemplate === t.id
-                      ? "border-primary bg-primary/10"
-                      : "border-border hover:bg-muted"
+                      ? "border-[#ff6a00]/50 bg-[#ff6a00]/[0.06]"
+                      : "border-white/[0.06] bg-white/[0.02] hover:border-white/20"
                   }`}
                 >
                   <span className="text-2xl">{t.emoji}</span>
-                  <p className={`text-sm font-semibold ${checkoutTemplate === t.id ? "text-primary" : "text-foreground"}`}>
+                  <p className={`text-[13.5px] font-semibold ${checkoutTemplate === t.id ? "text-white" : "text-white/80"}`}>
                     {t.title}
                   </p>
-                  <p className="text-xs text-muted-foreground">{t.subtitle}</p>
+                  <p className="text-[12px] text-white/45">{t.subtitle}</p>
                 </button>
               ))}
             </div>
 
             {checkoutTemplate === "creator" && (
               <div className="space-y-5">
-                <p className="text-xs text-muted-foreground">
+                <p className="rounded-xl border border-[#ffb566]/25 bg-[#ffb566]/[0.08] px-3.5 py-2.5 text-[12.5px] leading-relaxed text-[#ffb566]">
                   Modo Creator: priceMode será definido como "aberto" automaticamente. Os packs
                   definem os valores mínimo e máximo.
                 </p>
 
                 {/* Preview media uploads */}
                 <div className="space-y-2">
-                  <p className="text-sm font-medium">Imagens de prévia gratuita</p>
+                  <p className="text-sm font-medium text-white">Imagens de prévia gratuita</p>
                   <input
                     ref={previewFileRef}
                     type="file"
@@ -519,7 +520,7 @@ export function LinkEditor({
                   />
                   <div className="flex flex-wrap gap-2">
                     {previewAssetIds.map((id) => (
-                      <div key={id} className="relative h-20 w-20 overflow-hidden rounded-lg border border-border">
+                      <div key={id} className="relative h-20 w-20 overflow-hidden rounded-lg border border-white/[0.08]">
                         <img
                           src={`/api/link-asset/${id}`}
                           alt="preview"
@@ -536,7 +537,7 @@ export function LinkEditor({
                     <button
                       onClick={() => previewFileRef.current?.click()}
                       disabled={uploadingPreview}
-                      className="grid h-20 w-20 place-items-center rounded-lg border border-dashed border-border text-muted-foreground hover:bg-muted"
+                      className="grid h-20 w-20 place-items-center rounded-lg border border-dashed border-white/[0.15] text-white/40 transition-colors hover:border-white/30 hover:text-white/80"
                     >
                       {uploadingPreview ? (
                         <Loader2 className="h-5 w-5 animate-spin" />
@@ -549,9 +550,9 @@ export function LinkEditor({
 
                 {/* Pack editor */}
                 <div className="space-y-3">
-                  <p className="text-sm font-medium">Packs de conteúdo</p>
+                  <p className="text-sm font-medium text-white">Packs de conteúdo</p>
                   {creatorPacks.map((pack, i) => (
-                    <div key={i} className="space-y-2 rounded-xl border border-border p-4">
+                    <div key={i} className="space-y-2.5 rounded-2xl border border-white/[0.06] bg-white/[0.02] p-4">
                       <div className="flex items-center gap-2">
                         <input
                           value={pack.label}
@@ -561,7 +562,7 @@ export function LinkEditor({
                             setCreatorPacks(next);
                           }}
                           placeholder="Nome do pack"
-                          className="flex-1 rounded-lg border border-border bg-background px-3 py-1.5 text-sm"
+                          className="flex-1 rounded-lg border border-white/[0.08] bg-white/[0.03] text-white outline-none transition-colors focus:border-[#ff6a00]/50 px-3 py-1.5 text-sm"
                         />
                         <input
                           value={(pack.priceCents / 100).toFixed(2).replace(".", ",")}
@@ -577,7 +578,7 @@ export function LinkEditor({
                           }}
                           inputMode="decimal"
                           placeholder="R$ 0,00"
-                          className="w-28 rounded-lg border border-border bg-background px-3 py-1.5 text-sm"
+                          className="w-28 rounded-lg border border-white/[0.08] bg-white/[0.03] text-white outline-none transition-colors focus:border-[#ff6a00]/50 px-3 py-1.5 text-sm"
                         />
                       </div>
                       <input
@@ -588,7 +589,7 @@ export function LinkEditor({
                           setCreatorPacks(next);
                         }}
                         placeholder="Descrição (ex.: 30 fotos + 5 vídeos)"
-                        className="w-full rounded-lg border border-border bg-background px-3 py-1.5 text-sm"
+                        className="w-full rounded-lg border border-white/[0.08] bg-white/[0.03] text-white outline-none transition-colors focus:border-[#ff6a00]/50 px-3 py-1.5 text-sm"
                       />
                       <label className="flex items-center gap-2 text-sm">
                         <input
@@ -599,8 +600,9 @@ export function LinkEditor({
                             next[i] = { ...next[i], featured: e.target.checked };
                             setCreatorPacks(next);
                           }}
+                          className="h-3.5 w-3.5 accent-[#ff6a00]"
                         />
-                        <span className="text-muted-foreground">Destacar como popular</span>
+                        <span className="text-white/55">Destacar como popular</span>
                       </label>
                     </div>
                   ))}
@@ -613,10 +615,11 @@ export function LinkEditor({
         {tab === "cupons" && <CuponsTab linkId={initial.id} />}
 
         {tab === "entrega" && (
-          <div className="space-y-4 rounded-2xl border border-border bg-card p-5">
-            <label className="flex items-center gap-3 rounded-xl border border-border p-3 text-sm">
+          <div className="space-y-4 rounded-3xl border border-white/[0.08] bg-black/40 p-6 backdrop-blur-xl">
+            <label className="flex items-center gap-3 rounded-xl border border-white/[0.08] bg-white/[0.02] p-3.5 text-sm text-white/70">
               <input
                 type="checkbox"
+                className="h-4 w-4 accent-[#ff6a00]"
                 checked={hasDelivery}
                 onChange={(e) => setHasDelivery(e.target.checked)}
               />
@@ -627,16 +630,16 @@ export function LinkEditor({
 
             {hasDelivery && (
               <div className="space-y-4">
-                <label className="block text-sm">
+                <label className="block text-sm text-white/70">
                   O que será entregue <span className="text-destructive">*</span>
                   <textarea
                     value={deliveryContent}
                     onChange={(e) => setDeliveryContent(e.target.value)}
                     rows={5}
                     placeholder="Ex.: Acesse seu curso em https://... com login: {{email}} e senha: ABC123&#10;&#10;Grupo exclusivo: https://t.me/..."
-                    className="mt-1 w-full rounded-xl border border-border bg-background px-4 py-3 text-sm"
+                    className="mt-1 w-full rounded-xl border border-white/[0.08] bg-white/[0.03] text-white outline-none transition-colors focus:border-[#ff6a00]/50 px-4 py-3 text-sm"
                   />
-                  <span className="mt-1 block text-xs text-muted-foreground">
+                  <span className="mt-1 block text-xs text-white/45">
                     Este texto será incluído no email enviado ao comprador após a confirmação do pagamento.
                   </span>
                 </label>
@@ -644,36 +647,36 @@ export function LinkEditor({
                 <button
                   type="button"
                   onClick={() => setShowDeliveryEmailCustom((v) => !v)}
-                  className="text-sm text-muted-foreground underline underline-offset-2"
+                  className="text-sm text-white/50 underline underline-offset-2 transition-colors hover:text-white/80"
                 >
                   {showDeliveryEmailCustom ? "▲ Ocultar" : "▼ Personalizar email (opcional)"}
                 </button>
 
                 {showDeliveryEmailCustom && (
-                  <div className="space-y-3 rounded-xl border border-border p-4">
-                    <p className="text-xs text-muted-foreground">
-                      Variáveis disponíveis: <code className="rounded bg-muted px-1">{"{{nome}}"}</code>, <code className="rounded bg-muted px-1">{"{{produto}}"}</code>, <code className="rounded bg-muted px-1">{"{{entrega}}"}</code>
+                  <div className="space-y-3 rounded-xl border border-white/[0.08] bg-white/[0.02] p-4">
+                    <p className="text-xs text-white/45">
+                      Variáveis disponíveis: <code className="rounded bg-white/[0.08] px-1">{"{{nome}}"}</code>, <code className="rounded bg-white/[0.08] px-1">{"{{produto}}"}</code>, <code className="rounded bg-white/[0.08] px-1">{"{{entrega}}"}</code>
                     </p>
-                    <label className="block text-sm">
+                    <label className="block text-sm text-white/70">
                       Assunto do email (opcional)
                       <input
                         value={deliveryEmailSubject}
                         onChange={(e) => setDeliveryEmailSubject(e.target.value)}
                         placeholder="Seu acesso chegou! 🎉"
                         maxLength={200}
-                        className="mt-1 w-full rounded-xl border border-border bg-background px-4 py-2.5"
+                        className="mt-1 w-full rounded-xl border border-white/[0.08] bg-white/[0.03] text-white outline-none transition-colors focus:border-[#ff6a00]/50 px-4 py-2.5"
                       />
                     </label>
-                    <label className="block text-sm">
+                    <label className="block text-sm text-white/70">
                       Corpo do email (HTML opcional)
                       <textarea
                         value={deliveryEmailBody}
                         onChange={(e) => setDeliveryEmailBody(e.target.value)}
                         rows={6}
                         placeholder="<p>Olá {{nome}}, seu acesso ao {{produto}} chegou!</p>&#10;<p>{{entrega}}</p>"
-                        className="mt-1 w-full rounded-xl border border-border bg-background px-4 py-3 font-mono text-xs"
+                        className="mt-1 w-full rounded-xl border border-white/[0.08] bg-white/[0.03] text-white outline-none transition-colors focus:border-[#ff6a00]/50 px-4 py-3 font-mono text-xs"
                       />
-                      <span className="mt-1 block text-xs text-muted-foreground">
+                      <span className="mt-1 block text-xs text-white/45">
                         Deixe em branco para usar o template padrão LaranjaPay.
                       </span>
                     </label>
@@ -685,11 +688,11 @@ export function LinkEditor({
         )}
 
         {tab === "previa" && (
-          <div className="space-y-4 rounded-2xl border border-border bg-card p-5">
+          <div className="space-y-4 rounded-3xl border border-white/[0.08] bg-black/40 p-6 backdrop-blur-xl">
             {mode === "editar" && initial.slug ? (
               <div className="space-y-3">
-                <p className="text-sm text-muted-foreground">Prévia em tempo real do seu checkout</p>
-                <div className="overflow-hidden rounded-2xl border border-border" style={{ height: 600 }}>
+                <p className="text-sm text-white/50">Prévia em tempo real do seu checkout</p>
+                <div className="overflow-hidden rounded-2xl border border-white/[0.08]" style={{ height: 600 }}>
                   <iframe
                     src={`/pay/${initial.slug}`}
                     className="w-full h-full"
@@ -697,13 +700,13 @@ export function LinkEditor({
                     style={{ transform: "scale(0.85)", transformOrigin: "top center", width: "118%", height: "118%", marginLeft: "-9%" }}
                   />
                 </div>
-                <p className="text-xs text-muted-foreground text-center">
+                <p className="text-xs text-white/45 text-center">
                   💡 Salve o link para ver as mudanças refletidas na prévia
                 </p>
               </div>
             ) : (
               <div className="space-y-3">
-                <p className="text-sm text-muted-foreground">Pré-visualização do layout</p>
+                <p className="text-sm text-white/50">Pré-visualização do layout</p>
                 <CheckoutPreviewMock
                   template={checkoutTemplate}
                   title={title || "Título do produto"}
@@ -713,7 +716,7 @@ export function LinkEditor({
                   bannerAssetId={bannerAssetId}
                   hasDelivery={hasDelivery}
                 />
-                <p className="text-xs text-muted-foreground text-center">
+                <p className="text-xs text-white/45 text-center">
                   Salve o link para ver a prévia ao vivo com QR code real
                 </p>
               </div>
@@ -732,11 +735,11 @@ export function LinkEditor({
       </div>
 
       {/* Preview ao vivo */}
-      <div className="lg:sticky lg:top-20 h-fit">
-        <p className="mb-2 text-xs font-medium text-muted-foreground">
-          Pré-visualização do checkout
+      <div className="lg:sticky lg:top-20 h-fit rounded-3xl border border-white/[0.08] bg-black/40 p-5 backdrop-blur-xl">
+        <p className="mb-3 font-mono text-[11px] uppercase tracking-[0.14em] text-white/40">
+          Prévia do checkout
         </p>
-        <div className="overflow-hidden rounded-2xl border border-border shadow-elevated">
+        <div className="overflow-hidden rounded-2xl border border-white/[0.08] bg-[#0d0906]">
           <div
             className="h-24"
             style={{
@@ -746,8 +749,8 @@ export function LinkEditor({
             }}
           />
           <div className="space-y-3 p-5">
-            <p className="text-lg font-bold text-foreground">{title || "Título do link"}</p>
-            {description && <p className="text-sm text-muted-foreground">{description}</p>}
+            <p className="text-lg font-bold text-white">{title || "Título do link"}</p>
+            {description && <p className="text-sm text-white/50">{description}</p>}
             <p className="text-2xl font-bold" style={{ color: primaryColor }}>
               {priceMode === "fixed" && amount
                 ? `R$ ${amount}`
@@ -803,18 +806,18 @@ function CuponsTab({ linkId }: { linkId?: string }) {
   });
 
   return (
-    <div className="space-y-4 rounded-2xl border border-border bg-card p-5">
+    <div className="space-y-4 rounded-3xl border border-white/[0.08] bg-black/40 p-6 backdrop-blur-xl">
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         <input
           value={code}
           onChange={(e) => setCode(e.target.value.toUpperCase())}
           placeholder="CÓDIGO"
-          className="rounded-xl border border-border bg-background px-3 py-2 text-sm"
+          className="rounded-xl border border-white/[0.08] bg-white/[0.03] text-white outline-none transition-colors focus:border-[#ff6a00]/50 px-3 py-2 text-sm"
         />
         <select
           value={type}
           onChange={(e) => setType(e.target.value as "percent")}
-          className="rounded-xl border border-border bg-background px-3 py-2 text-sm"
+          className="rounded-xl border border-white/[0.08] bg-white/[0.03] text-white outline-none transition-colors focus:border-[#ff6a00]/50 px-3 py-2 text-sm"
         >
           <option value="percent">%</option>
           <option value="fixed">R$</option>
@@ -824,7 +827,7 @@ function CuponsTab({ linkId }: { linkId?: string }) {
           onChange={(e) => setValue(e.target.value)}
           inputMode="decimal"
           placeholder={type === "percent" ? "10" : "5,00"}
-          className="rounded-xl border border-border bg-background px-3 py-2 text-sm"
+          className="rounded-xl border border-white/[0.08] bg-white/[0.03] text-white outline-none transition-colors focus:border-[#ff6a00]/50 px-3 py-2 text-sm"
         />
         <button
           onClick={() => criar.mutate()}
@@ -838,27 +841,27 @@ function CuponsTab({ linkId }: { linkId?: string }) {
         {cupons.map((c) => (
           <li
             key={c.id}
-            className="flex items-center justify-between rounded-xl border border-border px-3 py-2 text-sm"
+            className="flex items-center justify-between rounded-xl border border-white/[0.08] bg-white/[0.02] px-3 py-2 text-sm text-white/80"
           >
             <span>
-              <b>{c.code}</b> —{" "}
+              <b className="text-white">{c.code}</b> —{" "}
               {c.discountType === "percent"
                 ? `${c.discountValue / 100}%`
                 : `R$ ${(c.discountValue / 100).toFixed(2)}`}{" "}
               {c.redeemedCount > 0 && (
-                <span className="text-muted-foreground">· {c.redeemedCount} uso(s)</span>
+                <span className="text-white/45">· {c.redeemedCount} uso(s)</span>
               )}
             </span>
             <button
               onClick={() => excluir.mutate(c.id)}
-              className="text-destructive hover:underline"
+              className="text-red-400 hover:underline"
             >
               Excluir
             </button>
           </li>
         ))}
         {cupons.length === 0 && (
-          <li className="text-sm text-muted-foreground">Nenhum cupom ainda.</li>
+          <li className="text-sm text-white/45">Nenhum cupom ainda.</li>
         )}
       </ul>
     </div>
@@ -1002,8 +1005,8 @@ function CheckoutPreviewMock({
         {description && <p className="text-sm text-muted-foreground">{description}</p>}
         <div className="h-4 w-1/3 rounded" style={{ background: `${primaryColor}40` }} />
         <div className="space-y-2">
-          <div className="h-10 w-full rounded-xl border border-border bg-background" />
-          <div className="h-10 w-full rounded-xl border border-border bg-background" />
+          <div className="h-10 w-full rounded-xl border border-white/[0.08] bg-white/[0.03] text-white outline-none transition-colors focus:border-[#ff6a00]/50" />
+          <div className="h-10 w-full rounded-xl border border-white/[0.08] bg-white/[0.03] text-white outline-none transition-colors focus:border-[#ff6a00]/50" />
         </div>
         {hasDelivery && (
           <p className="text-xs text-muted-foreground">✉️ Acesso enviado por email após pagamento</p>
