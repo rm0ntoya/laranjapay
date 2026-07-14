@@ -30,7 +30,7 @@ const NAV: NavGroup[] = [
       { label: 'Cobrar por WhatsApp', icon: MessageCircle, to: '/painel/cobrar-whatsapp' },
       { label: 'Produtos', icon: Package, to: '/painel/produtos' },
       { label: 'Meus Fluxos', icon: Workflow, to: '/painel/meus-fluxos' },
-      { label: 'Extrato', icon: Receipt },
+      { label: 'Extrato', icon: Receipt, to: '/painel/extrato' },
       { label: 'Relatórios', icon: BarChart3, to: '/painel/relatorios' },
       { label: 'Inscritos', icon: Users },
     ],
@@ -190,7 +190,7 @@ export default function PainelShell({ children, title }: { children: ReactNode; 
             { label: 'Início', icon: Home, to: '/painel' },
             { label: 'Receber', icon: ArrowDownLeft, to: '/painel/receber' },
             { label: 'Enviar', icon: ArrowUpRight, primary: true, to: '/painel/enviar' },
-            { label: 'Extrato', icon: Receipt },
+            { label: 'Extrato', icon: Receipt, to: '/painel/extrato' },
             { label: 'Mais', icon: MoreHorizontal, onClick: () => setMoreOpen(true) },
           ].map((it) => {
             const Icon = it.icon
