@@ -102,12 +102,13 @@ function Modal({
   return createPortal(
     <div className="fixed inset-0 z-[100] flex items-end justify-center p-0 sm:items-center sm:p-4">
       <div
-        className="absolute inset-0 bg-foreground/50 backdrop-blur-sm animate-in fade-in"
+        className="absolute inset-0 bg-black/70 backdrop-blur-md animate-in fade-in"
         onClick={onClose}
       />
       <div className="relative w-full max-w-md animate-in fade-in slide-in-from-bottom-4 sm:zoom-in-95">
-        <div className="max-h-[90dvh] overflow-y-auto rounded-t-3xl border border-border bg-card p-6 shadow-elevated sm:rounded-3xl">
-          {children}
+        <div className="max-h-[90dvh] overflow-y-auto rounded-t-3xl border border-white/[0.08] bg-black/60 p-6 shadow-2xl shadow-black/60 backdrop-blur-xl sm:rounded-3xl">
+          <div className="pointer-events-none absolute inset-x-0 top-0 h-32 rounded-t-3xl bg-gradient-to-b from-[#ff6a00]/[0.07] to-transparent" />
+          <div className="relative">{children}</div>
         </div>
       </div>
     </div>,
@@ -131,26 +132,26 @@ function ModalHeader({
   tint: string;
 }) {
   return (
-    <div className="mb-5 flex items-center gap-3">
+    <div className="mb-6 flex items-center gap-3">
       {onBack ? (
         <button
           onClick={onBack}
           aria-label="Voltar"
-          className="relative grid h-9 w-9 place-items-center rounded-lg text-foreground after:absolute after:-inset-0.5 hover:bg-muted"
+          className="relative grid h-9 w-9 place-items-center rounded-xl border border-white/[0.08] bg-white/[0.03] text-white transition-colors after:absolute after:-inset-0.5 hover:bg-white/[0.06]"
         >
           <ChevronLeft className="h-5 w-5" />
         </button>
       ) : (
-        <span className={cn("grid h-11 w-11 place-items-center rounded-xl", tint)}>{icon}</span>
+        <span className={cn("grid h-11 w-11 place-items-center rounded-2xl ring-1 ring-white/10", tint)}>{icon}</span>
       )}
       <div className="flex-1">
-        <h2 className="text-lg font-semibold text-foreground">{title}</h2>
-        {subtitle && <p className="text-xs text-muted-foreground">{subtitle}</p>}
+        <h2 className="text-lg font-semibold tracking-tight text-white">{title}</h2>
+        {subtitle && <p className="font-mono text-[11px] uppercase tracking-wider text-white/50">{subtitle}</p>}
       </div>
       <button
         onClick={onClose}
         aria-label="Fechar"
-        className="relative grid h-9 w-9 place-items-center rounded-lg text-muted-foreground after:absolute after:-inset-0.5 hover:bg-muted hover:text-foreground"
+        className="relative grid h-9 w-9 place-items-center rounded-xl border border-white/[0.08] bg-white/[0.03] text-white/60 transition-colors after:absolute after:-inset-0.5 hover:bg-white/[0.06] hover:text-white"
       >
         <X className="h-5 w-5" />
       </button>
@@ -170,15 +171,15 @@ function SuccessAnim({
   return (
     <div className="py-4 text-center">
       <div className="relative mx-auto grid h-24 w-24 place-items-center">
-        <span className="absolute inset-0 rounded-full bg-success/20 animate-ping-slow" />
-        <span className="absolute inset-2 rounded-full bg-success/15" />
-        <CheckCircle2 className="relative h-16 w-16 text-success animate-pop" />
+        <span className="absolute inset-0 rounded-full bg-[#ff6a00]/20 animate-ping-slow" />
+        <span className="absolute inset-2 rounded-full bg-[#ff6a00]/15" />
+        <CheckCircle2 className="relative h-16 w-16 text-[#ff8a3d] animate-pop" />
       </div>
-      <h2 className="mt-4 text-xl font-bold text-balance text-foreground">{title}</h2>
-      <p className="mt-1 text-sm text-muted-foreground">{description}</p>
+      <h2 className="mt-4 text-xl font-bold text-balance text-white">{title}</h2>
+      <p className="mt-1 text-sm text-white/60">{description}</p>
       <button
         onClick={onClose}
-        className="mt-6 h-12 w-full rounded-xl bg-gradient-brand text-sm font-semibold text-primary-foreground transition-transform active:scale-[0.96]"
+        className="mt-6 h-12 w-full rounded-2xl bg-gradient-brand text-sm font-semibold text-primary-foreground shadow-lg shadow-[#ff6a00]/25 transition-transform active:scale-[0.96]"
       >
         Concluir
       </button>
@@ -187,7 +188,7 @@ function SuccessAnim({
 }
 
 function inputCls() {
-  return "h-11 w-full rounded-xl border border-border bg-background px-4 text-[16px] text-foreground outline-none focus:border-lp-orange-light focus:ring-2 focus:ring-lp-orange-light/40 sm:text-sm";
+  return "h-11 w-full rounded-xl border border-white/[0.08] bg-white/[0.03] px-4 text-[16px] text-white outline-none transition-colors placeholder:text-white/30 focus:border-[#ff6a00] focus:ring-2 focus:ring-[#ff6a00]/30 sm:text-sm";
 }
 
 /* ----------------------------- Send modal ----------------------------- */
@@ -372,7 +373,7 @@ function SendModal({ open, onClose }: { open: boolean; onClose: () => void }) {
             tint="bg-gradient-brand"
           />
           <div>
-            <label className="mb-2 block text-sm font-medium text-foreground">Carteira de envio</label>
+            <label className="mb-2 block font-mono text-xs uppercase tracking-wider text-white/50">Carteira de envio</label>
             <div className="grid grid-cols-2 gap-3">
               {(Object.keys(WALLET_META) as (keyof typeof WALLET_META)[]).map((w) => {
                 const m = WALLET_META[w];
@@ -385,29 +386,29 @@ function SendModal({ open, onClose }: { open: boolean; onClose: () => void }) {
                     disabled={disabled}
                     onClick={() => !disabled && setWallet(w)}
                     className={cn(
-                      "relative flex flex-col gap-1.5 rounded-2xl border-2 p-3 text-left transition-[border-color,background-color,transform] active:scale-[0.96]",
+                      "relative flex flex-col gap-1.5 rounded-2xl border p-3 text-left transition-[border-color,background-color,transform] active:scale-[0.96]",
                       disabled
-                        ? "cursor-not-allowed border-border bg-muted/30 opacity-50"
+                        ? "cursor-not-allowed border-white/[0.06] bg-white/[0.02] opacity-40"
                         : active
-                          ? cn("border-current bg-gradient-to-br", m.color, m.gradient)
-                          : "border-border bg-card hover:border-muted-foreground/30",
+                          ? "border-[#ff6a00]/60 bg-[#ff6a00]/[0.08] shadow-[0_0_0_1px_rgba(255,106,0,0.2)]"
+                          : "border-white/[0.08] bg-white/[0.03] hover:border-white/20",
                     )}
                   >
                     {disabled && (
-                      <span className="absolute right-2 top-2 rounded-full bg-muted px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+                      <span className="absolute right-2 top-2 rounded-full bg-white/[0.06] px-1.5 py-0.5 font-mono text-[10px] font-bold uppercase tracking-wider text-white/40">
                         Em breve
                       </span>
                     )}
                     <span className="text-lg">{m.emoji}</span>
-                    <p className={cn("text-sm font-bold", active && !disabled ? "text-current" : "text-foreground")}>{m.label}</p>
+                    <p className={cn("text-sm font-bold", active && !disabled ? "text-[#ff8a3d]" : "text-white")}>{m.label}</p>
                   </button>
                 );
               })}
             </div>
           </div>
-          <div className="space-y-4">
+          <div className="mt-5 space-y-5">
             <div>
-              <label className="mb-2 block text-sm font-medium text-foreground">Valor</label>
+              <label className="mb-2 block font-mono text-xs uppercase tracking-wider text-white/50">Valor</label>
               <div className="grid grid-cols-3 gap-2">
                 {PRESETS.map((v) => (
                   <button
@@ -419,15 +420,15 @@ function SendModal({ open, onClose }: { open: boolean; onClose: () => void }) {
                     className={cn(
                       "h-11 rounded-xl border text-sm font-semibold tabular-nums transition-colors",
                       valor === v && !custom
-                        ? "border-transparent bg-gradient-brand text-primary-foreground"
-                        : "border-border bg-background text-foreground hover:bg-muted",
+                        ? "border-[#ff6a00]/60 bg-[#ff6a00]/[0.12] text-[#ff8a3d]"
+                        : "border-white/[0.08] bg-white/[0.03] text-white hover:bg-white/[0.06]",
                     )}
                   >
                     {formatBRL(v)}
                   </button>
                 ))}
                 <div className="relative col-span-3">
-                  <span className="absolute left-4 top-1/2 -translate-y-1/2 text-sm font-semibold text-muted-foreground">
+                  <span className="absolute left-4 top-1/2 -translate-y-1/2 text-sm font-semibold text-white/50">
                     R$
                   </span>
                   <input
@@ -441,13 +442,13 @@ function SendModal({ open, onClose }: { open: boolean; onClose: () => void }) {
                     }
                     onChange={(e) => handleCustom(e.target.value)}
                     placeholder="Outro valor"
-                    className="h-11 w-full rounded-xl border border-border bg-background pl-11 pr-4 text-[16px] font-semibold tabular-nums text-foreground outline-none focus:border-lp-orange-light focus:ring-2 focus:ring-lp-orange-light/40 sm:text-sm"
+                    className="h-11 w-full rounded-xl border border-white/[0.08] bg-white/[0.03] pl-11 pr-4 text-[16px] font-semibold tabular-nums text-white outline-none transition-colors placeholder:text-white/30 focus:border-[#ff6a00] focus:ring-2 focus:ring-[#ff6a00]/30 sm:text-sm"
                   />
                 </div>
               </div>
             </div>
             <div>
-              <label className="mb-1.5 block text-sm font-medium text-foreground">
+              <label className="mb-1.5 block font-mono text-xs uppercase tracking-wider text-white/50">
                 Chave PIX do destinatário
               </label>
               <input
@@ -457,13 +458,13 @@ function SendModal({ open, onClose }: { open: boolean; onClose: () => void }) {
                 className={inputCls()}
               />
               {chave.trim() && (
-                <p className="mt-1 text-xs text-muted-foreground">
-                  Tipo detectado: {pixKeyTypeLabel(tipoChave)}
+                <p className="mt-1 text-xs text-white/50">
+                  Tipo detectado: <span className="text-[#ff8a3d]">{pixKeyTypeLabel(tipoChave)}</span>
                 </p>
               )}
             </div>
             <div>
-              <label className="mb-1.5 block text-sm font-medium text-foreground">
+              <label className="mb-1.5 block font-mono text-xs uppercase tracking-wider text-white/50">
                 Nome completo do destinatário
               </label>
               <input
@@ -473,24 +474,24 @@ function SendModal({ open, onClose }: { open: boolean; onClose: () => void }) {
                 className={inputCls()}
               />
             </div>
-            <div className="space-y-1.5 rounded-xl bg-muted/50 p-3 text-sm">
-              <div className="flex justify-between text-muted-foreground">
+            <div className="space-y-1.5 rounded-2xl border border-white/[0.08] bg-white/[0.03] p-4 text-sm">
+              <div className="flex justify-between text-white/60">
                 <span>Valor</span>
-                <span className="tabular-nums text-foreground">{formatBRL(valor)}</span>
+                <span className="tabular-nums text-white">{formatBRL(valor)}</span>
               </div>
-              <div className="flex justify-between text-muted-foreground">
+              <div className="flex justify-between text-white/60">
                 <span>Taxa</span>
-                <span className="tabular-nums text-foreground">{formatBRL(FEE)}</span>
+                <span className="tabular-nums text-white">{formatBRL(FEE)}</span>
               </div>
-              <div className="flex justify-between border-t border-border pt-1.5 font-semibold text-foreground">
+              <div className="flex justify-between border-t border-white/[0.08] pt-2 font-semibold text-white">
                 <span>Total</span>
-                <span className="tabular-nums">{formatBRL(total)}</span>
+                <span className="tabular-nums text-[#ff8a3d]">{formatBRL(total)}</span>
               </div>
             </div>
             <button
               onClick={() => podeContinuar && setStep("confirm")}
               disabled={!podeContinuar}
-              className="h-12 w-full rounded-xl bg-gradient-brand text-sm font-semibold text-primary-foreground disabled:opacity-50"
+              className="h-12 w-full rounded-2xl bg-gradient-brand text-sm font-semibold text-primary-foreground shadow-lg shadow-[#ff6a00]/25 transition-transform active:scale-[0.96] disabled:opacity-40 disabled:shadow-none"
             >
               Continuar
             </button>
@@ -509,33 +510,33 @@ function SendModal({ open, onClose }: { open: boolean; onClose: () => void }) {
             tint="bg-gradient-brand"
           />
           <div className="space-y-4">
-            <div className="rounded-2xl border border-border bg-muted/40 p-4">
+            <div className="rounded-2xl border border-white/[0.08] bg-white/[0.03] p-4">
               <div className="flex items-center justify-between text-sm">
-                <span className="text-muted-foreground">Destinatário</span>
-                <span className="font-semibold text-foreground">{nome}</span>
+                <span className="text-white/50">Destinatário</span>
+                <span className="font-semibold text-white">{nome}</span>
               </div>
               <div className="mt-2.5 flex items-center justify-between gap-3 text-sm">
-                <span className="text-muted-foreground">Chave PIX</span>
-                <span className="truncate font-medium text-foreground">{chave}</span>
+                <span className="text-white/50">Chave PIX</span>
+                <span className="truncate font-medium text-white">{chave}</span>
               </div>
               <div className="mt-2.5 flex items-center justify-between text-sm">
-                <span className="text-muted-foreground">Valor</span>
-                <span className="tabular-nums text-foreground">{formatBRL(valor)}</span>
+                <span className="text-white/50">Valor</span>
+                <span className="tabular-nums text-white">{formatBRL(valor)}</span>
               </div>
               <div className="mt-2 flex items-center justify-between text-sm">
-                <span className="text-muted-foreground">Taxa</span>
-                <span className="tabular-nums text-foreground">{formatBRL(FEE)}</span>
+                <span className="text-white/50">Taxa</span>
+                <span className="tabular-nums text-white">{formatBRL(FEE)}</span>
               </div>
-              <div className="mt-2.5 flex items-center justify-between border-t border-border pt-2.5">
-                <span className="text-sm text-muted-foreground">Total debitado</span>
-                <span className="text-xl font-bold tabular-nums text-foreground">
+              <div className="mt-2.5 flex items-center justify-between border-t border-white/[0.08] pt-2.5">
+                <span className="text-sm text-white/50">Total debitado</span>
+                <span className="text-xl font-bold tabular-nums text-[#ff8a3d]">
                   {formatBRL(total)}
                 </span>
               </div>
             </div>
             <button
               onClick={() => setStep("key")}
-              className="h-12 w-full rounded-xl bg-gradient-brand text-sm font-semibold text-primary-foreground transition-transform active:scale-[0.96]"
+              className="h-12 w-full rounded-2xl bg-gradient-brand text-sm font-semibold text-primary-foreground shadow-lg shadow-[#ff6a00]/25 transition-transform active:scale-[0.96]"
             >
               Confirmar
             </button>
@@ -554,8 +555,8 @@ function SendModal({ open, onClose }: { open: boolean; onClose: () => void }) {
             tint="bg-gradient-brand"
           />
           <div className="space-y-4">
-            <p className="text-center text-xs text-muted-foreground">
-              Enviando {formatBRL(total)} para {nome}.
+            <p className="text-center text-xs text-white/50">
+              Enviando <span className="font-semibold text-white">{formatBRL(total)}</span> para <span className="font-semibold text-white">{nome}</span>.
             </p>
             <SecurityKeypad onComplete={onPinComplete} error={error || null} />
           </div>
@@ -586,10 +587,10 @@ function SendModal({ open, onClose }: { open: boolean; onClose: () => void }) {
                 setError("");
               }}
               placeholder="000000"
-              className="h-14 w-full rounded-xl border border-border bg-background text-center text-2xl tracking-[0.4em] tabular-nums text-foreground outline-none focus:border-lp-orange-light focus:ring-2 focus:ring-lp-orange-light/40"
+              className="h-14 w-full rounded-2xl border border-white/[0.08] bg-white/[0.03] text-center text-2xl tracking-[0.4em] tabular-nums text-white outline-none transition-colors placeholder:text-white/25 focus:border-[#ff6a00] focus:ring-2 focus:ring-[#ff6a00]/30"
             />
             {error && (
-              <p role="alert" className="text-sm text-destructive">
+              <p role="alert" className="text-sm text-red-400">
                 {error}
               </p>
             )}
@@ -601,7 +602,7 @@ function SendModal({ open, onClose }: { open: boolean; onClose: () => void }) {
                 }
                 void submit(pin, totp);
               }}
-              className="h-12 w-full rounded-xl bg-gradient-brand text-sm font-semibold text-primary-foreground transition-transform active:scale-[0.96]"
+              className="h-12 w-full rounded-2xl bg-gradient-brand text-sm font-semibold text-primary-foreground shadow-lg shadow-[#ff6a00]/25 transition-transform active:scale-[0.96]"
             >
               Confirmar transferência
             </button>
@@ -611,27 +612,28 @@ function SendModal({ open, onClose }: { open: boolean; onClose: () => void }) {
 
       {step === "loading" && (
         <div className="grid place-items-center gap-4 py-12 text-center">
-          <Loader2 className="h-12 w-12 animate-spin text-lp-orange-light" />
-          <p className="text-sm font-medium text-foreground">Processando transferência…</p>
+          <Loader2 className="h-12 w-12 animate-spin text-[#ff8a3d]" />
+          <p className="text-sm font-medium text-white/70">Processando transferência…</p>
         </div>
       )}
 
       {step === "success" && resultado && (
         <div>
           {/* Comprovante */}
-          <div className="rounded-2xl border border-border bg-card">
-            <div className="flex flex-col items-center gap-2 border-b border-border px-6 pb-5 pt-6 text-center">
-              <img src={logoUrl} alt="LaranjaPay" className="h-7 w-auto" />
-              <div className="mt-1 grid h-12 w-12 place-items-center rounded-full bg-success/15">
-                <CheckCircle2 className="h-7 w-7 text-success" />
+          <div className="overflow-hidden rounded-2xl border border-white/[0.08] bg-white/[0.03]">
+            <div className="relative flex flex-col items-center gap-2 border-b border-white/[0.08] px-6 pb-5 pt-6 text-center">
+              <div className="pointer-events-none absolute inset-x-0 top-0 h-24 bg-gradient-to-b from-[#ff6a00]/[0.08] to-transparent" />
+              <img src={logoUrl} alt="LaranjaPay" className="relative h-7 w-auto" />
+              <div className="relative mt-1 grid h-12 w-12 place-items-center rounded-full bg-[#ff6a00]/15 ring-1 ring-[#ff6a00]/25">
+                <CheckCircle2 className="h-7 w-7 text-[#ff8a3d]" />
               </div>
-              <h2 className="text-base font-bold text-foreground">
+              <h2 className="relative text-base font-bold text-white">
                 Comprovante de transferência PIX
               </h2>
-              <p className="text-3xl font-bold tabular-nums text-foreground">
+              <p className="relative text-3xl font-bold tabular-nums text-white">
                 {formatBRL(resultado.valor)}
               </p>
-              <p className="text-xs text-muted-foreground">
+              <p className="relative text-xs text-white/50">
                 {new Intl.DateTimeFormat("pt-BR", {
                   dateStyle: "short",
                   timeStyle: "short",
@@ -649,8 +651,8 @@ function SendModal({ open, onClose }: { open: boolean; onClose: () => void }) {
                 ["ID da transação", resultado.transacaoId],
               ].map(([k, v]) => (
                 <div key={k} className="flex items-start justify-between gap-3">
-                  <dt className="text-muted-foreground">{k}</dt>
-                  <dd className="max-w-[60%] break-all text-right font-medium text-foreground">
+                  <dt className="text-white/50">{k}</dt>
+                  <dd className="max-w-[60%] break-all text-right font-medium text-white">
                     {v}
                   </dd>
                 </div>
@@ -661,7 +663,7 @@ function SendModal({ open, onClose }: { open: boolean; onClose: () => void }) {
             <button
               onClick={baixarPdf}
               disabled={baixando}
-              className="flex h-12 flex-1 items-center justify-center gap-2 rounded-xl border border-border bg-background text-sm font-semibold text-foreground hover:bg-muted disabled:opacity-60"
+              className="flex h-12 flex-1 items-center justify-center gap-2 rounded-2xl border border-white/[0.08] bg-white/[0.03] text-sm font-semibold text-white transition-colors hover:bg-white/[0.06] disabled:opacity-60"
             >
               {baixando ? (
                 <Loader2 className="h-4 w-4 animate-spin" />
@@ -672,7 +674,7 @@ function SendModal({ open, onClose }: { open: boolean; onClose: () => void }) {
             </button>
             <button
               onClick={close}
-              className="h-12 flex-1 rounded-xl bg-gradient-brand text-sm font-semibold text-primary-foreground"
+              className="h-12 flex-1 rounded-2xl bg-gradient-brand text-sm font-semibold text-primary-foreground shadow-lg shadow-[#ff6a00]/25 transition-transform active:scale-[0.96]"
             >
               Concluir
             </button>
@@ -789,23 +791,23 @@ export function SacarAgoraModal({
           />
           <div className="space-y-4">
             <div>
-              <label className="mb-2 block text-sm font-medium text-foreground">Valor</label>
+              <label className="mb-2 block font-mono text-xs uppercase tracking-wider text-white/50">Valor</label>
               <div className="relative">
-                <span className="absolute left-4 top-1/2 -translate-y-1/2 text-sm font-semibold text-muted-foreground">
+                <span className="absolute left-4 top-1/2 -translate-y-1/2 text-sm font-semibold text-white/50">
                   R$
                 </span>
                 <input
                   inputMode="numeric"
                   value={custom ? formatBRL(Number(custom) / 100).replace("R$", "").trim() : formatBRL(valor).replace("R$", "").trim()}
                   onChange={(e) => handleCustom(e.target.value)}
-                  className="h-11 w-full rounded-xl border border-border bg-background pl-11 pr-4 text-sm font-semibold tabular-nums text-foreground outline-none focus:border-lp-orange-light focus:ring-2 focus:ring-lp-orange-light/40"
+                  className="h-11 w-full rounded-xl border border-white/[0.08] bg-white/[0.03] pl-11 pr-4 text-sm font-semibold tabular-nums text-white outline-none transition-colors focus:border-[#ff6a00] focus:ring-2 focus:ring-[#ff6a00]/30"
                 />
               </div>
             </div>
             <button
               onClick={() => valor > 0 && setStep("key")}
               disabled={!(valor > 0)}
-              className="h-12 w-full rounded-xl bg-gradient-brand text-sm font-semibold text-primary-foreground disabled:opacity-50"
+              className="h-12 w-full rounded-2xl bg-gradient-brand text-sm font-semibold text-primary-foreground shadow-lg shadow-[#ff6a00]/25 transition-transform active:scale-[0.96] disabled:opacity-40 disabled:shadow-none"
             >
               Continuar
             </button>
@@ -824,8 +826,8 @@ export function SacarAgoraModal({
             tint="bg-gradient-brand"
           />
           <div className="space-y-4">
-            <p className="text-center text-xs text-muted-foreground">
-              Sacando {formatBRL(valor)} para {autoWithdraw.recipientName}.
+            <p className="text-center text-xs text-white/50">
+              Sacando <span className="font-semibold text-white">{formatBRL(valor)}</span> para <span className="font-semibold text-white">{autoWithdraw.recipientName}</span>.
             </p>
             <SecurityKeypad onComplete={onPinComplete} error={error || null} />
           </div>
@@ -850,15 +852,15 @@ export function SacarAgoraModal({
               maxLength={6}
               onChange={(e) => { setTotp(e.target.value.replace(/\D/g, "").slice(0, 6)); setError(""); }}
               placeholder="000000"
-              className="h-14 w-full rounded-xl border border-border bg-background text-center text-2xl tracking-[0.4em] tabular-nums text-foreground outline-none focus:border-lp-orange-light focus:ring-2 focus:ring-lp-orange-light/40"
+              className="h-14 w-full rounded-2xl border border-white/[0.08] bg-white/[0.03] text-center text-2xl tracking-[0.4em] tabular-nums text-white outline-none transition-colors placeholder:text-white/25 focus:border-[#ff6a00] focus:ring-2 focus:ring-[#ff6a00]/30"
             />
-            {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+            {error && <p role="alert" className="text-sm text-red-400">{error}</p>}
             <button
               onClick={() => {
                 if (totp.length < 6) { setError("Informe o código de 6 dígitos."); return; }
                 void submit(pin, totp);
               }}
-              className="h-12 w-full rounded-xl bg-gradient-brand text-sm font-semibold text-primary-foreground transition-transform active:scale-[0.96]"
+              className="h-12 w-full rounded-2xl bg-gradient-brand text-sm font-semibold text-primary-foreground shadow-lg shadow-[#ff6a00]/25 transition-transform active:scale-[0.96]"
             >
               Confirmar saque
             </button>
@@ -868,24 +870,25 @@ export function SacarAgoraModal({
 
       {step === "loading" && (
         <div className="grid place-items-center gap-4 py-12 text-center">
-          <Loader2 className="h-12 w-12 animate-spin text-lp-orange-light" />
-          <p className="text-sm font-medium text-foreground">Processando saque…</p>
+          <Loader2 className="h-12 w-12 animate-spin text-[#ff8a3d]" />
+          <p className="text-sm font-medium text-white/70">Processando saque…</p>
         </div>
       )}
 
       {step === "success" && resultado && (
         <div>
-          <div className="flex flex-col items-center gap-2 py-6 text-center">
-            <div className="grid h-12 w-12 place-items-center rounded-full bg-success/15">
-              <CheckCircle2 className="h-7 w-7 text-success" />
+          <div className="relative flex flex-col items-center gap-2 py-6 text-center">
+            <div className="pointer-events-none absolute inset-x-0 top-0 h-20 bg-gradient-to-b from-[#ff6a00]/[0.08] to-transparent" />
+            <div className="relative grid h-12 w-12 place-items-center rounded-full bg-[#ff6a00]/15 ring-1 ring-[#ff6a00]/25">
+              <CheckCircle2 className="h-7 w-7 text-[#ff8a3d]" />
             </div>
-            <h2 className="text-base font-bold text-foreground">Saque enviado!</h2>
-            <p className="text-3xl font-bold tabular-nums text-foreground">{formatBRL(resultado.valor)}</p>
-            <p className="text-xs text-muted-foreground">{resultado.status}</p>
+            <h2 className="relative text-base font-bold text-white">Saque enviado!</h2>
+            <p className="relative text-3xl font-bold tabular-nums text-white">{formatBRL(resultado.valor)}</p>
+            <p className="relative text-xs text-white/50">{resultado.status}</p>
           </div>
           <button
             onClick={close}
-            className="h-12 w-full rounded-xl bg-gradient-brand text-sm font-semibold text-primary-foreground transition-transform active:scale-[0.96]"
+            className="h-12 w-full rounded-2xl bg-gradient-brand text-sm font-semibold text-primary-foreground shadow-lg shadow-[#ff6a00]/25 transition-transform active:scale-[0.96]"
           >
             Concluir
           </button>
@@ -911,7 +914,7 @@ function PseudoQR({ seed }: { seed: string }) {
   const isFinder = (r: number, c: number) =>
     (r < 7 && c < 7) || (r < 7 && c >= size - 7) || (r >= size - 7 && c < 7);
   return (
-    <div className="rounded-2xl border border-border bg-white p-4">
+    <div className="rounded-2xl border border-white/[0.08] bg-white p-4 shadow-lg shadow-black/40">
       <div
         className="grid gap-px"
         style={{ gridTemplateColumns: `repeat(${size}, minmax(0, 1fr))`, width: 200, height: 200 }}
@@ -1121,15 +1124,15 @@ function ReceiveModal({ open, onClose }: { open: boolean; onClose: () => void })
           {/* Header compacto */}
           <div className="flex items-start justify-between p-5 pb-0">
             <div className="flex items-center gap-3">
-              <div className="grid h-10 w-10 place-items-center rounded-xl bg-success/15">
-                <ArrowDownLeft className="h-5 w-5 text-success" />
+              <div className="grid h-10 w-10 place-items-center rounded-2xl bg-[#ff6a00]/15 ring-1 ring-[#ff6a00]/25">
+                <ArrowDownLeft className="h-5 w-5 text-[#ff8a3d]" />
               </div>
               <div>
-                <h2 className="text-lg font-bold tracking-tight text-foreground">Receber via PIX</h2>
-                <p className="text-xs text-muted-foreground">Gere uma cobrança instantânea</p>
+                <h2 className="text-lg font-bold tracking-tight text-white">Receber via PIX</h2>
+                <p className="font-mono text-[11px] uppercase tracking-wider text-white/50">Gere uma cobrança instantânea</p>
               </div>
             </div>
-            <button onClick={close} className="grid h-8 w-8 place-items-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground transition-colors">
+            <button onClick={close} className="grid h-8 w-8 place-items-center rounded-xl border border-white/[0.08] bg-white/[0.03] text-white/60 transition-colors hover:bg-white/[0.06] hover:text-white">
               <X className="h-4 w-4" />
             </button>
           </div>
@@ -1147,21 +1150,21 @@ function ReceiveModal({ open, onClose }: { open: boolean; onClose: () => void })
                     type="button"
                     onClick={() => { setWallet(w); setError(""); setFeePreview(null); }}
                     className={cn(
-                      "relative flex flex-col gap-2 rounded-2xl border-2 p-4 text-left transition-[border-color,background-color,transform] active:scale-[0.96]",
+                      "relative flex flex-col gap-2 rounded-2xl border p-4 text-left transition-[border-color,background-color,transform] active:scale-[0.96]",
                       active
                         ? cn("border-current bg-gradient-to-br", m.color, m.gradient)
-                        : "border-border bg-card hover:border-muted-foreground/30",
+                        : "border-white/[0.08] bg-white/[0.03] hover:border-white/20",
                     )}
                   >
                     {active && (
-                      <span className="absolute right-2 top-2 flex h-5 items-center rounded-full bg-current/15 px-1.5 text-[10px] font-bold uppercase tracking-wider">
+                      <span className="absolute right-2 top-2 flex h-5 items-center rounded-full bg-current/15 px-1.5 font-mono text-[10px] font-bold uppercase tracking-wider">
                         {m.badge}
                       </span>
                     )}
                     <span className="text-xl">{m.emoji}</span>
                     <div>
-                      <p className={cn("text-sm font-bold", active ? "text-current" : "text-foreground")}>{m.label}</p>
-                      <p className={cn("text-xs", active ? "text-current/70" : "text-muted-foreground")}>
+                      <p className={cn("text-sm font-bold", active ? "text-current" : "text-white")}>{m.label}</p>
+                      <p className={cn("text-xs", active ? "text-current/70" : "text-white/50")}>
                         {feeStr ?? `mín. ${formatBRL(m.minReais)}`}
                       </p>
                     </div>
@@ -1171,28 +1174,28 @@ function ReceiveModal({ open, onClose }: { open: boolean; onClose: () => void })
             </div>
 
             {/* Valor + fee mode toggle em bloco integrado */}
-            <div className="rounded-2xl border border-border bg-muted/20 p-4 space-y-4">
+            <div className="rounded-2xl border border-white/[0.08] bg-white/[0.03] p-4 space-y-4">
               {/* Input valor */}
               <div>
-                <label className="mb-2 block text-xs font-semibold uppercase tracking-wider text-muted-foreground">Valor a cobrar</label>
+                <label className="mb-2 block font-mono text-xs uppercase tracking-wider text-white/50">Valor a cobrar</label>
                 <div className="flex items-baseline gap-2">
-                  <span className="text-2xl font-bold text-muted-foreground">R$</span>
+                  <span className="text-2xl font-bold text-white/50">R$</span>
                   <input
                     inputMode="numeric"
                     value={valor}
                     onChange={(e) => handleValor(e.target.value)}
                     placeholder="0,00"
-                    className="flex-1 bg-transparent text-4xl font-black tabular-nums text-foreground outline-none placeholder:text-muted-foreground/30"
+                    className="flex-1 bg-transparent text-4xl font-black tabular-nums text-white outline-none placeholder:text-white/20"
                   />
                 </div>
-                {error && <p role="alert" className="mt-1 text-xs text-destructive">{error}</p>}
+                {error && <p role="alert" className="mt-1 text-xs text-red-400">{error}</p>}
               </div>
 
               {/* Fee mode toggle */}
-              <div className="flex items-center justify-between border-t border-border/50 pt-3">
+              <div className="flex items-center justify-between border-t border-white/[0.08] pt-3">
                 <div className="min-w-0">
-                  <p className="text-sm font-medium text-foreground">Repassar taxa ao pagador</p>
-                  <p className="text-xs text-muted-foreground">
+                  <p className="text-sm font-medium text-white">Repassar taxa ao pagador</p>
+                  <p className="text-xs text-white/50">
                     {feeMode === "pass" ? "Pagador paga a mais; você recebe o valor exato." : "Taxa sai do valor que você recebe."}
                   </p>
                 </div>
@@ -1201,7 +1204,7 @@ function ReceiveModal({ open, onClose }: { open: boolean; onClose: () => void })
                   role="switch"
                   aria-checked={feeMode === "pass"}
                   onClick={() => setFeeMode(feeMode === "pass" ? "absorb" : "pass")}
-                  className={cn("relative ml-4 h-6 w-11 shrink-0 rounded-full transition-colors", feeMode === "pass" ? "bg-lp-orange" : "bg-muted")}
+                  className={cn("relative ml-4 h-6 w-11 shrink-0 rounded-full transition-colors", feeMode === "pass" ? "bg-[#ff6a00]" : "bg-white/10")}
                 >
                   <span className={cn("absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-all", feeMode === "pass" ? "left-[calc(100%-1.375rem)]" : "left-0.5")} />
                 </button>
@@ -1209,25 +1212,25 @@ function ReceiveModal({ open, onClose }: { open: boolean; onClose: () => void })
 
               {/* Fee preview */}
               {(feePreview || feeLoading) && numericValor >= WALLET_META[wallet].minReais && (
-                <div className="rounded-xl bg-background border border-border/60 px-3 py-2.5">
+                <div className="rounded-xl border border-white/[0.08] bg-black/40 px-3 py-2.5">
                   {feeLoading ? (
-                    <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                    <div className="flex items-center gap-2 text-xs text-white/50">
                       <Loader2 className="h-3 w-3 animate-spin" />
                       <span>Calculando...</span>
                     </div>
                   ) : feePreview ? (
                     <div className="space-y-1 text-xs">
-                      <div className="flex justify-between text-muted-foreground">
+                      <div className="flex justify-between text-white/50">
                         <span>Pagador paga</span>
-                        <span className="tabular-nums font-medium text-foreground">{formatBRL(feePreview.payerPaysReais)}</span>
+                        <span className="tabular-nums font-medium text-white">{formatBRL(feePreview.payerPaysReais)}</span>
                       </div>
-                      <div className="flex justify-between text-muted-foreground">
+                      <div className="flex justify-between text-white/50">
                         <span>Taxa plataforma</span>
                         <span className="tabular-nums">− {formatBRL(feePreview.feeReais)}</span>
                       </div>
-                      <div className="flex justify-between border-t border-border pt-1 font-semibold">
-                        <span className="text-foreground">Você recebe</span>
-                        <span className="tabular-nums text-success">{formatBRL(feePreview.netCreditReais)}</span>
+                      <div className="flex justify-between border-t border-white/[0.08] pt-1 font-semibold">
+                        <span className="text-white">Você recebe</span>
+                        <span className="tabular-nums text-[#ff8a3d]">{formatBRL(feePreview.netCreditReais)}</span>
                       </div>
                     </div>
                   ) : null}
@@ -1237,7 +1240,7 @@ function ReceiveModal({ open, onClose }: { open: boolean; onClose: () => void })
 
             {/* Dados do pagador */}
             <div className="space-y-3">
-              <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Dados do pagador</p>
+              <p className="font-mono text-xs uppercase tracking-wider text-white/50">Dados do pagador</p>
               <input
                 value={payerNome}
                 onChange={(e) => setPayerNome(e.target.value)}
@@ -1262,7 +1265,7 @@ function ReceiveModal({ open, onClose }: { open: boolean; onClose: () => void })
             <button
               onClick={gerar}
               disabled={loading}
-              className="flex h-13 w-full items-center justify-center gap-2 rounded-2xl bg-gradient-brand text-sm font-bold text-primary-foreground shadow-glow-mint transition-all hover:opacity-90 disabled:opacity-60"
+              className="flex h-13 w-full items-center justify-center gap-2 rounded-2xl bg-gradient-brand text-sm font-bold text-primary-foreground shadow-lg shadow-[#ff6a00]/25 transition-all hover:opacity-90 active:scale-[0.98] disabled:opacity-60"
               style={{ height: "3.25rem" }}
             >
               {loading ? (
@@ -1278,17 +1281,17 @@ function ReceiveModal({ open, onClose }: { open: boolean; onClose: () => void })
       {step === "charge" && (
         <>
           <ModalHeader
-            icon={<ArrowDownLeft className="h-5 w-5 text-success" />}
+            icon={<ArrowDownLeft className="h-5 w-5 text-[#ff8a3d]" />}
             title="Aguardando pagamento"
             subtitle={formatBRL(numericValor)}
             onClose={close}
-            tint="bg-success/15"
+            tint="bg-[#ff6a00]/15"
           />
           <div className="text-center">
-            {descricao && <p className="mb-3 text-sm text-muted-foreground">{descricao}</p>}
+            {descricao && <p className="mb-3 text-sm text-white/60">{descricao}</p>}
             <div className="flex justify-center">
               {qrImage ? (
-                <div className="rounded-2xl border border-border bg-white p-4">
+                <div className="rounded-2xl border border-white/[0.08] bg-white p-4 shadow-lg shadow-black/40">
                   <img src={qrImage} alt="QR Code PIX" width={200} height={200} />
                 </div>
               ) : (
@@ -1296,9 +1299,9 @@ function ReceiveModal({ open, onClose }: { open: boolean; onClose: () => void })
               )}
             </div>
             <div className="mt-4 text-left">
-              <p className="mb-1.5 text-sm font-medium text-foreground">Código copia e cola</p>
+              <p className="mb-1.5 font-mono text-xs uppercase tracking-wider text-white/50">Código copia e cola</p>
               <div className="flex items-stretch gap-2">
-                <p className="min-w-0 flex-1 truncate rounded-xl border border-border bg-muted/50 px-3 py-2.5 text-xs text-muted-foreground">
+                <p className="min-w-0 flex-1 truncate rounded-xl border border-white/[0.08] bg-white/[0.03] px-3 py-2.5 text-xs text-white/60">
                   {qrCode}
                 </p>
                 <button
@@ -1306,13 +1309,13 @@ function ReceiveModal({ open, onClose }: { open: boolean; onClose: () => void })
                     navigator.clipboard?.writeText(qrCode);
                     toast.success("Código copiado!");
                   }}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-3 text-sm font-semibold text-primary-foreground"
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-brand px-3 text-sm font-semibold text-primary-foreground shadow-lg shadow-[#ff6a00]/25 transition-transform active:scale-[0.96]"
                 >
                   <Copy className="h-4 w-4" /> Copiar
                 </button>
               </div>
             </div>
-            <div className="mt-5 flex items-center justify-center gap-2 rounded-xl bg-warning/15 py-3 text-sm font-medium text-warning-foreground">
+            <div className="mt-5 flex items-center justify-center gap-2 rounded-xl border border-[#ff6a00]/25 bg-[#ff6a00]/[0.08] py-3 text-sm font-medium text-[#ff8a3d]">
               <Loader2 className="h-4 w-4 animate-spin motion-reduce:animate-none" /> Aguardando
               pagamento…
             </div>
@@ -1320,7 +1323,7 @@ function ReceiveModal({ open, onClose }: { open: boolean; onClose: () => void })
               <button
                 onClick={simular}
                 disabled={simulando}
-                className="mt-3 text-xs font-medium text-lp-orange hover:underline disabled:opacity-60"
+                className="mt-3 text-xs font-medium text-[#ff8a3d] hover:underline disabled:opacity-60"
               >
                 {simulando ? "Confirmando…" : "(DEV) Simular pagamento recebido"}
               </button>
