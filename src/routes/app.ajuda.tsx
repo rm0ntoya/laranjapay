@@ -2,9 +2,11 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { Search, ChevronDown, Headset, CheckCircle2, Clock } from "lucide-react";
+import {
+  Search, ChevronDown, MessageSquareText, Send, Clock, CheckCircle2, LifeBuoy,
+  ShieldCheck, Wallet, User,
+} from "lucide-react";
 import { faqs } from "@/lib/mock-data";
-import { cn } from "@/lib/utils";
 import { criarTicketFn, listarTicketsFn } from "@/lib/api/suporte.functions";
 
 export const Route = createFileRoute("/app/ajuda")({
@@ -12,25 +14,25 @@ export const Route = createFileRoute("/app/ajuda")({
   component: Ajuda,
 });
 
-const statusLabel: Record<string, string> = {
-  aberto: "Aberto",
-  em_andamento: "Em andamento",
-  resolvido: "Resolvido",
+const CATEGORIA_ICON: Record<string, typeof Wallet> = {
+  PIX: Wallet,
+  Segurança: ShieldCheck,
+  Conta: User,
 };
 
-const statusStyle: Record<string, string> = {
-  Aberto: "bg-warning/20 text-warning-foreground",
-  "Em andamento": "bg-lp-orange/15 text-lp-orange-deep",
-  Resolvido: "bg-success/15 text-success",
+const STATUS_MAP: Record<string, { label: string; cls: string; icon: typeof Clock }> = {
+  aberto: { label: "Aberto", cls: "bg-[#ffb566]/15 text-[#ffb566]", icon: Clock },
+  em_andamento: { label: "Em andamento", cls: "bg-[#ff6a00]/15 text-[#ff8a3d]", icon: Clock },
+  resolvido: { label: "Resolvido", cls: "bg-emerald-500/15 text-emerald-400", icon: CheckCircle2 },
 };
 
 function Ajuda() {
-  const [query, setQuery] = useState("");
-  const [open, setOpen] = useState<number | null>(0);
+  const [busca, setBusca] = useState("");
+  const [aberta, setAberta] = useState<string | null>(faqs[0]?.pergunta ?? null);
   const [formOpen, setFormOpen] = useState(false);
-  const [sent, setSent] = useState(false);
   const [assunto, setAssunto] = useState("");
   const [descricao, setDescricao] = useState("");
+  const [sent, setSent] = useState(false);
 
   const queryClient = useQueryClient();
 
@@ -43,7 +45,6 @@ function Ajuda() {
     mutationFn: (input: { assunto: string; descricao: string }) => criarTicketFn({ data: input }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["suporte", "tickets"] });
-      setFormOpen(false);
       setSent(true);
       setAssunto("");
       setDescricao("");
@@ -56,42 +57,119 @@ function Ajuda() {
 
   const tickets = ticketsQuery.data ?? [];
 
-  const filtered = useMemo(
-    () => faqs.filter((f) => (f.pergunta + f.resposta).toLowerCase().includes(query.toLowerCase())),
-    [query],
+  const termo = busca.trim().toLowerCase();
+  const filtradas = useMemo(
+    () => (termo
+      ? faqs.filter((f) => f.pergunta.toLowerCase().includes(termo) || f.resposta.toLowerCase().includes(termo))
+      : faqs),
+    [termo],
   );
 
-  const categorias = Array.from(new Set(filtered.map((f) => f.categoria)));
+  const categorias = Array.from(new Set(filtradas.map((f) => f.categoria)));
+
+  function enviarChamado() {
+    if (!assunto.trim() || descricao.trim().length < 10 || criarTicketMutation.isPending) return;
+    criarTicketMutation.mutate({ assunto: assunto.trim(), descricao: descricao.trim() });
+  }
 
   return (
-    <div className="mx-auto max-w-2xl space-y-5">
-      <div className="relative">
-        <Search className="absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-        <input
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          placeholder="Buscar nas perguntas frequentes"
-          className="h-12 w-full rounded-xl border border-border bg-card pl-11 pr-4 text-sm text-foreground outline-none focus:border-lp-orange-light focus:ring-2 focus:ring-lp-orange-light/40"
+    <div className="mx-auto max-w-6xl space-y-8">
+      {/* Hero de busca sobre banner */}
+      <div className="relative isolate overflow-hidden rounded-[32px] border border-white/[0.08]">
+        <img
+          src="/images/relatorios-banner.png"
+          alt="Pintura em tons de laranja"
+          className="absolute inset-0 h-full w-full object-cover"
         />
+        <div className="absolute inset-0 bg-gradient-to-b from-[#050505]/40 via-[#050505]/75 to-[#050505]" />
+        <div className="relative flex flex-col items-center gap-5 px-6 py-16 text-center sm:py-20">
+          <span className="grid h-12 w-12 place-items-center rounded-2xl bg-[#ff6a00]/15 text-[#ff8a3d]">
+            <LifeBuoy className="h-6 w-6" />
+          </span>
+          <div>
+            <h2 className="text-3xl font-medium tracking-tight text-white sm:text-4xl">Como podemos ajudar?</h2>
+            <p className="mt-2 text-sm text-white/60">Busque nas perguntas frequentes ou fale com o suporte.</p>
+          </div>
+          <div className="relative w-full max-w-xl">
+            <Search className="pointer-events-none absolute left-4 top-1/2 h-[18px] w-[18px] -translate-y-1/2 text-white/35" />
+            <input
+              value={busca}
+              onChange={(e) => setBusca(e.target.value)}
+              placeholder="Ex.: QR code, chave PIX, webhook..."
+              className="h-[3.25rem] w-full rounded-2xl border border-white/[0.1] bg-black/50 pl-12 pr-4 text-sm text-white shadow-2xl outline-none backdrop-blur-xl transition-colors focus:border-[#ff6a00]/50"
+            />
+          </div>
+        </div>
       </div>
 
-      {/* Tickets */}
-      {tickets.length > 0 && (
-        <div>
-          <h2 className="mb-2 text-sm font-semibold text-foreground">Seus chamados</h2>
-          <div className="rounded-2xl border border-border bg-card">
-            {tickets.map((t, i) => {
-              const status = statusLabel[t.status] ?? t.status;
-              return (
-                <div key={t.id} className={cn("flex items-center gap-3 px-4 py-3", i > 0 && "border-t border-border/70")}>
-                  <span className="grid h-9 w-9 place-items-center rounded-lg bg-muted text-muted-foreground">
-                    {status === "Resolvido" ? <CheckCircle2 className="h-4 w-4 text-success" /> : <Clock className="h-4 w-4" />}
+      {/* FAQ por categoria */}
+      <div className="space-y-5">
+        {categorias.length === 0 ? (
+          <div className="rounded-3xl border border-white/[0.08] bg-black/40 p-10 text-center backdrop-blur-xl">
+            <p className="text-sm text-white/45">Nenhum resultado pra "{busca}". Tenta outro termo ou abre um chamado abaixo.</p>
+          </div>
+        ) : (
+          categorias.map((cat) => {
+            const CatIcon = CATEGORIA_ICON[cat] ?? LifeBuoy;
+            const itens = filtradas.filter((f) => f.categoria === cat);
+            return (
+              <div key={cat} className="rounded-3xl border border-white/[0.08] bg-black/40 backdrop-blur-xl">
+                <div className="flex items-center gap-2.5 border-b border-white/[0.06] px-6 py-4">
+                  <span className="grid h-8 w-8 place-items-center rounded-lg bg-[#ff6a00]/[0.1] text-[#ff8a3d]">
+                    <CatIcon className="h-4 w-4" />
                   </span>
+                  <h3 className="text-sm font-semibold text-white">{cat}</h3>
+                  <span className="ml-auto font-mono text-[11px] text-white/30">{itens.length}</span>
+                </div>
+                <div className="divide-y divide-white/[0.05]">
+                  {itens.map((f) => {
+                    const open = aberta === f.pergunta;
+                    return (
+                      <div key={f.pergunta}>
+                        <button
+                          onClick={() => setAberta(open ? null : f.pergunta)}
+                          aria-expanded={open}
+                          className="flex w-full items-center justify-between gap-4 px-6 py-4 text-left"
+                        >
+                          <span className={`text-[14px] font-medium ${open ? "text-white" : "text-white/75"}`}>{f.pergunta}</span>
+                          <ChevronDown className={`h-4 w-4 shrink-0 text-white/35 transition-transform ${open ? "rotate-180" : ""}`} />
+                        </button>
+                        {open && (
+                          <div className="px-6 pb-5">
+                            <p className="text-[13.5px] leading-relaxed text-white/55">{f.resposta}</p>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            );
+          })
+        )}
+      </div>
+
+      {/* Seus chamados */}
+      {tickets.length > 0 && (
+        <div className="rounded-3xl border border-white/[0.08] bg-black/40 p-6 backdrop-blur-xl">
+          <h3 className="mb-4 text-sm font-semibold text-white">Seus chamados</h3>
+          <div className="space-y-2.5">
+            {tickets.map((t) => {
+              const s = STATUS_MAP[t.status] ?? STATUS_MAP.aberto;
+              const Icon = s.icon;
+              return (
+                <div key={t.id} className="flex items-start gap-3 rounded-2xl border border-white/[0.06] bg-white/[0.02] p-4">
+                  <Icon className="mt-0.5 h-4 w-4 shrink-0 text-white/40" />
                   <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-medium text-foreground">{t.assunto}</p>
-                    <p className="text-xs text-muted-foreground">{t.descricao}</p>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <p className="text-[13.5px] font-medium text-white/90">{t.assunto}</p>
+                      <span className={`rounded-full px-2 py-0.5 font-mono text-[10px] uppercase tracking-wide ${s.cls}`}>{s.label}</span>
+                    </div>
+                    <p className="mt-1 line-clamp-2 text-[12.5px] text-white/45">{t.descricao}</p>
                   </div>
-                  <span className={cn("rounded-full px-2.5 py-0.5 text-xs font-semibold", statusStyle[status])}>{status}</span>
+                  <span className="shrink-0 font-mono text-[11px] text-white/30">
+                    {new Date(t.createdAt).toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" })}
+                  </span>
                 </div>
               );
             })}
@@ -99,81 +177,70 @@ function Ajuda() {
         </div>
       )}
 
-      {/* FAQ */}
-      <div className="space-y-4">
-        {categorias.map((cat) => (
-          <div key={cat}>
-            <h2 className="mb-2 text-sm font-semibold text-foreground">{cat}</h2>
-            <div className="rounded-2xl border border-border bg-card">
-              {filtered.filter((f) => f.categoria === cat).map((f) => {
-                const idx = faqs.indexOf(f);
-                const isOpen = open === idx;
-                return (
-                  <div key={f.pergunta} className="border-b border-border/70 last:border-0">
-                    <button
-                      onClick={() => setOpen(isOpen ? null : idx)}
-                      aria-expanded={isOpen}
-                      className="flex w-full items-center justify-between gap-3 px-4 py-3.5 text-left"
-                    >
-                      <span className="text-sm font-medium text-foreground">{f.pergunta}</span>
-                      <ChevronDown className={cn("h-4 w-4 shrink-0 text-muted-foreground transition-transform", isOpen && "rotate-180")} />
-                    </button>
-                    {isOpen && <p className="px-4 pb-4 text-sm text-muted-foreground">{f.resposta}</p>}
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-        ))}
-        {filtered.length === 0 && (
-          <p className="py-8 text-center text-sm text-muted-foreground">Nenhum resultado para "{query}".</p>
-        )}
-      </div>
-
-      {/* Contact support */}
-      <div className="rounded-2xl border border-border bg-card p-6">
-        <div className="flex items-start gap-3">
-          <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-gradient-brand text-primary-foreground"><Headset className="h-5 w-5" /></span>
+      {/* Ainda precisa de ajuda? */}
+      <div className="rounded-[32px] border border-[#ff6a00]/20 bg-gradient-to-b from-[#160c05] to-black p-7 sm:p-9">
+        <div className="flex flex-col items-start gap-1.5 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <h3 className="text-base font-semibold text-foreground">Não encontrou o que precisava?</h3>
-            <p className="mt-1 text-sm text-muted-foreground">Abra um chamado e nossa equipe responde por e-mail.</p>
+            <h3 className="flex items-center gap-2 text-lg font-medium text-white">
+              <MessageSquareText className="h-5 w-5 text-[#ff8a3d]" /> Ainda precisa de ajuda?
+            </h3>
+            <p className="mt-1 text-sm text-white/55">Abre um chamado e nosso time responde o mais rápido possível.</p>
           </div>
+          {!formOpen && (
+            <button
+              onClick={() => { setFormOpen(true); setSent(false); }}
+              className="mt-3 flex h-11 shrink-0 items-center gap-2 rounded-xl bg-gradient-brand px-6 text-sm font-semibold text-primary-foreground sm:mt-0"
+            >
+              Abrir chamado
+            </button>
+          )}
         </div>
-        {!formOpen && !sent && (
-          <button onClick={() => setFormOpen(true)} className="mt-4 h-11 w-full rounded-xl bg-gradient-brand text-sm font-semibold text-primary-foreground">
-            Abrir chamado
-          </button>
-        )}
-        {sent && (
-          <div className="mt-4 flex items-center gap-2 rounded-xl bg-success/10 p-3 text-sm font-medium text-success">
-            <CheckCircle2 className="h-4 w-4" /> Chamado enviado! Responderemos em breve por e-mail.
-          </div>
-        )}
-        {formOpen && !sent && (
-          <div className="mt-4 space-y-3">
-            <input
-              value={assunto}
-              onChange={(e) => setAssunto(e.target.value)}
-              placeholder="Assunto"
-              className="h-11 w-full rounded-xl border border-border bg-background px-4 text-sm text-foreground outline-none focus:border-lp-orange-light focus:ring-2 focus:ring-lp-orange-light/40"
-            />
-            <textarea
-              value={descricao}
-              onChange={(e) => setDescricao(e.target.value)}
-              placeholder="Descrição"
-              rows={4}
-              className="w-full rounded-xl border border-border bg-background px-4 py-3 text-sm text-foreground outline-none focus:border-lp-orange-light focus:ring-2 focus:ring-lp-orange-light/40"
-            />
-            <div className="flex gap-2">
-              <button onClick={() => setFormOpen(false)} className="h-11 flex-1 rounded-xl border border-border text-sm font-semibold text-foreground hover:bg-muted">Cancelar</button>
-              <button
-                onClick={() => criarTicketMutation.mutate({ assunto, descricao })}
-                disabled={!assunto.trim() || !descricao.trim() || criarTicketMutation.isPending}
-                className="h-11 flex-1 rounded-xl bg-gradient-brand text-sm font-semibold text-primary-foreground disabled:opacity-50"
-              >
-                {criarTicketMutation.isPending ? "Enviando..." : "Enviar"}
-              </button>
-            </div>
+
+        {formOpen && (
+          <div className="mt-6 space-y-4 border-t border-white/[0.08] pt-6">
+            {sent ? (
+              <div className="flex items-center gap-3 rounded-xl border border-emerald-500/25 bg-emerald-500/[0.08] p-4">
+                <CheckCircle2 className="h-5 w-5 shrink-0 text-emerald-400" />
+                <p className="text-sm text-white/80">Chamado enviado! Nosso time já foi notificado.</p>
+              </div>
+            ) : (
+              <>
+                <div>
+                  <label className="mb-1.5 block font-mono text-[11px] uppercase tracking-[0.1em] text-white/40">Assunto</label>
+                  <input
+                    value={assunto}
+                    onChange={(e) => setAssunto(e.target.value.slice(0, 80))}
+                    placeholder="Ex.: Webhook não está disparando"
+                    className="h-11 w-full rounded-xl border border-white/[0.08] bg-white/[0.03] px-4 text-sm text-white outline-none transition-colors focus:border-[#ff6a00]/50"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1.5 block font-mono text-[11px] uppercase tracking-[0.1em] text-white/40">Descrição</label>
+                  <textarea
+                    value={descricao}
+                    onChange={(e) => setDescricao(e.target.value.slice(0, 600))}
+                    rows={4}
+                    placeholder="Conta com detalhes o que está acontecendo..."
+                    className="w-full resize-none rounded-xl border border-white/[0.08] bg-white/[0.03] px-4 py-3 text-sm text-white outline-none transition-colors focus:border-[#ff6a00]/50"
+                  />
+                </div>
+                <div className="flex gap-3">
+                  <button
+                    onClick={() => setFormOpen(false)}
+                    className="h-11 rounded-xl border border-white/[0.1] px-5 text-sm font-medium text-white/70 transition-colors hover:bg-white/[0.04]"
+                  >
+                    Cancelar
+                  </button>
+                  <button
+                    onClick={enviarChamado}
+                    disabled={!assunto.trim() || descricao.trim().length < 10 || criarTicketMutation.isPending}
+                    className="flex h-11 items-center gap-2 rounded-xl bg-gradient-brand px-6 text-sm font-semibold text-primary-foreground disabled:opacity-40"
+                  >
+                    <Send className="h-4 w-4" /> {criarTicketMutation.isPending ? "Enviando..." : "Enviar chamado"}
+                  </button>
+                </div>
+              </>
+            )}
           </div>
         )}
       </div>
