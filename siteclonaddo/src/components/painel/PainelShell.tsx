@@ -31,7 +31,7 @@ const NAV: NavGroup[] = [
       { label: 'Produtos', icon: Package },
       { label: 'Meus Fluxos', icon: Workflow },
       { label: 'Extrato', icon: Receipt },
-      { label: 'Relatórios', icon: BarChart3 },
+      { label: 'Relatórios', icon: BarChart3, to: '/painel/relatorios' },
       { label: 'Inscritos', icon: Users },
     ],
   },

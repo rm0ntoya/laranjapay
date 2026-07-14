@@ -13,6 +13,7 @@ import LinkPagamentoPage from './pages/LinkPagamentoPage.tsx'
 import LinkPagamentoListaPage from './pages/LinkPagamentoListaPage.tsx'
 import CobrarEmailPage from './pages/CobrarEmailPage.tsx'
 import CobrarWhatsAppPage from './pages/CobrarWhatsAppPage.tsx'
+import RelatoriosPage from './pages/RelatoriosPage.tsx'
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
@@ -29,6 +30,7 @@ createRoot(document.getElementById('root')!).render(
         <Route path="/painel/link-pagamento/novo" element={<LinkPagamentoPage />} />
         <Route path="/painel/cobrar-email" element={<CobrarEmailPage />} />
         <Route path="/painel/cobrar-whatsapp" element={<CobrarWhatsAppPage />} />
+        <Route path="/painel/relatorios" element={<RelatoriosPage />} />
       </Routes>
     </BrowserRouter>
   </StrictMode>,
