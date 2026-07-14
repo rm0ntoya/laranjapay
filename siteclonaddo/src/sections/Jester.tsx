@@ -1,4 +1,5 @@
 import Reveal from '../components/Reveal'
+import TiltedCard from '../components/reactbits/TiltedCard/TiltedCard'
 
 export default function Jester() {
   return (
@@ -22,11 +23,18 @@ export default function Jester() {
         </Reveal>
 
         <Reveal delay={0.1}>
-          <div className="group relative overflow-hidden rounded-[28px] border border-white/[0.08] bg-[#0a0603] shadow-[0_30px_90px_-30px_rgba(0,0,0,0.7)]">
-            <img
-              src="/images/bobo-da-corte.png"
-              alt="Pintura de um bobo da corte sentado sozinho à mesa, olhando para baixo"
-              className="aspect-[4/3] w-full object-cover transition-transform duration-700 group-hover:scale-[1.03]"
+          <div className="relative aspect-[4/3] w-full overflow-hidden rounded-[28px] border border-white/[0.08] bg-[#0a0603] shadow-[0_30px_90px_-30px_rgba(0,0,0,0.7)]">
+            <TiltedCard
+              imageSrc="/images/bobo-da-corte.png"
+              altText="Pintura de um bobo da corte sentado sozinho à mesa, olhando para baixo"
+              containerHeight="100%"
+              containerWidth="100%"
+              imageHeight="100%"
+              imageWidth="100%"
+              rotateAmplitude={10}
+              scaleOnHover={1.04}
+              showMobileWarning={false}
+              showTooltip={false}
             />
             <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#0a0603]/60 via-transparent to-transparent" />
           </div>
