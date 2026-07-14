@@ -160,7 +160,7 @@ export default function AuthCard() {
   const isRegister = mode === "register";
 
   return (
-    <div className="grid min-h-screen bg-[#050505] md:grid-cols-2">
+    <div className="lp-cinematic dark grid min-h-screen bg-[#050505] md:grid-cols-2">
       <BrandPanel />
 
       {/* Right — forms */}

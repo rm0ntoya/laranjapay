@@ -68,6 +68,9 @@
 
   --font-display: "Sora", ui-sans-serif, system-ui, sans-serif;
   --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
+  /* Mantém o stack padrão do Tailwind fora do escopo .lp-cinematic (não muda
+     páginas fora do redesign, ex.: checkout público, admin). */
+  --font-mono: ui-monospace, "SFMono-Regular", Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
 }
 
 :root {
@@ -188,6 +191,25 @@
   h1, h2, h3, h4, h5 {
     font-family: var(--font-display);
   }
+}
+
+/*
+ * Escopo do painel cinematográfico (/app, /auth, termos/privacidade/docs).
+ * O redesign usa Geist/Geist Mono no lugar de Inter/Sora — sem afetar a
+ * landing page e o resto do host, que ficam fora deste seletor.
+ */
+.lp-cinematic {
+  --font-sans: "Geist", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Geist", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "Geist Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+  font-family: var(--font-sans);
+}
+.lp-cinematic h1,
+.lp-cinematic h2,
+.lp-cinematic h3,
+.lp-cinematic h4,
+.lp-cinematic h5 {
+  font-family: var(--font-sans);
 }
 
 @utility text-gradient-brand {

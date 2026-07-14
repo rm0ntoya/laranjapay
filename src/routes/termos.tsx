@@ -26,7 +26,7 @@ export const Route = createFileRoute("/termos")({
 
 function TermsPage() {
   return (
-    <main className="dark relative min-h-screen overflow-hidden bg-[#050505] text-white">
+    <main className="lp-cinematic dark relative min-h-screen overflow-hidden bg-[#050505] text-white">
       <div className="pointer-events-none absolute -left-32 top-0 h-96 w-96 rounded-full bg-[#ff6a00]/10 blur-[120px]" />
       <div className="pointer-events-none absolute -right-32 top-1/3 h-96 w-96 rounded-full bg-[#ff8a3d]/10 blur-[120px]" />
 

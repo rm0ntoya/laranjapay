@@ -250,7 +250,7 @@ function Shell({ children }: { children: ReactNode }) {
   const contentPad = collapsed ? "lg:pl-[4.75rem]" : "lg:pl-60";
 
   return (
-    <div className="min-h-dvh bg-background">
+    <div className="lp-cinematic min-h-dvh bg-background">
       {/* Desktop sidebar */}
       <aside
         className={cn(
