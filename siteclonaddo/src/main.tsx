@@ -9,6 +9,7 @@ import ReceberPage from './pages/ReceberPage.tsx'
 import EnviarPage from './pages/EnviarPage.tsx'
 import TransferirPage from './pages/TransferirPage.tsx'
 import SaqueAutomaticoPage from './pages/SaqueAutomaticoPage.tsx'
+import LinkPagamentoPage from './pages/LinkPagamentoPage.tsx'
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
@@ -21,6 +22,7 @@ createRoot(document.getElementById('root')!).render(
         <Route path="/painel/enviar" element={<EnviarPage />} />
         <Route path="/painel/transferir" element={<TransferirPage />} />
         <Route path="/painel/saque-automatico" element={<SaqueAutomaticoPage />} />
+        <Route path="/painel/link-pagamento" element={<LinkPagamentoPage />} />
       </Routes>
     </BrowserRouter>
   </StrictMode>,

@@ -25,7 +25,7 @@ const NAV: NavGroup[] = [
   {
     heading: 'Vendas',
     items: [
-      { label: 'Link de pagamento', icon: Link2 },
+      { label: 'Link de pagamento', icon: Link2, to: '/painel/link-pagamento' },
       { label: 'Cobrar por Email', icon: Mail },
       { label: 'Cobrar por WhatsApp', icon: MessageCircle },
       { label: 'Produtos', icon: Package },
