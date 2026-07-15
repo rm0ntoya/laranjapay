@@ -13,11 +13,13 @@ type Acao = {
 }
 
 export default function AcoesRapidas({ onSacar, sacarDisabled }: { onSacar?: () => void; sacarDisabled?: boolean }) {
-  const { openReceive } = useTransfer()
+  const { openSend, openReceive } = useTransfer()
 
   const acoes: Acao[] = [
     { label: 'Receber', icon: ArrowDownLeft, tint: 'bg-emerald-500/15 text-emerald-400', onClick: openReceive },
-    { label: 'Enviar', icon: ArrowUpRight, tint: 'btn-brand text-white', to: '/app/enviar' },
+    // "Enviar" é caso especial: no desktop navega pra /app/enviar (sem pop-up);
+    // no mobile mantém o pop-up (useTransfer). Ver render abaixo.
+    { label: 'Enviar', icon: ArrowUpRight, tint: 'btn-brand text-white' },
     { label: 'Cobrar', icon: Receipt, tint: 'bg-[#ff6a00]/15 text-[#ff8a3d]', to: '/app/cobrar-email' },
     { label: 'Link', icon: Link2, tint: 'bg-[#ffb566]/15 text-[#ffb566]', to: '/app/links' },
     { label: 'Sacar agora', icon: ArrowDownRight, tint: 'bg-emerald-500/15 text-emerald-400', onClick: onSacar, disabled: sacarDisabled },
@@ -38,6 +40,20 @@ export default function AcoesRapidas({ onSacar, sacarDisabled }: { onSacar?: () 
             <span className="text-sm font-semibold text-white">{a.label}</span>
           </>
         )
+
+        if (a.label === 'Enviar') {
+          return [
+            // Mobile (<sm): abre o modal de envio
+            <button key="Enviar-mobile" onClick={openSend} className={`${cardCls} flex sm:hidden`}>
+              {inner}
+            </button>,
+            // Desktop (>=sm): navega direto pra tela de Enviar, sem pop-up
+            <Link key="Enviar-desktop" to="/app/enviar" className={`${cardCls} hidden sm:flex`}>
+              {inner}
+            </Link>,
+          ]
+        }
+
         if (a.to) {
           return (
             <Link key={a.label} to={a.to} className={cardCls}>
