@@ -28,8 +28,10 @@ import { Route as PaySlugRouteImport } from './routes/pay.$slug'
 import { Route as OnboardingRetornoRouteImport } from './routes/onboarding.retorno'
 import { Route as CobrancaWhatsappIdRouteImport } from './routes/cobranca-whatsapp.$id'
 import { Route as CobrancaEmailIdRouteImport } from './routes/cobranca-email.$id'
+import { Route as BoletoIdRouteImport } from './routes/boleto.$id'
 import { Route as AppTransferirRouteImport } from './routes/app.transferir'
 import { Route as AppSaqueAutomaticoRouteImport } from './routes/app.saque-automatico'
+import { Route as AppSacarRouteImport } from './routes/app.sacar'
 import { Route as AppRelatoriosRouteImport } from './routes/app.relatorios'
 import { Route as AppReceberRouteImport } from './routes/app.receber'
 import { Route as AppProdutosRouteImport } from './routes/app.produtos'
@@ -45,6 +47,7 @@ import { Route as AppConquistasRouteImport } from './routes/app.conquistas'
 import { Route as AppCobrarWhatsappRouteImport } from './routes/app.cobrar-whatsapp'
 import { Route as AppCobrarEmailRouteImport } from './routes/app.cobrar-email'
 import { Route as AppBotsRouteImport } from './routes/app.bots'
+import { Route as AppBoletosRouteImport } from './routes/app.boletos'
 import { Route as AppApiRouteImport } from './routes/app.api'
 import { Route as AppAjudaRouteImport } from './routes/app.ajuda'
 import { Route as AppAfiliadosRouteImport } from './routes/app.afiliados'
@@ -53,8 +56,10 @@ import { Route as AdminUsuariosRouteImport } from './routes/admin.usuarios'
 import { Route as AdminTransacoesRouteImport } from './routes/admin.transacoes'
 import { Route as AdminTesourariaRouteImport } from './routes/admin.tesouraria'
 import { Route as AdminTaxasWhatsappRouteImport } from './routes/admin.taxas-whatsapp'
+import { Route as AdminTaxasCartaoRouteImport } from './routes/admin.taxas-cartao'
 import { Route as AdminTaxasRouteImport } from './routes/admin.taxas'
 import { Route as AdminNotificacoesTesteRouteImport } from './routes/admin.notificacoes-teste'
+import { Route as AdminIntegracoesRouteImport } from './routes/admin.integracoes'
 import { Route as AdminEnvioEmMassaRouteImport } from './routes/admin.envio-em-massa'
 import { Route as AdminConfiguracoesRouteImport } from './routes/admin.configuracoes'
 import { Route as AdminAfiliadosRouteImport } from './routes/admin.afiliados'
@@ -79,17 +84,21 @@ import { Route as AppConfigLembretesRouteImport } from './routes/app.config.lemb
 import { Route as AppApiAppIdRouteImport } from './routes/app.api.$appId'
 import { Route as ApiWebhookDiditRouteImport } from './routes/api/webhook/didit'
 import { Route as ApiV2ProfileRouteImport } from './routes/api/v2/profile'
+import { Route as ApiV2BoletosRouteImport } from './routes/api/v2/boletos'
 import { Route as ApiV2BalanceRouteImport } from './routes/api/v2/balance'
 import { Route as ApiUserWhatsappQrRouteImport } from './routes/api/user-whatsapp.qr'
 import { Route as ApiLinkAssetIdRouteImport } from './routes/api/link-asset.$id'
+import { Route as ApiCronTempPixKeyMaintenanceRouteImport } from './routes/api/cron/temp-pix-key-maintenance'
 import { Route as ApiCronNotificacaoTesteDeliverRouteImport } from './routes/api/cron/notificacao-teste-deliver'
 import { Route as ApiCronLiberarComissoesRouteImport } from './routes/api/cron/liberar-comissoes'
 import { Route as ApiCronFunnelJobsRouteImport } from './routes/api/cron/funnel-jobs'
 import { Route as ApiCronFlowJobsRouteImport } from './routes/api/cron/flow-jobs'
 import { Route as ApiCronDeliverWebhooksRouteImport } from './routes/api/cron/deliver-webhooks'
 import { Route as ApiCronCobrancaRemindersRouteImport } from './routes/api/cron/cobranca-reminders'
+import { Route as ApiCronCardBalanceReleaseRouteImport } from './routes/api/cron/card-balance-release'
 import { Route as ApiCronBroadcastWhatsappRouteImport } from './routes/api/cron/broadcast-whatsapp'
 import { Route as ApiCronBroadcastEmailRouteImport } from './routes/api/cron/broadcast-email'
+import { Route as ApiCronBoletoRemindersRouteImport } from './routes/api/cron/boleto-reminders'
 import { Route as ApiAdminRegistrarSchedulesRouteImport } from './routes/api/admin/registrar-schedules'
 import { Route as AdminUsuariosUserIdRouteImport } from './routes/admin.usuarios.$userId'
 import { Route as AdminAfiliadosContasRouteImport } from './routes/admin.afiliados.contas'
@@ -97,6 +106,7 @@ import { Route as ApiV2DevicesIndexRouteImport } from './routes/api/v2/devices/i
 import { Route as AppBotsBotIdDashboardRouteImport } from './routes/app.bots.$botId.dashboard'
 import { Route as ApiWebhookOnlyupTokenRouteImport } from './routes/api/webhook/onlyup.$token'
 import { Route as ApiWebhookGgpixTokenRouteImport } from './routes/api/webhook/ggpix.$token'
+import { Route as ApiWebhookAsaasTokenRouteImport } from './routes/api/webhook/asaas.$token'
 import { Route as ApiV2TransactionsCashoutRouteImport } from './routes/api/v2/transactions/cashout'
 import { Route as ApiV2TransactionsCashinRouteImport } from './routes/api/v2/transactions/cashin'
 import { Route as ApiV2SecurityPinStatusRouteImport } from './routes/api/v2/security/pin-status'
@@ -109,6 +119,7 @@ import { Route as ApiV2DevicesTokenRouteImport } from './routes/api/v2/devices/$
 import { Route as ApiV2CobrancaWhatsappRouteImport } from './routes/api/v2/cobranca/whatsapp'
 import { Route as ApiV2CobrancaListRouteImport } from './routes/api/v2/cobranca/list'
 import { Route as ApiV2CobrancaEmailRouteImport } from './routes/api/v2/cobranca/email'
+import { Route as ApiV2BoletosIdRouteImport } from './routes/api/v2/boletos.$id'
 import { Route as ApiV2AuthVerifyEmailRouteImport } from './routes/api/v2/auth/verify-email'
 import { Route as ApiV2AuthResetPasswordRouteImport } from './routes/api/v2/auth/reset-password'
 import { Route as ApiV2AuthResendCodeRouteImport } from './routes/api/v2/auth/resend-code'
@@ -219,6 +230,11 @@ const CobrancaEmailIdRoute = CobrancaEmailIdRouteImport.update({
   path: '/cobranca-email/$id',
   getParentRoute: () => rootRouteImport,
 } as any)
+const BoletoIdRoute = BoletoIdRouteImport.update({
+  id: '/boleto/$id',
+  path: '/boleto/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AppTransferirRoute = AppTransferirRouteImport.update({
   id: '/transferir',
   path: '/transferir',
@@ -227,6 +243,11 @@ const AppTransferirRoute = AppTransferirRouteImport.update({
 const AppSaqueAutomaticoRoute = AppSaqueAutomaticoRouteImport.update({
   id: '/saque-automatico',
   path: '/saque-automatico',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppSacarRoute = AppSacarRouteImport.update({
+  id: '/sacar',
+  path: '/sacar',
   getParentRoute: () => AppRoute,
 } as any)
 const AppRelatoriosRoute = AppRelatoriosRouteImport.update({
@@ -304,6 +325,11 @@ const AppBotsRoute = AppBotsRouteImport.update({
   path: '/bots',
   getParentRoute: () => AppRoute,
 } as any)
+const AppBoletosRoute = AppBoletosRouteImport.update({
+  id: '/boletos',
+  path: '/boletos',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppApiRoute = AppApiRouteImport.update({
   id: '/api',
   path: '/api',
@@ -344,6 +370,11 @@ const AdminTaxasWhatsappRoute = AdminTaxasWhatsappRouteImport.update({
   path: '/taxas-whatsapp',
   getParentRoute: () => AdminRoute,
 } as any)
+const AdminTaxasCartaoRoute = AdminTaxasCartaoRouteImport.update({
+  id: '/taxas-cartao',
+  path: '/taxas-cartao',
+  getParentRoute: () => AdminRoute,
+} as any)
 const AdminTaxasRoute = AdminTaxasRouteImport.update({
   id: '/taxas',
   path: '/taxas',
@@ -352,6 +383,11 @@ const AdminTaxasRoute = AdminTaxasRouteImport.update({
 const AdminNotificacoesTesteRoute = AdminNotificacoesTesteRouteImport.update({
   id: '/notificacoes-teste',
   path: '/notificacoes-teste',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminIntegracoesRoute = AdminIntegracoesRouteImport.update({
+  id: '/integracoes',
+  path: '/integracoes',
   getParentRoute: () => AdminRoute,
 } as any)
 const AdminEnvioEmMassaRoute = AdminEnvioEmMassaRouteImport.update({
@@ -475,6 +511,11 @@ const ApiV2ProfileRoute = ApiV2ProfileRouteImport.update({
   path: '/api/v2/profile',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiV2BoletosRoute = ApiV2BoletosRouteImport.update({
+  id: '/api/v2/boletos',
+  path: '/api/v2/boletos',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiV2BalanceRoute = ApiV2BalanceRouteImport.update({
   id: '/api/v2/balance',
   path: '/api/v2/balance',
@@ -490,6 +531,12 @@ const ApiLinkAssetIdRoute = ApiLinkAssetIdRouteImport.update({
   path: '/api/link-asset/$id',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiCronTempPixKeyMaintenanceRoute =
+  ApiCronTempPixKeyMaintenanceRouteImport.update({
+    id: '/api/cron/temp-pix-key-maintenance',
+    path: '/api/cron/temp-pix-key-maintenance',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiCronNotificacaoTesteDeliverRoute =
   ApiCronNotificacaoTesteDeliverRouteImport.update({
     id: '/api/cron/notificacao-teste-deliver',
@@ -522,6 +569,12 @@ const ApiCronCobrancaRemindersRoute =
     path: '/api/cron/cobranca-reminders',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiCronCardBalanceReleaseRoute =
+  ApiCronCardBalanceReleaseRouteImport.update({
+    id: '/api/cron/card-balance-release',
+    path: '/api/cron/card-balance-release',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiCronBroadcastWhatsappRoute =
   ApiCronBroadcastWhatsappRouteImport.update({
     id: '/api/cron/broadcast-whatsapp',
@@ -531,6 +584,11 @@ const ApiCronBroadcastWhatsappRoute =
 const ApiCronBroadcastEmailRoute = ApiCronBroadcastEmailRouteImport.update({
   id: '/api/cron/broadcast-email',
   path: '/api/cron/broadcast-email',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiCronBoletoRemindersRoute = ApiCronBoletoRemindersRouteImport.update({
+  id: '/api/cron/boleto-reminders',
+  path: '/api/cron/boleto-reminders',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiAdminRegistrarSchedulesRoute =
@@ -567,6 +625,11 @@ const ApiWebhookOnlyupTokenRoute = ApiWebhookOnlyupTokenRouteImport.update({
 const ApiWebhookGgpixTokenRoute = ApiWebhookGgpixTokenRouteImport.update({
   id: '/api/webhook/ggpix/$token',
   path: '/api/webhook/ggpix/$token',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiWebhookAsaasTokenRoute = ApiWebhookAsaasTokenRouteImport.update({
+  id: '/api/webhook/asaas/$token',
+  path: '/api/webhook/asaas/$token',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiV2TransactionsCashoutRoute =
@@ -629,6 +692,11 @@ const ApiV2CobrancaEmailRoute = ApiV2CobrancaEmailRouteImport.update({
   id: '/api/v2/cobranca/email',
   path: '/api/v2/cobranca/email',
   getParentRoute: () => rootRouteImport,
+} as any)
+const ApiV2BoletosIdRoute = ApiV2BoletosIdRouteImport.update({
+  id: '/$id',
+  path: '/$id',
+  getParentRoute: () => ApiV2BoletosRoute,
 } as any)
 const ApiV2AuthVerifyEmailRoute = ApiV2AuthVerifyEmailRouteImport.update({
   id: '/api/v2/auth/verify-email',
@@ -720,8 +788,10 @@ export interface FileRoutesByFullPath {
   '/admin/afiliados': typeof AdminAfiliadosRouteWithChildren
   '/admin/configuracoes': typeof AdminConfiguracoesRoute
   '/admin/envio-em-massa': typeof AdminEnvioEmMassaRoute
+  '/admin/integracoes': typeof AdminIntegracoesRoute
   '/admin/notificacoes-teste': typeof AdminNotificacoesTesteRoute
   '/admin/taxas': typeof AdminTaxasRoute
+  '/admin/taxas-cartao': typeof AdminTaxasCartaoRoute
   '/admin/taxas-whatsapp': typeof AdminTaxasWhatsappRoute
   '/admin/tesouraria': typeof AdminTesourariaRoute
   '/admin/transacoes': typeof AdminTransacoesRoute
@@ -730,6 +800,7 @@ export interface FileRoutesByFullPath {
   '/app/afiliados': typeof AppAfiliadosRoute
   '/app/ajuda': typeof AppAjudaRoute
   '/app/api': typeof AppApiRouteWithChildren
+  '/app/boletos': typeof AppBoletosRoute
   '/app/bots': typeof AppBotsRouteWithChildren
   '/app/cobrar-email': typeof AppCobrarEmailRoute
   '/app/cobrar-whatsapp': typeof AppCobrarWhatsappRoute
@@ -745,8 +816,10 @@ export interface FileRoutesByFullPath {
   '/app/produtos': typeof AppProdutosRouteWithChildren
   '/app/receber': typeof AppReceberRoute
   '/app/relatorios': typeof AppRelatoriosRoute
+  '/app/sacar': typeof AppSacarRoute
   '/app/saque-automatico': typeof AppSaqueAutomaticoRoute
   '/app/transferir': typeof AppTransferirRoute
+  '/boleto/$id': typeof BoletoIdRoute
   '/cobranca-email/$id': typeof CobrancaEmailIdRoute
   '/cobranca-whatsapp/$id': typeof CobrancaWhatsappIdRoute
   '/onboarding/retorno': typeof OnboardingRetornoRoute
@@ -759,17 +832,21 @@ export interface FileRoutesByFullPath {
   '/admin/afiliados/contas': typeof AdminAfiliadosContasRoute
   '/admin/usuarios/$userId': typeof AdminUsuariosUserIdRoute
   '/api/admin/registrar-schedules': typeof ApiAdminRegistrarSchedulesRoute
+  '/api/cron/boleto-reminders': typeof ApiCronBoletoRemindersRoute
   '/api/cron/broadcast-email': typeof ApiCronBroadcastEmailRoute
   '/api/cron/broadcast-whatsapp': typeof ApiCronBroadcastWhatsappRoute
+  '/api/cron/card-balance-release': typeof ApiCronCardBalanceReleaseRoute
   '/api/cron/cobranca-reminders': typeof ApiCronCobrancaRemindersRoute
   '/api/cron/deliver-webhooks': typeof ApiCronDeliverWebhooksRoute
   '/api/cron/flow-jobs': typeof ApiCronFlowJobsRoute
   '/api/cron/funnel-jobs': typeof ApiCronFunnelJobsRoute
   '/api/cron/liberar-comissoes': typeof ApiCronLiberarComissoesRoute
   '/api/cron/notificacao-teste-deliver': typeof ApiCronNotificacaoTesteDeliverRoute
+  '/api/cron/temp-pix-key-maintenance': typeof ApiCronTempPixKeyMaintenanceRoute
   '/api/link-asset/$id': typeof ApiLinkAssetIdRoute
   '/api/user-whatsapp/qr': typeof ApiUserWhatsappQrRoute
   '/api/v2/balance': typeof ApiV2BalanceRoute
+  '/api/v2/boletos': typeof ApiV2BoletosRouteWithChildren
   '/api/v2/profile': typeof ApiV2ProfileRoute
   '/api/webhook/didit': typeof ApiWebhookDiditRoute
   '/app/api/$appId': typeof AppApiAppIdRoute
@@ -802,6 +879,7 @@ export interface FileRoutesByFullPath {
   '/api/v2/auth/resend-code': typeof ApiV2AuthResendCodeRoute
   '/api/v2/auth/reset-password': typeof ApiV2AuthResetPasswordRoute
   '/api/v2/auth/verify-email': typeof ApiV2AuthVerifyEmailRoute
+  '/api/v2/boletos/$id': typeof ApiV2BoletosIdRoute
   '/api/v2/cobranca/email': typeof ApiV2CobrancaEmailRoute
   '/api/v2/cobranca/list': typeof ApiV2CobrancaListRoute
   '/api/v2/cobranca/whatsapp': typeof ApiV2CobrancaWhatsappRoute
@@ -814,6 +892,7 @@ export interface FileRoutesByFullPath {
   '/api/v2/security/pin-status': typeof ApiV2SecurityPinStatusRoute
   '/api/v2/transactions/cashin': typeof ApiV2TransactionsCashinRoute
   '/api/v2/transactions/cashout': typeof ApiV2TransactionsCashoutRoute
+  '/api/webhook/asaas/$token': typeof ApiWebhookAsaasTokenRoute
   '/api/webhook/ggpix/$token': typeof ApiWebhookGgpixTokenRoute
   '/api/webhook/onlyup/$token': typeof ApiWebhookOnlyupTokenRoute
   '/app/bots/$botId/dashboard': typeof AppBotsBotIdDashboardRoute
@@ -833,8 +912,10 @@ export interface FileRoutesByTo {
   '/termos': typeof TermosRoute
   '/admin/configuracoes': typeof AdminConfiguracoesRoute
   '/admin/envio-em-massa': typeof AdminEnvioEmMassaRoute
+  '/admin/integracoes': typeof AdminIntegracoesRoute
   '/admin/notificacoes-teste': typeof AdminNotificacoesTesteRoute
   '/admin/taxas': typeof AdminTaxasRoute
+  '/admin/taxas-cartao': typeof AdminTaxasCartaoRoute
   '/admin/taxas-whatsapp': typeof AdminTaxasWhatsappRoute
   '/admin/tesouraria': typeof AdminTesourariaRoute
   '/admin/transacoes': typeof AdminTransacoesRoute
@@ -842,6 +923,7 @@ export interface FileRoutesByTo {
   '/app/afiliados': typeof AppAfiliadosRoute
   '/app/ajuda': typeof AppAjudaRoute
   '/app/api': typeof AppApiRouteWithChildren
+  '/app/boletos': typeof AppBoletosRoute
   '/app/cobrar-email': typeof AppCobrarEmailRoute
   '/app/cobrar-whatsapp': typeof AppCobrarWhatsappRoute
   '/app/conquistas': typeof AppConquistasRoute
@@ -851,8 +933,10 @@ export interface FileRoutesByTo {
   '/app/inscritos': typeof AppInscritosRoute
   '/app/receber': typeof AppReceberRoute
   '/app/relatorios': typeof AppRelatoriosRoute
+  '/app/sacar': typeof AppSacarRoute
   '/app/saque-automatico': typeof AppSaqueAutomaticoRoute
   '/app/transferir': typeof AppTransferirRoute
+  '/boleto/$id': typeof BoletoIdRoute
   '/cobranca-email/$id': typeof CobrancaEmailIdRoute
   '/cobranca-whatsapp/$id': typeof CobrancaWhatsappIdRoute
   '/onboarding/retorno': typeof OnboardingRetornoRoute
@@ -865,17 +949,21 @@ export interface FileRoutesByTo {
   '/admin/afiliados/contas': typeof AdminAfiliadosContasRoute
   '/admin/usuarios/$userId': typeof AdminUsuariosUserIdRoute
   '/api/admin/registrar-schedules': typeof ApiAdminRegistrarSchedulesRoute
+  '/api/cron/boleto-reminders': typeof ApiCronBoletoRemindersRoute
   '/api/cron/broadcast-email': typeof ApiCronBroadcastEmailRoute
   '/api/cron/broadcast-whatsapp': typeof ApiCronBroadcastWhatsappRoute
+  '/api/cron/card-balance-release': typeof ApiCronCardBalanceReleaseRoute
   '/api/cron/cobranca-reminders': typeof ApiCronCobrancaRemindersRoute
   '/api/cron/deliver-webhooks': typeof ApiCronDeliverWebhooksRoute
   '/api/cron/flow-jobs': typeof ApiCronFlowJobsRoute
   '/api/cron/funnel-jobs': typeof ApiCronFunnelJobsRoute
   '/api/cron/liberar-comissoes': typeof ApiCronLiberarComissoesRoute
   '/api/cron/notificacao-teste-deliver': typeof ApiCronNotificacaoTesteDeliverRoute
+  '/api/cron/temp-pix-key-maintenance': typeof ApiCronTempPixKeyMaintenanceRoute
   '/api/link-asset/$id': typeof ApiLinkAssetIdRoute
   '/api/user-whatsapp/qr': typeof ApiUserWhatsappQrRoute
   '/api/v2/balance': typeof ApiV2BalanceRoute
+  '/api/v2/boletos': typeof ApiV2BoletosRouteWithChildren
   '/api/v2/profile': typeof ApiV2ProfileRoute
   '/api/webhook/didit': typeof ApiWebhookDiditRoute
   '/app/api/$appId': typeof AppApiAppIdRoute
@@ -908,6 +996,7 @@ export interface FileRoutesByTo {
   '/api/v2/auth/resend-code': typeof ApiV2AuthResendCodeRoute
   '/api/v2/auth/reset-password': typeof ApiV2AuthResetPasswordRoute
   '/api/v2/auth/verify-email': typeof ApiV2AuthVerifyEmailRoute
+  '/api/v2/boletos/$id': typeof ApiV2BoletosIdRoute
   '/api/v2/cobranca/email': typeof ApiV2CobrancaEmailRoute
   '/api/v2/cobranca/list': typeof ApiV2CobrancaListRoute
   '/api/v2/cobranca/whatsapp': typeof ApiV2CobrancaWhatsappRoute
@@ -920,6 +1009,7 @@ export interface FileRoutesByTo {
   '/api/v2/security/pin-status': typeof ApiV2SecurityPinStatusRoute
   '/api/v2/transactions/cashin': typeof ApiV2TransactionsCashinRoute
   '/api/v2/transactions/cashout': typeof ApiV2TransactionsCashoutRoute
+  '/api/webhook/asaas/$token': typeof ApiWebhookAsaasTokenRoute
   '/api/webhook/ggpix/$token': typeof ApiWebhookGgpixTokenRoute
   '/api/webhook/onlyup/$token': typeof ApiWebhookOnlyupTokenRoute
   '/app/bots/$botId/dashboard': typeof AppBotsBotIdDashboardRoute
@@ -943,8 +1033,10 @@ export interface FileRoutesById {
   '/admin/afiliados': typeof AdminAfiliadosRouteWithChildren
   '/admin/configuracoes': typeof AdminConfiguracoesRoute
   '/admin/envio-em-massa': typeof AdminEnvioEmMassaRoute
+  '/admin/integracoes': typeof AdminIntegracoesRoute
   '/admin/notificacoes-teste': typeof AdminNotificacoesTesteRoute
   '/admin/taxas': typeof AdminTaxasRoute
+  '/admin/taxas-cartao': typeof AdminTaxasCartaoRoute
   '/admin/taxas-whatsapp': typeof AdminTaxasWhatsappRoute
   '/admin/tesouraria': typeof AdminTesourariaRoute
   '/admin/transacoes': typeof AdminTransacoesRoute
@@ -953,6 +1045,7 @@ export interface FileRoutesById {
   '/app/afiliados': typeof AppAfiliadosRoute
   '/app/ajuda': typeof AppAjudaRoute
   '/app/api': typeof AppApiRouteWithChildren
+  '/app/boletos': typeof AppBoletosRoute
   '/app/bots': typeof AppBotsRouteWithChildren
   '/app/cobrar-email': typeof AppCobrarEmailRoute
   '/app/cobrar-whatsapp': typeof AppCobrarWhatsappRoute
@@ -968,8 +1061,10 @@ export interface FileRoutesById {
   '/app/produtos': typeof AppProdutosRouteWithChildren
   '/app/receber': typeof AppReceberRoute
   '/app/relatorios': typeof AppRelatoriosRoute
+  '/app/sacar': typeof AppSacarRoute
   '/app/saque-automatico': typeof AppSaqueAutomaticoRoute
   '/app/transferir': typeof AppTransferirRoute
+  '/boleto/$id': typeof BoletoIdRoute
   '/cobranca-email/$id': typeof CobrancaEmailIdRoute
   '/cobranca-whatsapp/$id': typeof CobrancaWhatsappIdRoute
   '/onboarding/retorno': typeof OnboardingRetornoRoute
@@ -982,17 +1077,21 @@ export interface FileRoutesById {
   '/admin/afiliados/contas': typeof AdminAfiliadosContasRoute
   '/admin/usuarios/$userId': typeof AdminUsuariosUserIdRoute
   '/api/admin/registrar-schedules': typeof ApiAdminRegistrarSchedulesRoute
+  '/api/cron/boleto-reminders': typeof ApiCronBoletoRemindersRoute
   '/api/cron/broadcast-email': typeof ApiCronBroadcastEmailRoute
   '/api/cron/broadcast-whatsapp': typeof ApiCronBroadcastWhatsappRoute
+  '/api/cron/card-balance-release': typeof ApiCronCardBalanceReleaseRoute
   '/api/cron/cobranca-reminders': typeof ApiCronCobrancaRemindersRoute
   '/api/cron/deliver-webhooks': typeof ApiCronDeliverWebhooksRoute
   '/api/cron/flow-jobs': typeof ApiCronFlowJobsRoute
   '/api/cron/funnel-jobs': typeof ApiCronFunnelJobsRoute
   '/api/cron/liberar-comissoes': typeof ApiCronLiberarComissoesRoute
   '/api/cron/notificacao-teste-deliver': typeof ApiCronNotificacaoTesteDeliverRoute
+  '/api/cron/temp-pix-key-maintenance': typeof ApiCronTempPixKeyMaintenanceRoute
   '/api/link-asset/$id': typeof ApiLinkAssetIdRoute
   '/api/user-whatsapp/qr': typeof ApiUserWhatsappQrRoute
   '/api/v2/balance': typeof ApiV2BalanceRoute
+  '/api/v2/boletos': typeof ApiV2BoletosRouteWithChildren
   '/api/v2/profile': typeof ApiV2ProfileRoute
   '/api/webhook/didit': typeof ApiWebhookDiditRoute
   '/app/api/$appId': typeof AppApiAppIdRoute
@@ -1025,6 +1124,7 @@ export interface FileRoutesById {
   '/api/v2/auth/resend-code': typeof ApiV2AuthResendCodeRoute
   '/api/v2/auth/reset-password': typeof ApiV2AuthResetPasswordRoute
   '/api/v2/auth/verify-email': typeof ApiV2AuthVerifyEmailRoute
+  '/api/v2/boletos/$id': typeof ApiV2BoletosIdRoute
   '/api/v2/cobranca/email': typeof ApiV2CobrancaEmailRoute
   '/api/v2/cobranca/list': typeof ApiV2CobrancaListRoute
   '/api/v2/cobranca/whatsapp': typeof ApiV2CobrancaWhatsappRoute
@@ -1037,6 +1137,7 @@ export interface FileRoutesById {
   '/api/v2/security/pin-status': typeof ApiV2SecurityPinStatusRoute
   '/api/v2/transactions/cashin': typeof ApiV2TransactionsCashinRoute
   '/api/v2/transactions/cashout': typeof ApiV2TransactionsCashoutRoute
+  '/api/webhook/asaas/$token': typeof ApiWebhookAsaasTokenRoute
   '/api/webhook/ggpix/$token': typeof ApiWebhookGgpixTokenRoute
   '/api/webhook/onlyup/$token': typeof ApiWebhookOnlyupTokenRoute
   '/app/bots/$botId/dashboard': typeof AppBotsBotIdDashboardRoute
@@ -1061,8 +1162,10 @@ export interface FileRouteTypes {
     | '/admin/afiliados'
     | '/admin/configuracoes'
     | '/admin/envio-em-massa'
+    | '/admin/integracoes'
     | '/admin/notificacoes-teste'
     | '/admin/taxas'
+    | '/admin/taxas-cartao'
     | '/admin/taxas-whatsapp'
     | '/admin/tesouraria'
     | '/admin/transacoes'
@@ -1071,6 +1174,7 @@ export interface FileRouteTypes {
     | '/app/afiliados'
     | '/app/ajuda'
     | '/app/api'
+    | '/app/boletos'
     | '/app/bots'
     | '/app/cobrar-email'
     | '/app/cobrar-whatsapp'
@@ -1086,8 +1190,10 @@ export interface FileRouteTypes {
     | '/app/produtos'
     | '/app/receber'
     | '/app/relatorios'
+    | '/app/sacar'
     | '/app/saque-automatico'
     | '/app/transferir'
+    | '/boleto/$id'
     | '/cobranca-email/$id'
     | '/cobranca-whatsapp/$id'
     | '/onboarding/retorno'
@@ -1100,17 +1206,21 @@ export interface FileRouteTypes {
     | '/admin/afiliados/contas'
     | '/admin/usuarios/$userId'
     | '/api/admin/registrar-schedules'
+    | '/api/cron/boleto-reminders'
     | '/api/cron/broadcast-email'
     | '/api/cron/broadcast-whatsapp'
+    | '/api/cron/card-balance-release'
     | '/api/cron/cobranca-reminders'
     | '/api/cron/deliver-webhooks'
     | '/api/cron/flow-jobs'
     | '/api/cron/funnel-jobs'
     | '/api/cron/liberar-comissoes'
     | '/api/cron/notificacao-teste-deliver'
+    | '/api/cron/temp-pix-key-maintenance'
     | '/api/link-asset/$id'
     | '/api/user-whatsapp/qr'
     | '/api/v2/balance'
+    | '/api/v2/boletos'
     | '/api/v2/profile'
     | '/api/webhook/didit'
     | '/app/api/$appId'
@@ -1143,6 +1253,7 @@ export interface FileRouteTypes {
     | '/api/v2/auth/resend-code'
     | '/api/v2/auth/reset-password'
     | '/api/v2/auth/verify-email'
+    | '/api/v2/boletos/$id'
     | '/api/v2/cobranca/email'
     | '/api/v2/cobranca/list'
     | '/api/v2/cobranca/whatsapp'
@@ -1155,6 +1266,7 @@ export interface FileRouteTypes {
     | '/api/v2/security/pin-status'
     | '/api/v2/transactions/cashin'
     | '/api/v2/transactions/cashout'
+    | '/api/webhook/asaas/$token'
     | '/api/webhook/ggpix/$token'
     | '/api/webhook/onlyup/$token'
     | '/app/bots/$botId/dashboard'
@@ -1174,8 +1286,10 @@ export interface FileRouteTypes {
     | '/termos'
     | '/admin/configuracoes'
     | '/admin/envio-em-massa'
+    | '/admin/integracoes'
     | '/admin/notificacoes-teste'
     | '/admin/taxas'
+    | '/admin/taxas-cartao'
     | '/admin/taxas-whatsapp'
     | '/admin/tesouraria'
     | '/admin/transacoes'
@@ -1183,6 +1297,7 @@ export interface FileRouteTypes {
     | '/app/afiliados'
     | '/app/ajuda'
     | '/app/api'
+    | '/app/boletos'
     | '/app/cobrar-email'
     | '/app/cobrar-whatsapp'
     | '/app/conquistas'
@@ -1192,8 +1307,10 @@ export interface FileRouteTypes {
     | '/app/inscritos'
     | '/app/receber'
     | '/app/relatorios'
+    | '/app/sacar'
     | '/app/saque-automatico'
     | '/app/transferir'
+    | '/boleto/$id'
     | '/cobranca-email/$id'
     | '/cobranca-whatsapp/$id'
     | '/onboarding/retorno'
@@ -1206,17 +1323,21 @@ export interface FileRouteTypes {
     | '/admin/afiliados/contas'
     | '/admin/usuarios/$userId'
     | '/api/admin/registrar-schedules'
+    | '/api/cron/boleto-reminders'
     | '/api/cron/broadcast-email'
     | '/api/cron/broadcast-whatsapp'
+    | '/api/cron/card-balance-release'
     | '/api/cron/cobranca-reminders'
     | '/api/cron/deliver-webhooks'
     | '/api/cron/flow-jobs'
     | '/api/cron/funnel-jobs'
     | '/api/cron/liberar-comissoes'
     | '/api/cron/notificacao-teste-deliver'
+    | '/api/cron/temp-pix-key-maintenance'
     | '/api/link-asset/$id'
     | '/api/user-whatsapp/qr'
     | '/api/v2/balance'
+    | '/api/v2/boletos'
     | '/api/v2/profile'
     | '/api/webhook/didit'
     | '/app/api/$appId'
@@ -1249,6 +1370,7 @@ export interface FileRouteTypes {
     | '/api/v2/auth/resend-code'
     | '/api/v2/auth/reset-password'
     | '/api/v2/auth/verify-email'
+    | '/api/v2/boletos/$id'
     | '/api/v2/cobranca/email'
     | '/api/v2/cobranca/list'
     | '/api/v2/cobranca/whatsapp'
@@ -1261,6 +1383,7 @@ export interface FileRouteTypes {
     | '/api/v2/security/pin-status'
     | '/api/v2/transactions/cashin'
     | '/api/v2/transactions/cashout'
+    | '/api/webhook/asaas/$token'
     | '/api/webhook/ggpix/$token'
     | '/api/webhook/onlyup/$token'
     | '/app/bots/$botId/dashboard'
@@ -1283,8 +1406,10 @@ export interface FileRouteTypes {
     | '/admin/afiliados'
     | '/admin/configuracoes'
     | '/admin/envio-em-massa'
+    | '/admin/integracoes'
     | '/admin/notificacoes-teste'
     | '/admin/taxas'
+    | '/admin/taxas-cartao'
     | '/admin/taxas-whatsapp'
     | '/admin/tesouraria'
     | '/admin/transacoes'
@@ -1293,6 +1418,7 @@ export interface FileRouteTypes {
     | '/app/afiliados'
     | '/app/ajuda'
     | '/app/api'
+    | '/app/boletos'
     | '/app/bots'
     | '/app/cobrar-email'
     | '/app/cobrar-whatsapp'
@@ -1308,8 +1434,10 @@ export interface FileRouteTypes {
     | '/app/produtos'
     | '/app/receber'
     | '/app/relatorios'
+    | '/app/sacar'
     | '/app/saque-automatico'
     | '/app/transferir'
+    | '/boleto/$id'
     | '/cobranca-email/$id'
     | '/cobranca-whatsapp/$id'
     | '/onboarding/retorno'
@@ -1322,17 +1450,21 @@ export interface FileRouteTypes {
     | '/admin/afiliados/contas'
     | '/admin/usuarios/$userId'
     | '/api/admin/registrar-schedules'
+    | '/api/cron/boleto-reminders'
     | '/api/cron/broadcast-email'
     | '/api/cron/broadcast-whatsapp'
+    | '/api/cron/card-balance-release'
     | '/api/cron/cobranca-reminders'
     | '/api/cron/deliver-webhooks'
     | '/api/cron/flow-jobs'
     | '/api/cron/funnel-jobs'
     | '/api/cron/liberar-comissoes'
     | '/api/cron/notificacao-teste-deliver'
+    | '/api/cron/temp-pix-key-maintenance'
     | '/api/link-asset/$id'
     | '/api/user-whatsapp/qr'
     | '/api/v2/balance'
+    | '/api/v2/boletos'
     | '/api/v2/profile'
     | '/api/webhook/didit'
     | '/app/api/$appId'
@@ -1365,6 +1497,7 @@ export interface FileRouteTypes {
     | '/api/v2/auth/resend-code'
     | '/api/v2/auth/reset-password'
     | '/api/v2/auth/verify-email'
+    | '/api/v2/boletos/$id'
     | '/api/v2/cobranca/email'
     | '/api/v2/cobranca/list'
     | '/api/v2/cobranca/whatsapp'
@@ -1377,6 +1510,7 @@ export interface FileRouteTypes {
     | '/api/v2/security/pin-status'
     | '/api/v2/transactions/cashin'
     | '/api/v2/transactions/cashout'
+    | '/api/webhook/asaas/$token'
     | '/api/webhook/ggpix/$token'
     | '/api/webhook/onlyup/$token'
     | '/app/bots/$botId/dashboard'
@@ -1397,6 +1531,7 @@ export interface RootRouteChildren {
   PrivacidadeRoute: typeof PrivacidadeRoute
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
   TermosRoute: typeof TermosRoute
+  BoletoIdRoute: typeof BoletoIdRoute
   CobrancaEmailIdRoute: typeof CobrancaEmailIdRoute
   CobrancaWhatsappIdRoute: typeof CobrancaWhatsappIdRoute
   OnboardingRetornoRoute: typeof OnboardingRetornoRoute
@@ -1405,17 +1540,21 @@ export interface RootRouteChildren {
   UnsubscribeTokenRoute: typeof UnsubscribeTokenRoute
   OnboardingIndexRoute: typeof OnboardingIndexRoute
   ApiAdminRegistrarSchedulesRoute: typeof ApiAdminRegistrarSchedulesRoute
+  ApiCronBoletoRemindersRoute: typeof ApiCronBoletoRemindersRoute
   ApiCronBroadcastEmailRoute: typeof ApiCronBroadcastEmailRoute
   ApiCronBroadcastWhatsappRoute: typeof ApiCronBroadcastWhatsappRoute
+  ApiCronCardBalanceReleaseRoute: typeof ApiCronCardBalanceReleaseRoute
   ApiCronCobrancaRemindersRoute: typeof ApiCronCobrancaRemindersRoute
   ApiCronDeliverWebhooksRoute: typeof ApiCronDeliverWebhooksRoute
   ApiCronFlowJobsRoute: typeof ApiCronFlowJobsRoute
   ApiCronFunnelJobsRoute: typeof ApiCronFunnelJobsRoute
   ApiCronLiberarComissoesRoute: typeof ApiCronLiberarComissoesRoute
   ApiCronNotificacaoTesteDeliverRoute: typeof ApiCronNotificacaoTesteDeliverRoute
+  ApiCronTempPixKeyMaintenanceRoute: typeof ApiCronTempPixKeyMaintenanceRoute
   ApiLinkAssetIdRoute: typeof ApiLinkAssetIdRoute
   ApiUserWhatsappQrRoute: typeof ApiUserWhatsappQrRoute
   ApiV2BalanceRoute: typeof ApiV2BalanceRoute
+  ApiV2BoletosRoute: typeof ApiV2BoletosRouteWithChildren
   ApiV2ProfileRoute: typeof ApiV2ProfileRoute
   ApiWebhookDiditRoute: typeof ApiWebhookDiditRoute
   CobrancaBumpCobrancaIdConfigIdRoute: typeof CobrancaBumpCobrancaIdConfigIdRoute
@@ -1442,6 +1581,7 @@ export interface RootRouteChildren {
   ApiV2SecurityPinStatusRoute: typeof ApiV2SecurityPinStatusRoute
   ApiV2TransactionsCashinRoute: typeof ApiV2TransactionsCashinRoute
   ApiV2TransactionsCashoutRoute: typeof ApiV2TransactionsCashoutRoute
+  ApiWebhookAsaasTokenRoute: typeof ApiWebhookAsaasTokenRoute
   ApiWebhookGgpixTokenRoute: typeof ApiWebhookGgpixTokenRoute
   ApiWebhookOnlyupTokenRoute: typeof ApiWebhookOnlyupTokenRoute
   ApiV2DevicesIndexRoute: typeof ApiV2DevicesIndexRoute
@@ -1585,6 +1725,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof CobrancaEmailIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/boleto/$id': {
+      id: '/boleto/$id'
+      path: '/boleto/$id'
+      fullPath: '/boleto/$id'
+      preLoaderRoute: typeof BoletoIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/app/transferir': {
       id: '/app/transferir'
       path: '/transferir'
@@ -1597,6 +1744,13 @@ declare module '@tanstack/react-router' {
       path: '/saque-automatico'
       fullPath: '/app/saque-automatico'
       preLoaderRoute: typeof AppSaqueAutomaticoRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/app/sacar': {
+      id: '/app/sacar'
+      path: '/sacar'
+      fullPath: '/app/sacar'
+      preLoaderRoute: typeof AppSacarRouteImport
       parentRoute: typeof AppRoute
     }
     '/app/relatorios': {
@@ -1704,6 +1858,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppBotsRouteImport
       parentRoute: typeof AppRoute
     }
+    '/app/boletos': {
+      id: '/app/boletos'
+      path: '/boletos'
+      fullPath: '/app/boletos'
+      preLoaderRoute: typeof AppBoletosRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/app/api': {
       id: '/app/api'
       path: '/api'
@@ -1760,6 +1921,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminTaxasWhatsappRouteImport
       parentRoute: typeof AdminRoute
     }
+    '/admin/taxas-cartao': {
+      id: '/admin/taxas-cartao'
+      path: '/taxas-cartao'
+      fullPath: '/admin/taxas-cartao'
+      preLoaderRoute: typeof AdminTaxasCartaoRouteImport
+      parentRoute: typeof AdminRoute
+    }
     '/admin/taxas': {
       id: '/admin/taxas'
       path: '/taxas'
@@ -1772,6 +1940,13 @@ declare module '@tanstack/react-router' {
       path: '/notificacoes-teste'
       fullPath: '/admin/notificacoes-teste'
       preLoaderRoute: typeof AdminNotificacoesTesteRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/integracoes': {
+      id: '/admin/integracoes'
+      path: '/integracoes'
+      fullPath: '/admin/integracoes'
+      preLoaderRoute: typeof AdminIntegracoesRouteImport
       parentRoute: typeof AdminRoute
     }
     '/admin/envio-em-massa': {
@@ -1942,6 +2117,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiV2ProfileRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/v2/boletos': {
+      id: '/api/v2/boletos'
+      path: '/api/v2/boletos'
+      fullPath: '/api/v2/boletos'
+      preLoaderRoute: typeof ApiV2BoletosRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/v2/balance': {
       id: '/api/v2/balance'
       path: '/api/v2/balance'
@@ -1961,6 +2143,13 @@ declare module '@tanstack/react-router' {
       path: '/api/link-asset/$id'
       fullPath: '/api/link-asset/$id'
       preLoaderRoute: typeof ApiLinkAssetIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/cron/temp-pix-key-maintenance': {
+      id: '/api/cron/temp-pix-key-maintenance'
+      path: '/api/cron/temp-pix-key-maintenance'
+      fullPath: '/api/cron/temp-pix-key-maintenance'
+      preLoaderRoute: typeof ApiCronTempPixKeyMaintenanceRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/cron/notificacao-teste-deliver': {
@@ -2005,6 +2194,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiCronCobrancaRemindersRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/cron/card-balance-release': {
+      id: '/api/cron/card-balance-release'
+      path: '/api/cron/card-balance-release'
+      fullPath: '/api/cron/card-balance-release'
+      preLoaderRoute: typeof ApiCronCardBalanceReleaseRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/cron/broadcast-whatsapp': {
       id: '/api/cron/broadcast-whatsapp'
       path: '/api/cron/broadcast-whatsapp'
@@ -2017,6 +2213,13 @@ declare module '@tanstack/react-router' {
       path: '/api/cron/broadcast-email'
       fullPath: '/api/cron/broadcast-email'
       preLoaderRoute: typeof ApiCronBroadcastEmailRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/cron/boleto-reminders': {
+      id: '/api/cron/boleto-reminders'
+      path: '/api/cron/boleto-reminders'
+      fullPath: '/api/cron/boleto-reminders'
+      preLoaderRoute: typeof ApiCronBoletoRemindersRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/admin/registrar-schedules': {
@@ -2066,6 +2269,13 @@ declare module '@tanstack/react-router' {
       path: '/api/webhook/ggpix/$token'
       fullPath: '/api/webhook/ggpix/$token'
       preLoaderRoute: typeof ApiWebhookGgpixTokenRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/webhook/asaas/$token': {
+      id: '/api/webhook/asaas/$token'
+      path: '/api/webhook/asaas/$token'
+      fullPath: '/api/webhook/asaas/$token'
+      preLoaderRoute: typeof ApiWebhookAsaasTokenRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/v2/transactions/cashout': {
@@ -2151,6 +2361,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/api/v2/cobranca/email'
       preLoaderRoute: typeof ApiV2CobrancaEmailRouteImport
       parentRoute: typeof rootRouteImport
+    }
+    '/api/v2/boletos/$id': {
+      id: '/api/v2/boletos/$id'
+      path: '/$id'
+      fullPath: '/api/v2/boletos/$id'
+      preLoaderRoute: typeof ApiV2BoletosIdRouteImport
+      parentRoute: typeof ApiV2BoletosRoute
     }
     '/api/v2/auth/verify-email': {
       id: '/api/v2/auth/verify-email'
@@ -2285,8 +2502,10 @@ interface AdminRouteChildren {
   AdminAfiliadosRoute: typeof AdminAfiliadosRouteWithChildren
   AdminConfiguracoesRoute: typeof AdminConfiguracoesRoute
   AdminEnvioEmMassaRoute: typeof AdminEnvioEmMassaRoute
+  AdminIntegracoesRoute: typeof AdminIntegracoesRoute
   AdminNotificacoesTesteRoute: typeof AdminNotificacoesTesteRoute
   AdminTaxasRoute: typeof AdminTaxasRoute
+  AdminTaxasCartaoRoute: typeof AdminTaxasCartaoRoute
   AdminTaxasWhatsappRoute: typeof AdminTaxasWhatsappRoute
   AdminTesourariaRoute: typeof AdminTesourariaRoute
   AdminTransacoesRoute: typeof AdminTransacoesRoute
@@ -2299,8 +2518,10 @@ const AdminRouteChildren: AdminRouteChildren = {
   AdminAfiliadosRoute: AdminAfiliadosRouteWithChildren,
   AdminConfiguracoesRoute: AdminConfiguracoesRoute,
   AdminEnvioEmMassaRoute: AdminEnvioEmMassaRoute,
+  AdminIntegracoesRoute: AdminIntegracoesRoute,
   AdminNotificacoesTesteRoute: AdminNotificacoesTesteRoute,
   AdminTaxasRoute: AdminTaxasRoute,
+  AdminTaxasCartaoRoute: AdminTaxasCartaoRoute,
   AdminTaxasWhatsappRoute: AdminTaxasWhatsappRoute,
   AdminTesourariaRoute: AdminTesourariaRoute,
   AdminTransacoesRoute: AdminTransacoesRoute,
@@ -2411,6 +2632,7 @@ interface AppRouteChildren {
   AppAfiliadosRoute: typeof AppAfiliadosRoute
   AppAjudaRoute: typeof AppAjudaRoute
   AppApiRoute: typeof AppApiRouteWithChildren
+  AppBoletosRoute: typeof AppBoletosRoute
   AppBotsRoute: typeof AppBotsRouteWithChildren
   AppCobrarEmailRoute: typeof AppCobrarEmailRoute
   AppCobrarWhatsappRoute: typeof AppCobrarWhatsappRoute
@@ -2426,6 +2648,7 @@ interface AppRouteChildren {
   AppProdutosRoute: typeof AppProdutosRouteWithChildren
   AppReceberRoute: typeof AppReceberRoute
   AppRelatoriosRoute: typeof AppRelatoriosRoute
+  AppSacarRoute: typeof AppSacarRoute
   AppSaqueAutomaticoRoute: typeof AppSaqueAutomaticoRoute
   AppTransferirRoute: typeof AppTransferirRoute
   AppIndexRoute: typeof AppIndexRoute
@@ -2438,6 +2661,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppAfiliadosRoute: AppAfiliadosRoute,
   AppAjudaRoute: AppAjudaRoute,
   AppApiRoute: AppApiRouteWithChildren,
+  AppBoletosRoute: AppBoletosRoute,
   AppBotsRoute: AppBotsRouteWithChildren,
   AppCobrarEmailRoute: AppCobrarEmailRoute,
   AppCobrarWhatsappRoute: AppCobrarWhatsappRoute,
@@ -2453,6 +2677,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppProdutosRoute: AppProdutosRouteWithChildren,
   AppReceberRoute: AppReceberRoute,
   AppRelatoriosRoute: AppRelatoriosRoute,
+  AppSacarRoute: AppSacarRoute,
   AppSaqueAutomaticoRoute: AppSaqueAutomaticoRoute,
   AppTransferirRoute: AppTransferirRoute,
   AppIndexRoute: AppIndexRoute,
@@ -2462,6 +2687,18 @@ const AppRouteChildren: AppRouteChildren = {
 }
 
 const AppRouteWithChildren = AppRoute._addFileChildren(AppRouteChildren)
+
+interface ApiV2BoletosRouteChildren {
+  ApiV2BoletosIdRoute: typeof ApiV2BoletosIdRoute
+}
+
+const ApiV2BoletosRouteChildren: ApiV2BoletosRouteChildren = {
+  ApiV2BoletosIdRoute: ApiV2BoletosIdRoute,
+}
+
+const ApiV2BoletosRouteWithChildren = ApiV2BoletosRoute._addFileChildren(
+  ApiV2BoletosRouteChildren,
+)
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
@@ -2474,6 +2711,7 @@ const rootRouteChildren: RootRouteChildren = {
   PrivacidadeRoute: PrivacidadeRoute,
   SitemapDotxmlRoute: SitemapDotxmlRoute,
   TermosRoute: TermosRoute,
+  BoletoIdRoute: BoletoIdRoute,
   CobrancaEmailIdRoute: CobrancaEmailIdRoute,
   CobrancaWhatsappIdRoute: CobrancaWhatsappIdRoute,
   OnboardingRetornoRoute: OnboardingRetornoRoute,
@@ -2482,17 +2720,21 @@ const rootRouteChildren: RootRouteChildren = {
   UnsubscribeTokenRoute: UnsubscribeTokenRoute,
   OnboardingIndexRoute: OnboardingIndexRoute,
   ApiAdminRegistrarSchedulesRoute: ApiAdminRegistrarSchedulesRoute,
+  ApiCronBoletoRemindersRoute: ApiCronBoletoRemindersRoute,
   ApiCronBroadcastEmailRoute: ApiCronBroadcastEmailRoute,
   ApiCronBroadcastWhatsappRoute: ApiCronBroadcastWhatsappRoute,
+  ApiCronCardBalanceReleaseRoute: ApiCronCardBalanceReleaseRoute,
   ApiCronCobrancaRemindersRoute: ApiCronCobrancaRemindersRoute,
   ApiCronDeliverWebhooksRoute: ApiCronDeliverWebhooksRoute,
   ApiCronFlowJobsRoute: ApiCronFlowJobsRoute,
   ApiCronFunnelJobsRoute: ApiCronFunnelJobsRoute,
   ApiCronLiberarComissoesRoute: ApiCronLiberarComissoesRoute,
   ApiCronNotificacaoTesteDeliverRoute: ApiCronNotificacaoTesteDeliverRoute,
+  ApiCronTempPixKeyMaintenanceRoute: ApiCronTempPixKeyMaintenanceRoute,
   ApiLinkAssetIdRoute: ApiLinkAssetIdRoute,
   ApiUserWhatsappQrRoute: ApiUserWhatsappQrRoute,
   ApiV2BalanceRoute: ApiV2BalanceRoute,
+  ApiV2BoletosRoute: ApiV2BoletosRouteWithChildren,
   ApiV2ProfileRoute: ApiV2ProfileRoute,
   ApiWebhookDiditRoute: ApiWebhookDiditRoute,
   CobrancaBumpCobrancaIdConfigIdRoute: CobrancaBumpCobrancaIdConfigIdRoute,
@@ -2519,6 +2761,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiV2SecurityPinStatusRoute: ApiV2SecurityPinStatusRoute,
   ApiV2TransactionsCashinRoute: ApiV2TransactionsCashinRoute,
   ApiV2TransactionsCashoutRoute: ApiV2TransactionsCashoutRoute,
+  ApiWebhookAsaasTokenRoute: ApiWebhookAsaasTokenRoute,
   ApiWebhookGgpixTokenRoute: ApiWebhookGgpixTokenRoute,
   ApiWebhookOnlyupTokenRoute: ApiWebhookOnlyupTokenRoute,
   ApiV2DevicesIndexRoute: ApiV2DevicesIndexRoute,

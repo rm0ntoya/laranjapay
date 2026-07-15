@@ -2,10 +2,11 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { generateQrWithLogoDataUrl } from "@/lib/qrcode-with-logo";
-import { Loader2, Copy, Check, CheckCircle2, ShieldCheck, QrCode, Store, Lock, Eye, CreditCard, ChevronDown } from "lucide-react";
-import { getCheckoutFn, criarCheckoutCobrancaFn, getCheckoutStatusFn } from "@/lib/api/payment-link.functions";
+import { Loader2, Copy, Check, CheckCircle2, ShieldCheck, QrCode, Store, Lock, Unlock, Eye, CreditCard, ChevronDown, Construction, Mail, FileText, Zap, Wallet, ShoppingCart, Star } from "lucide-react";
+import { getCheckoutFn, criarCheckoutCobrancaFn, getCheckoutStatusFn, criarCheckoutCartaoFn, previewCardInstallmentsFn } from "@/lib/api/payment-link.functions";
 import { subscribeLinkFn } from "@/lib/api/link-subscriber.functions";
 import { isValidCPF } from "@/domain/cpf";
+import { luhnOk, formatCardNumber, formatExpiry, isExpiryValid } from "@/domain/card";
 import type { CheckoutView } from "@/services/payment-link";
 
 export const Route = createFileRoute("/pay/$slug")({
@@ -42,9 +43,200 @@ function LockIcon() {
 
 function EmBreveBtn() {
   return (
-    <button disabled style={{ width: "100%", padding: "13px 0", background: "rgba(255,255,255,0.05)", color: "rgba(255,255,255,0.4)", border: "1px solid rgba(255,255,255,0.08)", borderRadius: 10, fontSize: 14, fontWeight: 700, cursor: "not-allowed", fontFamily: FONT }}>
-      🚧 Em breve
+    <button disabled style={{ width: "100%", padding: "13px 0", background: "rgba(255,255,255,0.05)", color: "rgba(255,255,255,0.4)", border: "1px solid rgba(255,255,255,0.08)", borderRadius: 10, fontSize: 14, fontWeight: 700, cursor: "not-allowed", fontFamily: FONT, display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 6 }}>
+      <Construction style={{ width: 16, height: 16 }} /> Em breve
     </button>
+  );
+}
+
+/**
+ * Form de checkout com cartão de crédito — compartilhado pelos 5 templates de /pay/$slug.
+ * Cartão exige nome/e-mail/CPF do titular SEMPRE (independente do fieldMode do link — o
+ * backend força isso em `criarCardCheckout`, holderInfo da Asaas exige), então este form
+ * não reaproveita os campos nome/email/cpf dos outros métodos.
+ *
+ * Sucesso/recusa são tratados aqui dentro (não delega pro estado `paid`/`result` do
+ * template pai) — resposta do cartão é síncrona, sem QR/polling.
+ *
+ * PCI: número e CVV nunca saem do estado local pro console/log; CVV é limpo em qualquer
+ * falha (retry não deve reusar o CVV de uma tentativa anterior).
+ */
+function CardCheckoutForm({
+  slug,
+  maxInstallments,
+  amountCents,
+  couponCode,
+  inputStyle,
+  labelStyle,
+  accent = ACCENT,
+}: {
+  slug: string;
+  maxInstallments: number;
+  /** Valor cobrado em centavos — usado tanto no cálculo de parcelas quanto enviado de
+   *  fato pro servidor. Obrigatório sempre que o preço não vem fixo do próprio link
+   *  (modo "open" ou pack do template Creator) — nesses casos o servidor não tem de
+   *  onde tirar o valor sozinho e cai no mínimo (0), rejeitando como AMOUNT_BELOW_MIN. */
+  amountCents?: number;
+  couponCode?: string;
+  inputStyle: React.CSSProperties;
+  labelStyle?: React.CSSProperties;
+  accent?: string;
+}) {
+  const [number, setNumber] = useState("");
+  const [expiry, setExpiry] = useState("");
+  const [cvv, setCvv] = useState("");
+  const [holderName, setHolderName] = useState("");
+  const [payerName, setPayerName] = useState("");
+  const [payerCpf, setPayerCpf] = useState("");
+  const [payerEmail, setPayerEmail] = useState("");
+  const [cep, setCep] = useState("");
+  const [addressNumber, setAddressNumber] = useState("");
+  const [phone, setPhone] = useState("");
+  const [installments, setInstallments] = useState(1);
+  const [error, setError] = useState("");
+  const [success, setSuccess] = useState<{ status: "confirmed" | "pending"; installmentCount: number } | null>(null);
+
+  const lbl: React.CSSProperties = labelStyle ?? { display: "block", fontSize: 11, fontWeight: 500, color: "rgba(255,255,255,.4)", marginBottom: 5 };
+  const maxInst = Math.max(1, maxInstallments);
+  const numberDigits = number.replace(/\D/g, "");
+
+  const { data: parcelas } = useQuery({
+    queryKey: ["card-installments", slug, amountCents, couponCode],
+    queryFn: () => previewCardInstallmentsFn({ data: { slug, amountCents, couponCode: couponCode || undefined } }),
+    enabled: maxInst > 1 && amountCents != null,
+  });
+
+  const mutation = useMutation({
+    mutationFn: () => criarCheckoutCartaoFn({ data: {
+      slug,
+      payerName: payerName.trim(),
+      payerEmail: payerEmail.trim(),
+      payerCpf: payerCpf.replace(/\D/g, ""),
+      postalCode: cep.replace(/\D/g, ""),
+      addressNumber: addressNumber.trim(),
+      phone: phone.replace(/\D/g, ""),
+      installmentCount: installments,
+      amountCents,
+      couponCode: couponCode || undefined,
+      card: {
+        holderName: holderName.trim(),
+        number: numberDigits,
+        expiryMonth: expiry.split("/")[0] ?? "",
+        expiryYear: `20${expiry.split("/")[1] ?? ""}`,
+        ccv: cvv,
+      },
+    } }),
+    onSuccess: (r) => {
+      if (r.ok) { setSuccess({ status: r.status, installmentCount: r.installmentCount }); return; }
+      setError(`Pagamento recusado: ${r.refusedReason}`);
+      setCvv("");
+    },
+    onError: (err) => {
+      setError((err as { message?: string })?.message ?? "Não foi possível processar o pagamento.");
+      setCvv("");
+    },
+  });
+
+  if (success) {
+    return (
+      <div style={{ textAlign: "center", padding: "20px 0" }}>
+        <CheckCircle2 style={{ width: 48, height: 48, color: "#22c55e", margin: "0 auto 12px" }} />
+        <p style={{ fontSize: 17, fontWeight: 700, marginBottom: 4 }}>Pagamento aprovado! 🎉</p>
+        <p style={{ fontSize: 13, color: "rgba(255,255,255,.4)" }}>
+          {success.installmentCount > 1 ? `${success.installmentCount}× no cartão` : "À vista no cartão"}
+          {success.status === "pending" ? " · confirmação em processamento" : ""}
+        </p>
+      </div>
+    );
+  }
+
+  const expiryValid = isExpiryValid(expiry);
+  const cvvValid = /^\d{3,4}$/.test(cvv);
+  const numberValid = numberDigits.length >= 13 && luhnOk(numberDigits);
+  const emailValid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(payerEmail);
+  const canSubmit =
+    numberValid && expiryValid && cvvValid && holderName.trim().length >= 2 &&
+    payerName.trim().length >= 3 && emailValid && isValidCPF(payerCpf) &&
+    cep.replace(/\D/g, "").length >= 8 && addressNumber.trim().length > 0 &&
+    phone.replace(/\D/g, "").length >= 10;
+
+  return (
+    <div>
+      <div style={{ marginBottom: 10 }}>
+        <label style={lbl}>Número do Cartão</label>
+        <input
+          inputMode="numeric" autoComplete="cc-number"
+          value={formatCardNumber(number)}
+          onChange={(e) => setNumber(e.target.value.replace(/\D/g, "").slice(0, 19))}
+          placeholder="0000 0000 0000 0000" style={inputStyle}
+        />
+      </div>
+      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 10, marginBottom: 10 }}>
+        <div>
+          <label style={lbl}>Validade</label>
+          <input autoComplete="cc-exp" value={expiry} onChange={(e) => setExpiry(formatExpiry(e.target.value))} placeholder="MM/AA" style={inputStyle} />
+        </div>
+        <div>
+          <label style={lbl}>CVV</label>
+          <input inputMode="numeric" autoComplete="cc-csc" value={cvv} onChange={(e) => setCvv(e.target.value.replace(/\D/g, "").slice(0, 4))} placeholder="•••" style={inputStyle} />
+        </div>
+        <div>
+          <label style={lbl}>Nome no cartão</label>
+          <input autoComplete="cc-name" value={holderName} onChange={(e) => setHolderName(e.target.value)} placeholder="Como impresso" style={inputStyle} />
+        </div>
+      </div>
+      {maxInst > 1 && parcelas && parcelas.length > 0 && (
+        <div style={{ marginBottom: 10 }}>
+          <label style={lbl}>Parcelamento</label>
+          <select value={installments} onChange={(e) => setInstallments(Number(e.target.value))} style={{ ...inputStyle, appearance: "none" }}>
+            {parcelas.map((p) => (
+              <option key={p.installments} value={p.installments}>
+                {p.installments}× de {brl(p.perInstallmentCents / 100)} {p.noInterest ? "sem juros" : `(total ${brl(p.buyerTotalCents / 100)})`}
+              </option>
+            ))}
+          </select>
+        </div>
+      )}
+      <div style={{ marginBottom: 10 }}>
+        <label style={lbl}>Nome completo do titular</label>
+        <input value={payerName} onChange={(e) => setPayerName(e.target.value)} placeholder="Nome completo" style={inputStyle} />
+      </div>
+      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10, marginBottom: 10 }}>
+        <div>
+          <label style={lbl}>E-mail</label>
+          <input type="email" value={payerEmail} onChange={(e) => setPayerEmail(e.target.value)} placeholder="seu@email.com" style={inputStyle} />
+        </div>
+        <div>
+          <label style={lbl}>CPF do titular</label>
+          <input value={payerCpf} onChange={(e) => setPayerCpf(e.target.value)} placeholder="000.000.000-00" style={inputStyle} />
+        </div>
+      </div>
+      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 10, marginBottom: 10 }}>
+        <div>
+          <label style={lbl}>CEP</label>
+          <input inputMode="numeric" value={cep} onChange={(e) => setCep(e.target.value)} placeholder="00000-000" style={inputStyle} />
+        </div>
+        <div>
+          <label style={lbl}>Número</label>
+          <input value={addressNumber} onChange={(e) => setAddressNumber(e.target.value)} placeholder="123" style={inputStyle} />
+        </div>
+        <div>
+          <label style={lbl}>Telefone</label>
+          <input inputMode="numeric" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="(11) 99999-9999" style={inputStyle} />
+        </div>
+      </div>
+      {error && <p style={{ fontSize: 13, color: "#f87171", marginBottom: 8 }}>{error}</p>}
+      <button
+        onClick={() => { setError(""); mutation.mutate(); }}
+        disabled={!canSubmit || mutation.isPending}
+        style={{ width: "100%", background: accent, color: "#fff", borderRadius: 10, padding: "13px 0", fontSize: 14, fontWeight: 700, border: "none", cursor: "pointer", opacity: (!canSubmit || mutation.isPending) ? 0.6 : 1, fontFamily: FONT }}
+      >
+        {mutation.isPending ? "Processando…" : `Pagar${installments > 1 ? ` ${installments}×` : ""} com cartão`}
+      </button>
+      <div style={{ textAlign: "center", marginTop: 8, fontSize: 11, color: "rgba(255,255,255,.22)" }}>
+        <span style={{ display: "inline-flex", alignItems: "center", gap: 4 }}><Lock style={{ width: 11, height: 11 }} /> Pagamento seguro · PCI DSS · SSL 256-bit</span>
+      </div>
+    </div>
   );
 }
 
@@ -61,6 +253,8 @@ function CheckoutPage() {
   const [qrImage, setQrImage] = useState("");
   const [paid, setPaid] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [metodo, setMetodo] = useState<"pix" | "boleto" | "card">("pix");
+  const [boletoResult, setBoletoResult] = useState<{ boletoId: string; bankSlipUrl: string | null; invoiceUrl: string | null } | null>(null);
 
   useEffect(() => {
     if (!result?.qrCode) { setQrImage(""); return; }
@@ -74,20 +268,25 @@ function CheckoutPage() {
   const criar = useMutation({
     mutationFn: () => criarCheckoutCobrancaFn({ data: {
       slug,
+      method: metodo === "boleto" ? "boleto" as const : "pix" as const,
       payerName: payerName || undefined,
       payerEmail: payerEmail || undefined,
       payerCpf: payerCpf || undefined,
       amountCents: view?.priceMode === "open" && amount ? Math.round(parseFloat(amount.replace(",", ".")) * 100) : undefined,
       couponCode: coupon || undefined,
     } }),
-    onSuccess: (r) => { setResult({ cobrancaId: r.cobrancaId, qrCode: r.qrCode, valor: r.valorExibicao }); pollStatus(r.cobrancaId); },
+    onSuccess: (r) => {
+      if (r.method === "boleto") { setBoletoResult({ boletoId: r.boletoId, bankSlipUrl: r.bankSlipUrl, invoiceUrl: r.invoiceUrl }); pollStatus(r.boletoId); return; }
+      setResult({ cobrancaId: r.cobrancaId, qrCode: r.qrCode, valor: r.valorExibicao });
+      pollStatus(r.cobrancaId);
+    },
   });
 
   const pollStatus = (cobrancaId: string) => {
     const iv = setInterval(async () => {
       const s = await getCheckoutStatusFn({ data: { cobrancaId } });
       if (s.status === "paid") { setPaid(true); clearInterval(iv); }
-      if (s.status === "expired" || s.status === "not_found") clearInterval(iv);
+      if (s.status === "expired" || s.status === "not_found" || s.status === "canceled") clearInterval(iv);
     }, 3000);
     setTimeout(() => clearInterval(iv), 30 * 60 * 1000);
   };
@@ -124,9 +323,9 @@ function CheckoutPage() {
 
   // Default layout
   const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-  const nameOk = view.fields.name !== "required" || !!payerName.trim();
+  const nameOk = metodo === "boleto" ? !!payerName.trim() : (view.fields.name !== "required" || !!payerName.trim());
   const emailOk = view.fields.email !== "required" ? (!payerEmail || EMAIL_RE.test(payerEmail)) : (!!payerEmail && EMAIL_RE.test(payerEmail));
-  const cpfOk = view.fields.cpf !== "required" ? (!payerCpf || isValidCPF(payerCpf)) : (!!payerCpf && isValidCPF(payerCpf));
+  const cpfOk = metodo === "boleto" ? isValidCPF(payerCpf) : (view.fields.cpf !== "required" ? (!payerCpf || isValidCPF(payerCpf)) : (!!payerCpf && isValidCPF(payerCpf)));
   const amountOk = view.priceMode !== "open" || !!amount;
   const canSubmit = nameOk && emailOk && cpfOk && amountOk;
 
@@ -154,7 +353,7 @@ function CheckoutPage() {
             <CheckCircle2 className="h-16 w-16" style={{ color: GREEN }} />
             <p className="text-2xl font-semibold" style={{ fontFamily: "'Bebas Neue', sans-serif", letterSpacing: "0.04em", fontSize: "clamp(1.5rem, 5vw, 2rem)" }}>PAGAMENTO CONFIRMADO!</p>
             <p className="text-sm" style={{ color: "rgba(13,13,13,0.5)" }}>Obrigado. Você já pode fechar esta página.</p>
-            {view.hasDelivery && <p className="text-sm" style={{ color: "rgba(13,13,13,0.5)" }}>✉️ Seu acesso foi enviado por email.</p>}
+            {view.hasDelivery && <p className="text-sm flex items-center gap-1.5" style={{ color: "rgba(13,13,13,0.5)" }}><Mail className="h-3.5 w-3.5" /> Seu acesso foi enviado por email.</p>}
           </div>
         ) : result ? (
           <div className="space-y-6">
@@ -181,6 +380,23 @@ function CheckoutPage() {
               </p>
             </div>
           </div>
+        ) : boletoResult ? (
+          <div className="space-y-6">
+            <div>
+              <p className="font-bold leading-none" style={{ fontSize: "clamp(3rem, 10vw, 5rem)", fontFamily: "'Bebas Neue', sans-serif", letterSpacing: "-0.02em", color: "#0D0D0D" }}>{displayValue}</p>
+              <div className="mt-1 h-px" style={{ background: "rgba(13,13,13,0.12)" }} />
+              <p className="mt-2 text-base font-semibold">{view.title}</p>
+            </div>
+            <div className="space-y-3">
+              <p className="text-xs font-medium uppercase tracking-widest" style={{ color: "rgba(13,13,13,0.35)" }}>Boleto gerado</p>
+              <a href={`/boleto/${boletoResult.boletoId}`} target="_blank" rel="noopener noreferrer" className="flex w-full items-center justify-center gap-2 rounded-xl py-4 text-sm font-bold transition-all" style={{ background: "#0D0D0D", color: GREEN }}>
+                <FileText className="h-4 w-4" /> Baixar / ver boleto
+              </a>
+              <p className="flex items-center justify-center gap-2 text-xs" style={{ color: "rgba(13,13,13,0.35)" }}>
+                <Loader2 className="h-3 w-3 animate-spin" /> Aguardando pagamento do boleto
+              </p>
+            </div>
+          </div>
         ) : (
           <div className="space-y-8">
             <div>
@@ -189,11 +405,43 @@ function CheckoutPage() {
               <p className="mt-3 text-lg font-semibold tracking-tight">{view.title}</p>
               {view.description && <p className="mt-1 text-sm" style={{ color: "rgba(13,13,13,0.5)" }}>{view.description}</p>}
             </div>
-            <div className="flex items-center gap-2">
-              <div className="flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold" style={{ background: `${GREEN}18`, color: GREEN }}>
-                <QrCode className="h-3.5 w-3.5" /> PIX — Aprovação imediata
+            {view.acceptsBoleto || view.acceptsCard ? (
+              <div className="flex gap-2">
+                <button type="button" onClick={() => setMetodo("pix")} className="flex flex-1 items-center justify-center gap-1.5 rounded-full px-3 py-2 text-xs font-semibold transition-all" style={{ background: metodo === "pix" ? `${GREEN}18` : "rgba(13,13,13,0.04)", color: metodo === "pix" ? GREEN : "rgba(13,13,13,0.4)", border: metodo === "pix" ? `1px solid ${GREEN}` : "1px solid transparent" }}>
+                  <QrCode className="h-3.5 w-3.5" /> PIX
+                </button>
+                {view.acceptsBoleto && (
+                  <button type="button" onClick={() => setMetodo("boleto")} className="flex flex-1 items-center justify-center gap-1.5 rounded-full px-3 py-2 text-xs font-semibold transition-all" style={{ background: metodo === "boleto" ? `${GREEN}18` : "rgba(13,13,13,0.04)", color: metodo === "boleto" ? GREEN : "rgba(13,13,13,0.4)", border: metodo === "boleto" ? `1px solid ${GREEN}` : "1px solid transparent" }}>
+                    <FileText className="h-3.5 w-3.5" /> Boleto
+                  </button>
+                )}
+                {view.acceptsCard && (
+                  <button type="button" onClick={() => setMetodo("card")} className="flex flex-1 items-center justify-center gap-1.5 rounded-full px-3 py-2 text-xs font-semibold transition-all" style={{ background: metodo === "card" ? `${GREEN}18` : "rgba(13,13,13,0.04)", color: metodo === "card" ? GREEN : "rgba(13,13,13,0.4)", border: metodo === "card" ? `1px solid ${GREEN}` : "1px solid transparent" }}>
+                    <CreditCard className="h-3.5 w-3.5" /> Cartão
+                  </button>
+                )}
               </div>
-            </div>
+            ) : (
+              <div className="flex items-center gap-2">
+                <div className="flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold" style={{ background: `${GREEN}18`, color: GREEN }}>
+                  <QrCode className="h-3.5 w-3.5" /> PIX — Aprovação imediata
+                </div>
+              </div>
+            )}
+            {metodo === "card" ? (
+              <CardCheckoutForm
+                slug={slug}
+                maxInstallments={view.maxInstallments}
+                amountCents={view.priceMode === "open"
+                  ? (amount ? Math.round(parseFloat(amount.replace(",", ".")) * 100) : undefined)
+                  : view.amountCents ?? undefined}
+                couponCode={coupon}
+                inputStyle={{ width: "100%", background: "transparent", border: "none", borderBottom: "1px solid rgba(13,13,13,0.12)", borderRadius: 0, padding: "6px 0", color: "#0D0D0D", fontWeight: 500, fontSize: 15, fontFamily: "'Jost', sans-serif", outline: "none" }}
+                labelStyle={{ display: "block", marginBottom: 4, fontSize: 11, fontWeight: 500, textTransform: "uppercase", letterSpacing: "0.05em", color: "rgba(13,13,13,0.35)" }}
+                accent="#0D0D0D"
+              />
+            ) : (
+            <>
             <div className="space-y-0">
               {view.priceMode === "open" && (
                 <div className="border-b py-3" style={{ borderColor: "rgba(13,13,13,0.12)" }}>
@@ -201,9 +449,9 @@ function CheckoutPage() {
                   <input id="checkout-amount" value={amount} onChange={(e) => setAmount(e.target.value)} inputMode="decimal" placeholder="R$ 0,00" className="w-full bg-transparent py-1 text-base font-medium outline-none placeholder:text-black/20" />
                 </div>
               )}
-              {view.fields.name !== "off" && (
+              {(view.fields.name !== "off" || metodo === "boleto") && (
                 <div className="border-b py-3" style={{ borderColor: "rgba(13,13,13,0.12)" }}>
-                  <p className="mb-1 text-xs font-medium uppercase tracking-widest" style={{ color: "rgba(13,13,13,0.35)" }}>Nome {view.fields.name !== "required" && <span className="normal-case tracking-normal text-black/30"> (opcional)</span>}</p>
+                  <p className="mb-1 text-xs font-medium uppercase tracking-widest" style={{ color: "rgba(13,13,13,0.35)" }}>Nome {view.fields.name !== "required" && metodo !== "boleto" && <span className="normal-case tracking-normal text-black/30"> (opcional)</span>}</p>
                   <input id="checkout-name" value={payerName} onChange={(e) => setPayerName(e.target.value)} placeholder="Seu nome completo" className="w-full bg-transparent py-1 text-base font-medium outline-none placeholder:text-black/20" />
                 </div>
               )}
@@ -213,9 +461,9 @@ function CheckoutPage() {
                   <input id="checkout-email" value={payerEmail} onChange={(e) => setPayerEmail(e.target.value)} type="email" placeholder="seu@email.com" className="w-full bg-transparent py-1 text-base font-medium outline-none placeholder:text-black/20" />
                 </div>
               )}
-              {view.fields.cpf !== "off" && (
+              {(view.fields.cpf !== "off" || metodo === "boleto") && (
                 <div className="border-b py-3" style={{ borderColor: "rgba(13,13,13,0.12)" }}>
-                  <p className="mb-1 text-xs font-medium uppercase tracking-widest" style={{ color: "rgba(13,13,13,0.35)" }}>CPF {view.fields.cpf !== "required" && <span className="normal-case tracking-normal text-black/30"> (opcional)</span>}</p>
+                  <p className="mb-1 text-xs font-medium uppercase tracking-widest" style={{ color: "rgba(13,13,13,0.35)" }}>CPF {view.fields.cpf !== "required" && metodo !== "boleto" && <span className="normal-case tracking-normal text-black/30"> (opcional)</span>}</p>
                   <input id="checkout-cpf" value={payerCpf} onChange={(e) => setPayerCpf(e.target.value)} placeholder="000.000.000-00" className="w-full bg-transparent py-1 text-base font-medium outline-none placeholder:text-black/20" />
                 </div>
               )}
@@ -228,12 +476,14 @@ function CheckoutPage() {
             {criar.isError && <p className="text-sm text-red-500">{(criar.error as { message?: string })?.message ?? "Não foi possível gerar o pagamento."}</p>}
             <div className="space-y-3">
               <button onClick={() => criar.mutate()} disabled={criar.isPending || !canSubmit} className="flex w-full items-center justify-center gap-2 rounded-xl py-4 text-sm font-bold tracking-wider uppercase transition-all disabled:opacity-50" style={{ background: "#0D0D0D", color: GREEN }}>
-                {criar.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : `Pagar ${displayValue !== "Você escolhe" ? displayValue : ""} com PIX`}
+                {criar.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : metodo === "boleto" ? `Gerar boleto ${displayValue !== "Você escolhe" ? displayValue : ""}` : `Pagar ${displayValue !== "Você escolhe" ? displayValue : ""} com PIX`}
               </button>
               <p className="flex items-center justify-center gap-1.5 text-xs" style={{ color: "rgba(13,13,13,0.3)" }}>
-                <Lock className="h-3 w-3" /> PIX via Banco Central · Dados criptografados
+                <Lock className="h-3 w-3" /> {metodo === "boleto" ? "Boleto bancário · Dados criptografados" : "PIX via Banco Central · Dados criptografados"}
               </p>
             </div>
+            </>
+            )}
           </div>
         )}
       </div>
@@ -254,6 +504,7 @@ function FormalCheckout({ view }: { view: CheckoutView }) {
   const [qrImage, setQrImage] = useState("");
   const [paid, setPaid] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [boletoResult, setBoletoResult] = useState<{ boletoId: string; bankSlipUrl: string | null; invoiceUrl: string | null } | null>(null);
 
   useEffect(() => {
     if (!result?.qrCode) { setQrImage(""); return; }
@@ -268,7 +519,7 @@ function FormalCheckout({ view }: { view: CheckoutView }) {
     const iv = setInterval(async () => {
       const s = await getCheckoutStatusFn({ data: { cobrancaId } });
       if (s.status === "paid") { setPaid(true); clearInterval(iv); }
-      if (s.status === "expired" || s.status === "not_found") clearInterval(iv);
+      if (s.status === "expired" || s.status === "not_found" || s.status === "canceled") clearInterval(iv);
     }, 3000);
     setTimeout(() => clearInterval(iv), 30 * 60 * 1000);
   };
@@ -276,19 +527,25 @@ function FormalCheckout({ view }: { view: CheckoutView }) {
   const criar = useMutation({
     mutationFn: () => criarCheckoutCobrancaFn({ data: {
       slug,
+      method: activeMethod === "boleto" ? "boleto" as const : "pix" as const,
       payerName: payerName || undefined,
       payerEmail: payerEmail || undefined,
       payerCpf: payerCpf || undefined,
       couponCode: coupon || undefined,
     } }),
-    onSuccess: (r) => { setResult({ cobrancaId: r.cobrancaId, qrCode: r.qrCode, valor: r.valorExibicao }); pollStatus(r.cobrancaId); },
+    onSuccess: (r) => {
+      if (r.method === "boleto") { setBoletoResult({ boletoId: r.boletoId, bankSlipUrl: r.bankSlipUrl, invoiceUrl: r.invoiceUrl }); pollStatus(r.boletoId); return; }
+      setResult({ cobrancaId: r.cobrancaId, qrCode: r.qrCode, valor: r.valorExibicao });
+      pollStatus(r.cobrancaId);
+    },
   });
 
   const displayValue = view.priceMode === "fixed" && view.amountCents
     ? brl(view.amountCents / 100)
     : view.amountCents ? brl(view.amountCents / 100) : "—";
 
-  const nameOk = view.fields.name !== "required" || !!payerName.trim();
+  const nameOk = activeMethod === "boleto" ? !!payerName.trim() : (view.fields.name !== "required" || !!payerName.trim());
+  const cpfOk = activeMethod === "boleto" ? isValidCPF(payerCpf) : true;
 
   const inp: React.CSSProperties = {
     width: "100%", background: "#141414", border: "1.5px solid rgba(255,255,255,.08)",
@@ -297,9 +554,9 @@ function FormalCheckout({ view }: { view: CheckoutView }) {
   };
 
   const tabMethods = [
-    { id: "card" as const, label: "💳 Cartão" },
-    { id: "pix" as const, label: "⚡ PIX" },
-    { id: "boleto" as const, label: "📄 Boleto" },
+    ...(view.acceptsCard ? [{ id: "card" as const, Icon: CreditCard, label: "Cartão" }] : []),
+    { id: "pix" as const, Icon: Zap, label: "PIX" },
+    ...(view.acceptsBoleto ? [{ id: "boleto" as const, Icon: FileText, label: "Boleto" }] : []),
   ];
 
   return (
@@ -316,9 +573,9 @@ function FormalCheckout({ view }: { view: CheckoutView }) {
 
       {/* Breadcrumb */}
       <div style={{ padding: "8px 20px", background: "#080808", borderBottom: "1px solid rgba(255,255,255,.04)", display: "flex", alignItems: "center", gap: 7, fontSize: 11, fontWeight: 500 }}>
-        <span style={{ color: "rgba(255,255,255,.22)" }}>✓ Carrinho</span>
+        <span style={{ color: "rgba(255,255,255,.22)", display: "inline-flex", alignItems: "center", gap: 4 }}><Check style={{ width: 11, height: 11 }} /> Carrinho</span>
         <span style={{ color: "rgba(255,255,255,.14)" }}>›</span>
-        <span style={{ color: "rgba(255,255,255,.22)" }}>✓ Dados</span>
+        <span style={{ color: "rgba(255,255,255,.22)", display: "inline-flex", alignItems: "center", gap: 4 }}><Check style={{ width: 11, height: 11 }} /> Dados</span>
         <span style={{ color: "rgba(255,255,255,.14)" }}>›</span>
         <span style={{ color: "#fff", fontWeight: 700, borderBottom: `1.5px solid ${ACCENT}`, paddingBottom: 1 }}>Pagamento</span>
         <span style={{ color: "rgba(255,255,255,.14)" }}>›</span>
@@ -334,7 +591,7 @@ function FormalCheckout({ view }: { view: CheckoutView }) {
               <CheckCircle2 style={{ width: 56, height: 56, color: "#22c55e" }} />
               <p style={{ fontSize: 20, fontWeight: 700 }}>Pagamento confirmado!</p>
               <p style={{ fontSize: 13, color: "rgba(255,255,255,.4)" }}>Obrigado. Você já pode fechar esta página.</p>
-              {view.hasDelivery && <p style={{ fontSize: 13, color: "rgba(255,255,255,.4)" }}>✉️ Seu acesso foi enviado por email.</p>}
+              {view.hasDelivery && <p style={{ fontSize: 13, color: "rgba(255,255,255,.4)", display: "flex", alignItems: "center", justifyContent: "center", gap: 6 }}><Mail style={{ width: 14, height: 14 }} /> Seu acesso foi enviado por email.</p>}
             </div>
           ) : result ? (
             <div style={{ textAlign: "center", paddingTop: 4 }}>
@@ -355,6 +612,17 @@ function FormalCheckout({ view }: { view: CheckoutView }) {
                 <span style={{ fontSize: 12, fontWeight: 600, color: "#F97316" }}>Aguardando · {brl(result.valor)}</span>
               </div>
             </div>
+          ) : boletoResult ? (
+            <div style={{ textAlign: "center", paddingTop: 4 }}>
+              <div style={{ fontSize: 13, color: "rgba(255,255,255,.4)", marginBottom: 12 }}>Boleto gerado · {displayValue}</div>
+              <a href={`/boleto/${boletoResult.boletoId}`} target="_blank" rel="noopener noreferrer" style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 8, background: ACCENT, color: "#fff", borderRadius: 10, padding: "12px 0", fontSize: 14, fontWeight: 700, textDecoration: "none", marginBottom: 12, fontFamily: FONT }}>
+                <FileText style={{ width: 16, height: 16 }} /> Baixar / ver boleto
+              </a>
+              <div style={{ display: "inline-flex", alignItems: "center", gap: 7, background: "rgba(249,115,22,.07)", border: "1px solid rgba(249,115,22,.15)", borderRadius: 20, padding: "6px 14px" }}>
+                <div style={{ width: 7, height: 7, borderRadius: "50%", background: "#F97316", animation: "pixBlink 1.2s infinite" }} />
+                <span style={{ fontSize: 12, fontWeight: 600, color: "#F97316" }}>Aguardando pagamento do boleto</span>
+              </div>
+            </div>
           ) : (
             <>
               <div style={{ fontWeight: 700, fontSize: 16, marginBottom: 16 }}>Informações de Pagamento</div>
@@ -365,7 +633,7 @@ function FormalCheckout({ view }: { view: CheckoutView }) {
                   <label style={{ display: "block", fontSize: 11, fontWeight: 500, color: "rgba(255,255,255,.4)", marginBottom: 5 }}>E-mail</label>
                   <input value={payerEmail} onChange={e => setPayerEmail(e.target.value)} type="email" placeholder="seu@email.com" style={inp} />
                 </div>
-                {view.fields.cpf !== "off" ? (
+                {(view.fields.cpf !== "off" || activeMethod === "boleto") ? (
                   <div>
                     <label style={{ display: "block", fontSize: 11, fontWeight: 500, color: "rgba(255,255,255,.4)", marginBottom: 5 }}>CPF</label>
                     <input value={payerCpf} onChange={e => setPayerCpf(e.target.value)} placeholder="000.000.000-00" style={inp} />
@@ -373,10 +641,10 @@ function FormalCheckout({ view }: { view: CheckoutView }) {
                 ) : <div />}
               </div>
 
-              {view.fields.name !== "off" && (
+              {(view.fields.name !== "off" || activeMethod === "boleto") && (
                 <div style={{ marginBottom: 12 }}>
                   <label style={{ display: "block", fontSize: 11, fontWeight: 500, color: "rgba(255,255,255,.4)", marginBottom: 5 }}>
-                    Nome {view.fields.name !== "required" && <span style={{ fontWeight: 400, color: "rgba(255,255,255,.25)" }}>(opcional)</span>}
+                    Nome {view.fields.name !== "required" && activeMethod !== "boleto" && <span style={{ fontWeight: 400, color: "rgba(255,255,255,.25)" }}>(opcional)</span>}
                   </label>
                   <input value={payerName} onChange={e => setPayerName(e.target.value)} placeholder="Seu nome completo" style={inp} />
                 </div>
@@ -385,43 +653,22 @@ function FormalCheckout({ view }: { view: CheckoutView }) {
               {/* Method label + tabs */}
               <div style={{ fontSize: 11, fontWeight: 500, color: "rgba(255,255,255,.4)", marginBottom: 7 }}>Método de Pagamento</div>
               <div style={{ display: "flex", background: "#141414", borderRadius: 9, padding: 3, gap: 2, marginBottom: 14 }}>
-                {tabMethods.map(({ id, label }) => (
-                  <button key={id} onClick={() => setActiveMethod(id)} style={{ flex: 1, padding: "8px 4px", textAlign: "center", cursor: "pointer", fontSize: 12, fontWeight: 600, fontFamily: FONT, borderRadius: 7, transition: "all .15s", border: "none", background: activeMethod === id ? `${ACCENT}22` : "transparent", color: activeMethod === id ? ACCENT : "rgba(255,255,255,.4)" }}>
-                    {label}
+                {tabMethods.map(({ id, Icon, label }) => (
+                  <button key={id} onClick={() => setActiveMethod(id)} style={{ flex: 1, padding: "8px 4px", textAlign: "center", cursor: "pointer", fontSize: 12, fontWeight: 600, fontFamily: FONT, borderRadius: 7, transition: "all .15s", border: "none", background: activeMethod === id ? `${ACCENT}22` : "transparent", color: activeMethod === id ? ACCENT : "rgba(255,255,255,.4)", display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 5 }}>
+                    <Icon style={{ width: 13, height: 13 }} /> {label}
                   </button>
                 ))}
               </div>
 
               {/* Tab content */}
               {activeMethod === "card" && (
-                <div>
-                  <div style={{ marginBottom: 10 }}>
-                    <label style={{ display: "block", fontSize: 11, fontWeight: 500, color: "rgba(255,255,255,.4)", marginBottom: 5 }}>Número do Cartão</label>
-                    <input inputMode="numeric" placeholder="0000 0000 0000 0000" style={inp} readOnly />
-                  </div>
-                  <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 10, marginBottom: 10 }}>
-                    <div>
-                      <label style={{ display: "block", fontSize: 11, fontWeight: 500, color: "rgba(255,255,255,.4)", marginBottom: 5 }}>Validade</label>
-                      <input placeholder="MM/AA" style={inp} readOnly />
-                    </div>
-                    <div>
-                      <label style={{ display: "block", fontSize: 11, fontWeight: 500, color: "rgba(255,255,255,.4)", marginBottom: 5 }}>CVV</label>
-                      <input placeholder="•••" style={inp} readOnly />
-                    </div>
-                    <div>
-                      <label style={{ display: "block", fontSize: 11, fontWeight: 500, color: "rgba(255,255,255,.4)", marginBottom: 5 }}>Nome</label>
-                      <input placeholder="No cartão" style={inp} readOnly />
-                    </div>
-                  </div>
-                  <div>
-                    <label style={{ display: "block", fontSize: 11, fontWeight: 500, color: "rgba(255,255,255,.4)", marginBottom: 5 }}>Parcelamento</label>
-                    <select style={{ ...inp, appearance: "none" }}>
-                      <option>1× de {displayValue} sem juros</option>
-                      <option>2× sem juros</option>
-                      <option>3× sem juros</option>
-                    </select>
-                  </div>
-                </div>
+                <CardCheckoutForm
+                  slug={slug}
+                  maxInstallments={view.maxInstallments}
+                  amountCents={view.amountCents ?? undefined}
+                  couponCode={coupon}
+                  inputStyle={inp}
+                />
               )}
 
               {activeMethod === "pix" && (
@@ -439,17 +686,15 @@ function FormalCheckout({ view }: { view: CheckoutView }) {
               )}
 
               {/* Submit */}
-              <div style={{ marginTop: 16 }}>
-                {criar.isError && <p style={{ fontSize: 13, color: "#f87171", marginBottom: 8 }}>{(criar.error as { message?: string })?.message ?? "Não foi possível gerar o pagamento."}</p>}
-                {activeMethod === "pix" ? (
-                  <button onClick={() => criar.mutate()} disabled={criar.isPending || !nameOk} style={{ background: ACCENT, color: "#fff", borderRadius: 10, padding: 13, textAlign: "center", fontSize: 14, fontWeight: 700, cursor: "pointer", width: "100%", border: "none", opacity: (criar.isPending || !nameOk) ? 0.6 : 1, fontFamily: FONT }}>
-                    {criar.isPending ? "Aguarde…" : `Pagar ${displayValue} →`}
+              {activeMethod !== "card" && (
+                <div style={{ marginTop: 16 }}>
+                  {criar.isError && <p style={{ fontSize: 13, color: "#f87171", marginBottom: 8 }}>{(criar.error as { message?: string })?.message ?? "Não foi possível gerar o pagamento."}</p>}
+                  <button onClick={() => criar.mutate()} disabled={criar.isPending || !nameOk || !cpfOk} style={{ background: ACCENT, color: "#fff", borderRadius: 10, padding: 13, textAlign: "center", fontSize: 14, fontWeight: 700, cursor: "pointer", width: "100%", border: "none", opacity: (criar.isPending || !nameOk || !cpfOk) ? 0.6 : 1, fontFamily: FONT }}>
+                    {criar.isPending ? "Aguarde…" : activeMethod === "boleto" ? `Gerar boleto ${displayValue} →` : `Pagar ${displayValue} →`}
                   </button>
-                ) : (
-                  <EmBreveBtn />
-                )}
-                <div style={{ textAlign: "center", marginTop: 8, fontSize: 11, color: "rgba(255,255,255,.22)" }}>🔒 Pagamento seguro · PCI DSS · SSL 256-bit</div>
-              </div>
+                  <div style={{ textAlign: "center", marginTop: 8, fontSize: 11, color: "rgba(255,255,255,.22)" }}><span style={{ display: "inline-flex", alignItems: "center", gap: 4 }}><Lock style={{ width: 11, height: 11 }} /> Pagamento seguro · PCI DSS · SSL 256-bit</span></div>
+                </div>
+              )}
             </>
           )}
         </div>
@@ -475,7 +720,7 @@ function FormalCheckout({ view }: { view: CheckoutView }) {
           <div style={{ fontSize: 14, fontWeight: 700, display: "flex", justifyContent: "space-between", paddingTop: 10, borderTop: "1px solid rgba(255,255,255,.07)" }}><span>Total</span><span>{displayValue}</span></div>
 
           <div style={{ marginTop: 14, display: "grid", gridTemplateColumns: "1fr 1fr", gap: 4 }}>
-            {["SSL 256", "PCI DSS", "PIX ⚡", "Seguro"].map(t => (
+            {["SSL 256", "PCI DSS", "PIX", "Seguro"].map(t => (
               <div key={t} style={{ background: "#141414", borderRadius: 5, padding: 5, textAlign: "center", fontSize: 9, fontWeight: 500, color: "rgba(255,255,255,.3)" }}>{t}</div>
             ))}
           </div>
@@ -511,7 +756,7 @@ function SimplesCheckout({ view }: { view: CheckoutView }) {
     const iv = setInterval(async () => {
       const s = await getCheckoutStatusFn({ data: { cobrancaId } });
       if (s.status === "paid") { setPaid(true); clearInterval(iv); }
-      if (s.status === "expired" || s.status === "not_found") clearInterval(iv);
+      if (s.status === "expired" || s.status === "not_found" || s.status === "canceled") clearInterval(iv);
     }, 3000);
     setTimeout(() => clearInterval(iv), 30 * 60 * 1000);
   };
@@ -523,7 +768,7 @@ function SimplesCheckout({ view }: { view: CheckoutView }) {
       payerEmail: payerEmail || undefined,
       payerCpf: payerCpf || undefined,
     } }),
-    onSuccess: (r) => { setResult({ cobrancaId: r.cobrancaId, qrCode: r.qrCode, valor: r.valorExibicao }); pollStatus(r.cobrancaId); },
+    onSuccess: (r) => { if (r.method === "boleto") return; setResult({ cobrancaId: r.cobrancaId, qrCode: r.qrCode, valor: r.valorExibicao }); pollStatus(r.cobrancaId); },
   });
 
   const displayValue = view.amountCents ? brl(view.amountCents / 100) : "—";
@@ -565,7 +810,7 @@ function SimplesCheckout({ view }: { view: CheckoutView }) {
               <CheckCircle2 style={{ width: 56, height: 56, color: ACCENT, margin: "0 auto 16px" }} />
               <p style={{ fontSize: 20, fontWeight: 700, marginBottom: 8 }}>Pagamento confirmado!</p>
               <p style={{ fontSize: 13, color: "rgba(255,255,255,.4)" }}>Obrigado. Você já pode fechar esta página.</p>
-              {view.hasDelivery && <p style={{ fontSize: 13, color: "rgba(255,255,255,.4)", marginTop: 4 }}>✉️ Seu acesso foi enviado por email.</p>}
+              {view.hasDelivery && <p style={{ fontSize: 13, color: "rgba(255,255,255,.4)", marginTop: 4, display: "flex", alignItems: "center", justifyContent: "center", gap: 6 }}><Mail style={{ width: 14, height: 14 }} /> Seu acesso foi enviado por email.</p>}
             </div>
           ) : result ? (
             <div>
@@ -577,8 +822,8 @@ function SimplesCheckout({ view }: { view: CheckoutView }) {
                   </div>
                 </div>
               )}
-              <button onClick={() => { navigator.clipboard?.writeText(result.qrCode); setCopied(true); setTimeout(() => setCopied(false), 1500); }} style={{ background: copied ? "#22c55e" : ACCENT, color: "#fff", borderRadius: 10, padding: "14px 0", textAlign: "center", fontSize: 16, fontWeight: 800, cursor: "pointer", width: "100%", border: "none", fontFamily: FONT, marginBottom: 10 }}>
-                {copied ? "✓ Copiado!" : "Copiar código PIX ⚡"}
+              <button onClick={() => { navigator.clipboard?.writeText(result.qrCode); setCopied(true); setTimeout(() => setCopied(false), 1500); }} style={{ background: copied ? "#22c55e" : ACCENT, color: "#fff", borderRadius: 10, padding: "14px 0", textAlign: "center", fontSize: 16, fontWeight: 800, cursor: "pointer", width: "100%", border: "none", fontFamily: FONT, marginBottom: 10, display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 6 }}>
+                {copied ? <><Check style={{ width: 16, height: 16 }} /> Copiado!</> : <><Zap style={{ width: 16, height: 16 }} /> Copiar código PIX</>}
               </button>
               <div style={{ display: "flex", justifyContent: "center" }}>
                 <div style={{ display: "inline-flex", alignItems: "center", gap: 6, background: "rgba(249,115,22,.07)", border: "1px solid rgba(249,115,22,.15)", borderRadius: 20, padding: "6px 13px" }}>
@@ -589,28 +834,15 @@ function SimplesCheckout({ view }: { view: CheckoutView }) {
             </div>
           ) : mode === "card" ? (
             <>
-              <div style={{ marginBottom: 12 }}>
-                <label style={{ display: "block", fontSize: 12, fontWeight: 500, color: "rgba(255,255,255,.4)", marginBottom: 6 }}>E-mail</label>
-                <input type="email" placeholder="seu@email.com" style={inp} readOnly />
-              </div>
-              <div style={{ marginBottom: 12 }}>
-                <label style={{ display: "block", fontSize: 12, fontWeight: 500, color: "rgba(255,255,255,.4)", marginBottom: 6 }}>Número do Cartão</label>
-                <input inputMode="numeric" placeholder="0000 0000 0000 0000" style={inp} readOnly />
-              </div>
-              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12, marginBottom: 20 }}>
-                <div>
-                  <label style={{ display: "block", fontSize: 12, fontWeight: 500, color: "rgba(255,255,255,.4)", marginBottom: 6 }}>Validade</label>
-                  <input placeholder="MM/AA" style={inp} readOnly />
-                </div>
-                <div>
-                  <label style={{ display: "block", fontSize: 12, fontWeight: 500, color: "rgba(255,255,255,.4)", marginBottom: 6 }}>CVV</label>
-                  <input placeholder="•••" style={inp} readOnly />
-                </div>
-              </div>
-              <EmBreveBtn />
+              <CardCheckoutForm
+                slug={slug}
+                maxInstallments={view.maxInstallments}
+                amountCents={view.amountCents ?? undefined}
+                inputStyle={inp}
+              />
               <div style={{ textAlign: "center", marginTop: 12, fontSize: 12, color: "rgba(255,255,255,.28)" }}>
                 ou pague com{" "}
-                <span onClick={() => setMode("pix")} style={{ color: ACCENT, cursor: "pointer" }}>PIX com desconto ⚡</span>
+                <span onClick={() => setMode("pix")} style={{ color: ACCENT, cursor: "pointer", display: "inline-flex", alignItems: "center", gap: 4 }}>PIX com desconto <Zap style={{ width: 12, height: 12 }} /></span>
               </div>
             </>
           ) : (
@@ -644,12 +876,14 @@ function SimplesCheckout({ view }: { view: CheckoutView }) {
               <button onClick={() => criar.mutate()} disabled={criar.isPending || !nameOk || (view.fields.email === "required" && !payerEmail)} style={{ background: ACCENT, color: "#fff", borderRadius: 10, padding: "15px 0", textAlign: "center", fontSize: 16, fontWeight: 800, cursor: "pointer", width: "100%", border: "none", marginBottom: 12, opacity: (criar.isPending || !nameOk || (view.fields.email === "required" && !payerEmail)) ? 0.6 : 1, fontFamily: FONT }}>
                 {criar.isPending ? "Aguarde…" : `Pagar com PIX · ${displayValue}`}
               </button>
-              <div style={{ textAlign: "center", fontSize: 12, color: "rgba(255,255,255,.28)", cursor: "pointer" }} onClick={() => setMode("card")}>💳 Cartão em breve</div>
+              {view.acceptsCard && (
+                <div style={{ textAlign: "center", fontSize: 12, color: "rgba(255,255,255,.28)", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", gap: 4 }} onClick={() => setMode("card")}><CreditCard style={{ width: 12, height: 12 }} /> Pagar com cartão</div>
+              )}
             </>
           )}
 
           {!paid && !result && (
-            <div style={{ textAlign: "center", marginTop: 14, fontSize: 11, color: "rgba(255,255,255,.2)" }}>🔒 Pagamento 100% seguro · SSL · PCI DSS</div>
+            <div style={{ textAlign: "center", marginTop: 14, fontSize: 11, color: "rgba(255,255,255,.2)", display: "flex", alignItems: "center", justifyContent: "center", gap: 4 }}><Lock style={{ width: 11, height: 11 }} /> Pagamento 100% seguro · SSL · PCI DSS</div>
           )}
         </div>
       </div>
@@ -671,6 +905,7 @@ function CompletoCheckout({ view }: { view: CheckoutView }) {
   const [paid, setPaid] = useState(false);
   const [copied, setCopied] = useState(false);
   const [showSummary, setShowSummary] = useState(false);
+  const [boletoResult, setBoletoResult] = useState<{ boletoId: string; bankSlipUrl: string | null; invoiceUrl: string | null } | null>(null);
 
   useEffect(() => {
     if (!result?.qrCode) { setQrImage(""); return; }
@@ -685,7 +920,7 @@ function CompletoCheckout({ view }: { view: CheckoutView }) {
     const iv = setInterval(async () => {
       const s = await getCheckoutStatusFn({ data: { cobrancaId } });
       if (s.status === "paid") { setPaid(true); clearInterval(iv); }
-      if (s.status === "expired" || s.status === "not_found") clearInterval(iv);
+      if (s.status === "expired" || s.status === "not_found" || s.status === "canceled") clearInterval(iv);
     }, 3000);
     setTimeout(() => clearInterval(iv), 30 * 60 * 1000);
   };
@@ -693,19 +928,25 @@ function CompletoCheckout({ view }: { view: CheckoutView }) {
   const criar = useMutation({
     mutationFn: () => criarCheckoutCobrancaFn({ data: {
       slug,
+      method: activeTab === "boleto" ? "boleto" as const : "pix" as const,
       payerName: payerName || undefined,
       payerEmail: payerEmail || undefined,
       payerCpf: payerCpf || undefined,
       couponCode: coupon || undefined,
     } }),
-    onSuccess: (r) => { setResult({ cobrancaId: r.cobrancaId, qrCode: r.qrCode, valor: r.valorExibicao }); pollStatus(r.cobrancaId); },
+    onSuccess: (r) => {
+      if (r.method === "boleto") { setBoletoResult({ boletoId: r.boletoId, bankSlipUrl: r.bankSlipUrl, invoiceUrl: r.invoiceUrl }); pollStatus(r.boletoId); return; }
+      setResult({ cobrancaId: r.cobrancaId, qrCode: r.qrCode, valor: r.valorExibicao });
+      pollStatus(r.cobrancaId);
+    },
   });
 
   const displayValue = view.priceMode === "fixed" && view.amountCents
     ? brl(view.amountCents / 100)
     : view.amountCents ? brl(view.amountCents / 100) : "—";
 
-  const nameOk = view.fields.name !== "required" || !!payerName.trim();
+  const nameOk = activeTab === "boleto" ? !!payerName.trim() : (view.fields.name !== "required" || !!payerName.trim());
+  const cpfOk = activeTab === "boleto" ? isValidCPF(payerCpf) : true;
 
   const inp: React.CSSProperties = {
     width: "100%", background: "#141414", border: "1.5px solid rgba(255,255,255,.08)",
@@ -717,10 +958,10 @@ function CompletoCheckout({ view }: { view: CheckoutView }) {
   const activeStepIdx = 2;
 
   const methods = [
-    { id: "card" as const, icon: "💳", label: "Cartão" },
-    { id: "pix" as const, icon: "⚡", label: "PIX" },
-    { id: "boleto" as const, icon: "📄", label: "Boleto" },
-    { id: "wallet" as const, icon: "💰", label: "Carteira" },
+    ...(view.acceptsCard ? [{ id: "card" as const, Icon: CreditCard, label: "Cartão" }] : []),
+    { id: "pix" as const, Icon: Zap, label: "PIX" },
+    ...(view.acceptsBoleto ? [{ id: "boleto" as const, Icon: FileText, label: "Boleto" }] : []),
+    { id: "wallet" as const, Icon: Wallet, label: "Carteira" },
   ];
 
   return (
@@ -733,7 +974,7 @@ function CompletoCheckout({ view }: { view: CheckoutView }) {
           <div key={step} style={{ display: "contents" }}>
             <div style={{ display: "flex", alignItems: "center", gap: 5, flexShrink: 0 }}>
               <div style={{ width: 22, height: 22, borderRadius: "50%", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 10, fontWeight: 700, background: i < activeStepIdx ? "rgba(255,255,255,.1)" : i === activeStepIdx ? ACCENT : "transparent", border: i < activeStepIdx ? "none" : i === activeStepIdx ? "none" : "1.5px solid rgba(255,255,255,.15)", color: i < activeStepIdx ? "rgba(255,255,255,.45)" : i === activeStepIdx ? "#fff" : "rgba(255,255,255,.25)" }}>
-                {i < activeStepIdx ? "✓" : i + 1}
+                {i < activeStepIdx ? <Check style={{ width: 12, height: 12 }} /> : i + 1}
               </div>
               <span style={{ fontSize: 11, fontWeight: i === activeStepIdx ? 700 : 500, color: i === activeStepIdx ? "#fff" : i < activeStepIdx ? "rgba(255,255,255,.35)" : "rgba(255,255,255,.25)" }}>{step}</span>
             </div>
@@ -748,7 +989,7 @@ function CompletoCheckout({ view }: { view: CheckoutView }) {
       <button onClick={() => setShowSummary(v => !v)} style={{ width: "100%", padding: "12px 20px", background: "#080808", borderBottom: "1px solid rgba(255,255,255,.05)", border: "none", borderTop: "none", cursor: "pointer", textAlign: "left", fontFamily: FONT }}>
         <div style={{ maxWidth: 800, margin: "0 auto", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
           <span style={{ fontSize: 12, fontWeight: 500, color: "rgba(255,255,255,.5)", display: "flex", alignItems: "center", gap: 6 }}>
-            🛒 {showSummary ? "Ocultar" : "Ver"} resumo do pedido
+            <ShoppingCart style={{ width: 13, height: 13 }} /> {showSummary ? "Ocultar" : "Ver"} resumo do pedido
             <span style={{ color: "rgba(255,255,255,.25)" }}>{showSummary ? "▲" : "▼"}</span>
           </span>
           <span style={{ fontSize: 15, fontWeight: 700, color: "#4ade80" }}>{displayValue}</span>
@@ -772,7 +1013,7 @@ function CompletoCheckout({ view }: { view: CheckoutView }) {
             <CheckCircle2 style={{ width: 56, height: 56, color: "#22c55e" }} />
             <p style={{ fontSize: 20, fontWeight: 700 }}>Pagamento confirmado!</p>
             <p style={{ fontSize: 13, color: "rgba(255,255,255,.4)" }}>Obrigado. Você já pode fechar esta página.</p>
-            {view.hasDelivery && <p style={{ fontSize: 13, color: "rgba(255,255,255,.4)" }}>✉️ Seu acesso foi enviado por email.</p>}
+            {view.hasDelivery && <p style={{ fontSize: 13, color: "rgba(255,255,255,.4)", display: "flex", alignItems: "center", justifyContent: "center", gap: 6 }}><Mail style={{ width: 14, height: 14 }} /> Seu acesso foi enviado por email.</p>}
           </div>
         ) : result ? (
           <div style={{ textAlign: "center", padding: "6px 0" }}>
@@ -793,15 +1034,26 @@ function CompletoCheckout({ view }: { view: CheckoutView }) {
               <span style={{ fontSize: 12, fontWeight: 600, color: "#F97316" }}>Aguardando · {brl(result.valor)}</span>
             </div>
           </div>
+        ) : boletoResult ? (
+          <div style={{ textAlign: "center", padding: "6px 0" }}>
+            <div style={{ fontSize: 13, color: "rgba(255,255,255,.4)", marginBottom: 12 }}>Boleto gerado · {displayValue}</div>
+            <a href={`/boleto/${boletoResult.boletoId}`} target="_blank" rel="noopener noreferrer" style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 8, background: ACCENT, color: "#fff", borderRadius: 10, padding: "12px 0", fontSize: 14, fontWeight: 700, textDecoration: "none", marginBottom: 12, fontFamily: FONT }}>
+              <FileText style={{ width: 16, height: 16 }} /> Baixar / ver boleto
+            </a>
+            <div style={{ display: "inline-flex", alignItems: "center", gap: 7, background: "rgba(249,115,22,.07)", border: "1px solid rgba(249,115,22,.15)", borderRadius: 20, padding: "6px 14px" }}>
+              <div style={{ width: 7, height: 7, borderRadius: "50%", background: "#F97316", animation: "pixBlink 1.2s infinite" }} />
+              <span style={{ fontSize: 12, fontWeight: 600, color: "#F97316" }}>Aguardando pagamento do boleto</span>
+            </div>
+          </div>
         ) : (
           <>
             <div style={{ fontWeight: 700, fontSize: 15, marginBottom: 14 }}>Forma de Pagamento</div>
 
             {/* Method grid */}
             <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr 1fr", gap: 8, marginBottom: 18 }}>
-              {methods.map(({ id, icon, label }) => (
+              {methods.map(({ id, Icon, label }) => (
                 <button key={id} onClick={() => setActiveTab(id)} style={{ padding: "12px 8px", border: `2px solid ${activeTab === id ? ACCENT : "rgba(255,255,255,.08)"}`, borderRadius: 10, cursor: "pointer", textAlign: "center", background: activeTab === id ? `${ACCENT}12` : "#141414", transition: "all .15s", fontFamily: FONT }}>
-                  <div style={{ fontSize: 20, marginBottom: 5 }}>{icon}</div>
+                  <div style={{ display: "flex", justifyContent: "center", marginBottom: 5, color: activeTab === id ? ACCENT : "rgba(255,255,255,.55)" }}><Icon style={{ width: 20, height: 20 }} /></div>
                   <div style={{ fontSize: 11, fontWeight: 600, color: activeTab === id ? ACCENT : "rgba(255,255,255,.55)" }}>{label}</div>
                 </button>
               ))}
@@ -838,37 +1090,27 @@ function CompletoCheckout({ view }: { view: CheckoutView }) {
 
             {/* Card form */}
             {activeTab === "card" && (
-              <div>
-                <div style={{ marginBottom: 10 }}>
-                  <label style={{ display: "block", fontSize: 11, fontWeight: 500, color: "rgba(255,255,255,.4)", marginBottom: 5 }}>Número do Cartão</label>
-                  <input inputMode="numeric" placeholder="0000 0000 0000 0000" style={inp} readOnly />
-                </div>
-                <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 10, marginBottom: 10 }}>
-                  <div>
-                    <label style={{ display: "block", fontSize: 11, fontWeight: 500, color: "rgba(255,255,255,.4)", marginBottom: 5 }}>Validade</label>
-                    <input placeholder="MM/AA" style={inp} readOnly />
-                  </div>
-                  <div>
-                    <label style={{ display: "block", fontSize: 11, fontWeight: 500, color: "rgba(255,255,255,.4)", marginBottom: 5 }}>CVV</label>
-                    <input placeholder="•••" style={inp} readOnly />
-                  </div>
-                  <div>
-                    <label style={{ display: "block", fontSize: 11, fontWeight: 500, color: "rgba(255,255,255,.4)", marginBottom: 5 }}>Nome</label>
-                    <input placeholder="No cartão" style={inp} readOnly />
-                  </div>
-                </div>
-                <div>
-                  <label style={{ display: "block", fontSize: 11, fontWeight: 500, color: "rgba(255,255,255,.4)", marginBottom: 5 }}>Parcelamento</label>
-                  <select style={{ ...inp, appearance: "none" }}>
-                    <option>1× de {displayValue} sem juros</option>
-                  </select>
-                </div>
-              </div>
+              <CardCheckoutForm
+                slug={slug}
+                maxInstallments={view.maxInstallments}
+                amountCents={view.amountCents ?? undefined}
+                couponCode={coupon}
+                inputStyle={inp}
+              />
             )}
 
             {/* Boleto */}
             {activeTab === "boleto" && (
-              <div style={{ textAlign: "center", padding: "6px 0" }}>
+              <div>
+                <div style={{ marginBottom: 10 }}>
+                  <label style={{ display: "block", fontSize: 11, fontWeight: 500, color: "rgba(255,255,255,.4)", marginBottom: 5 }}>Nome completo</label>
+                  <input value={payerName} onChange={e => setPayerName(e.target.value)} placeholder="João Silva" style={inp} />
+                </div>
+                <div style={{ marginBottom: 10 }}>
+                  <label style={{ display: "block", fontSize: 11, fontWeight: 500, color: "rgba(255,255,255,.4)", marginBottom: 5 }}>CPF</label>
+                  <input value={payerCpf} onChange={e => setPayerCpf(e.target.value)} placeholder="000.000.000-00" style={inp} />
+                </div>
+                <div style={{ textAlign: "center", padding: "6px 0" }}>
                 <div style={{ fontSize: 13, color: "rgba(255,255,255,.4)", marginBottom: 12 }}>Boleto gerado após confirmação</div>
                 <div style={{ background: "#fff", borderRadius: 10, padding: "14px 10px 10px", marginBottom: 12 }}>
                   <svg width="100%" height="48" viewBox="0 0 280 48" preserveAspectRatio="none">
@@ -876,6 +1118,7 @@ function CompletoCheckout({ view }: { view: CheckoutView }) {
                     <path fill="#111" d="M6,0h2v48h-2zM10,0h1v48h-1zM13,0h3v48h-3zM18,0h1v48h-1zM21,0h2v48h-2zM25,0h1v48h-1zM28,0h3v48h-3zM33,0h2v48h-2zM37,0h1v48h-1zM40,0h2v48h-2zM44,0h3v48h-3zM49,0h1v48h-1zM52,0h2v48h-2zM56,0h1v48h-1zM59,0h3v48h-3zM64,0h2v48h-2zM68,0h1v48h-1zM71,0h2v48h-2zM75,0h3v48h-3zM80,0h1v48h-1zM83,0h2v48h-2zM87,0h1v48h-1zM90,0h3v48h-3zM95,0h2v48h-2zM99,0h1v48h-1zM102,0h2v48h-2zM106,0h3v48h-3zM111,0h1v48h-1zM114,0h2v48h-2zM118,0h1v48h-1zM121,0h3v48h-3zM126,0h2v48h-2zM130,0h1v48h-1zM133,0h2v48h-2zM137,0h3v48h-3zM142,0h1v48h-1zM145,0h2v48h-2zM149,0h1v48h-1zM152,0h3v48h-3zM157,0h2v48h-2zM161,0h1v48h-1zM164,0h2v48h-2zM168,0h3v48h-3zM173,0h1v48h-1zM176,0h2v48h-2zM180,0h1v48h-1zM183,0h3v48h-3zM188,0h2v48h-2zM192,0h1v48h-1zM195,0h2v48h-2zM199,0h3v48h-3zM204,0h1v48h-1zM207,0h2v48h-2zM211,0h1v48h-1zM214,0h3v48h-3zM219,0h2v48h-2zM223,0h1v48h-1zM226,0h2v48h-2zM230,0h3v48h-3zM235,0h1v48h-1zM238,0h2v48h-2zM242,0h1v48h-1zM245,0h3v48h-3zM250,0h2v48h-2zM254,0h1v48h-1zM257,0h2v48h-2zM261,0h3v48h-3zM266,0h2v48h-2zM270,0h1v48h-1zM273,0h3v48h-3z" />
                   </svg>
                   <div style={{ fontSize: 9, fontFamily: "monospace", color: "#555", marginTop: 5 }}>Boleto gerado após pagamento</div>
+                </div>
                 </div>
               </div>
             )}
@@ -905,19 +1148,23 @@ function CompletoCheckout({ view }: { view: CheckoutView }) {
                 <div style={{ display: "flex", justifyContent: "space-between", fontSize: 15, fontWeight: 700, paddingTop: 8, borderTop: "1px solid rgba(255,255,255,.06)", marginTop: 8 }}><span>Total</span><span>{displayValue}</span></div>
               </div>
 
-              {criar.isError && <p style={{ fontSize: 13, color: "#f87171", marginBottom: 8 }}>{(criar.error as { message?: string })?.message ?? "Não foi possível gerar o pagamento."}</p>}
+              {activeTab !== "card" && (
+                <>
+                  {criar.isError && <p style={{ fontSize: 13, color: "#f87171", marginBottom: 8 }}>{(criar.error as { message?: string })?.message ?? "Não foi possível gerar o pagamento."}</p>}
 
-              <div style={{ display: "flex", gap: 10 }}>
-                <div style={{ flexShrink: 0, border: "1.5px solid rgba(255,255,255,.1)", borderRadius: 10, padding: "12px 18px", fontSize: 14, fontWeight: 600, color: "rgba(255,255,255,.5)", cursor: "default" }}>← Voltar</div>
-                {activeTab === "pix" ? (
-                  <button onClick={() => criar.mutate()} disabled={criar.isPending || !nameOk} style={{ flex: 1, background: ACCENT, color: "#fff", borderRadius: 10, padding: 12, textAlign: "center", fontSize: 14, fontWeight: 700, cursor: "pointer", border: "none", opacity: (criar.isPending || !nameOk) ? 0.6 : 1, fontFamily: FONT }}>
-                    {criar.isPending ? "Aguarde…" : "Confirmar Pagamento →"}
-                  </button>
-                ) : (
-                  <div style={{ flex: 1 }}><EmBreveBtn /></div>
-                )}
-              </div>
-              <div style={{ textAlign: "center", marginTop: 9, fontSize: 11, color: "rgba(255,255,255,.2)" }}>🔒 SSL · PCI DSS Nível 1 · Dados criptografados</div>
+                  <div style={{ display: "flex", gap: 10 }}>
+                    <div style={{ flexShrink: 0, border: "1.5px solid rgba(255,255,255,.1)", borderRadius: 10, padding: "12px 18px", fontSize: 14, fontWeight: 600, color: "rgba(255,255,255,.5)", cursor: "default" }}>← Voltar</div>
+                    {activeTab === "pix" || activeTab === "boleto" ? (
+                      <button onClick={() => criar.mutate()} disabled={criar.isPending || !nameOk || !cpfOk} style={{ flex: 1, background: ACCENT, color: "#fff", borderRadius: 10, padding: 12, textAlign: "center", fontSize: 14, fontWeight: 700, cursor: "pointer", border: "none", opacity: (criar.isPending || !nameOk || !cpfOk) ? 0.6 : 1, fontFamily: FONT }}>
+                        {criar.isPending ? "Aguarde…" : activeTab === "boleto" ? "Gerar Boleto →" : "Confirmar Pagamento →"}
+                      </button>
+                    ) : (
+                      <div style={{ flex: 1 }}><EmBreveBtn /></div>
+                    )}
+                  </div>
+                  <div style={{ textAlign: "center", marginTop: 9, fontSize: 11, color: "rgba(255,255,255,.2)", display: "flex", alignItems: "center", justifyContent: "center", gap: 4 }}><Lock style={{ width: 11, height: 11 }} /> SSL · PCI DSS Nível 1 · Dados criptografados</div>
+                </>
+              )}
             </div>
           </>
         )}
@@ -971,7 +1218,7 @@ function CreatorCheckout({
     const iv = setInterval(async () => {
       const s = await getCheckoutStatusFn({ data: { cobrancaId } });
       if (s.status === "paid") { setPaid(true); clearInterval(iv); }
-      if (s.status === "expired" || s.status === "not_found") clearInterval(iv);
+      if (s.status === "expired" || s.status === "not_found" || s.status === "canceled") clearInterval(iv);
     }, 3000);
     setTimeout(() => clearInterval(iv), 30 * 60 * 1000);
   };
@@ -984,6 +1231,7 @@ function CreatorCheckout({
       amountCents: selectedPack?.priceCents,
     } }),
     onSuccess: (r) => {
+      if (r.method === "boleto") return;
       setResult({ cobrancaId: r.cobrancaId, qrCode: r.qrCode, valor: r.valorExibicao });
       pollStatus(r.cobrancaId);
     },
@@ -1016,12 +1264,12 @@ function CreatorCheckout({
         )}
         <div style={{ flex: 1, minWidth: 0 }}>
           <div style={{ fontWeight: 700, fontSize: 17 }}>@{view.title.toLowerCase().replace(/\s+/g, "_")}</div>
-          <div style={{ fontSize: 12, color: "rgba(255,255,255,.4)", marginTop: 2 }}>⭐ 4.9 · {view.subscriberCount ?? 847} seguidores · {previewIds.length + 62} conteúdos</div>
+          <div style={{ fontSize: 12, color: "rgba(255,255,255,.4)", marginTop: 2, display: "flex", alignItems: "center", gap: 4, flexWrap: "wrap" }}><Star style={{ width: 11, height: 11 }} fill="currentColor" /> 4.9 · {view.subscriberCount ?? 847} seguidores · {previewIds.length + 62} conteúdos</div>
           {view.description && <div style={{ fontSize: 12, color: "rgba(255,255,255,.5)", marginTop: 4 }}>{view.description}</div>}
         </div>
         <div style={{ flexShrink: 0 }}>
           {subscribed ? (
-            <span style={{ border: "1px solid #22c55e", color: "#22c55e", borderRadius: 20, padding: "7px 15px", fontSize: 12, fontWeight: 600 }}>✓ Seguindo</span>
+            <span style={{ border: "1px solid #22c55e", color: "#22c55e", borderRadius: 20, padding: "7px 15px", fontSize: 12, fontWeight: 600, display: "inline-flex", alignItems: "center", gap: 4 }}><Check style={{ width: 12, height: 12 }} /> Seguindo</span>
           ) : (
             <button onClick={() => setShowSubscribeForm(true)} style={{ border: "1.5px solid rgba(255,255,255,.18)", borderRadius: 20, padding: "7px 15px", fontSize: 12, fontWeight: 600, cursor: "pointer", background: "transparent", color: "#fff", fontFamily: FONT }}>
               + Seguir
@@ -1060,7 +1308,7 @@ function CreatorCheckout({
         {freePreviewIds.length > 0 && (
           <div style={{ padding: "14px 18px", borderBottom: "1px solid rgba(255,255,255,.06)" }}>
             <div style={{ fontSize: 12, fontWeight: 600, color: "rgba(255,255,255,.5)", marginBottom: 10, display: "flex", alignItems: "center", gap: 7 }}>
-              👁 Prévia Gratuita <span style={{ fontSize: 11, fontWeight: 400, color: "rgba(255,255,255,.25)" }}>2 de {previewIds.length + 62} itens</span>
+              <Eye style={{ width: 13, height: 13 }} /> Prévia Gratuita <span style={{ fontSize: 11, fontWeight: 400, color: "rgba(255,255,255,.25)" }}>2 de {previewIds.length + 62} itens</span>
             </div>
             <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
               {freePreviewIds.map((id) => (
@@ -1087,7 +1335,7 @@ function CreatorCheckout({
         {/* Locked grid */}
         <div style={{ padding: "14px 18px", borderBottom: "1px solid rgba(255,255,255,.06)" }}>
           <div style={{ fontSize: 12, fontWeight: 600, color: "rgba(255,255,255,.5)", marginBottom: 10, display: "flex", alignItems: "center", gap: 7 }}>
-            🔒 Conteúdo Exclusivo <span style={{ fontSize: 11, fontWeight: 400, color: "rgba(255,255,255,.25)" }}>{lockedIds.length + 58} itens bloqueados</span>
+            <Lock style={{ width: 13, height: 13 }} /> Conteúdo Exclusivo <span style={{ fontSize: 11, fontWeight: 400, color: "rgba(255,255,255,.25)" }}>{lockedIds.length + 58} itens bloqueados</span>
           </div>
           <div style={{ display: "grid", gridTemplateColumns: "repeat(5,1fr)", gap: 6 }}>
             {[0, 1, 2, 3].map((i) => (
@@ -1119,7 +1367,7 @@ function CreatorCheckout({
               {packs.map((pack, i) => (
                 <button key={i} onClick={() => setSelectedPackIndex(i)} style={{ padding: "12px 8px", border: `2px solid ${selectedPackIndex === i ? ACCENT : "rgba(255,255,255,.08)"}`, borderRadius: 10, cursor: "pointer", textAlign: "center", transition: "all .15s", background: "transparent", position: "relative", fontFamily: FONT }}>
                   {pack.featured && (
-                    <div style={{ position: "absolute", top: -10, left: "50%", transform: "translateX(-50%)", background: ACCENT, color: "#fff", fontSize: 9, fontWeight: 700, padding: "2px 8px", borderRadius: 10, whiteSpace: "nowrap", letterSpacing: ".05em" }}>⭐ POPULAR</div>
+                    <div style={{ position: "absolute", top: -10, left: "50%", transform: "translateX(-50%)", background: ACCENT, color: "#fff", fontSize: 9, fontWeight: 700, padding: "2px 8px", borderRadius: 10, whiteSpace: "nowrap", letterSpacing: ".05em", display: "inline-flex", alignItems: "center", gap: 3 }}><Star style={{ width: 9, height: 9 }} fill="currentColor" /> POPULAR</div>
                   )}
                   <div style={{ fontSize: 12, fontWeight: 600, color: "rgba(255,255,255,.55)", marginBottom: 3 }}>{pack.label}</div>
                   <div style={{ fontWeight: 800, fontSize: 20, color: "#fff" }}>{brl(pack.priceCents / 100)}</div>
@@ -1139,7 +1387,7 @@ function CreatorCheckout({
               <CheckCircle2 style={{ width: 56, height: 56, color: ACCENT, margin: "0 auto 14px" }} />
               <p style={{ fontSize: 18, fontWeight: 700, marginBottom: 8 }}>Acesso desbloqueado!</p>
               <p style={{ fontSize: 13, color: "rgba(255,255,255,.4)" }}>Verifique seu email para as instruções de acesso.</p>
-              {view.hasDelivery && <p style={{ fontSize: 13, color: "rgba(255,255,255,.4)", marginTop: 4 }}>✉️ Seu acesso foi enviado por email.</p>}
+              {view.hasDelivery && <p style={{ fontSize: 13, color: "rgba(255,255,255,.4)", marginTop: 4, display: "flex", alignItems: "center", justifyContent: "center", gap: 6 }}><Mail style={{ width: 14, height: 14 }} /> Seu acesso foi enviado por email.</p>}
             </div>
           ) : result ? (
             <div>
@@ -1181,42 +1429,42 @@ function CreatorCheckout({
               )}
 
               {/* Cartão / PIX toggle */}
-              <div style={{ display: "flex", gap: 6, marginBottom: 11 }}>
-                <button onClick={() => setCreatorPayMethod("card")} style={{ flex: 1, padding: "9px 6px", border: `2px solid ${creatorPayMethod === "card" ? ACCENT : "rgba(255,255,255,.08)"}`, borderRadius: 8, cursor: "pointer", textAlign: "center", fontSize: 12, fontWeight: 600, color: creatorPayMethod === "card" ? ACCENT : "rgba(255,255,255,.55)", background: creatorPayMethod === "card" ? `${ACCENT}12` : "transparent", transition: "all .15s", fontFamily: FONT }}>
-                  💳 Cartão
-                </button>
-                <button onClick={() => setCreatorPayMethod("pix")} style={{ flex: 1, padding: "9px 6px", border: `2px solid ${creatorPayMethod === "pix" ? ACCENT : "rgba(255,255,255,.08)"}`, borderRadius: 8, cursor: "pointer", textAlign: "center", fontSize: 12, fontWeight: 600, color: creatorPayMethod === "pix" ? ACCENT : "rgba(255,255,255,.55)", background: creatorPayMethod === "pix" ? `${ACCENT}12` : "transparent", transition: "all .15s", fontFamily: FONT }}>
-                  ⚡ PIX
-                </button>
-              </div>
-
-              {creatorPayMethod === "card" && (
-                <div style={{ marginBottom: 11 }}>
-                  <input inputMode="numeric" placeholder="0000 0000 0000 0000" style={{ ...inp, marginBottom: 9, letterSpacing: ".05em" }} readOnly />
-                  <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 9 }}>
-                    <input placeholder="MM/AA" style={inp} readOnly />
-                    <input placeholder="CVV" style={inp} readOnly />
-                  </div>
+              {view.acceptsCard && (
+                <div style={{ display: "flex", gap: 6, marginBottom: 11 }}>
+                  <button onClick={() => setCreatorPayMethod("card")} style={{ flex: 1, padding: "9px 6px", border: `2px solid ${creatorPayMethod === "card" ? ACCENT : "rgba(255,255,255,.08)"}`, borderRadius: 8, cursor: "pointer", textAlign: "center", fontSize: 12, fontWeight: 600, color: creatorPayMethod === "card" ? ACCENT : "rgba(255,255,255,.55)", background: creatorPayMethod === "card" ? `${ACCENT}12` : "transparent", transition: "all .15s", fontFamily: FONT, display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 5 }}>
+                    <CreditCard style={{ width: 13, height: 13 }} /> Cartão
+                  </button>
+                  <button onClick={() => setCreatorPayMethod("pix")} style={{ flex: 1, padding: "9px 6px", border: `2px solid ${creatorPayMethod === "pix" ? ACCENT : "rgba(255,255,255,.08)"}`, borderRadius: 8, cursor: "pointer", textAlign: "center", fontSize: 12, fontWeight: 600, color: creatorPayMethod === "pix" ? ACCENT : "rgba(255,255,255,.55)", background: creatorPayMethod === "pix" ? `${ACCENT}12` : "transparent", transition: "all .15s", fontFamily: FONT, display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 5 }}>
+                    <Zap style={{ width: 13, height: 13 }} /> PIX
+                  </button>
                 </div>
               )}
 
-              {creatorPayMethod === "pix" && (
+              {creatorPayMethod === "card" && view.acceptsCard && (
+                <CardCheckoutForm
+                  slug={slug}
+                  maxInstallments={view.maxInstallments}
+                  amountCents={selectedPack?.priceCents}
+                  inputStyle={inp}
+                />
+              )}
+
+              {(creatorPayMethod === "pix" || !view.acceptsCard) && (
                 <div style={{ background: "#141414", border: "1px solid rgba(255,255,255,.07)", borderRadius: 9, padding: 14, textAlign: "center", marginBottom: 14 }}>
-                  <div style={{ fontSize: 13, fontWeight: 600, color: "rgba(255,255,255,.6)", marginBottom: 5 }}>⚡ Pague via PIX</div>
+                  <div style={{ fontSize: 13, fontWeight: 600, color: "rgba(255,255,255,.6)", marginBottom: 5, display: "flex", alignItems: "center", justifyContent: "center", gap: 5 }}><Zap style={{ width: 14, height: 14 }} /> Pague via PIX</div>
                   <div style={{ fontSize: 12, color: "rgba(255,255,255,.35)" }}>QR Code gerado após confirmação · Acesso imediato</div>
                 </div>
               )}
 
-              {criar.isError && (
-                <p style={{ fontSize: 13, color: "#f87171", marginBottom: 8 }}>{(criar.error as { message?: string })?.message ?? "Não foi possível gerar o pagamento."}</p>
-              )}
-
-              {creatorPayMethod === "pix" ? (
-                <button onClick={() => criar.mutate()} disabled={criar.isPending || !payerEmail || !nameOk} style={{ background: ACCENT, color: "#fff", borderRadius: 10, padding: "14px 0", textAlign: "center", fontSize: 15, fontWeight: 800, cursor: "pointer", width: "100%", border: "none", marginBottom: 8, opacity: (criar.isPending || !payerEmail || !nameOk) ? 0.6 : 1, fontFamily: FONT }}>
-                  {criar.isPending ? "Aguarde…" : `🔓 Desbloquear ${selectedPack ? `${selectedPack.label} · ${packPrice}` : "agora"}`}
-                </button>
-              ) : (
-                <div style={{ marginBottom: 8 }}><EmBreveBtn /></div>
+              {(creatorPayMethod === "pix" || !view.acceptsCard) && (
+                <>
+                  {criar.isError && (
+                    <p style={{ fontSize: 13, color: "#f87171", marginBottom: 8 }}>{(criar.error as { message?: string })?.message ?? "Não foi possível gerar o pagamento."}</p>
+                  )}
+                  <button onClick={() => criar.mutate()} disabled={criar.isPending || !payerEmail || !nameOk} style={{ background: ACCENT, color: "#fff", borderRadius: 10, padding: "14px 0", textAlign: "center", fontSize: 15, fontWeight: 800, cursor: "pointer", width: "100%", border: "none", marginBottom: 8, opacity: (criar.isPending || !payerEmail || !nameOk) ? 0.6 : 1, fontFamily: FONT, display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 6 }}>
+                    {criar.isPending ? "Aguarde…" : <><Unlock style={{ width: 15, height: 15 }} /> {`Desbloquear ${selectedPack ? `${selectedPack.label} · ${packPrice}` : "agora"}`}</>}
+                  </button>
+                </>
               )}
 
               <div style={{ textAlign: "center", fontSize: 11, color: "rgba(255,255,255,.22)" }}>Acesso imediato · Pagamento discreto e seguro</div>

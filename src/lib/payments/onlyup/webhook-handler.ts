@@ -50,9 +50,10 @@ export async function handleOnlyUpWebhook(rawBody: string): Promise<Response> {
         });
 
         if (r.creditedUserId) {
-          const { onlyup } = await import('@/lib/payments/instance');
+          const { getPix } = await import('@/lib/payments/instance');
+          const pix = await getPix();
           const { maybeAutoWithdraw } = await import('@/services/auto-withdrawal');
-          await maybeAutoWithdraw(db, onlyup, r.creditedUserId);
+          await maybeAutoWithdraw(db, pix, r.creditedUserId);
         }
 
         try {

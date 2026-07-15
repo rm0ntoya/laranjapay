@@ -1,8 +1,11 @@
-import { pgTable, uuid, text, bigint, integer, boolean, timestamp, pgEnum, index, unique } from 'drizzle-orm/pg-core';
+import { pgTable, uuid, text, bigint, integer, boolean, timestamp, pgEnum, index, unique, check } from 'drizzle-orm/pg-core';
+import { sql } from 'drizzle-orm';
 import { users } from './users';
 import { offers } from './offers';
 import { linkAssets } from './link-assets';
 import { cobrancas } from './cobrancas';
+import { boletoCobrancas } from './boleto-cobrancas';
+import { cardCobrancas } from './card-cobrancas';
 
 export const priceMode = pgEnum('price_mode', ['fixed', 'open', 'offer']);
 export const feeMode = pgEnum('fee_mode', ['absorb', 'pass']);
@@ -42,6 +45,10 @@ export const paymentLinks = pgTable('payment_links', {
   deliveryContent: text('delivery_content'),
   deliveryEmailSubject: text('delivery_email_subject'),
   deliveryEmailBody: text('delivery_email_body'),
+  acceptsBoleto: boolean('accepts_boleto').notNull().default(false),
+  acceptsCard: boolean('accepts_card').notNull().default(false),
+  maxInstallments: integer('max_installments').notNull().default(1),
+  maxInstallmentsNoInterest: integer('max_installments_no_interest').notNull().default(1),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 }, (t) => ({
@@ -68,7 +75,9 @@ export const coupons = pgTable('coupons', {
 export const linkPayments = pgTable('link_payments', {
   id: uuid('id').defaultRandom().primaryKey(),
   paymentLinkId: uuid('payment_link_id').notNull().references(() => paymentLinks.id),
-  cobrancaId: uuid('cobranca_id').notNull().references(() => cobrancas.id).unique(),
+  cobrancaId: uuid('cobranca_id').references(() => cobrancas.id).unique(),
+  boletoCobrancaId: uuid('boleto_cobranca_id').references(() => boletoCobrancas.id).unique(),
+  cardCobrancaId: uuid('card_cobranca_id').references(() => cardCobrancas.id).unique(),
   couponId: uuid('coupon_id').references(() => coupons.id),
   payerName: text('payer_name'),
   payerEmail: text('payer_email'),
@@ -79,6 +88,8 @@ export const linkPayments = pgTable('link_payments', {
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 }, (t) => ({
   byLink: index('link_payments_link_idx').on(t.paymentLinkId, t.createdAt),
+  // Invariante: exatamente um de (cobrancaId, boletoCobrancaId, cardCobrancaId) preenchido por linha.
+  oneCharge: check('link_payments_one_charge_chk', sql`num_nonnulls(${t.cobrancaId}, ${t.boletoCobrancaId}, ${t.cardCobrancaId}) = 1`),
 }));
 
 export type PaymentLink = typeof paymentLinks.$inferSelect;

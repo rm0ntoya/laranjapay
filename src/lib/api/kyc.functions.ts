@@ -7,12 +7,13 @@ export const startKycFn = createServerFn({ method: 'POST' })
   .handler(async ({ context }) => {
     const { getDb } = await import('@/lib/server/db.server');
     const { startKyc } = await import('@/services/kyc');
-    const { didit } = await import('@/lib/didit/instance');
+    const { getDidit } = await import('@/lib/didit/instance');
     const { eq } = await import('drizzle-orm');
     const { users } = await import('@/db/schema');
 
     const db = getDb();
     const [u] = await db.select({ email: users.email }).from(users).where(eq(users.id, context.userId));
+    const didit = await getDidit();
 
     return startKyc(db, didit, {
       userId: context.userId,

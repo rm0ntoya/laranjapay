@@ -1,15 +1,21 @@
-import { describe, it, expect, beforeAll, beforeEach } from 'vitest';
+import { describe, it, expect, beforeAll, beforeEach, vi } from 'vitest';
 import { createHmac, randomUUID } from 'crypto';
 import { eq } from 'drizzle-orm';
 import { ensureMigrated, truncateAll, testDb } from '@/test/db';
 import { createUser } from '@/test/factories';
 import { kycSessions, users } from '@/db/schema';
+
+vi.mock('@/services/provider-credentials', () => ({
+  getCredential: vi.fn(),
+}));
+
 import { Route } from './didit';
+import { getCredential } from '@/services/provider-credentials';
+
+const SECRET = process.env.DIDIT_WEBHOOK_SECRET!;
 
 const handlers = Route.options.server!.handlers as unknown as { POST: (ctx: { request: Request }) => Promise<Response> };
 const POST = handlers.POST;
-
-const SECRET = process.env.DIDIT_WEBHOOK_SECRET!;
 
 function sign(rawBody: string, timestamp: number) {
   return createHmac('sha256', SECRET).update(rawBody).digest('hex');
@@ -29,7 +35,10 @@ function webhookRequest(body: unknown, opts: { signature?: string | null; timest
 
 describe('POST /api/webhook/didit', () => {
   beforeAll(async () => { await ensureMigrated(); });
-  beforeEach(async () => { await truncateAll(); });
+  beforeEach(async () => {
+    await truncateAll();
+    vi.mocked(getCredential).mockResolvedValue(SECRET);
+  });
 
   it('returns 401 for an invalid signature', async () => {
     const res = await POST({ request: webhookRequest({}, { signature: 'deadbeef' }) });
@@ -115,5 +124,11 @@ describe('POST /api/webhook/didit', () => {
 
     const [updatedUser] = await testDb.select().from(users).where(eq(users.id, user.id));
     expect(updatedUser.kycStatus).toBe('in_review');
+  });
+
+  it('rejects with 401 (fail-closed) when getCredential returns undefined, even with a locally-valid signature', async () => {
+    vi.mocked(getCredential).mockResolvedValue(undefined);
+    const res = await POST({ request: webhookRequest({}) });
+    expect(res.status).toBe(401);
   });
 });

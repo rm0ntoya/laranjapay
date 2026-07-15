@@ -8,11 +8,26 @@
 export type PixKeyType = 'CPF' | 'CNPJ' | 'EMAIL' | 'PHONE' | 'EVP' | 'COPIAECOLA';
 export type TxStatus = 'pending' | 'paid' | 'failed' | 'canceled';
 
+export type WalletId = 'onlyup' | 'ggpix' | 'asaas';
+
+/** Deriva WalletId a partir do valor livre gravado em transacoes/cobrancas.provider (text).
+ *  Único lugar que decide o mapeamento — nenhum outro ponto do código deve reimplementar
+ *  este ternário (bug de roteamento de saldo já corrigido 2x nesta feature: ledger.ts e
+ *  cobranca.ts — este helper existe pra matar a classe de bug, não só a instância). */
+export function walletFromProvider(provider: string): WalletId {
+  if (provider === 'ggpix') return 'ggpix';
+  if (provider === 'asaas') return 'asaas';
+  return 'onlyup';
+}
+
 export interface CashInInput {
   amountCents: number;
   externalId: string;
   description: string;
   payer: { name: string; document: string; email?: string; phone?: string };
+  /** Só carteira Asaas: id do customer (cus_...) já resolvido pelo serviço.
+   *  OnlyUp/GGPix ignoram. Adapter Asaas exige (lança se ausente). */
+  asaasCustomerId?: string;
 }
 export interface CashInResult {
   providerRef: string;
@@ -60,7 +75,7 @@ export interface ProviderTx {
 }
 
 export interface PixProvider {
-  providerName: 'onlyup' | 'ggpix';
+  providerName: WalletId;
   cashIn(i: CashInInput): Promise<CashInResult>;
   cashOut(i: CashOutInput): Promise<CashOutResult>;
   getBalance(): Promise<BalanceResult>;

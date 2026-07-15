@@ -102,6 +102,21 @@ export async function signup(db: DB, input: z.infer<typeof signupSchema>): Promi
     console.error('[signup] falha ao enviar welcome email', String(err));
   }
 
+  // Customer Asaas do próprio usuário (Cliente Fixo) — best-effort, nunca segura o signup.
+  try {
+    const { provisionAsaasCustomerOnSignup } = await import('@/services/asaas-customer');
+    const { getAsaasCustomers } = await import('@/lib/payments/instance');
+    const asaasCustomers = await getAsaasCustomers();
+    await provisionAsaasCustomerOnSignup(db, asaasCustomers, {
+      id: user.id,
+      fullName: user.fullName,
+      cpf: user.cpf,
+      email: user.email,
+    });
+  } catch (err) {
+    console.error('[signup] provisão de customer Asaas falhou', String(err));
+  }
+
   return user;
 }
 

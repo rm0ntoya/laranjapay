@@ -12,7 +12,7 @@ type Acao = {
   disabled?: boolean
 }
 
-export default function AcoesRapidas({ onSacar, sacarDisabled }: { onSacar?: () => void; sacarDisabled?: boolean }) {
+export default function AcoesRapidas() {
   const { openSend, openReceive } = useTransfer()
 
   const acoes: Acao[] = [
@@ -22,7 +22,8 @@ export default function AcoesRapidas({ onSacar, sacarDisabled }: { onSacar?: () 
     { label: 'Enviar', icon: ArrowUpRight, tint: 'btn-brand text-white' },
     { label: 'Cobrar', icon: Receipt, tint: 'bg-[#ff6a00]/15 text-[#ff8a3d]', to: '/app/cobrar-email' },
     { label: 'Link', icon: Link2, tint: 'bg-[#ffb566]/15 text-[#ffb566]', to: '/app/links' },
-    { label: 'Sacar agora', icon: ArrowDownRight, tint: 'bg-emerald-500/15 text-emerald-400', onClick: onSacar, disabled: sacarDisabled },
+    // Saque manual multi-chave/multi-carteira — página dedicada (não é mais modal).
+    { label: 'Sacar agora', icon: ArrowDownRight, tint: 'bg-emerald-500/15 text-emerald-400', to: '/app/sacar' },
   ]
 
   const cardCls =

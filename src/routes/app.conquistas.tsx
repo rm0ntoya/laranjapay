@@ -101,8 +101,8 @@ function Conquistas() {
                 transition={{ duration: 1.2, ease: [0.22, 1, 0.36, 1], delay: 0.3 }}
               />
             </div>
-            <p className="mt-2.5 text-[13px] text-white/50">
-              {data.proximoTierCents === null ? 'Nível máximo atingido! 🏆' : `${data.progressoPct}% rumo a ${tierLabel(data.proximoTierCents)}`}
+            <p className="mt-2.5 flex items-center justify-center gap-1 text-[13px] text-white/50">
+              {data.proximoTierCents === null ? <>Nível máximo atingido! <Trophy className="h-3.5 w-3.5" /></> : `${data.progressoPct}% rumo a ${tierLabel(data.proximoTierCents)}`}
             </p>
           </div>
 

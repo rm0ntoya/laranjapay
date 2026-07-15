@@ -1,7 +1,8 @@
 // src/services/cobranca-reminders.ts
 import { and, desc, eq, exists, gt, inArray, isNotNull } from 'drizzle-orm';
 import type { DB } from '@/db/client';
-import type { PixProvider } from '@/lib/payments/types';
+import type { PixProvider, WalletId } from '@/lib/payments/types';
+import { walletFromProvider } from '@/lib/payments/types';
 import {
   cobrancas,
   chargeMessageConfigs,
@@ -454,7 +455,7 @@ export async function sendReminder(
         userId: cobranca.userId,
         valorCents: discountedCents,
         descricao: cobranca.descricao ?? undefined,
-        wallet: (cobranca.provider === 'ggpix' ? 'ggpix' : 'onlyup'),
+        wallet: walletFromProvider(cobranca.provider),
         recipientEmail: cobranca.recipientEmail ?? undefined,
         recipientPhone: cobranca.recipientPhone ?? undefined,
         primaryColor: cobranca.primaryColor ?? undefined,
@@ -671,7 +672,7 @@ export type AcceptBumpResult =
  *  de cobrancaId), mesmo cuidado documentado em sendReminder pro discountCobrancaId. */
 export async function acceptOrderBump(
   db: DB,
-  resolvePix: (wallet: 'onlyup' | 'ggpix') => PixProvider,
+  resolvePix: (wallet: WalletId) => Promise<PixProvider>,
   originalCobrancaId: string,
   configId: string,
 ): Promise<AcceptBumpResult> {
@@ -707,8 +708,8 @@ export async function acceptOrderBump(
 
   const combinedCents = live.valorBaseCents + (config.bumpAmountCents as number);
   const descricaoParts = [live.descricao, config.bumpTitle].filter((v): v is string => !!v && v.trim().length > 0);
-  const wallet: 'onlyup' | 'ggpix' = live.provider === 'ggpix' ? 'ggpix' : 'onlyup';
-  const pix = resolvePix(wallet);
+  const wallet = walletFromProvider(live.provider);
+  const pix = await resolvePix(wallet);
 
   const newCob = await criarCobranca(db, pix, {
     userId: live.userId,

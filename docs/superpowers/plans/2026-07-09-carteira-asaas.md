@@ -406,6 +406,243 @@ git commit -m "feat(asaas): tipo WalletId + asaasCustomerId na porta PixProvider
 
 ---
 
+### Task 3b: Saldo segregado por carteira Asaas (ledger.ts + migration 0064)
+
+> **Adicionada após revisão do Task 3.** O plano original não previu que `contas` já segrega
+> saldo por carteira em colunas dedicadas (`saldoOnlyupCents`/`saldoGgpixCents`), com CHECK
+> constraint `saldo_wallets_sum_total` garantindo `onlyup + ggpix = saldoDisponivelCents`, e que
+> `src/services/ledger.ts` (`creditCashIn`, `debitCashOut`, `reverseCashOut`, `getSaldoPorCarteira`)
+> resolve a carteira certa via ternário `args.provider === 'onlyup' ? ... : ...` — hardwired pra
+> exatamente 2 carteiras. Sem uma coluna `saldoAsaasCents` e sem generalizar esses ternários,
+> cash-in/cash-out via Asaas ou creditaria/debitaria a coluna errada (ggpix) ou violaria a CHECK
+> constraint. Esta task fecha o gap antes de qualquer task posterior mexer com dinheiro de verdade.
+
+**Files:**
+- Modify: `src/db/schema/contas.ts`
+- Create: `migrations/0064_saldo_asaas.sql`
+- Modify: `src/services/ledger.ts`
+- Test: `src/services/ledger.test.ts` (adicionar casos — ler o arquivo antes pra seguir setup/factories existentes)
+
+**Interfaces:**
+- Consumes: `WalletId` (Task 3, `src/lib/payments/types.ts`).
+- Produces:
+  - `contas.saldoAsaasCents` (bigint, default 0, CHECK >= 0)
+  - CHECK constraint `saldo_wallets_sum_total` passa a exigir `onlyup + ggpix + asaas = saldoDisponivelCents`
+  - `ledger.ts`: `export type Wallet = WalletId` (ou substituir todo uso de `Wallet` por `WalletId` importado — escolher UMA forma e aplicar consistentemente); `getSaldoPorCarteira` retorna `Record<WalletId, number>` incluindo `asaas`; `creditCashIn`/`debitCashOut`/`reverseCashOut` resolvem a coluna certa das 3 via lookup (não ternário binário)
+
+- [ ] **Step 1: Escrever testes que falham** (adicionar ao `src/services/ledger.test.ts` existente — reusar as factories/helpers de usuário e conta já usados pelos testes de onlyup/ggpix no arquivo)
+
+```ts
+describe('ledger com carteira asaas', () => {
+  it('creditCashIn credita saldoAsaasCents e saldoDisponivelCents, não mexe nas outras', async () => {
+    const u = await criarUsuarioComConta(); // helper do arquivo
+    await creditCashIn(testDb, {
+      userId: u.id, idempotencyKey: 'k1', valorBaseCents: 10_000, taxaCents: 500,
+      custoGatewayCents: 100, provider: 'asaas',
+    });
+    const saldo = await getSaldoPorCarteira(testDb, u.id);
+    expect(saldo).toEqual({ onlyup: 0, ggpix: 0, asaas: 9_500 });
+    expect(await getSaldo(testDb, u.id)).toBe(9_500);
+  });
+
+  it('debitCashOut só saca do saldo asaas se a carteira for asaas (isolamento entre carteiras)', async () => {
+    const u = await criarUsuarioComConta();
+    await creditCashIn(testDb, {
+      userId: u.id, idempotencyKey: 'k1', valorBaseCents: 10_000, taxaCents: 0,
+      custoGatewayCents: 0, provider: 'onlyup',
+    });
+    // saldo asaas é 0 — débito via asaas deve falhar mesmo com saldo total > 0
+    await expect(
+      debitCashOut(testDb, {
+        userId: u.id, idempotencyKey: 'k2', amountCents: 1_000, taxaCents: 0,
+        custoGatewayCents: 0, provider: 'asaas',
+      }),
+    ).rejects.toThrow();
+  });
+
+  it('debitCashOut debita saldoAsaasCents quando há saldo suficiente na carteira asaas', async () => {
+    const u = await criarUsuarioComConta();
+    await creditCashIn(testDb, {
+      userId: u.id, idempotencyKey: 'k1', valorBaseCents: 10_000, taxaCents: 0,
+      custoGatewayCents: 0, provider: 'asaas',
+    });
+    await debitCashOut(testDb, {
+      userId: u.id, idempotencyKey: 'k2', amountCents: 3_000, taxaCents: 0,
+      custoGatewayCents: 0, provider: 'asaas',
+    });
+    const saldo = await getSaldoPorCarteira(testDb, u.id);
+    expect(saldo.asaas).toBe(7_000);
+    expect(saldo.onlyup).toBe(0);
+    expect(saldo.ggpix).toBe(0);
+  });
+
+  it('reverseCashOut devolve ao saldoAsaasCents quando transacoes.provider é asaas', async () => {
+    const u = await criarUsuarioComConta();
+    await creditCashIn(testDb, {
+      userId: u.id, idempotencyKey: 'k1', valorBaseCents: 10_000, taxaCents: 0,
+      custoGatewayCents: 0, provider: 'asaas',
+    });
+    const { transacaoId } = await debitCashOut(testDb, {
+      userId: u.id, idempotencyKey: 'k2', amountCents: 4_000, taxaCents: 0,
+      custoGatewayCents: 0, provider: 'asaas',
+    });
+    await reverseCashOut(testDb, transacaoId);
+    const saldo = await getSaldoPorCarteira(testDb, u.id);
+    expect(saldo.asaas).toBe(10_000);
+  });
+});
+```
+
+> Adaptar nomes de helpers (`criarUsuarioComConta` etc.) ao que já existe em `ledger.test.ts` — ler o arquivo primeiro. Se os testes de onlyup/ggpix usam outro padrão de setup (ex.: inserir `contas` manualmente), seguir o mesmo padrão em vez do pseudocódigo acima.
+
+- [ ] **Step 2: Rodar e ver falhar**
+
+Run: `npx vitest run src/services/ledger.test.ts -t "asaas"`
+Expected: FAIL — `provider: 'asaas'` não compila contra `Wallet = 'onlyup' | 'ggpix'`, ou (após ajuste de tipo) falha em runtime por falta da coluna/lookup
+
+- [ ] **Step 3: Migration 0064 — `migrations/0064_saldo_asaas.sql`**
+
+```sql
+ALTER TABLE contas ADD COLUMN IF NOT EXISTS saldo_asaas_cents bigint NOT NULL DEFAULT 0;
+
+ALTER TABLE contas DROP CONSTRAINT IF EXISTS saldo_wallets_sum_total;
+
+ALTER TABLE contas ADD CONSTRAINT saldo_wallets_sum_total
+  CHECK (saldo_onlyup_cents + saldo_ggpix_cents + saldo_asaas_cents = saldo_disponivel_cents);
+
+ALTER TABLE contas ADD CONSTRAINT saldo_asaas_non_negative CHECK (saldo_asaas_cents >= 0);
+```
+
+Registrar no journal (`migrations/meta/_journal.json`) seguindo EXATAMENTE o padrão usado pela entrada `0063_asaas_wallet` (Task 1) — mesma estrutura idx/version/when/tag/breakpoints, idx sequencial, `when` maior que o da entrada anterior.
+
+- [ ] **Step 4: Atualizar `src/db/schema/contas.ts`**
+
+```ts
+export const contas = pgTable('contas', {
+  id: uuid('id').defaultRandom().primaryKey(),
+  userId: uuid('user_id').notNull().references(() => users.id).unique(),
+  saldoDisponivelCents: bigint('saldo_disponivel_cents', { mode: 'number' }).notNull().default(0),
+  saldoOnlyupCents: bigint('saldo_onlyup_cents', { mode: 'number' }).notNull().default(0),
+  saldoGgpixCents: bigint('saldo_ggpix_cents', { mode: 'number' }).notNull().default(0),
+  saldoAsaasCents: bigint('saldo_asaas_cents', { mode: 'number' }).notNull().default(0),
+  saldoALiberarCents: bigint('saldo_a_liberar_cents', { mode: 'number' }).notNull().default(0),
+  dailyLimitCents: bigint('daily_limit_cents', { mode: 'number' }).notNull().default(500000),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+}, (t) => ({
+  saldoNonNegative: check('saldo_disponivel_non_negative', sql`${t.saldoDisponivelCents} >= 0`),
+  saldoOnlyupNonNegative: check('saldo_onlyup_non_negative', sql`${t.saldoOnlyupCents} >= 0`),
+  saldoGgpixNonNegative: check('saldo_ggpix_non_negative', sql`${t.saldoGgpixCents} >= 0`),
+  saldoAsaasNonNegative: check('saldo_asaas_non_negative', sql`${t.saldoAsaasCents} >= 0`),
+  saldoSumMatchesTotal: check('saldo_wallets_sum_total', sql`${t.saldoOnlyupCents} + ${t.saldoGgpixCents} + ${t.saldoAsaasCents} = ${t.saldoDisponivelCents}`),
+  aLiberarNonNegative: check('saldo_a_liberar_non_negative', sql`${t.saldoALiberarCents} >= 0`),
+}));
+```
+
+> Nomes exatos de constraint (`saldo_asaas_non_negative`, `saldo_wallets_sum_total` redefinida) devem bater 1:1 entre este arquivo e a migration do Step 3 — Drizzle não gera a migration aqui (é manual, mesmo padrão da Task 1), então divergência entre schema.ts e o SQL real não seria pega pelo typecheck.
+
+- [ ] **Step 5: Generalizar `src/services/ledger.ts`**
+
+Trocar `export type Wallet = 'onlyup' | 'ggpix';` por:
+
+```ts
+import type { WalletId } from '@/lib/payments/types';
+export type Wallet = WalletId;
+```
+
+(Mantém o nome `Wallet` pra não forçar rename em todos os call sites já existentes — só o tipo subjacente muda.)
+
+`getSaldoPorCarteira`:
+
+```ts
+export async function getSaldoPorCarteira(db: AnyDb, userId: string): Promise<Record<Wallet, number>> {
+  const [c] = await db.select({
+    onlyup: contas.saldoOnlyupCents, ggpix: contas.saldoGgpixCents, asaas: contas.saldoAsaasCents,
+  }).from(contas).where(eq(contas.userId, userId));
+  return { onlyup: c?.onlyup ?? 0, ggpix: c?.ggpix ?? 0, asaas: c?.asaas ?? 0 };
+}
+```
+
+Helper interno pra resolver a coluna certa (substitui os 4 ternários binários espalhados no arquivo):
+
+```ts
+const WALLET_BALANCE_COLUMN = {
+  onlyup: contas.saldoOnlyupCents,
+  ggpix: contas.saldoGgpixCents,
+  asaas: contas.saldoAsaasCents,
+} as const;
+```
+
+Em `creditCashIn`, trocar o bloco:
+
+```ts
+        ...(args.provider === 'onlyup'
+          ? { saldoOnlyupCents: sql`${contas.saldoOnlyupCents} + ${liquido}` }
+          : { saldoGgpixCents: sql`${contas.saldoGgpixCents} + ${liquido}` }),
+```
+
+por:
+
+```ts
+        ...(args.provider === 'onlyup'
+          ? { saldoOnlyupCents: sql`${contas.saldoOnlyupCents} + ${liquido}` }
+          : args.provider === 'ggpix'
+            ? { saldoGgpixCents: sql`${contas.saldoGgpixCents} + ${liquido}` }
+            : { saldoAsaasCents: sql`${contas.saldoAsaasCents} + ${liquido}` }),
+```
+
+Em `debitCashOut`, trocar `walletFilter`:
+
+```ts
+    const walletFilter =
+      args.provider === 'onlyup' ? gte(contas.saldoOnlyupCents, total)
+      : args.provider === 'ggpix' ? gte(contas.saldoGgpixCents, total)
+      : gte(contas.saldoAsaasCents, total);
+```
+
+e o bloco de update análogo ao de `creditCashIn` (mesmo padrão 3-way acima, com `dsql` no lugar de `sql` e `- total` no lugar de `+ liquido`).
+
+Em `reverseCashOut`, trocar:
+
+```ts
+        ...(t.provider === 'ggpix'
+          ? { saldoGgpixCents: dsql`${contas.saldoGgpixCents} + ${total}` }
+          : { saldoOnlyupCents: dsql`${contas.saldoOnlyupCents} + ${total}` }),
+```
+
+por:
+
+```ts
+        ...(t.provider === 'ggpix'
+          ? { saldoGgpixCents: dsql`${contas.saldoGgpixCents} + ${total}` }
+          : t.provider === 'asaas'
+            ? { saldoAsaasCents: dsql`${contas.saldoAsaasCents} + ${total}` }
+            : { saldoOnlyupCents: dsql`${contas.saldoOnlyupCents} + ${total}` }),
+```
+
+> `t.provider` vem de `transacoes.provider` (coluna `text`, não tipada como `WalletId` no schema) — confirmar que o valor gravado em `creditCashIn`/`debitCashOut` (`args.provider`) já é sempre um `WalletId` válido (é, via `CreditCashInArgs.provider: Wallet`), então o `t.provider === 'asaas'` runtime check é seguro mesmo sem tipagem estrita na leitura.
+
+- [ ] **Step 6: Rodar e ver passar**
+
+Run: `npx vitest run src/services/ledger.test.ts`
+Expected: PASS (todos, incluindo os 4 novos + os pré-existentes de onlyup/ggpix intactos — nenhuma regressão nos ternários antigos)
+
+- [ ] **Step 7: Typecheck + regressão dos 3 call sites afetados**
+
+Run: `npx tsc --noEmit`
+Expected: limpo — isso deve resolver os 3 erros que a Task 3 reportou como fora de escopo (`src/services/api-cashout.ts`, `src/services/auto-withdrawal.ts`, `src/services/envio.ts`), já que `Wallet` e `WalletId` agora são o mesmo tipo.
+
+Run: `npx vitest run src/services/api-cashout.test.ts src/services/auto-withdrawal.test.ts src/services/envio.test.ts`
+Expected: PASS (regressão — nenhum desses arquivos foi editado nesta task, só o tipo de que dependem)
+
+- [ ] **Step 8: Commit**
+
+```bash
+git add src/db/schema/contas.ts migrations/0064_saldo_asaas.sql src/services/ledger.ts src/services/ledger.test.ts
+git commit -m "feat(asaas): saldo segregado por carteira (migration 0064) + generaliza ledger.ts pra 3 carteiras"
+```
+
+---
+
 ### Task 4: Cliente HTTP Asaas + módulo de customers (real)
 
 **Files:**
@@ -1484,6 +1721,101 @@ git commit -m "feat(asaas): resolução de customer com cache + Cliente Fixo"
 
 ---
 
+### Task 7b: Cobertura de teste — isolamento cross-owner + branch de erro
+
+> **Adicionada após revisão do Task 7.** O reviewer achou 2 lacunas de cobertura reais
+> (herdadas do brief, não erro do implementer): (1) nenhum teste prova que dois DONOS de
+> carteira diferentes com o MESMO CPF de pagador resolvem pra dois customers Asaas
+> DIFERENTES (a garantia central do cache ser escopado por `(owner_user_id, cpf_cnpj)` —
+> uma falha aqui vazaria dados de pagador entre contas LaranjaPay); (2) `ensureOwnAsaasCustomer`
+> tem um branch de erro (`ASAAS_CUSTOMER_UNAVAILABLE`) sem nenhum teste cobrindo.
+> Esta task só ADICIONA testes — nenhuma mudança de comportamento em `asaas-customer.ts`.
+>
+> **Nota sobre a 3ª lacuna do reviewer (corrida signup-vs-backfill):** o reviewer também
+> apontou que `ensureOwnAsaasCustomer` e `provisionAsaasCustomerOnSignup` fazem
+> check-then-create-then-update sem trava — duas chamadas concorrentes pro mesmo usuário
+> novo (ex.: signup + primeira cobrança quase simultâneos) podem criar 2 customers na
+> Asaas, com 1 órfão. Decisão do usuário (2026-07-10): **não é bug de dinheiro/segurança**
+> (nenhum dos dois ids é usado incorretamente — só um fica persistido e é o único usado
+> daí em diante; o órfão nunca é referenciado). Documentado aqui como limitação conhecida
+> de baixo risco, não corrigido nesta task — revisitar na revisão final do branch (Task 14)
+> se um SLA de zero-duplicação na Asaas se tornar necessário.
+
+**Files:**
+- Test: `src/services/asaas-customer.test.ts` (adicionar 2 casos ao arquivo existente — não criar arquivo novo)
+
+**Interfaces:**
+- Consumes: `ensureAsaasCustomer`, `ensureOwnAsaasCustomer` (Task 7, `src/services/asaas-customer.ts`) — sem mudança de assinatura.
+
+- [ ] **Step 1: Escrever os 2 testes novos** (adicionar aos describes existentes correspondentes no arquivo — usar a mesma factory `criarUsuario` e o mesmo `fakeClient()` já presentes no arquivo do Task 7)
+
+```ts
+describe('ensureAsaasCustomer', () => {
+  // ... casos existentes do Task 7 permanecem ...
+
+  it('isolamento cross-owner: mesmo cpf, donos diferentes, cada um com seu próprio customer', async () => {
+    const ownerA = await criarUsuario({ username: 'lojaA' });
+    const ownerB = await criarUsuario({ username: 'lojaB' });
+    const clientA = fakeClient();
+    clientA.create.mockResolvedValue('cus_a');
+    const clientB = fakeClient();
+    clientB.create.mockResolvedValue('cus_b');
+
+    const idA = await ensureAsaasCustomer(testDb, clientA, ownerA.id, PAYER);
+    const idB = await ensureAsaasCustomer(testDb, clientB, ownerB.id, PAYER);
+
+    expect(idA).toBe('cus_a');
+    expect(idB).toBe('cus_b');
+    expect(idA).not.toBe(idB);
+
+    const rows = await testDb.select().from(asaasCustomersTable).where(eq(asaasCustomersTable.cpfCnpj, '12345678909'));
+    expect(rows).toHaveLength(2);
+    expect(rows.map((r) => r.ownerUserId).sort()).toEqual([ownerA.id, ownerB.id].sort());
+    expect(clientA.create).toHaveBeenCalledWith(PAYER, 'lojaA', undefined);
+    expect(clientB.create).toHaveBeenCalledWith(PAYER, 'lojaB', undefined);
+  });
+});
+
+describe('ensureOwnAsaasCustomer (Cliente Fixo)', () => {
+  // ... casos existentes do Task 7 permanecem ...
+
+  it('erro do client (find e create falham) vira ASAAS_CUSTOMER_UNAVAILABLE, não grava coluna', async () => {
+    const u = await criarUsuario();
+    const client = fakeClient();
+    client.find.mockRejectedValue(new Error('asaas fora do ar'));
+    client.create.mockRejectedValue(new Error('asaas fora do ar'));
+
+    await expect(ensureOwnAsaasCustomer(testDb, client, u.id)).rejects.toMatchObject({
+      code: 'ASAAS_CUSTOMER_UNAVAILABLE',
+    });
+
+    const [row] = await testDb.select({ id: users.asaasCustomerId }).from(users).where(eq(users.id, u.id));
+    expect(row.id).toBeNull();
+  });
+});
+```
+
+> Adaptar exatamente ao nome real da factory/helpers já usados no arquivo (`criarUsuario`, `fakeClient`, `PAYER`) — não reintroduzir duplicatas se esses helpers já existem no topo do arquivo do Task 7. Se `PAYER.cpfCnpj` no arquivo já for `'12345678909'`, reusar a constante em vez de repetir o literal.
+
+- [ ] **Step 2: Rodar e ver falhar** (ou, no sandbox sem Postgres, documentar a tentativa + tracear manualmente, mesmo padrão das tasks anteriores)
+
+Run: `npx vitest run src/services/asaas-customer.test.ts -t "isolamento cross-owner|ASAAS_CUSTOMER_UNAVAILABLE"`
+Expected: se rodar contra DB real, os testes devem passar já com a implementação atual do Task 7 (nenhuma mudança de código é esperada — são testes de comportamento já existente). Se o sandbox não tiver Postgres, tracear manualmente: `ensureAsaasCustomer` filtra por `and(eq(ownerUserId,...), eq(cpfCnpj,...))` (linha ~71 do arquivo) — dois owners diferentes nunca colidem no cache nem no `client.find`/`client.create` (que recebem `groupName` distinto por dono); `ensureOwnAsaasCustomer` propaga qualquer erro do `try/catch` (linhas ~97-112) como `DomainError('...", 'ASAAS_CUSTOMER_UNAVAILABLE')` e nunca chega ao `db.update` seguinte.
+
+- [ ] **Step 3: Rodar suite completa do arquivo**
+
+Run: `npx vitest run src/services/asaas-customer.test.ts`
+Expected: PASS (15 testes — 13 do Task 7 + 2 novos), ou mesma limitação de sandbox documentada
+
+- [ ] **Step 4: Commit**
+
+```bash
+git add src/services/asaas-customer.test.ts
+git commit -m "test(asaas): cobertura de isolamento cross-owner + branch de erro do cliente fixo"
+```
+
+---
+
 ### Task 8: Hook de signup (provisão do customer próprio)
 
 **Files:**
@@ -2172,6 +2504,97 @@ git commit -m "feat(asaas): webhook de pagamento e transferência"
 
 ---
 
+### Task 11b: Corrige mapeamento de provider em processCobrancaWebhook (bug pré-existente)
+
+> **Adicionada após revisão do Task 11.** O implementer do Task 11, ao rastrear
+> `processCobrancaWebhook` (chamado pelo novo webhook Asaas), achou um bug real e AO VIVO em
+> `src/services/cobranca.ts:266`: `provider: cob.provider === 'ggpix' ? 'ggpix' : 'onlyup'`.
+> Esse ternário de 2 vias antecede toda a feature Asaas (existia desde antes da migration 0061)
+> e nunca foi generalizado. Resultado: uma cobrança criada com `provider: 'asaas'` (Task 9 já
+> grava isso certo em `cobrancas.provider`), ao ser liquidada pelo webhook, credita
+> `creditCashIn` com `provider: 'onlyup'` — o dinheiro vai pro saldo ERRADO
+> (`saldoOnlyupCents` em vez de `saldoAsaasCents`, ambos existentes desde a Task 3b). Efeito:
+> saldo total bate (ninguém percebe no extrato consolidado), mas o valor recebido via Asaas fica
+> preso no saldo OnlyUp — o saque específico da carteira Asaas nunca teria fundos, mesmo com
+> cobranças pagas. Bug de roteamento de dinheiro real, silencioso, decisão: corrigir agora
+> (mesma categoria de severidade do gap achado no Task 3 — ver Task 3b).
+>
+> Confirmado que `processPaymentEvent` (função irmã, também em `src/services/webhook.ts`) tem
+> o mesmo tipo 2-way (`provider?: 'onlyup' | 'ggpix'`), mas **não tem nenhum chamador** em
+> `src/` fora de si mesma — código morto, fora de escopo, não mexer.
+
+**Files:**
+- Modify: `src/services/cobranca.ts`
+- Test: `src/services/cobranca.test.ts` (adicionar caso ao describe existente do webhook — ler o arquivo pra achar a factory de cobrança pendente já usada pelos testes de `processCobrancaWebhook`)
+
+**Interfaces:**
+- Consumes: `WalletId` (`src/lib/payments/types.ts`), `getSaldoPorCarteira` (`src/services/ledger.ts`, Task 3b).
+- Produces: nenhuma interface nova — só corrige o valor passado pro `provider` de `creditCashIn` dentro de `processCobrancaWebhook`.
+
+- [ ] **Step 1: Escrever teste que falha** (adicionar ao describe de `processCobrancaWebhook` em `src/services/cobranca.test.ts` — usar a mesma factory de cobrança pendente que os testes existentes de onlyup/ggpix já usam, só trocando `provider: 'asaas'`)
+
+```ts
+it('processCobrancaWebhook credita saldoAsaasCents (não saldoOnlyupCents) pra cobrança provider=asaas', async () => {
+  const u = await criarUsuario(); // factory já existente no arquivo
+  const [cob] = await testDb.insert(cobrancas).values({
+    userId: u.id, valorBaseCents: 10_000, taxaCents: 500, liquidoCents: 9_500,
+    custoGatewayCents: 100, provider: 'asaas', status: 'pending',
+    expiresAt: new Date(Date.now() + 30 * 60 * 1000),
+  }).returning();
+
+  await processCobrancaWebhook(testDb, {
+    providerEventId: 'evt-asaas-1', externalId: cob.id, status: 'PAID',
+  });
+
+  const saldo = await getSaldoPorCarteira(testDb, u.id);
+  expect(saldo.asaas).toBe(9_500);
+  expect(saldo.onlyup).toBe(0);
+  expect(saldo.ggpix).toBe(0);
+});
+```
+
+> Adaptar aos nomes reais das colunas obrigatórias de `cobrancas` (`descricao`, etc. — conferir o insert de outros testes do mesmo describe no arquivo) e ao import de `getSaldoPorCarteira` (`@/services/ledger`).
+
+- [ ] **Step 2: Rodar e ver falhar**
+
+Run: `npx vitest run src/services/cobranca.test.ts -t "saldoAsaasCents"`
+Expected: FAIL — `saldo.asaas` é `0`, `saldo.onlyup` é `9500` (bug reproduzido)
+
+- [ ] **Step 3: Corrigir `src/services/cobranca.ts`**
+
+Trocar (linha ~266):
+
+```ts
+      provider: cob.provider === 'ggpix' ? 'ggpix' : 'onlyup',
+```
+
+por:
+
+```ts
+      provider: cob.provider === 'ggpix' ? 'ggpix' : cob.provider === 'asaas' ? 'asaas' : 'onlyup',
+```
+
+> Import de `WalletId` não é necessário aqui — `creditCashIn`'s `provider` já é tipado via `Wallet` (alias de `WalletId` desde a Task 3b) em `src/services/ledger.ts`; o ternário 3-way garante que o valor passado é sempre um dos 3 literais válidos independente do tipo `text` solto de `cob.provider`.
+
+- [ ] **Step 4: Rodar e ver passar**
+
+Run: `npx vitest run src/services/cobranca.test.ts`
+Expected: PASS (todos, incluindo o novo + os pré-existentes de onlyup/ggpix — nenhuma regressão)
+
+- [ ] **Step 5: Typecheck + regressão do módulo de ledger**
+
+Run: `npx tsc --noEmit && npx vitest run src/services/ledger.test.ts`
+Expected: ambos limpos/passando (sem mudança de comportamento em `ledger.ts`, só o chamador em `cobranca.ts` corrigido)
+
+- [ ] **Step 6: Commit**
+
+```bash
+git add src/services/cobranca.ts src/services/cobranca.test.ts
+git commit -m "fix(cobranca): processCobrancaWebhook credita a carteira certa (asaas não caía mais em onlyup)"
+```
+
+---
+
 ### Task 12: Admin — card Carteiras + server functions
 
 **Files:**
@@ -2329,6 +2752,61 @@ git commit -m "feat(asaas): taxas por carteira asaas no admin"
 
 ---
 
+### Task 13b: Override de taxa por usuário — habilita carteira Asaas
+
+> **Adicionada após revisão do Task 13.** O implementer achou que
+> `src/routes/admin.usuarios.$userId.tsx` (tela de dossiê/override do usuário, tab "Taxa
+> especial por carteira") ainda tem `useState<'onlyup' | 'ggpix'>` e só 2 botões de aba —
+> Asaas não pode receber override de taxa por usuário via UI (a taxa GLOBAL do Asaas, criada
+> na Task 13, funciona normalmente; só falta a exceção por usuário). Investigação confirmou:
+> `getUserFeesFn`/`setUserFeesFn`/`clearUserFeesFn` (server functions já existentes) e o
+> serviço `fee.ts` já aceitam qualquer `WalletId` desde a Task 3 — é 100% lacuna de UI, fix
+> mecânico (widen do state + 1 botão), sem mudança de backend.
+
+**Files:**
+- Modify: `src/routes/admin.usuarios.$userId.tsx`
+
+**Interfaces:**
+- Consumes: `WalletId` (`src/lib/payments/types.ts`), `getUserFeesFn`/`setUserFeesFn`/`clearUserFeesFn` (já aceitam qualquer `WalletId`, sem mudança).
+
+- [ ] **Step 1: Widen o state e a UI**
+
+Trocar:
+
+```ts
+const [feeWallet, setFeeWallet] = useState<'onlyup' | 'ggpix'>('onlyup');
+```
+
+por (adicionar import `import type { WalletId } from '@/lib/payments/types';` no topo do arquivo):
+
+```ts
+const [feeWallet, setFeeWallet] = useState<WalletId>('onlyup');
+```
+
+E adicionar o 3º botão de aba, mesmo padrão dos 2 existentes (linha ~186-187):
+
+```tsx
+            <button onClick={() => setFeeWallet('onlyup')} className={`px-3 py-1.5 ${feeWallet === 'onlyup' ? 'bg-lp-orange text-primary-foreground' : 'bg-transparent text-muted-foreground'}`}>PIX Principal</button>
+            <button onClick={() => setFeeWallet('ggpix')} className={`px-3 py-1.5 ${feeWallet === 'ggpix' ? 'bg-lp-orange text-primary-foreground' : 'bg-transparent text-muted-foreground'}`}>PIX Plus</button>
+            <button onClick={() => setFeeWallet('asaas')} className={`px-3 py-1.5 ${feeWallet === 'asaas' ? 'bg-lp-orange text-primary-foreground' : 'bg-transparent text-muted-foreground'}`}>Asaas</button>
+```
+
+> Label "Asaas" (não "PIX ..."), mesmo padrão já usado em `wallets.functions.ts` (Task 12) e `admin.taxas.tsx` (Task 13).
+
+- [ ] **Step 2: Typecheck**
+
+Run: `npx tsc --noEmit`
+Expected: limpo — `feeWallet` flui sem mudança pra `getUserFeesFn`/`salvarFee.mutate`/`limparFee.mutate`, que já aceitam `WalletId` (nenhuma outra alteração necessária no arquivo).
+
+- [ ] **Step 3: Commit**
+
+```bash
+git add src/routes/admin.usuarios.\$userId.tsx
+git commit -m "feat(asaas): habilita override de taxa por usuário na carteira asaas"
+```
+
+---
+
 ### Task 14: Validação final
 
 **Files:** nenhum novo.
@@ -2356,4 +2834,323 @@ Expected: tsc limpo; build Vercel ok
 
 ```bash
 git add -A && git commit -m "chore(asaas): ajustes finais da carteira asaas"
+```
+
+---
+
+### Task 14b: Corrige remanescentes do bug de roteamento 2-way (revisão final do branch)
+
+> **Adicionada após a revisão final de todo o branch.** A revisão (Tasks 3b e 11b já haviam
+> corrigido esse padrão em `ledger.ts` e `cobranca.ts`) achou a MESMA classe de bug — ternário
+> `provider === 'ggpix' ? 'ggpix' : 'onlyup'`, que silenciosamente esmaga `'asaas'` em
+> `'onlyup'` — sobrevivendo em mais 3 lugares, mais uma lacuna de paridade na API pública:
+>
+> 1. `src/services/cobranca-reminders.ts` (`sendReminder`, ~linha 456): lembrete de cobrança
+>    reemite uma cobrança Asaas como OnlyUp — dinheiro cairia na carteira errada.
+> 2. `src/services/cobranca-reminders.ts` (`acceptOrderBump`, ~linha 709 + assinatura de
+>    `resolvePix` ~linha 674): mesmo bug no aceite de order bump.
+> 3. `src/routes/api/cron/cobranca-reminders.ts` (~linha 62): mesmo bug no cron que dispara
+>    os lembretes — sem isso corrigido, o fix de `sendReminder` nem é alcançado com o
+>    provider certo.
+> 4. `src/lib/api/admin-transacoes.functions.ts` (~linha 44): consulta de pagador no admin
+>    ("consultar quem pagou") busca a transação no provedor errado pra cobranças Asaas — só
+>    leitura, sem risco de dinheiro, mas funcionalidade quebrada.
+> 5. `src/routes/api/v2/balance.ts`: resposta pública de saldo (`GET /api/v2/balance`) só
+>    expõe `principal`/`secundaria` — a API v2 já aceita `wallet: "terciaria"` em cash-in/
+>    cash-out (Task 10), mas o consumidor nunca vê o saldo por-carteira do Asaas.
+>
+> Fix: um helper único `walletFromProvider` elimina a classe de bug (recomendação do próprio
+> reviewer da revisão final) — nenhum ponto do código volta a hardwirear o ternário na mão.
+
+**Files:**
+- Modify: `src/lib/payments/types.ts` (novo helper `walletFromProvider`)
+- Modify: `src/services/cobranca-reminders.ts` (2 sites + assinatura de `resolvePix`)
+- Modify: `src/routes/api/cron/cobranca-reminders.ts`
+- Modify: `src/lib/api/admin-transacoes.functions.ts`
+- Modify: `src/routes/api/v2/balance.ts`
+- Modify (opcional, consistência): `src/services/cobranca.ts` — trocar o ternário inline (já correto, corrigido na Task 11b) pelo novo helper, pra não sobrar duas formas de fazer a mesma coisa
+- Test: `src/services/cobranca-reminders.test.ts` (adicionar 1-2 casos provando que `provider: 'asaas'` não vira `'onlyup'`)
+
+**Interfaces:**
+- Produces: `export function walletFromProvider(provider: string): WalletId` em `src/lib/payments/types.ts` — `'ggpix' → 'ggpix'`, `'asaas' → 'asaas'`, qualquer outro valor (incluindo `'onlyup'` e legado/desconhecido) → `'onlyup'` (default seguro, idêntico ao comportamento anterior pra dados existentes).
+
+- [ ] **Step 1: Escrever teste que falha** (adicionar a `src/services/cobranca-reminders.test.ts`, describe de `acceptOrderBump` ou `sendReminder` — reusar as factories já existentes no arquivo)
+
+```ts
+it('cobrança asaas gera bump/lembrete como asaas, não onlyup', async () => {
+  // usar a mesma factory de cobrança pendente já usada pelos testes do describe,
+  // criando com provider: 'asaas' (ou via criarCobranca real com wallet: 'asaas')
+  const cashInSpy = vi.fn().mockResolvedValue({ providerRef: 'pay_1', copyPaste: 'qr', gatewayFeeCents: null });
+  const resolvePix = vi.fn().mockReturnValue({ providerName: 'asaas', cashIn: cashInSpy });
+  // ... acionar acceptOrderBump ou sendReminder com a cobrança provider='asaas' ...
+  expect(resolvePix).toHaveBeenCalledWith('asaas');
+});
+```
+
+> Adaptar ao setup real do describe escolhido — o essencial é provar que `resolvePix`/`getPixProvider` é chamado com `'asaas'`, não `'onlyup'`, quando a cobrança original tem `provider: 'asaas'`.
+
+- [ ] **Step 2: Rodar e ver falhar**
+
+Run: `npx vitest run src/services/cobranca-reminders.test.ts -t "asaas"`
+Expected: FAIL (ou ECONNREFUSED se sandbox sem Postgres — documentar e tracear manualmente, mesmo padrão das tasks anteriores)
+
+- [ ] **Step 3: Criar o helper em `src/lib/payments/types.ts`**
+
+```ts
+/** Deriva WalletId a partir do valor livre gravado em transacoes/cobrancas.provider (text).
+ *  Único lugar que decide o mapeamento — nenhum outro ponto do código deve reimplementar
+ *  este ternário (bug de roteamento de saldo já corrigido 2x nesta feature: ledger.ts e
+ *  cobranca.ts — este helper existe pra matar a classe de bug, não só a instância). */
+export function walletFromProvider(provider: string): WalletId {
+  if (provider === 'ggpix') return 'ggpix';
+  if (provider === 'asaas') return 'asaas';
+  return 'onlyup';
+}
+```
+
+- [ ] **Step 4: Aplicar o helper nos 4 sites de código**
+
+`src/services/cobranca-reminders.ts` — trocar:
+```ts
+wallet: (cobranca.provider === 'ggpix' ? 'ggpix' : 'onlyup'),
+```
+por:
+```ts
+wallet: walletFromProvider(cobranca.provider),
+```
+
+E trocar:
+```ts
+const wallet: 'onlyup' | 'ggpix' = live.provider === 'ggpix' ? 'ggpix' : 'onlyup';
+```
+por:
+```ts
+const wallet = walletFromProvider(live.provider);
+```
+
+E a assinatura de `acceptOrderBump`:
+```ts
+  resolvePix: (wallet: 'onlyup' | 'ggpix') => PixProvider,
+```
+por:
+```ts
+  resolvePix: (wallet: WalletId) => PixProvider,
+```
+
+(Import `walletFromProvider` e `WalletId` de `@/lib/payments/types` no topo do arquivo.)
+
+`src/routes/api/cron/cobranca-reminders.ts` — trocar:
+```ts
+const wallet = item.cobranca.provider === "ggpix" ? "ggpix" : "onlyup";
+```
+por:
+```ts
+const { walletFromProvider } = await import("@/lib/payments/types");
+const wallet = walletFromProvider(item.cobranca.provider);
+```
+
+`src/lib/api/admin-transacoes.functions.ts` — trocar:
+```ts
+const provider = getPixProvider(tx.provider === 'ggpix' ? 'ggpix' : 'onlyup');
+```
+por:
+```ts
+const { walletFromProvider } = await import('@/lib/payments/types');
+const provider = getPixProvider(walletFromProvider(tx.provider));
+```
+
+`src/services/cobranca.ts` (opcional/consistência) — trocar o ternário 3-way já corrigido na Task 11b:
+```ts
+provider: cob.provider === 'ggpix' ? 'ggpix' : cob.provider === 'asaas' ? 'asaas' : 'onlyup',
+```
+por:
+```ts
+provider: walletFromProvider(cob.provider),
+```
+
+- [ ] **Step 5: Corrigir `src/routes/api/v2/balance.ts`**
+
+Adicionar `terciaria` ao objeto de labels e à resposta:
+
+```ts
+const WALLET_LABELS = {
+  principal: 'PIX Principal',
+  secundaria: 'PIX Plus',
+  terciaria: 'Asaas',
+} as const;
+```
+
+E no corpo da resposta:
+
+```ts
+            wallets: {
+              principal: { label: WALLET_LABELS.principal, available: porCarteira.onlyup / 100 },
+              secundaria: { label: WALLET_LABELS.secundaria, available: porCarteira.ggpix / 100 },
+              terciaria: { label: WALLET_LABELS.terciaria, available: porCarteira.asaas / 100 },
+            },
+```
+
+- [ ] **Step 6: Rodar e ver passar**
+
+Run: `npx vitest run src/services/cobranca-reminders.test.ts`
+Expected: PASS (novo caso + todos os pré-existentes do arquivo, sem regressão)
+
+- [ ] **Step 7: Typecheck full-repo + regressão**
+
+Run: `npx tsc --noEmit && npx vitest run src/services/cobranca.test.ts src/lib/api/admin-transacoes.functions.test.ts`
+Expected: tsc limpo; testes existentes passam sem regressão (ou mesma limitação de sandbox documentada)
+
+- [ ] **Step 8: Commit**
+
+```bash
+git add src/lib/payments/types.ts src/services/cobranca-reminders.ts src/services/cobranca-reminders.test.ts src/routes/api/cron/cobranca-reminders.ts src/lib/api/admin-transacoes.functions.ts src/routes/api/v2/balance.ts src/services/cobranca.ts
+git commit -m "fix(asaas): centraliza mapeamento provider->WalletId (walletFromProvider) e fecha remanescentes do bug de roteamento + paridade da API v2 balance"
+```
+
+---
+
+### Task 14c: Corrige payload real da Asaas — decode() e evento de webhook incorreto
+
+> **Adicionada a pedido do usuário ("passe um pente fino... olhe como eles enviam as
+> respostas pra ter certeza que está tudo certo").** Comparei minha implementação linha a
+> linha contra o schema OpenAPI real da Asaas (via MCP) e a documentação oficial de
+> webhooks — achei 2 divergências reais entre o que assumi no design e o que a Asaas
+> realmente envia:
+>
+> 1. **`webhook-handler.ts` lista um evento que não existe.** `PAID_EVENTS` inclui
+>    `'PAYMENT_RECEIVED_IN_CASH'` como se fosse um nome de EVENTO — não é. A lista real de
+>    eventos de webhook da Asaas (confirmada via `docs.asaas.com/docs/payment-events`) não
+>    tem esse evento; `RECEIVED_IN_CASH` é um valor de STATUS do pagamento (campo
+>    `payment.status`), e pagamento em dinheiro dispara o evento normal `PAYMENT_RECEIVED`
+>    (só com `billingType: "RECEIVED_IN_CASH"` dentro do objeto `payment`). Inofensivo (a
+>    string nunca bate com nada, então nunca teria efeito) mas incorreto e confunde quem ler
+>    o código depois — meu adapter `real.ts`'s `mapStatus` já trata `RECEIVED_IN_CASH`
+>    corretamente como valor de STATUS (não mexer nisso), só a entrada errada no Set de
+>    EVENTOS do webhook-handler precisa sair.
+>
+> 2. **`decode()` em `real.ts` lê campos no lugar errado — bug real, não cosmético.**
+>    Implementei assumindo que a resposta de `POST /v3/pix/qrCodes/decode` traria
+>    `name`/`bankName` no nível raiz. O schema real (`PixQrCodeDecodeResponseDTO`,
+>    confirmado via MCP) não tem esses campos no raiz — o nome/instituição do recebedor
+>    ficam aninhados em `receiver: { name, ispbName, ispb, tradingName, cpfCnpj,
+>    personType, accountType }`. Resultado: hoje `beneficiaryName` e `institution` SEMPRE
+>    voltam vazio/null pra qualquer decode via Asaas — quebra a tela de confirmação
+>    "Enviando pra: [nome]" no fluxo de Enviar com copia-e-cola. `amountCents` (`value`,
+>    raiz) e `pixKey` (raiz) já estavam certos, não mexer nesses. `city` genuinamente não
+>    existe na resposta da Asaas (nem aninhado) — `null` já é a resposta certa/honesta pra
+>    esse campo, não é bug.
+>
+> Verificado também (sem achado, confere): `pixQrCode` (`payload`/`encodedImage`),
+> `finance/balance` (`balance`), `customers` create/find (já validado na fase de design),
+> status de pagamento/transferência no `mapStatus`, e `transfer.externalReference` (campo
+> real e documentado em `TransferSaveRequestDTO`/`TransferGetResponseDTO` — o exemplo JSON
+> da doc de webhook só omite por ser um exemplo ilustrativo reaproveitado, não indica que o
+> campo não é enviado).
+
+**Files:**
+- Modify: `src/lib/payments/asaas/webhook-handler.ts`
+- Modify: `src/lib/payments/asaas/real.ts`
+- Test: `src/lib/payments/asaas/real.test.ts` (atualizar/adicionar caso de `decode` com a resposta real da Asaas)
+
+**Interfaces:** nenhuma mudança de assinatura — só correção de mapeamento de campos internos.
+
+- [ ] **Step 1: Atualizar o teste de `decode` em `real.test.ts`** com a resposta REAL da Asaas (schema `PixQrCodeDecodeResponseDTO` confirmado via MCP):
+
+```ts
+it('decode mapeia campos (formato real: receiver aninhado)', async () => {
+  const fetchImpl = vi.fn().mockResolvedValueOnce(
+    jsonResponse(200, {
+      payload: '000201...',
+      value: 10.5,
+      pixKey: 'k@x.com',
+      receiver: { name: 'Loja X', ispbName: 'Banco Exemplo', ispb: '00000000' },
+    }),
+  );
+  const asaas = createRealAsaas({ ...CFG, fetchImpl: fetchImpl as unknown as typeof fetch });
+  const d = await asaas.decode('000201...');
+  expect(d.beneficiaryName).toBe('Loja X');
+  expect(d.institution).toBe('Banco Exemplo');
+  expect(d.amountCents).toBe(1050);
+  expect(d.pixKey).toBe('k@x.com');
+  expect(d.city).toBeNull(); // Asaas não retorna cidade no decode — null é a resposta correta
+});
+```
+
+> Isso SUBSTITUI o teste de `decode` existente (que assumia `payment: {...}` aninhado errado
+> e `name`/`bankName` no raiz) — remover o antigo, não deixar os dois.
+
+- [ ] **Step 2: Rodar e ver falhar**
+
+Run: `npx vitest run src/lib/payments/asaas/real.test.ts -t "decode"`
+Expected: FAIL — `beneficiaryName`/`institution` vêm `''`/`null` com a implementação atual
+
+- [ ] **Step 3: Corrigir `decode()` em `real.ts`**
+
+Trocar:
+
+```ts
+    async decode(copyPaste: string): Promise<DecodeResult> {
+      const json = await http.post('/pix/qrCodes/decode', { payload: copyPaste });
+      // Resposta traz os dados do recebedor em `payment` (conferir na sandbox; se vier
+      // achatado na raiz, o fallback `json` cobre).
+      const p = (json.payment ?? json) as Record<string, unknown>;
+      return {
+        beneficiaryName: String(p.name ?? p.beneficiaryName ?? ''),
+        city: p.city != null ? String(p.city) : null,
+        amountCents: p.value != null ? toCents(p.value) : null,
+        pixKey: p.pixKey != null ? String(p.pixKey) : null,
+        institution: p.bankName != null ? String(p.bankName) : null,
+      };
+    },
+```
+
+por (campos confirmados contra `PixQrCodeDecodeResponseDTO` real — `receiver` aninhado, `value`/`pixKey` no raiz, sem `city`):
+
+```ts
+    async decode(copyPaste: string): Promise<DecodeResult> {
+      const json = await http.post('/pix/qrCodes/decode', { payload: copyPaste });
+      const receiver = (json.receiver ?? {}) as Record<string, unknown>;
+      return {
+        beneficiaryName: String(receiver.name ?? ''),
+        // Asaas não retorna cidade do recebedor no decode — null é o valor honesto, não um gap nosso.
+        city: null,
+        amountCents: json.value != null ? toCents(json.value) : null,
+        pixKey: json.pixKey != null ? String(json.pixKey) : null,
+        institution: receiver.ispbName != null ? String(receiver.ispbName) : (receiver.name != null ? String(receiver.name) : null),
+      };
+    },
+```
+
+- [ ] **Step 4: Rodar e ver passar**
+
+Run: `npx vitest run src/lib/payments/asaas/real.test.ts`
+Expected: PASS (todos os 8 casos, incluindo o de decode atualizado)
+
+- [ ] **Step 5: Corrigir `webhook-handler.ts`**
+
+Trocar:
+
+```ts
+const PAID_EVENTS = new Set(['PAYMENT_RECEIVED', 'PAYMENT_CONFIRMED', 'PAYMENT_RECEIVED_IN_CASH']);
+```
+
+por (remove a entrada que não é um evento real da Asaas — `RECEIVED_IN_CASH` é status, não evento; pagamento em dinheiro já dispara `PAYMENT_RECEIVED` normalmente):
+
+```ts
+/** Eventos que indicam cobrança liquidada (confirmado contra docs.asaas.com/docs/payment-events).
+ *  Pagamento em dinheiro NÃO tem evento próprio — dispara PAYMENT_RECEIVED normal, só com
+ *  billingType/status "RECEIVED_IN_CASH" dentro do objeto payment (já tratado em mapStatus). */
+const PAID_EVENTS = new Set(['PAYMENT_RECEIVED', 'PAYMENT_CONFIRMED']);
+```
+
+- [ ] **Step 6: Typecheck + regressão do webhook**
+
+Run: `npx tsc --noEmit && npx vitest run src/lib/payments/asaas`
+Expected: tsc limpo; todos os testes de `src/lib/payments/asaas` passam (customers, real, webhook-handler)
+
+- [ ] **Step 7: Commit**
+
+```bash
+git add src/lib/payments/asaas/webhook-handler.ts src/lib/payments/asaas/real.ts src/lib/payments/asaas/real.test.ts
+git commit -m "fix(asaas): corrige decode() (receiver aninhado, não raiz) e remove evento de webhook inexistente, verificado contra schema OpenAPI real da Asaas"
 ```

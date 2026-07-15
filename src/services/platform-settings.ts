@@ -1,6 +1,7 @@
-import { eq } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import type { DB } from '@/db/client';
 import { platformSettings } from '@/db/schema';
+import { DomainError } from '@/lib/errors';
 
 /** Sem linha 'global' ainda = comportamento padrão (KYC desligado). */
 export async function isKycEnabled(db: DB): Promise<boolean> {
@@ -11,4 +12,113 @@ export async function isKycEnabled(db: DB): Promise<boolean> {
 export async function setKycEnabled(db: DB, enabled: boolean): Promise<void> {
   const values = { id: 'global' as const, kycEnabled: enabled, updatedAt: new Date() };
   await db.insert(platformSettings).values(values).onConflictDoUpdate({ target: platformSettings.id, set: values });
+}
+
+export interface WalletSettings {
+  onlyupEnabled: boolean;
+  ggpixEnabled: boolean;
+  asaasEnabled: boolean;
+  asaasClienteFixoEnabled: boolean;
+}
+
+const WALLET_DEFAULTS: WalletSettings = {
+  onlyupEnabled: true,
+  ggpixEnabled: true,
+  asaasEnabled: false,
+  asaasClienteFixoEnabled: true,
+};
+
+/** Sem linha 'global' ainda = defaults (onlyup/ggpix ligadas, asaas desligada). */
+export async function getWalletSettings(db: DB): Promise<WalletSettings> {
+  const [r] = await db
+    .select({
+      onlyupEnabled: platformSettings.walletOnlyupEnabled,
+      ggpixEnabled: platformSettings.walletGgpixEnabled,
+      asaasEnabled: platformSettings.walletAsaasEnabled,
+      asaasClienteFixoEnabled: platformSettings.asaasClienteFixoEnabled,
+    })
+    .from(platformSettings)
+    .where(eq(platformSettings.id, 'global'));
+  return r ?? WALLET_DEFAULTS;
+}
+
+export async function setWalletSettings(db: DB, patch: Partial<WalletSettings>): Promise<void> {
+  const current = await getWalletSettings(db);
+  const next = { ...current, ...patch };
+  const values = {
+    id: 'global' as const,
+    walletOnlyupEnabled: next.onlyupEnabled,
+    walletGgpixEnabled: next.ggpixEnabled,
+    walletAsaasEnabled: next.asaasEnabled,
+    asaasClienteFixoEnabled: next.asaasClienteFixoEnabled,
+    updatedAt: new Date(),
+  };
+  await db.insert(platformSettings).values(values).onConflictDoUpdate({ target: platformSettings.id, set: values });
+}
+
+export async function isWalletEnabled(db: DB, wallet: 'onlyup' | 'ggpix' | 'asaas'): Promise<boolean> {
+  const s = await getWalletSettings(db);
+  if (wallet === 'onlyup') return s.onlyupEnabled;
+  if (wallet === 'ggpix') return s.ggpixEnabled;
+  return s.asaasEnabled;
+}
+
+/** Choke point do toggle: chamado só pelos caminhos de cash-IN (cobrança/depósito novo).
+ *  Cash-out (enviar/sacar/cashout v2) nunca chama isto — desativar carteira bloqueia
+ *  dinheiro novo entrando, não saldo que já está lá; debitCashOut (ledger.ts) segue
+ *  garantindo que não dá pra sacar mais do que a carteira específica tem. */
+export async function assertWalletEnabled(db: DB, wallet: 'onlyup' | 'ggpix' | 'asaas'): Promise<void> {
+  if (!(await isWalletEnabled(db, wallet))) {
+    throw new DomainError('Esta carteira está temporariamente indisponível.', 'WALLET_DISABLED');
+  }
+}
+
+/** Sem linha 'global' ainda = desativado por padrão. */
+export async function isTempPixKeyEnabled(db: DB): Promise<boolean> {
+  const [r] = await db.select({ v: platformSettings.tempPixKeyEnabled }).from(platformSettings).where(eq(platformSettings.id, 'global'));
+  return r?.v ?? false;
+}
+
+export async function setTempPixKeyEnabled(db: DB, enabled: boolean): Promise<void> {
+  const values = { id: 'global' as const, tempPixKeyEnabled: enabled, updatedAt: new Date() };
+  await db.insert(platformSettings).values(values)
+    .onConflictDoUpdate({ target: platformSettings.id, set: { tempPixKeyEnabled: enabled, updatedAt: new Date() } });
+}
+
+export async function assertTempPixKeyEnabled(db: DB): Promise<void> {
+  if (!(await isTempPixKeyEnabled(db))) {
+    throw new DomainError('A chave Pix temporária está temporariamente indisponível.', 'TEMP_PIX_KEY_DISABLED');
+  }
+}
+
+/** Sem linha 'global' ainda = sandbox desligado (usa credenciais de produção) por padrão. */
+export async function isAsaasSandboxEnabled(db: DB): Promise<boolean> {
+  const [r] = await db.select({ v: platformSettings.asaasSandboxEnabled }).from(platformSettings).where(eq(platformSettings.id, 'global'));
+  return r?.v ?? false;
+}
+
+export async function setAsaasSandboxEnabled(db: DB, enabled: boolean): Promise<void> {
+  const values = { id: 'global' as const, asaasSandboxEnabled: enabled, updatedAt: new Date() };
+  await db.insert(platformSettings).values(values)
+    .onConflictDoUpdate({ target: platformSettings.id, set: { asaasSandboxEnabled: enabled, updatedAt: new Date() } });
+  // import dinâmico: instance.ts importa este módulo (evita ciclo estático)
+  const { invalidateAsaasClients } = await import('@/lib/payments/instance');
+  invalidateAsaasClients();
+}
+
+/** CAS atômico: só "ganha" o slot de criação se a última tentativa foi há mais de
+ *  `intervalSeconds`, ou nunca houve tentativa. Sem lock distribuído no repo — este
+ *  UPDATE condicional (via ON CONFLICT ... WHERE) é o substituto, mesmo espírito do
+ *  UPDATE condicional de `debitCashOut` em ledger.ts. */
+export async function tryClaimTempPixKeyCreateSlot(db: DB, intervalSeconds: number): Promise<boolean> {
+  const rows = await db.execute(sql`
+    INSERT INTO platform_settings (id, temp_pix_key_last_create_attempt_at, updated_at)
+    VALUES ('global', now(), now())
+    ON CONFLICT (id) DO UPDATE
+      SET temp_pix_key_last_create_attempt_at = now(), updated_at = now()
+      WHERE platform_settings.temp_pix_key_last_create_attempt_at IS NULL
+         OR platform_settings.temp_pix_key_last_create_attempt_at <= now() - (${intervalSeconds} || ' seconds')::interval
+    RETURNING id
+  `) as unknown as Array<{ id: string }>;
+  return rows.length > 0;
 }

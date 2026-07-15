@@ -1,9 +1,36 @@
 import { createFileRoute } from '@tanstack/react-router';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
-import { ShieldCheck, Mail } from 'lucide-react';
-import { getPlatformSettingsFn, setKycEnabledFn, sendKycFeeAnnouncementFn } from '@/lib/api/admin-platform.functions';
+import { ShieldCheck, Mail, Wallet, KeyRound } from 'lucide-react';
+import { getPlatformSettingsFn, setKycEnabledFn, setWalletSettingsFn, setTempPixKeyEnabledFn, sendKycFeeAnnouncementFn } from '@/lib/api/admin-platform.functions';
+import { getTempPixKeyPoolStatusFn } from '@/lib/api/admin-temp-pix-key.functions';
 import { Switch } from '@/components/ui/switch';
+import { Badge } from '@/components/ui/badge';
+import type { WalletSettings } from '@/services/platform-settings';
+
+const TEMP_PIX_KEY_STATUS_LABEL: Record<string, string> = {
+  CREATING: 'Criando',
+  ACTIVATING: 'Ativando',
+  AVAILABLE: 'Disponíveis',
+  ASSIGNED: 'Em uso',
+  EXPIRING: 'Expirando',
+  DELETION_REQUESTED: 'Excluindo',
+  DELETED: 'Excluídas',
+  RETIRED: 'Aposentadas',
+  ERROR: 'Erro',
+};
+
+const TEMP_PIX_KEY_BADGE_VARIANT: Record<string, 'success' | 'warning' | 'destructive' | 'neutral' | 'outline' | 'secondary'> = {
+  AVAILABLE: 'success',
+  ASSIGNED: 'secondary',
+  EXPIRING: 'warning',
+  DELETION_REQUESTED: 'warning',
+  ERROR: 'destructive',
+  CREATING: 'neutral',
+  ACTIVATING: 'neutral',
+  DELETED: 'outline',
+  RETIRED: 'outline',
+};
 
 export const Route = createFileRoute('/admin/configuracoes')({
   head: () => ({ meta: [{ title: 'Admin — Configurações' }] }),
@@ -13,12 +40,37 @@ export const Route = createFileRoute('/admin/configuracoes')({
 function Configuracoes() {
   const qc = useQueryClient();
   const { data, isLoading } = useQuery({ queryKey: ['admin-platform-settings'], queryFn: () => getPlatformSettingsFn() });
+  const { data: pool, isLoading: poolLoading } = useQuery({
+    queryKey: ['admin-temp-pix-key-pool'],
+    queryFn: () => getTempPixKeyPoolStatusFn(),
+    refetchInterval: 30_000,
+  });
 
   const toggle = useMutation({
     mutationFn: (enabled: boolean) => setKycEnabledFn({ data: { enabled } }),
     onSuccess: (_r, enabled) => {
-      qc.setQueryData(['admin-platform-settings'], { kycEnabled: enabled });
+      qc.setQueryData(['admin-platform-settings'], (old: typeof data) => ({ ...old, kycEnabled: enabled }));
       toast.success(enabled ? 'Verificação de KYC ativada.' : 'Verificação de KYC desativada — novas contas são aprovadas automaticamente.');
+    },
+    onError: () => toast.error('Não foi possível atualizar a configuração.'),
+  });
+
+  const walletToggle = useMutation({
+    mutationFn: (patch: Partial<WalletSettings>) => setWalletSettingsFn({ data: patch }),
+    onSuccess: (_r, patch) => {
+      qc.setQueryData(['admin-platform-settings'], (old: typeof data) =>
+        old ? { ...old, wallets: { ...old.wallets, ...patch } } : old,
+      );
+      toast.success('Configuração de carteiras atualizada.');
+    },
+    onError: () => toast.error('Não foi possível atualizar a configuração.'),
+  });
+
+  const tempPixKeyToggle = useMutation({
+    mutationFn: (enabled: boolean) => setTempPixKeyEnabledFn({ data: { enabled } }),
+    onSuccess: (_r, enabled) => {
+      qc.setQueryData(['admin-platform-settings'], (old: typeof data) => (old ? { ...old, tempPixKeyEnabled: enabled } : old));
+      toast.success(enabled ? 'Chave Pix temporária ativada no banco.' : 'Chave Pix temporária desativada.');
     },
     onError: () => toast.error('Não foi possível atualizar a configuração.'),
   });
@@ -55,6 +107,124 @@ function Configuracoes() {
           disabled={isLoading || toggle.isPending}
           onCheckedChange={(v) => toggle.mutate(v)}
         />
+      </div>
+
+      <div className="space-y-3 rounded-2xl border border-border bg-card p-5">
+        <div className="flex items-start gap-3">
+          <span className="mt-0.5 grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-accent text-lp-orange">
+            <Wallet className="h-5 w-5" />
+          </span>
+          <div>
+            <p className="font-semibold text-foreground">Carteiras</p>
+            <p className="mt-1 text-sm text-muted-foreground">
+              Ativa/desativa as carteiras de recebimento e envio disponíveis para os usuários.
+            </p>
+          </div>
+        </div>
+
+        <div className="divide-y divide-border rounded-xl border border-border">
+          <div className="flex items-center justify-between gap-4 px-4 py-3">
+            <p className="text-sm font-medium text-foreground">Asaas (Principal)</p>
+            <Switch
+              checked={!!data?.wallets?.asaasEnabled}
+              disabled={isLoading || walletToggle.isPending}
+              onCheckedChange={(v) => walletToggle.mutate({ asaasEnabled: v })}
+            />
+          </div>
+          <div className="flex items-center justify-between gap-4 px-4 py-3">
+            <p className="text-sm font-medium text-foreground">OnlyUp (Secundária)</p>
+            <Switch
+              checked={!!data?.wallets?.onlyupEnabled}
+              disabled={isLoading || walletToggle.isPending}
+              onCheckedChange={(v) => walletToggle.mutate({ onlyupEnabled: v })}
+            />
+          </div>
+          <div className="flex items-center justify-between gap-4 px-4 py-3">
+            <p className="text-sm font-medium text-foreground">GGPix (Terciária)</p>
+            <Switch
+              checked={!!data?.wallets?.ggpixEnabled}
+              disabled={isLoading || walletToggle.isPending}
+              onCheckedChange={(v) => walletToggle.mutate({ ggpixEnabled: v })}
+            />
+          </div>
+          <div className="flex items-center justify-between gap-4 px-4 py-3">
+            <div>
+              <p className="text-sm font-medium text-foreground">Cliente Fixo (Asaas)</p>
+              <p className="mt-0.5 text-xs text-muted-foreground">
+                Sem dados do pagador, a cobrança Asaas usa o próprio usuário como cliente.
+                Desligado, os dados do pagador passam a ser obrigatórios.
+              </p>
+            </div>
+            <Switch
+              checked={!!data?.wallets?.asaasClienteFixoEnabled}
+              disabled={isLoading || walletToggle.isPending}
+              onCheckedChange={(v) => walletToggle.mutate({ asaasClienteFixoEnabled: v })}
+            />
+          </div>
+        </div>
+      </div>
+
+      <div className="space-y-4 rounded-2xl border border-border bg-card p-5">
+        <div className="flex items-start justify-between gap-4">
+          <div className="flex items-start gap-3">
+            <span className="mt-0.5 grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-accent text-lp-orange">
+              <KeyRound className="h-5 w-5" />
+            </span>
+            <div>
+              <p className="font-semibold text-foreground">Chave Pix Temporária</p>
+              <p className="mt-1 text-sm text-muted-foreground">
+                Libera o pool de chaves EVP temporárias da Asaas para recebimento sem verificação.
+                Este toggle só tem efeito com a variável de ambiente <code className="rounded bg-muted px-1 py-0.5 text-xs">TEMP_PIX_KEY_ENABLED=true</code> também
+                configurada no deploy (kill switch) — ligar aqui sem a env var não libera a feature para os usuários.
+              </p>
+            </div>
+          </div>
+          <Switch
+            checked={!!data?.tempPixKeyEnabled}
+            disabled={isLoading || tempPixKeyToggle.isPending}
+            onCheckedChange={(v) => tempPixKeyToggle.mutate(v)}
+          />
+        </div>
+
+        <div className="rounded-xl border border-border bg-background/40 p-4">
+          <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Visão do pool</p>
+          {poolLoading ? (
+            <p className="mt-2 text-sm text-muted-foreground">Carregando…</p>
+          ) : (
+            <>
+              <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-2">
+                <div className="rounded-lg border border-border bg-card px-3 py-2">
+                  <p className="text-xs text-muted-foreground">Disponíveis agora</p>
+                  <p className="text-xl font-bold text-foreground">{pool?.available ?? 0}</p>
+                </div>
+                <div className="rounded-lg border border-border bg-card px-3 py-2">
+                  <p className="text-xs text-muted-foreground">Ocupadas (ciclo de vida ativo)</p>
+                  <p className="text-xl font-bold text-foreground">{pool?.occupied ?? 0}</p>
+                </div>
+              </div>
+
+              <div className="mt-3 flex flex-wrap gap-2">
+                {Object.entries(pool?.byStatus ?? {})
+                  .filter(([, n]) => n > 0)
+                  .map(([status, n]) => (
+                    <Badge key={status} variant={TEMP_PIX_KEY_BADGE_VARIANT[status] ?? 'neutral'}>
+                      {(TEMP_PIX_KEY_STATUS_LABEL[status] ?? status)}: {n}
+                    </Badge>
+                  ))}
+                {pool && Object.values(pool.byStatus).every((n) => n === 0) && (
+                  <p className="text-sm text-muted-foreground">Nenhuma chave no pool ainda.</p>
+                )}
+              </div>
+
+              <p className="mt-3 text-xs text-muted-foreground">
+                Última tentativa de criação:{' '}
+                {pool?.lastCreateAttemptAt
+                  ? new Date(pool.lastCreateAttemptAt).toLocaleString('pt-BR')
+                  : 'nunca'}
+              </p>
+            </>
+          )}
+        </div>
       </div>
 
       <div className="flex items-start justify-between gap-4 rounded-2xl border border-border bg-card p-5">

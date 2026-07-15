@@ -5,14 +5,14 @@ import ClientOnly from '../ClientOnly'
 import { formatBRL } from '../painel-mock'
 import { usePainelData } from '../painel-data'
 
-const carteiras = [
-  { key: 'principal', label: 'PIX Principal' },
-  { key: 'plus', label: 'PIX Plus' },
-] as const
+const GRID_COLS: Record<number, string> = { 1: 'grid-cols-1', 2: 'grid-cols-2', 3: 'grid-cols-3' }
 
 export default function SaldoCard() {
   const [hidden, setHidden] = useState(false)
-  const { saldoReais, saldoPorCarteira, saldoPendenteCartao, variacaoDia } = usePainelData()
+  const { saldoReais, carteiras, saldoPendenteCartao, variacaoDia } = usePainelData()
+  // Breakdown por carteira só some quando há mais de 1 relevante — com 0 ou 1,
+  // é redundante com o saldo total já exibido acima.
+  const mostrarBreakdown = carteiras.length > 1
   const DeltaIcon = variacaoDia.direction === 'down' ? ArrowDownRight : ArrowUpRight
   const sinal = variacaoDia.direction === 'down' ? '−' : '+'
   const mask = 'R$ ••••••'
@@ -61,16 +61,18 @@ export default function SaldoCard() {
         </p>
       )}
 
-      <div className="mt-5 grid grid-cols-2 gap-3">
-        {carteiras.map((c) => (
-          <div key={c.key} className="min-w-0 rounded-2xl border border-white/[0.06] bg-white/[0.03] px-4 py-3">
-            <p className="truncate font-mono text-[10px] uppercase tracking-[0.14em] text-white/45">{c.label}</p>
-            <p className="mt-1 truncate text-lg font-semibold tabular-nums">
-              {hidden ? 'R$ •••' : formatBRL(saldoPorCarteira[c.key])}
-            </p>
-          </div>
-        ))}
-      </div>
+      {mostrarBreakdown && (
+        <div className={`mt-5 grid gap-3 ${GRID_COLS[carteiras.length] ?? 'grid-cols-3'}`}>
+          {carteiras.map((c) => (
+            <div key={c.key} className="min-w-0 rounded-2xl border border-white/[0.06] bg-white/[0.03] px-4 py-3">
+              <p className="truncate font-mono text-[10px] uppercase tracking-[0.14em] text-white/45">{c.label}</p>
+              <p className="mt-1 truncate text-lg font-semibold tabular-nums">
+                {hidden ? 'R$ •••' : formatBRL(c.saldo)}
+              </p>
+            </div>
+          ))}
+        </div>
+      )}
     </div>
   )
 }

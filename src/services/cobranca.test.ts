@@ -3,10 +3,12 @@ import { eq } from 'drizzle-orm';
 import { ensureMigrated, truncateAll, testDb } from '@/test/db';
 import { createUser } from '@/test/factories';
 import { cobrancas } from '@/db/schema';
-import { getSaldo } from '@/services/ledger';
+import { getSaldo, getSaldoPorCarteira } from '@/services/ledger';
 import { criarCobranca, getCobranca, getCobrancaById, processCobrancaWebhook, notifyCobrancaPaid } from './cobranca';
 import { registerPushToken } from '@/services/push';
 import { createMockGgpix } from '@/lib/payments/ggpix/mock';
+import { createMockAsaas } from '@/lib/payments/asaas/mock';
+import { setWalletSettings } from '@/services/platform-settings';
 import { NotFoundError } from '@/lib/errors';
 import { users } from '@/db/schema';
 
@@ -337,6 +339,26 @@ describe('processCobrancaWebhook', () => {
     await expect(processCobrancaWebhook(testDb, { providerEventId: 'bspay-evt-4', externalId: 'does-not-exist', status: 'PAID' }))
       .rejects.toBeInstanceOf(NotFoundError);
   });
+
+  it('credita saldoAsaasCents (não saldoOnlyupCents) pra cobrança provider=asaas (Task 11b — bug de roteamento no ternário de 2 vias)', async () => {
+    const { user } = await createUser({ saldo: 0 });
+    await setWalletSettings(testDb, { asaasEnabled: true });
+    const fakeAsaas = createMockAsaas();
+    const cob = await criarCobranca(testDb, fakeAsaas, {
+      userId: user.id, valorCents: 10000, postbackUrl: POSTBACK, wallet: 'asaas',
+      asaasPayer: { name: 'Pagador Asaas', cpfCnpj: '12345678909' },
+    });
+
+    const result = await processCobrancaWebhook(testDb, {
+      providerEventId: 'asaas-evt-1', externalId: cob.id, status: 'PAID',
+    });
+    expect(result.processed).toBe(true);
+
+    const saldo = await getSaldoPorCarteira(testDb, user.id);
+    expect(saldo.asaas).toBe(9750);
+    expect(saldo.onlyup).toBe(0);
+    expect(saldo.ggpix).toBe(0);
+  });
 });
 
 describe('notifyCobrancaPaid — push notification (Plano 4, Task 0.6)', () => {
@@ -423,5 +445,73 @@ describe('notifyCobrancaPaid — push notification (Plano 4, Task 0.6)', () => {
     await notifyCobrancaPaid(testDb, cob.id);
 
     expect(sendWebPushToUser).toHaveBeenCalledWith(testDb, user.id, 'PIX recebido', expect.stringContaining('Pagador Y'));
+  });
+});
+
+describe('criarCobranca com carteira asaas (Task 9 — toggle enforcement + resolução de customer)', () => {
+  beforeAll(async () => { await ensureMigrated(); });
+  beforeEach(async () => { await truncateAll(); });
+
+  it('carteira desativada (default) → WALLET_DISABLED', async () => {
+    const { user } = await createUser({ saldo: 0 });
+    const fakeAsaas = createMockAsaas();
+    await expect(
+      criarCobranca(testDb, fakeAsaas, {
+        userId: user.id, valorCents: 10_000, postbackUrl: POSTBACK, wallet: 'asaas',
+      }),
+    ).rejects.toMatchObject({ code: 'WALLET_DISABLED' });
+  });
+
+  it('asaas habilitada + Cliente Fixo: resolve customer próprio e passa asaasCustomerId pro cashIn', async () => {
+    const { user } = await createUser({ saldo: 0 });
+    await setWalletSettings(testDb, { asaasEnabled: true });
+    await testDb.update(users).set({ asaasCustomerId: 'cus_own' }).where(eq(users.id, user.id));
+    const cashInSpy = vi.fn().mockResolvedValue({ providerRef: 'pay_1', copyPaste: 'qr', gatewayFeeCents: null });
+    const fakeAsaas = { ...createMockAsaas(), cashIn: cashInSpy };
+
+    const cob = await criarCobranca(testDb, fakeAsaas, {
+      userId: user.id, valorCents: 10_000, postbackUrl: POSTBACK, wallet: 'asaas',
+    });
+
+    expect(cob.provider).toBe('asaas');
+    expect(cashInSpy).toHaveBeenCalledWith(expect.objectContaining({ asaasCustomerId: 'cus_own' }));
+  });
+
+  it('asaas com asaasPayer: cria customer no grupo do usuário e usa o id (vence o Cliente Fixo)', async () => {
+    const { user } = await createUser({ saldo: 0 });
+    await setWalletSettings(testDb, { asaasEnabled: true });
+    const cashInSpy = vi.fn().mockResolvedValue({ providerRef: 'pay_2', copyPaste: 'qr', gatewayFeeCents: null });
+    const fakeAsaas = { ...createMockAsaas(), cashIn: cashInSpy };
+
+    await criarCobranca(testDb, fakeAsaas, {
+      userId: user.id, valorCents: 10_000, postbackUrl: POSTBACK, wallet: 'asaas',
+      asaasPayer: { name: 'Pagador X', cpfCnpj: '12345678909' },
+    });
+
+    expect(cashInSpy).toHaveBeenCalledWith(
+      expect.objectContaining({ asaasCustomerId: expect.stringMatching(/^cus_/) }),
+    );
+  });
+
+  it('sem Cliente Fixo habilitado e sem asaasPayer → ASAAS_PAYER_REQUIRED', async () => {
+    const { user } = await createUser({ saldo: 0 });
+    await setWalletSettings(testDb, { asaasEnabled: true, asaasClienteFixoEnabled: false });
+    const fakeAsaas = createMockAsaas();
+
+    await expect(
+      criarCobranca(testDb, fakeAsaas, {
+        userId: user.id, valorCents: 10_000, postbackUrl: POSTBACK, wallet: 'asaas',
+      }),
+    ).rejects.toMatchObject({ code: 'ASAAS_PAYER_REQUIRED' });
+  });
+
+  it('onlyup continua passando sem asaasCustomerId (regressão)', async () => {
+    const { user } = await createUser({ saldo: 0 });
+    const cashInSpy = vi.fn().mockResolvedValue({ providerRef: 'ou_1', copyPaste: 'qr', gatewayFeeCents: null });
+    const bspay = createMockGgpix();
+    await criarCobranca(testDb, { ...bspay, cashIn: cashInSpy }, {
+      userId: user.id, valorCents: 10_000, postbackUrl: POSTBACK,
+    });
+    expect(cashInSpy.mock.calls[0][0].asaasCustomerId).toBeUndefined();
   });
 });

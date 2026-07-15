@@ -29,7 +29,14 @@ describe('criarEnvioFn resolve o provedor via getPixProvider(wallet)', () => {
 
     expect(src).not.toMatch(/\{\s*pix\s*\}\s*=\s*await import\(\s*['"]@\/lib\/payments\/instance['"]\s*\)/);
     expect(src).toMatch(/getPixProvider\s*\(\s*data\.wallet\s*\)/);
-    expect(src).toMatch(/wallet:\s*z\.enum\(\['onlyup',\s*'ggpix'\]\)\.optional\(\)\.default\(['"]onlyup['"]\)/);
+    expect(src).toMatch(/wallet:\s*z\.enum\(\['onlyup',\s*'ggpix',\s*'asaas'\]\)\.optional\(\)\.default\(['"]onlyup['"]\)/);
+  });
+
+  it('NÃO checa assertWalletEnabled — toggle de carteira só bloqueia cash-in, saldo existente continua sacável mesmo com a carteira desativada', async () => {
+    const path = fileURLToPath(new URL('./envio.functions.ts', import.meta.url));
+    const src = await readFile(path, 'utf-8');
+
+    expect(src).not.toMatch(/assertWalletEnabled\s*\(/);
   });
 });
 

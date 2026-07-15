@@ -2,8 +2,8 @@ import { createFileRoute } from '@tanstack/react-router';
 import { useState, useEffect } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
-import { getTaxasFn, setTaxaGlobalFn, setWalletFeeConfigFn } from '@/lib/api/admin-taxas.functions';
-import type { FeeConfig } from '@/domain/fee/fee-config';
+import { getTaxasFn, setTaxaGlobalFn, setWalletFeeConfigFn, getTempPixKeyFeeScheduleFn, setTempPixKeyFeeScheduleFn } from '@/lib/api/admin-taxas.functions';
+import type { FeeConfig, FeeSchedule } from '@/domain/fee/fee-config';
 
 export const Route = createFileRoute('/admin/taxas')({
   head: () => ({ meta: [{ title: 'Admin — Taxas' }] }),
@@ -71,13 +71,32 @@ function FeeSection({ title, fields }: { title: string; fields: ReturnType<typeo
   );
 }
 
+function useScheduleFields(schedule: FeeSchedule | null | undefined) {
+  const [p, setP] = useState(''); const [f, setF] = useState('');
+
+  useEffect(() => {
+    if (!schedule) return;
+    setP(String(schedule.percentBps / 100)); setF(String(schedule.fixedCents / 100));
+  }, [schedule]);
+
+  const toSchedule = (): FeeSchedule => ({
+    percentBps: Math.round(parseFloat(p.replace(',', '.')) * 100),
+    fixedCents: Math.round(parseFloat(f.replace(',', '.')) * 100),
+  });
+
+  return { p, setP, f, setF, toSchedule };
+}
+
 function Taxas() {
   const qc = useQueryClient();
   const { data } = useQuery({ queryKey: ['admin-taxas'], queryFn: () => getTaxasFn() });
+  const { data: tempPixKeySchedule } = useQuery({ queryKey: ['admin-taxas-temp-pix-key'], queryFn: () => getTempPixKeyFeeScheduleFn() });
 
   const globalFields = useFeeFields(data?.global);
   const onlyupFields = useFeeFields(data?.wallets?.onlyup ?? data?.global);
   const ggpixFields = useFeeFields(data?.wallets?.ggpix ?? data?.global);
+  const asaasFields = useFeeFields(data?.wallets?.asaas ?? data?.global);
+  const tempPixKeyFields = useScheduleFields(tempPixKeySchedule);
 
   const salvarGlobal = useMutation({
     mutationFn: () => setTaxaGlobalFn({ data: globalFields.toConfig() }),
@@ -94,6 +113,18 @@ function Taxas() {
   const salvarGgpix = useMutation({
     mutationFn: () => setWalletFeeConfigFn({ data: { wallet: 'ggpix', ...ggpixFields.toConfig() } }),
     onSuccess: () => { toast.success('Taxas PIX Plus atualizadas'); qc.invalidateQueries({ queryKey: ['admin-taxas'] }); },
+    onError: (e) => toast.error((e as { message?: string })?.message ?? 'Falha'),
+  });
+
+  const salvarAsaas = useMutation({
+    mutationFn: () => setWalletFeeConfigFn({ data: { wallet: 'asaas', ...asaasFields.toConfig() } }),
+    onSuccess: () => { toast.success('Taxas Asaas atualizadas'); qc.invalidateQueries({ queryKey: ['admin-taxas'] }); },
+    onError: (e) => toast.error((e as { message?: string })?.message ?? 'Falha'),
+  });
+
+  const salvarTempPixKey = useMutation({
+    mutationFn: () => setTempPixKeyFeeScheduleFn({ data: tempPixKeyFields.toSchedule() }),
+    onSuccess: () => { toast.success('Taxa da Chave Pix Temporária atualizada'); qc.invalidateQueries({ queryKey: ['admin-taxas-temp-pix-key'] }); },
     onError: (e) => toast.error((e as { message?: string })?.message ?? 'Falha'),
   });
 
@@ -129,6 +160,32 @@ function Taxas() {
           {salvarGgpix.isPending ? 'Salvando...' : 'Salvar taxas PIX Plus'}
         </button>
         <p className="text-xs text-muted-foreground">Mínimo de cobrança: R$ 5,00.</p>
+      </section>
+
+      {/* Asaas */}
+      <section className="space-y-4">
+        <h2 className="text-base font-semibold text-foreground">Taxas — Asaas</h2>
+        <FeeSection title="Asaas" fields={asaasFields} />
+        <button onClick={() => salvarAsaas.mutate()} disabled={salvarAsaas.isPending} className="rounded-xl bg-gradient-brand px-5 py-2.5 text-sm font-semibold text-primary-foreground disabled:opacity-60">
+          {salvarAsaas.isPending ? 'Salvando...' : 'Salvar taxas Asaas'}
+        </button>
+        <p className="text-xs text-muted-foreground">Mínimo de cobrança: R$ 5,00.</p>
+      </section>
+
+      {/* Chave Pix Temporária */}
+      <section className="space-y-4">
+        <h2 className="text-base font-semibold text-foreground">Taxas — Chave Pix Temporária</h2>
+        <div className="space-y-4 rounded-2xl border border-border bg-card p-5">
+          <p className="text-base font-semibold text-foreground">Chave Pix Temporária</p>
+          <div className="grid grid-cols-2 gap-3">
+            <Campo label="Percentual (%)" value={tempPixKeyFields.p} onChange={tempPixKeyFields.setP} />
+            <Campo label="Fixo (R$)" value={tempPixKeyFields.f} onChange={tempPixKeyFields.setF} />
+          </div>
+        </div>
+        <button onClick={() => salvarTempPixKey.mutate()} disabled={salvarTempPixKey.isPending} className="rounded-xl bg-gradient-brand px-5 py-2.5 text-sm font-semibold text-primary-foreground disabled:opacity-60">
+          {salvarTempPixKey.isPending ? 'Salvando...' : 'Salvar taxa da Chave Pix Temporária'}
+        </button>
+        <p className="text-xs text-muted-foreground">Tarifa cobrada do usuário sobre o valor recebido na chave temporária. Custo real da Asaas é absorvido pela LaranjaPay como margem — configure acima do custo esperado.</p>
       </section>
 
       <p className="text-xs text-muted-foreground">Override por usuário fica na tela de cada usuário.</p>

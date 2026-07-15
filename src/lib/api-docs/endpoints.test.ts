@@ -2,9 +2,9 @@ import { describe, it, expect } from 'vitest';
 import { listEndpoints, getEndpoint } from './endpoints';
 
 describe('endpoints', () => {
-  it('lista os 9 endpoints com método, path e scope', () => {
+  it('lista os 11 endpoints com método, path e scope', () => {
     const list = listEndpoints();
-    expect(list).toHaveLength(9);
+    expect(list).toHaveLength(11);
     const cashin = list.find((e) => e.name === 'cashin');
     expect(cashin).toEqual({
       name: 'cashin',

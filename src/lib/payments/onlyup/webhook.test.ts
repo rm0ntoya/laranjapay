@@ -93,4 +93,48 @@ describe('parseOnlyUpEvent', () => {
   it('retorna null em JSON inválido', () => {
     expect(parseOnlyUpEvent('not json')).toBeNull();
   });
+
+  it('parseia evento real de cash-out (type: TRANSFER, creditDebitType: DEBIT)', () => {
+    // Payload real recebido em produção — não é nem "SEND" nem "PIX_OUT" (os únicos
+    // tipos tratados antes dessa correção), então caía sempre em parsed:false e o
+    // cash-out ficava preso em 'processing' pra sempre (saldo debitado, nunca confirmado).
+    const body = JSON.stringify({
+      data: {
+        id: 440200898,
+        txId: null,
+        pixKey: '17854904600',
+        status: 'LIQUIDATED',
+        payment: { amount: '1.00', currency: 'BRL' },
+        refunds: [],
+        createdAt: '2026-07-12T18:35:01.963+00:00',
+        errorCode: null,
+        endToEndId: 'E2947708920260712183501969479805',
+        ticketData: {},
+        webhookType: 'TRANSFER',
+        debtorAccount: { ispb: '29477089', name: 'RUAN PABLO', issuer: '0000', number: '0000', document: '65140373000103', accountType: 'TRAN' },
+        idempotencyKey: '2d1c53aa-62b5-422c-bf87-640276fdd61b',
+        creditDebitType: 'DEBIT',
+        creditorAccount: { ispb: '31872495', name: 'RUAN PABLO SILVA PINTO', issuer: '0000', number: '0000', document: '17854904600', accountType: 'TRAN' },
+        localInstrument: 'DICT',
+        transactionType: 'PIX',
+        remittanceInformation: null,
+      },
+      type: 'TRANSFER',
+    });
+
+    const event = parseOnlyUpEvent(body);
+    expect(event).not.toBeNull();
+    expect(event!.type).toBe('PIX_OUT');
+    expect(event!.externalId).toBe('2d1c53aa-62b5-422c-bf87-640276fdd61b');
+    expect(event!.status).toBe('paid');
+    expect(event!.providerRef).toBe('out:440200898');
+  });
+
+  it('ignora TRANSFER com creditDebitType CREDIT (sem caso de uso confirmado)', () => {
+    const body = JSON.stringify({
+      data: { id: 1, idempotencyKey: 'abc', status: 'LIQUIDATED', creditDebitType: 'CREDIT' },
+      type: 'TRANSFER',
+    });
+    expect(parseOnlyUpEvent(body)).toBeNull();
+  });
 });

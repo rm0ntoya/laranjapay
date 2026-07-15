@@ -30,6 +30,14 @@ const PIX_KEY_TYPES: { value: PixKeyType; label: string }[] = [
 
 const DOC_REQUIRED_TYPES: PixKeyType[] = ["email", "phone", "random"];
 
+/** Mensagem amigável de erro pro toast — nunca mostra o array bruto de issues do Zod
+ *  (validação de schema) pro usuário final. */
+function friendlyErrorMessage(err: unknown, fallback: string): string {
+  const msg = (err as { message?: string })?.message;
+  if (!msg || msg.trim().startsWith("[")) return fallback;
+  return msg;
+}
+
 function formatDate(value: unknown): string | null {
   if (!value) return null;
   const d = new Date(value as string);
@@ -105,10 +113,7 @@ function SaqueAutomatico() {
       query.refetch();
     },
     onError: (err) => {
-      const msg =
-        (err as { message?: string })?.message ??
-        "Não foi possível salvar a configuração.";
-      toast.error(msg);
+      toast.error(friendlyErrorMessage(err, "Não foi possível salvar a configuração."));
     },
   });
 
@@ -130,34 +135,40 @@ function SaqueAutomatico() {
     },
     onError: (err, nextEnabled) => {
       setEnabled(!nextEnabled); // reverte o switch — o save falhou, estado local não pode mentir
-      const msg =
-        (err as { message?: string })?.message ??
-        "Não foi possível atualizar o saque automático.";
-      toast.error(msg);
+      toast.error(friendlyErrorMessage(err, "Não foi possível atualizar o saque automático."));
     },
   });
 
+  // Validação compartilhada — o backend exige gatilho/chave/nome preenchidos mesmo pra
+  // SALVAR desativado (enabled:false ainda manda o payload inteiro), então tanto o botão
+  // "Salvar configuração" quanto o switch precisam checar isso ANTES de chamar o servidor.
+  // Sem isso o switch mandava um payload vazio (threshold 0, chave "") direto pro Zod do
+  // backend, que rejeitava com um array bruto de erros — aparecia pro usuário como aquele
+  // toast de JSON cru, e o switch "não fazia nada" (revertia sem explicação clara).
+  const validar = (): string | null => {
+    if (numericThreshold < 0.01) return "Informe um valor gatilho válido.";
+    if (!recipientName.trim()) return "Informe o nome do recebedor.";
+    if (!pixKey.trim()) return "Informe a chave PIX.";
+    if (docRequired && !recipientDocument.trim()) return "Informe o CPF/CNPJ do recebedor para este tipo de chave.";
+    return null;
+  };
+
   const handleToggle = () => {
     const next = !enabled;
+    const validationError = validar();
+    if (validationError) {
+      setError(next ? `${validationError} (necessário para ativar o saque automático)` : validationError);
+      return;
+    }
+    setError("");
     setEnabled(next); // feedback visual imediato; onError reverte se o save falhar
     toggleMutation.mutate(next);
   };
 
   const salvar = () => {
-    if (numericThreshold < 0.01) {
-      setError("Informe um valor gatilho válido.");
-      return;
-    }
-    if (!recipientName.trim()) {
-      setError("Informe o nome do recebedor.");
-      return;
-    }
-    if (!pixKey.trim()) {
-      setError("Informe a chave PIX.");
-      return;
-    }
-    if (docRequired && !recipientDocument.trim()) {
-      setError("Informe o CPF/CNPJ do recebedor para este tipo de chave.");
+    const validationError = validar();
+    if (validationError) {
+      setError(validationError);
       return;
     }
     setError("");

@@ -21,8 +21,8 @@ export const getDashboardFn = createServerFn({ method: 'GET' })
     const db = getDb();
     const userId = context.userId;
 
-    const { isKycEnabled } = await import('@/services/platform-settings');
-    const [resumo, porCarteiraCents, [u], kycEnabled, autoWithdrawCfg] = await Promise.all([
+    const { isKycEnabled, getWalletSettings } = await import('@/services/platform-settings');
+    const [resumo, porCarteiraCents, [u], kycEnabled, autoWithdrawCfg, walletSettings] = await Promise.all([
       obterResumoDashboard(db, userId),
       getSaldoPorCarteira(db, userId),
       db.select({
@@ -33,6 +33,7 @@ export const getDashboardFn = createServerFn({ method: 'GET' })
       }).from(users).where(eq(users.id, userId)),
       isKycEnabled(db),
       getAutoWithdrawal(db, userId),
+      getWalletSettings(db),
     ]);
 
     // PIN de segurança configurado? (existe linha em security_keys)
@@ -126,6 +127,12 @@ export const getDashboardFn = createServerFn({ method: 'GET' })
       saldoPorCarteira: {
         onlyup: centsToReais(porCarteiraCents.onlyup),
         ggpix: centsToReais(porCarteiraCents.ggpix),
+        asaas: centsToReais(porCarteiraCents.asaas),
+      },
+      walletsEnabled: {
+        onlyup: walletSettings.onlyupEnabled,
+        ggpix: walletSettings.ggpixEnabled,
+        asaas: walletSettings.asaasEnabled,
       },
       variacaoDia: {
         valor: centsToReais(variacaoHojeCents),
@@ -142,6 +149,7 @@ export const getDashboardFn = createServerFn({ method: 'GET' })
         d7: trendD7,
         d30: trendD30,
       },
+      saldoPendenteCartao: centsToReais(resumo.saldoALiberarCents),
       transacoes: transacoesView,
       autoWithdraw: toAutoWithdrawView(autoWithdrawCfg),
     };

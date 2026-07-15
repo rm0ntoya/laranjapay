@@ -48,12 +48,7 @@ function shell(o: ShellOpts): string {
 
       <!-- marca -->
       <tr><td style="padding:0 4px 20px;">
-        <table role="presentation" cellpadding="0" cellspacing="0"><tr>
-          <td style="vertical-align:middle;">
-            <span style="display:inline-block;width:30px;height:30px;border-radius:9px;background:${ORANGE};color:#fff;text-align:center;line-height:30px;font-family:Arial,sans-serif;font-weight:800;font-size:16px;">L</span>
-          </td>
-          <td style="vertical-align:middle;padding-left:10px;font-family:'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:18px;font-weight:700;letter-spacing:-0.3px;color:${INK};">LaranjaPay</td>
-        </tr></table>
+        <img src="${absAsset(laranjaPayLogoUrl)}" width="150" alt="LaranjaPay" style="display:block;height:auto;max-width:150px;">
       </td></tr>
 
       <!-- card -->
@@ -107,6 +102,92 @@ function shell(o: ShellOpts): string {
 </html>`;
 }
 
+interface ContentShellOpts {
+  preheader: string;
+  title: string;
+  /** Parágrafos já em HTML (cada um vira um <p> na mesma tipografia do shell()). */
+  bodyParagraphs: string[];
+  iconEmoji: string;
+  /** Cor de fundo do círculo do ícone — verde=sucesso, âmbar=atenção, laranja=neutro/marca. */
+  iconColor: string;
+  ctaLabel?: string;
+  ctaUrl?: string;
+  /** Nota pequena abaixo do CTA (ou do corpo, se não houver CTA) — prazo de expiração, aviso de segurança etc. */
+  footNote?: string;
+}
+
+/** Layout de email de conteúdo (ícone + título + texto + CTA opcional) — mesma marca/rodapé
+ *  do shell() acima, mas sem a caixa de código. Usado pelos emails transacionais que não
+ *  giram em torno de um código (boas-vindas, KYC, PIX recebido, conta desativada etc). */
+function contentShell(o: ContentShellOpts): string {
+  const year = new Date().getFullYear();
+  const paragraphs = o.bodyParagraphs
+    .map((p) => `<p style="margin:0 0 12px;font-family:'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:15px;line-height:1.65;color:${MUTED};">${p}</p>`)
+    .join('');
+  return `<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="x-apple-disable-message-reformatting">
+<meta name="color-scheme" content="light">
+<title>${o.title}</title>
+</head>
+<body style="margin:0;padding:0;background:${BG};">
+<div style="display:none;max-height:0;overflow:hidden;opacity:0;color:${BG};font-size:1px;line-height:1px;">${o.preheader}</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${BG};">
+  <tr><td align="center" style="padding:40px 16px;">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;width:100%;">
+
+      <!-- marca -->
+      <tr><td style="padding:0 4px 20px;">
+        <img src="${absAsset(laranjaPayLogoUrl)}" width="150" alt="LaranjaPay" style="display:block;height:auto;max-width:150px;">
+      </td></tr>
+
+      <!-- card -->
+      <tr><td style="background:#ffffff;border:1px solid ${LINE};border-radius:18px;overflow:hidden;">
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
+          <tr><td style="height:4px;background:linear-gradient(90deg,${ORANGE},${ORANGE_DARK});font-size:0;line-height:0;">&nbsp;</td></tr>
+          <tr><td style="padding:36px 40px 0;">
+            <span style="display:inline-block;width:48px;height:48px;line-height:48px;border-radius:9999px;background:${o.iconColor};color:#fff;text-align:center;font-size:24px;">${o.iconEmoji}</span>
+          </td></tr>
+          <tr><td style="padding:16px 40px 0;">
+            <h1 style="margin:0;font-family:'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:22px;line-height:1.3;font-weight:700;letter-spacing:-0.4px;color:${INK};">${o.title}</h1>
+          </td></tr>
+          <tr><td style="padding:12px 40px 0;">
+            ${paragraphs}
+          </td></tr>
+          ${o.ctaUrl ? `<tr><td style="padding:16px 40px 4px;">
+            <a href="${o.ctaUrl}" style="display:inline-block;background:${ORANGE};color:#fff;text-decoration:none;padding:14px 28px;border-radius:12px;font-weight:700;font-size:15px;font-family:'Segoe UI',Roboto,Helvetica,Arial,sans-serif;">${o.ctaLabel}</a>
+          </td></tr>` : ''}
+          ${o.footNote ? `<tr><td style="padding:20px 40px 36px;">
+            <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>
+              <td style="border-top:1px solid ${LINE};padding-top:16px;">
+                <p style="margin:0;font-family:'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:13px;line-height:1.6;color:${MUTED};">${o.footNote}</p>
+              </td>
+            </tr></table>
+          </td></tr>` : `<tr><td style="padding-bottom:32px;">&nbsp;</td></tr>`}
+        </table>
+      </td></tr>
+
+      <!-- rodapé -->
+      <tr><td style="padding:24px 24px 0;text-align:center;">
+        <p style="margin:0 0 6px;font-family:'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:12px;line-height:1.6;color:${MUTED};">
+          Precisa de ajuda? Fale com a gente em <a href="mailto:${SUPPORT}" style="color:${ORANGE_DARK};text-decoration:none;font-weight:600;">${SUPPORT}</a>
+        </p>
+        <p style="margin:0;font-family:'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:11px;line-height:1.6;color:#9AA0A6;">
+          © ${year} LaranjaPay · Intermediadora de pagamentos<br>
+          Você recebeu este email porque há uma conta associada a este endereço.
+        </p>
+      </td></tr>
+
+    </table>
+  </td></tr>
+</table>
+</body>
+</html>`;
+}
+
 export function verificationEmail(code: string): EmailContent {
   return {
     subject: 'Seu código de verificação — LaranjaPay',
@@ -139,60 +220,54 @@ export function deliveryEmail(args: {
     return { subject, html, text: html.replace(/<[^>]+>/g, '') };
   }
   const name = args.buyerName ?? 'Cliente';
-  const html = `
-    <div style="font-family:sans-serif;max-width:600px;margin:0 auto;padding:24px">
-      <h1 style="color:#1a1a1a;font-size:24px;margin-bottom:8px">🎉 Pagamento confirmado!</h1>
-      <p style="color:#555;font-size:16px">Olá ${name}, seu pagamento por <strong>${args.productName}</strong> foi recebido.</p>
-      <div style="background:#f8f8f8;border-radius:8px;padding:20px;margin:20px 0;border-left:4px solid #10b981">
-        <p style="font-weight:700;color:#1a1a1a;margin:0 0 8px">O que você recebeu:</p>
-        <p style="color:#333;white-space:pre-wrap;margin:0">${args.deliveryContent}</p>
-      </div>
-      <p style="color:#999;font-size:12px;margin-top:24px">LaranjaPay · Pagamentos seguros</p>
-    </div>
-  `;
+  const html = contentShell({
+    preheader: `Seu pagamento por ${args.productName} foi confirmado.`,
+    title: 'Pagamento confirmado!',
+    iconEmoji: '🎉',
+    iconColor: '#10B981',
+    bodyParagraphs: [
+      `Olá ${name}, seu pagamento por <strong>${args.productName}</strong> foi recebido.`,
+      `<strong>O que você recebeu:</strong><br><span style="white-space:pre-wrap;">${args.deliveryContent}</span>`,
+    ],
+  });
   const text = `Pagamento confirmado! Olá ${name}, seu pagamento por ${args.productName} foi confirmado.\n\nO que você recebeu:\n${args.deliveryContent}`;
   return { subject, html, text };
 }
 
 export function kycApprovedEmail(name: string): EmailContent {
   const subject = '✅ Sua verificação foi aprovada — LaranjaPay';
-  const html = `
-    <div style="font-family:sans-serif;max-width:600px;margin:0 auto;padding:32px 24px">
-      <div style="background:#10b981;width:56px;height:56px;border-radius:50%;display:flex;align-items:center;justify-content:center;margin-bottom:24px">
-        <span style="color:#fff;font-size:28px">✓</span>
-      </div>
-      <h1 style="color:#1a1a1a;font-size:22px;margin:0 0 12px">Verificação aprovada!</h1>
-      <p style="color:#555;font-size:16px;line-height:1.6">Olá ${name}, sua identidade foi verificada com sucesso.</p>
-      <p style="color:#555;font-size:16px;line-height:1.6">Agora você tem acesso completo à plataforma e pode enviar e receber PIX normalmente.</p>
-      <a href="${process.env.APP_URL ?? 'https://www.laranja.site'}/app"
-         style="display:inline-block;background:#10b981;color:#fff;text-decoration:none;padding:14px 28px;border-radius:8px;font-weight:700;font-size:16px;margin-top:16px">
-        Acessar minha conta →
-      </a>
-      <p style="color:#999;font-size:12px;margin-top:32px">LaranjaPay · Pagamentos seguros</p>
-    </div>
-  `;
-  const text = `Verificação aprovada! Olá ${name}, sua identidade foi verificada com sucesso. Acesse: ${process.env.APP_URL ?? 'https://www.laranja.site'}/app`;
+  const appUrl = process.env.APP_URL ?? 'https://www.laranja.site';
+  const html = contentShell({
+    preheader: `${name}, sua identidade foi verificada com sucesso.`,
+    title: 'Verificação aprovada!',
+    iconEmoji: '✓',
+    iconColor: '#10B981',
+    bodyParagraphs: [
+      `Olá ${name}, sua identidade foi verificada com sucesso.`,
+      'Agora você tem acesso completo à plataforma e pode enviar e receber PIX normalmente.',
+    ],
+    ctaLabel: 'Acessar minha conta →',
+    ctaUrl: `${appUrl}/app`,
+  });
+  const text = `Verificação aprovada! Olá ${name}, sua identidade foi verificada com sucesso. Acesse: ${appUrl}/app`;
   return { subject, html, text };
 }
 
 export function welcomeEmail(name: string): EmailContent {
   const subject = 'Bem-vindo(a) à LaranjaPay!';
   const appUrl = process.env.APP_URL ?? 'https://www.laranja.site';
-  const html = `
-    <div style="font-family:sans-serif;max-width:600px;margin:0 auto;padding:32px 24px">
-      <div style="background:#E25A12;width:56px;height:56px;border-radius:50%;display:flex;align-items:center;justify-content:center;margin-bottom:24px">
-        <span style="color:#fff;font-size:28px">👋</span>
-      </div>
-      <h1 style="color:#1a1a1a;font-size:22px;margin:0 0 12px">Bem-vindo(a) à LaranjaPay!</h1>
-      <p style="color:#555;font-size:16px;line-height:1.6">Olá ${name}, sua conta foi criada com sucesso.</p>
-      <p style="color:#555;font-size:16px;line-height:1.6">Agora você já pode receber e enviar PIX, gerar cobranças e acompanhar tudo pelo painel.</p>
-      <a href="${appUrl}/app"
-         style="display:inline-block;background:#E25A12;color:#fff;text-decoration:none;padding:14px 28px;border-radius:8px;font-weight:700;font-size:16px;margin-top:16px">
-        Acessar minha conta →
-      </a>
-      <p style="color:#999;font-size:12px;margin-top:32px">LaranjaPay · Pagamentos seguros</p>
-    </div>
-  `;
+  const html = contentShell({
+    preheader: `${name}, sua conta LaranjaPay foi criada com sucesso.`,
+    title: 'Bem-vindo(a) à LaranjaPay!',
+    iconEmoji: '👋',
+    iconColor: ORANGE,
+    bodyParagraphs: [
+      `Olá ${name}, sua conta foi criada com sucesso.`,
+      'Agora você já pode receber e enviar PIX, gerar cobranças e acompanhar tudo pelo painel.',
+    ],
+    ctaLabel: 'Acessar minha conta →',
+    ctaUrl: `${appUrl}/app`,
+  });
   const text = `Bem-vindo(a) à LaranjaPay! Olá ${name}, sua conta foi criada com sucesso. Acesse: ${appUrl}/app`;
   return { subject, html, text };
 }
@@ -202,45 +277,36 @@ export function transferReceivedEmail(name: string, amountReais: number, contrap
   const appUrl = process.env.APP_URL ?? 'https://www.laranja.site';
   const valorFmt = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(amountReais);
   const origem = contraparte ? `de ${contraparte} ` : '';
-  const html = `
-    <div style="font-family:sans-serif;max-width:600px;margin:0 auto;padding:32px 24px">
-      <div style="background:#10b981;width:56px;height:56px;border-radius:50%;display:flex;align-items:center;justify-content:center;margin-bottom:24px">
-        <span style="color:#fff;font-size:28px">💰</span>
-      </div>
-      <h1 style="color:#1a1a1a;font-size:22px;margin:0 0 12px">Você recebeu um PIX!</h1>
-      <p style="color:#555;font-size:16px;line-height:1.6">Olá ${name}, você recebeu um PIX ${origem}no valor de <strong>${valorFmt}</strong>.</p>
-      <a href="${appUrl}/app/extrato"
-         style="display:inline-block;background:#10b981;color:#fff;text-decoration:none;padding:14px 28px;border-radius:8px;font-weight:700;font-size:16px;margin-top:16px">
-        Ver extrato →
-      </a>
-      <p style="color:#999;font-size:12px;margin-top:32px">LaranjaPay · Pagamentos seguros</p>
-    </div>
-  `;
+  const html = contentShell({
+    preheader: `Você recebeu um PIX ${origem}no valor de ${valorFmt}.`,
+    title: 'Você recebeu um PIX!',
+    iconEmoji: '💰',
+    iconColor: '#10B981',
+    bodyParagraphs: [
+      `Olá ${name}, você recebeu um PIX ${origem}no valor de <strong>${valorFmt}</strong>.`,
+    ],
+    ctaLabel: 'Ver extrato →',
+    ctaUrl: `${appUrl}/app/extrato`,
+  });
   const text = `Você recebeu um PIX! Olá ${name}, você recebeu um PIX ${origem}no valor de ${valorFmt}. Veja em: ${appUrl}/app/extrato`;
   return { subject, html, text };
 }
 
 export function kycRejectedEmail(name: string, contestUrl: string): EmailContent {
   const subject = '⚠️ Verificação não aprovada — LaranjaPay';
-  const html = `
-    <div style="font-family:sans-serif;max-width:600px;margin:0 auto;padding:32px 24px">
-      <div style="background:#f59e0b;width:56px;height:56px;border-radius:50%;display:flex;align-items:center;justify-content:center;margin-bottom:24px">
-        <span style="color:#fff;font-size:28px">!</span>
-      </div>
-      <h1 style="color:#1a1a1a;font-size:22px;margin:0 0 12px">Verificação não aprovada</h1>
-      <p style="color:#555;font-size:16px;line-height:1.6">Olá ${name}, infelizmente sua verificação de identidade não foi aprovada.</p>
-      <p style="color:#555;font-size:16px;line-height:1.6">Você pode tentar novamente acessando suas configurações de conta.</p>
-      <div style="background:#fef3c7;border:1px solid #f59e0b;border-radius:8px;padding:16px;margin:20px 0">
-        <p style="color:#92400e;font-size:14px;margin:0;font-weight:600">Acredita que houve um erro?</p>
-        <p style="color:#92400e;font-size:14px;margin:8px 0 0">Se você acredita que a reprovação foi um equívoco, pode solicitar uma revisão manual por nosso time.</p>
-      </div>
-      <a href="${contestUrl}"
-         style="display:inline-block;background:#1a1a1a;color:#fff;text-decoration:none;padding:14px 28px;border-radius:8px;font-weight:700;font-size:16px;margin-top:8px">
-        Contestar reprovação
-      </a>
-      <p style="color:#999;font-size:12px;margin-top:32px">LaranjaPay · Pagamentos seguros</p>
-    </div>
-  `;
+  const html = contentShell({
+    preheader: `${name}, sua verificação de identidade não foi aprovada.`,
+    title: 'Verificação não aprovada',
+    iconEmoji: '!',
+    iconColor: '#F59E0B',
+    bodyParagraphs: [
+      `Olá ${name}, infelizmente sua verificação de identidade não foi aprovada.`,
+      'Você pode tentar novamente acessando suas configurações de conta.',
+      '<strong style="color:#92400E;">Acredita que houve um erro?</strong> Se você acredita que a reprovação foi um equívoco, pode solicitar uma revisão manual por nosso time.',
+    ],
+    ctaLabel: 'Contestar reprovação',
+    ctaUrl: contestUrl,
+  });
   const text = `Verificação não aprovada. Olá ${name}. Para contestar, acesse: ${contestUrl}`;
   return { subject, html, text };
 }
@@ -683,20 +749,220 @@ export function cobrancaThankYouEmail(args: {
   return { subject, html, text };
 }
 
+interface BoletoEmailLayoutOpts {
+  preheader: string;
+  title: string;
+  merchantName: string;
+  valorReais: string;
+  descricao?: string | null;
+  dueDateBR: string;
+  bankSlipUrl: string;
+  identificationField?: string | null;
+  primaryColor: string;
+  accentColor: string;
+  /** Bloco HTML extra (linhas de <table>), inserido dentro do card, depois da
+   *  linha digitável e antes do rodapé. Usado pelo aviso de juros/multa do lembrete. */
+  extraBlockHtml?: string;
+}
+
+/** Layout específico de boleto enviado por email — valor + vencimento + CTA de
+ *  pagamento + linha digitável. Segue os mesmos padrões visuais de `cobrancaEmailShell`
+ *  (marca, card com barra gradiente, tabelas, estilos inline). */
+function boletoEmailShell(o: BoletoEmailLayoutOpts): string {
+  const year = new Date().getFullYear();
+  const font = "'Segoe UI',Roboto,Helvetica,Arial,sans-serif";
+  return `<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="x-apple-disable-message-reformatting">
+<meta name="color-scheme" content="light">
+<title>${o.title}</title>
+</head>
+<body style="margin:0;padding:0;background:${BG};">
+<div style="display:none;max-height:0;overflow:hidden;opacity:0;color:${BG};font-size:1px;line-height:1px;">${o.preheader}</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${BG};">
+  <tr><td align="center" style="padding:40px 16px;">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;width:100%;">
+
+      <!-- marca -->
+      <tr><td style="padding:0 4px 20px;">
+        <table role="presentation" cellpadding="0" cellspacing="0"><tr>
+          <td style="vertical-align:middle;">
+            <span style="display:inline-block;width:30px;height:30px;border-radius:9px;background:${o.primaryColor};color:#fff;text-align:center;line-height:30px;font-family:Arial,sans-serif;font-weight:800;font-size:16px;">L</span>
+          </td>
+          <td style="vertical-align:middle;padding-left:10px;font-family:${font};font-size:18px;font-weight:700;letter-spacing:-0.3px;color:${INK};">LaranjaPay</td>
+        </tr></table>
+      </td></tr>
+
+      <!-- card -->
+      <tr><td style="background:#ffffff;border:1px solid ${LINE};border-radius:18px;overflow:hidden;">
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
+          <tr><td style="height:4px;background:linear-gradient(90deg,${o.primaryColor},${o.accentColor});font-size:0;line-height:0;">&nbsp;</td></tr>
+          <tr><td style="padding:36px 40px 4px;">
+            <p style="margin:0 0 4px;font-family:${font};font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:1px;color:${MUTED};">${o.merchantName}</p>
+            <h1 style="margin:0;font-family:${font};font-size:22px;line-height:1.3;font-weight:700;letter-spacing:-0.4px;color:${INK};">${o.title}</h1>
+          </td></tr>
+          ${o.descricao ? `<tr><td style="padding:10px 40px 0;"><p style="margin:0;font-family:${font};font-size:14px;line-height:1.6;color:${MUTED};">${o.descricao}</p></td></tr>` : ''}
+
+          <!-- valor -->
+          <tr><td style="padding:24px 40px 4px;">
+            <table role="presentation" cellpadding="0" cellspacing="0" width="100%"><tr>
+              <td align="center" style="background:${o.primaryColor}0D;border:1px solid ${o.primaryColor}33;border-radius:14px;padding:22px 16px;">
+                <p style="margin:0 0 4px;font-family:${font};font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:1.2px;color:${o.accentColor};">Valor do boleto</p>
+                <span style="font-family:${font};font-size:36px;font-weight:800;color:${INK};letter-spacing:-0.5px;">R$ ${o.valorReais}</span>
+              </td>
+            </tr></table>
+          </td></tr>
+
+          <!-- vencimento -->
+          <tr><td align="center" style="padding:18px 40px 4px;">
+            <p style="margin:0;font-family:${font};font-size:14px;color:${INK};">Vencimento: <strong>${o.dueDateBR}</strong></p>
+          </td></tr>
+
+          <!-- cta -->
+          <tr><td align="center" style="padding:26px 40px 8px;">
+            <table role="presentation" cellpadding="0" cellspacing="0" width="100%"><tr>
+              <td align="center" style="border-radius:12px;background:linear-gradient(90deg,${o.primaryColor},${o.accentColor});">
+                <a href="${o.bankSlipUrl}" style="display:block;padding:15px 28px;font-family:${font};font-size:15px;font-weight:700;color:#fff;text-decoration:none;">Ver / pagar boleto →</a>
+              </td>
+            </tr></table>
+          </td></tr>
+
+          ${o.identificationField ? `<!-- linha digitável -->
+          <tr><td style="padding:20px 40px 4px;">
+            <p style="margin:0 0 8px;font-family:${font};font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:1px;color:${MUTED};">Linha digitável (copie e cole no seu banco)</p>
+            <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>
+              <td style="background:${BG};border:1px solid ${LINE};border-radius:10px;padding:14px 16px;">
+                <span style="font-family:'SF Mono',Menlo,Consolas,monospace;font-size:11px;line-height:1.5;color:${INK};word-break:break-all;">${o.identificationField}</span>
+              </td>
+            </tr></table>
+          </td></tr>` : ''}
+
+          ${o.extraBlockHtml ?? ''}
+
+          <tr><td style="padding:8px 40px 32px;font-size:0;line-height:0;">&nbsp;</td></tr>
+        </table>
+      </td></tr>
+
+      <!-- rodapé -->
+      <tr><td style="padding:24px 24px 0;text-align:center;">
+        <p style="margin:0 0 6px;font-family:${font};font-size:12px;line-height:1.6;color:${MUTED};">
+          Precisa de ajuda? Fale com a gente em <a href="mailto:${SUPPORT}" style="color:${ORANGE_DARK};text-decoration:none;font-weight:600;">${SUPPORT}</a>
+        </p>
+        <p style="margin:0;font-family:${font};font-size:11px;line-height:1.6;color:#9AA0A6;">
+          © ${year} LaranjaPay · Intermediadora de pagamentos<br>
+          Você recebeu este email porque ${o.merchantName} emitiu um boleto pra este endereço.
+        </p>
+      </td></tr>
+
+    </table>
+  </td></tr>
+</table>
+</body>
+</html>`;
+}
+
+/** Email enviado na criação (ou reenvio) de um boleto — valor, vencimento, CTA
+ *  pro PDF/link do boleto e linha digitável pra copiar no banco. */
+export function boletoEmailTemplate(args: {
+  valorReais: string;
+  descricao?: string | null;
+  dueDateBR: string;
+  bankSlipUrl: string;
+  identificationField?: string | null;
+  merchantName: string;
+}): EmailContent {
+  const subject = `Boleto de R$ ${args.valorReais} — vence em ${args.dueDateBR}`;
+  const html = boletoEmailShell({
+    preheader: `Você recebeu um boleto de R$ ${args.valorReais}, vencimento em ${args.dueDateBR}.`,
+    title: 'Você recebeu um boleto',
+    merchantName: args.merchantName,
+    valorReais: args.valorReais,
+    descricao: args.descricao,
+    dueDateBR: args.dueDateBR,
+    bankSlipUrl: args.bankSlipUrl,
+    identificationField: args.identificationField,
+    primaryColor: ORANGE,
+    accentColor: ORANGE_DARK,
+  });
+  const text = `Você recebeu um boleto de R$ ${args.valorReais}.
+
+${args.descricao ? `${args.descricao}\n\n` : ''}Vencimento: ${args.dueDateBR}
+
+Pague pelo link: ${args.bankSlipUrl}
+${args.identificationField ? `\nLinha digitável: ${args.identificationField}\n` : ''}
+— LaranjaPay`;
+  return { subject, html, text };
+}
+
+/** Email de lembrete de boleto pendente — mesma marca/estrutura de `boletoEmailTemplate`,
+ *  disparado antes do vencimento (`before`), no dia do vencimento (`due`) ou depois
+ *  (`overdue`, com aviso de juros/multa quando `hasInterestOrFine`). */
+export function boletoReminderEmail(args: {
+  kind: 'before' | 'due' | 'overdue';
+  valorReais: string;
+  descricao?: string | null;
+  dueDateBR: string;
+  bankSlipUrl: string;
+  identificationField?: string | null;
+  merchantName: string;
+  hasInterestOrFine: boolean;
+}): EmailContent {
+  const titleByKind: Record<'before' | 'due' | 'overdue', string> = {
+    before: 'Seu boleto vence em 3 dias',
+    due: 'Seu boleto vence hoje',
+    overdue: 'Seu boleto está vencido',
+  };
+  const title = titleByKind[args.kind];
+  const subject = title;
+  const showEncargosWarning = args.kind === 'overdue' && args.hasInterestOrFine;
+  const extraBlockHtml = showEncargosWarning
+    ? `<tr><td style="padding:20px 40px 4px;">
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#FFF7F2;border:1px solid ${ORANGE}55;border-radius:10px;">
+          <tr><td style="padding:14px 16px;">
+            <p style="margin:0;font-family:'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:13px;line-height:1.6;color:${ORANGE_DARK};font-weight:600;">⚠️ Juros e multa podem ser aplicados ao valor.</p>
+          </td></tr>
+        </table>
+      </td></tr>`
+    : '';
+  const html = boletoEmailShell({
+    preheader: `${title} — R$ ${args.valorReais}, vencimento em ${args.dueDateBR}.`,
+    title,
+    merchantName: args.merchantName,
+    valorReais: args.valorReais,
+    descricao: args.descricao,
+    dueDateBR: args.dueDateBR,
+    bankSlipUrl: args.bankSlipUrl,
+    identificationField: args.identificationField,
+    primaryColor: ORANGE,
+    accentColor: ORANGE_DARK,
+    extraBlockHtml,
+  });
+  const text = `${title}
+
+Valor: R$ ${args.valorReais}
+Vencimento: ${args.dueDateBR}
+${args.descricao ? `${args.descricao}\n\n` : ''}${showEncargosWarning ? 'Juros e multa podem ser aplicados ao valor.\n\n' : ''}Pague pelo link: ${args.bankSlipUrl}
+${args.identificationField ? `\nLinha digitável: ${args.identificationField}\n` : ''}
+— LaranjaPay`;
+  return { subject, html, text };
+}
+
 export function accountDeactivatedEmail(name: string): EmailContent {
   const subject = 'Sua conta foi desativada — LaranjaPay';
-  const html = `
-    <div style="font-family:sans-serif;max-width:600px;margin:0 auto;padding:32px 24px">
-      <div style="background:#f59e0b;width:56px;height:56px;border-radius:50%;display:flex;align-items:center;justify-content:center;margin-bottom:24px">
-        <span style="color:#fff;font-size:28px">!</span>
-      </div>
-      <h1 style="color:#1a1a1a;font-size:22px;margin:0 0 12px">Sua conta foi desativada</h1>
-      <p style="color:#555;font-size:16px;line-height:1.6">Olá ${name}, sua conta na LaranjaPay foi desativada por um administrador e o acesso foi suspenso.</p>
-      <p style="color:#555;font-size:16px;line-height:1.6">Se você acredita que isso foi um engano, entre em contato com nosso suporte em <strong>suporte@laranja.site</strong>.</p>
-      <p style="color:#999;font-size:12px;margin-top:32px">LaranjaPay · Pagamentos seguros</p>
-    </div>
-  `;
-  const text = `Sua conta foi desativada. Olá ${name}, sua conta na LaranjaPay foi desativada por um administrador. Dúvidas: suporte@laranja.site`;
+  const html = contentShell({
+    preheader: `${name}, sua conta LaranjaPay foi desativada por um administrador.`,
+    title: 'Sua conta foi desativada',
+    iconEmoji: '!',
+    iconColor: '#F59E0B',
+    bodyParagraphs: [
+      `Olá ${name}, sua conta na LaranjaPay foi desativada por um administrador e o acesso foi suspenso.`,
+      `Se você acredita que isso foi um engano, entre em contato com nosso suporte em <strong>${SUPPORT}</strong>.`,
+    ],
+  });
+  const text = `Sua conta foi desativada. Olá ${name}, sua conta na LaranjaPay foi desativada por um administrador. Dúvidas: ${SUPPORT}`;
   return { subject, html, text };
 }
 
@@ -718,22 +984,19 @@ export function passwordResetEmail(code: string): EmailContent {
 
 export function partnerAccountSetupEmail(name: string, setupUrl: string): EmailContent {
   const subject = 'Sua conta LaranjaPay foi criada — defina sua senha';
-  const html = `
-    <div style="font-family:sans-serif;max-width:600px;margin:0 auto;padding:32px 24px">
-      <div style="background:#E25A12;width:56px;height:56px;border-radius:50%;display:flex;align-items:center;justify-content:center;margin-bottom:24px">
-        <span style="color:#fff;font-size:28px">🔐</span>
-      </div>
-      <h1 style="color:#1a1a1a;font-size:22px;margin:0 0 12px">Sua conta foi criada!</h1>
-      <p style="color:#555;font-size:16px;line-height:1.6">Olá ${name}! Uma conta LaranjaPay foi criada para você. Para acessá-la, defina sua senha e complete seu cadastro.</p>
-      <p style="color:#555;font-size:16px;line-height:1.6">Você já pode receber PIX; saques são liberados após a verificação de identidade.</p>
-      <a href="${setupUrl}"
-         style="display:inline-block;background:#E25A12;color:#fff;text-decoration:none;padding:14px 28px;border-radius:8px;font-weight:700;font-size:16px;margin-top:16px">
-        Definir senha e completar cadastro →
-      </a>
-      <p style="color:#999;font-size:12px;margin-top:24px">Este link expira em 7 dias. Se você não esperava este email, ignore-o.</p>
-      <p style="color:#999;font-size:12px;margin-top:32px">LaranjaPay · Pagamentos seguros</p>
-    </div>
-  `;
+  const html = contentShell({
+    preheader: `${name}, uma conta LaranjaPay foi criada para você — defina sua senha.`,
+    title: 'Sua conta foi criada!',
+    iconEmoji: '🔐',
+    iconColor: ORANGE,
+    bodyParagraphs: [
+      `Olá ${name}! Uma conta LaranjaPay foi criada para você. Para acessá-la, defina sua senha e complete seu cadastro.`,
+      'Você já pode receber PIX; saques são liberados após a verificação de identidade.',
+    ],
+    ctaLabel: 'Definir senha e completar cadastro →',
+    ctaUrl: setupUrl,
+    footNote: 'Este link expira em 7 dias. Se você não esperava este email, ignore-o.',
+  });
   const text = `Sua conta LaranjaPay foi criada!\n\nOlá ${name}, uma conta LaranjaPay foi criada para você.\n\nPara acessá-la, defina sua senha e complete seu cadastro:\n${setupUrl}\n\nVocê já pode receber PIX; saques são liberados após a verificação de identidade.\n\nEste link expira em 7 dias. Se você não esperava este email, ignore-o.\n\n— LaranjaPay`;
   return { subject, html, text };
 }

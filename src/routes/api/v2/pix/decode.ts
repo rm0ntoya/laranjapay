@@ -32,7 +32,7 @@ export const Route = createFileRoute('/api/v2/pix/decode')({
         // "onlyup: decode QR não suportado — use GGPix para decodificar", e o mock da OnlyUp
         // (`onlyup/mock.ts`) também lança. GGPix é o único provedor que decodifica de fato, real
         // ou mockado — por isso é a escolha fixa aqui, não um "default arbitrário".
-        const pix = getPixProvider('ggpix');
+        const pix = await getPixProvider('ggpix');
 
         try {
           const result = await pix.decode(emv);

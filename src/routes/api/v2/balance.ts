@@ -9,6 +9,7 @@ import { getSaldoPorCarteira } from '@/services/ledger';
 const WALLET_LABELS = {
   principal: 'PIX Principal',
   secundaria: 'PIX Plus',
+  terciaria: 'PIX Turbo',
 } as const;
 
 export const Route = createFileRoute('/api/v2/balance')({
@@ -28,16 +29,19 @@ export const Route = createFileRoute('/api/v2/balance')({
 
         const [conta] = await db.select().from(contas).where(eq(contas.userId, userId)).limit(1);
         const porCarteira = await getSaldoPorCarteira(db, userId);
+        const { getSaldoPendenteCartao } = await import('@/services/card-balance-release');
+        const pendingCents = await getSaldoPendenteCartao(db, userId);
 
         const response = new Response(JSON.stringify({
           success: true,
           data: {
             available: (conta?.saldoDisponivelCents ?? 0) / 100,
-            pending: (conta?.saldoALiberarCents ?? 0) / 100,
+            pending: pendingCents / 100,
             currency: 'BRL',
             wallets: {
               principal: { label: WALLET_LABELS.principal, available: porCarteira.onlyup / 100 },
               secundaria: { label: WALLET_LABELS.secundaria, available: porCarteira.ggpix / 100 },
+              terciaria: { label: WALLET_LABELS.terciaria, available: porCarteira.asaas / 100 },
             },
           },
           request_id: makeRequestId(),

@@ -1,11 +1,13 @@
 import { createServerFn } from '@tanstack/react-start';
 import { z } from 'zod';
 import { authMiddleware } from '@/lib/auth-middleware';
+import type { WalletId } from '@/lib/payments/types';
 
 /** Mínimos por carteira em centavos. */
-const WALLET_MIN_CENTS: Record<'onlyup' | 'ggpix', number> = {
+const WALLET_MIN_CENTS: Record<WalletId, number> = {
   onlyup: 500, // R$ 5,00
   ggpix: 500,  // R$ 5,00
+  asaas: 500,  // R$ 5,00
 };
 
 export const criarCobrancaFn = createServerFn({ method: 'POST' })
@@ -15,8 +17,14 @@ export const criarCobrancaFn = createServerFn({ method: 'POST' })
     descricao: z.string().max(140).optional(),
     payerName: z.string().max(140).optional(),
     payerDocument: z.string().max(20).optional(),
-    wallet: z.enum(['onlyup', 'ggpix']).optional().default('onlyup'),
+    wallet: z.enum(['onlyup', 'ggpix', 'asaas']).optional().default('onlyup'),
     feeMode: z.enum(['absorb', 'pass']).optional().default('absorb'),
+    asaasPayer: z.object({
+      name: z.string().min(1),
+      cpfCnpj: z.string().min(11),
+      email: z.string().email().optional(),
+      phone: z.string().optional(),
+    }).optional(),
   }))
   .handler(async ({ context, data }) => {
     const { getDb } = await import('@/lib/server/db.server');
@@ -34,7 +42,7 @@ export const criarCobrancaFn = createServerFn({ method: 'POST' })
       throw new Error(`Valor mínimo para esta carteira é R$ ${minReais}`);
     }
 
-    const pixProvider = getPixProvider(wallet);
+    const pixProvider = await getPixProvider(wallet);
     const cob = await criarCobranca(getDb(), pixProvider, {
       userId: context.userId,
       valorCents,
@@ -42,6 +50,7 @@ export const criarCobrancaFn = createServerFn({ method: 'POST' })
       payerName: data.payerName,
       payerDocument: data.payerDocument,
       wallet,
+      asaasPayer: data.asaasPayer,
       feeMode: data.feeMode,
       postbackUrl: `${process.env.APP_URL}/api/webhook/ggpix`,
     });
@@ -94,7 +103,7 @@ export const calcularTaxaFn = createServerFn({ method: 'GET' })
   .middleware([authMiddleware])
   .inputValidator(z.object({
     valorReais: z.number().positive(),
-    wallet: z.enum(['onlyup', 'ggpix']).optional().default('onlyup'),
+    wallet: z.enum(['onlyup', 'ggpix', 'asaas']).optional().default('onlyup'),
     feeMode: z.enum(['absorb', 'pass']).optional().default('absorb'),
   }))
   .handler(async ({ context, data }) => {
@@ -121,7 +130,8 @@ export const calcularTaxaFn = createServerFn({ method: 'GET' })
 export const getWalletBalancesFn = createServerFn({ method: 'GET' })
   .middleware([authMiddleware])
   .handler(async () => {
-    const { onlyup, ggpix } = await import('@/lib/payments/instance');
+    const { getOnlyup, getGgpix } = await import('@/lib/payments/instance');
+    const [onlyup, ggpix] = await Promise.all([getOnlyup(), getGgpix()]);
     const [onlyupBal, ggpixBal] = await Promise.allSettled([
       onlyup.getBalance(),
       ggpix.getBalance(),
@@ -151,9 +161,10 @@ export const getWalletFeesFn = createServerFn({ method: 'GET' })
     const { resolveFeeConfig } = await import('@/services/fee');
     const { centsToReais } = await import('@/adapters/money');
     const db = getDb();
-    const [onlyupCfg, ggpixCfg] = await Promise.all([
+    const [onlyupCfg, ggpixCfg, asaasCfg] = await Promise.all([
       resolveFeeConfig(db, context.userId, 'onlyup'),
       resolveFeeConfig(db, context.userId, 'ggpix'),
+      resolveFeeConfig(db, context.userId, 'asaas'),
     ]);
     const fmt = (cfg: typeof onlyupCfg) => ({
       percentBps: cfg.cashIn.percentBps,
@@ -161,7 +172,7 @@ export const getWalletFeesFn = createServerFn({ method: 'GET' })
       percentStr: `${(cfg.cashIn.percentBps / 100).toFixed(cfg.cashIn.percentBps % 100 === 0 ? 0 : 2)}%`,
       fixedStr: cfg.cashIn.fixedCents > 0 ? ` + R$ ${centsToReais(cfg.cashIn.fixedCents).toFixed(2).replace('.', ',')}` : '',
     });
-    return { onlyup: fmt(onlyupCfg), ggpix: fmt(ggpixCfg) };
+    return { onlyup: fmt(onlyupCfg), ggpix: fmt(ggpixCfg), asaas: fmt(asaasCfg) };
   });
 
 /** Cálculo de taxa público (sem auth) — usa taxa do PIX Principal (onlyup). Landing page. */

@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { UserSearch } from 'lucide-react';
+import type { WalletId } from '@/lib/payments/types';
 import {
   detalheUsuarioFn, suspenderUsuarioFn, reativarUsuarioFn, ajustarLimiteFn, revisarKycFn, montarDossieFn, creditarSaldoFn,
 } from '@/lib/api/admin-usuarios.functions';
@@ -87,7 +88,7 @@ function DetalheUsuario() {
     onError: () => toast.error('Não foi possível creditar o saldo.'),
   });
 
-  const [feeWallet, setFeeWallet] = useState<'onlyup' | 'ggpix'>('onlyup');
+  const [feeWallet, setFeeWallet] = useState<WalletId>('onlyup');
   const { data: uf } = useQuery({ queryKey: ['admin-userfees', userId, feeWallet], queryFn: () => getUserFeesFn({ data: { userId, wallet: feeWallet } }) });
   const salvarFee = useMutation({
     mutationFn: (p: { cashInPercentBps?: number | null; cashInFixedCents?: number | null; cashOutPercentBps?: number | null; cashOutFixedCents?: number | null }) =>
@@ -204,6 +205,7 @@ function DetalheUsuario() {
           <div className="flex overflow-hidden rounded-lg border border-border text-xs font-medium">
             <button onClick={() => setFeeWallet('onlyup')} className={`px-3 py-1.5 ${feeWallet === 'onlyup' ? 'bg-lp-orange text-primary-foreground' : 'bg-transparent text-muted-foreground'}`}>PIX Principal</button>
             <button onClick={() => setFeeWallet('ggpix')} className={`px-3 py-1.5 ${feeWallet === 'ggpix' ? 'bg-lp-orange text-primary-foreground' : 'bg-transparent text-muted-foreground'}`}>PIX Plus</button>
+            <button onClick={() => setFeeWallet('asaas')} className={`px-3 py-1.5 ${feeWallet === 'asaas' ? 'bg-lp-orange text-primary-foreground' : 'bg-transparent text-muted-foreground'}`}>Asaas</button>
           </div>
         </div>
         <p className="mb-3 text-xs text-muted-foreground">{uf ? 'Override ativo nesta carteira (campos nulos herdam a global/carteira).' : 'Sem override nesta carteira — usa a taxa da carteira/global.'}</p>

@@ -1,35 +1,131 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
-import { AnimatePresence, motion } from "framer-motion";
-import { Zap, Gem, Copy, Check, Percent, QrCode, Loader2, X, RefreshCw } from "lucide-react";
+import { useQuery, useMutation } from "@tanstack/react-query";
+import { toast } from "sonner";
+import {
+  Copy,
+  CheckCircle2,
+  Loader2,
+  QrCode,
+  Zap,
+  Gem,
+  Landmark,
+  Wallet as WalletIcon,
+  RefreshCw,
+  KeyRound,
+  XCircle,
+  Clock,
+} from "lucide-react";
 import { generateQrWithLogoDataUrl } from "@/lib/qrcode-with-logo";
 import { formatBRL } from "@/lib/mock-data";
 import { cn } from "@/lib/utils";
 import { criarCobrancaFn, calcularTaxaFn, getCobrancaStatusFn } from "@/lib/api/cobranca.functions";
-import { GlassCard } from "@/components/ui-pro/glass/GlassCard";
-import { SectionLabel } from "@/components/ui-pro/glass/SectionLabel";
-import { Banner } from "@/components/ui-pro/glass/Banner";
+import { getActiveWalletsFn } from "@/lib/api/wallets.functions";
+import {
+  criarChaveTemporariaFn,
+  getChaveTemporariaAtualFn,
+  encerrarChaveTemporariaFn,
+} from "@/lib/api/temporary-pix-key.functions";
+import type { WalletId } from "@/lib/payments/types";
+import { PageHeader } from "@/components/ui-pro/PageHeader";
+import { StatCard } from "@/components/ui-pro/StatCard";
+import { SkeletonBlock } from "@/components/ui-pro/SkeletonBlock";
+import { EmptyState } from "@/components/ui-pro/EmptyState";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+
+type ChaveTemporariaAtual = Awaited<ReturnType<typeof getChaveTemporariaAtualFn>>;
 
 export const Route = createFileRoute("/app/receber")({
   head: () => ({ meta: [{ title: "Receber via PIX — LaranjaPay" }] }),
   component: Receber,
 });
 
-type Wallet = "onlyup" | "ggpix";
+type Wallet = WalletId;
 
-/** Nomes de exibição — nunca expomos o provedor real ao usuário. */
+/** Nomes de exibição — nunca expomos o provedor real ao usuário final. Fallback
+ *  local usado onde a lista de carteiras ativas (`getActiveWalletsFn`) ainda não
+ *  chegou; a seleção em si usa label/mínimo vindos da fn. */
 const WALLET_LABEL: Record<Wallet, string> = {
   onlyup: "PIX Principal",
   ggpix: "PIX Plus",
+  asaas: "PIX Turbo",
 };
 
-/** Espelho da validação server-side (o gate REAL é `criarCobrancaFn`). */
 const WALLET_MIN_REAIS: Record<Wallet, number> = {
   onlyup: 5.0,
   ggpix: 5.0,
+  asaas: 5.0,
 };
 
-const CHIPS = [50, 100, 200, 500];
+const WALLET_THEME: Record<
+  Wallet,
+  { Icon: typeof Zap; iconBg: string; iconColor: string; border: string; bg: string }
+> = {
+  onlyup: {
+    Icon: Zap,
+    iconBg: "bg-lp-orange/15",
+    iconColor: "text-lp-orange",
+    border: "border-lp-orange",
+    bg: "bg-lp-orange/5",
+  },
+  ggpix: {
+    Icon: Gem,
+    iconBg: "bg-sky-500/15",
+    iconColor: "text-sky-500",
+    border: "border-sky-500",
+    bg: "bg-sky-500/5",
+  },
+  asaas: {
+    Icon: Landmark,
+    iconBg: "bg-emerald-500/15",
+    iconColor: "text-emerald-500",
+    border: "border-emerald-500",
+    bg: "bg-emerald-500/5",
+  },
+};
+
+function WalletCard({
+  walletId,
+  label,
+  minReais,
+  selected,
+  onClick,
+}: {
+  walletId: Wallet;
+  label: string;
+  minReais: number;
+  selected: boolean;
+  onClick: () => void;
+}) {
+  const theme = WALLET_THEME[walletId];
+  const Icon = theme.Icon;
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={cn(
+        "flex flex-1 items-center gap-3 rounded-2xl border-2 p-4 text-left transition-all",
+        selected
+          ? `${theme.border} ${theme.bg}`
+          : "border-border bg-card hover:border-muted-foreground/40",
+      )}
+    >
+      <span
+        className={cn(
+          "grid h-10 w-10 shrink-0 place-items-center rounded-xl text-xl",
+          theme.iconBg,
+          theme.iconColor,
+        )}
+      >
+        <Icon className="h-5 w-5" />
+      </span>
+      <div>
+        <p className="text-sm font-semibold text-foreground">{label}</p>
+        <p className="text-xs text-muted-foreground">mín. {formatBRL(minReais)}</p>
+      </div>
+    </button>
+  );
+}
 
 interface FeePreview {
   payerPaysReais: number;
@@ -37,7 +133,6 @@ interface FeePreview {
   netCreditReais: number;
 }
 
-/** Fallback puramente visual enquanto o QR real (com logo) não é rasterizado. */
 function PseudoQR({ seed }: { seed: string }) {
   const size = 21;
   const cells: boolean[] = [];
@@ -50,10 +145,10 @@ function PseudoQR({ seed }: { seed: string }) {
   const isFinder = (r: number, c: number) =>
     (r < 7 && c < 7) || (r < 7 && c >= size - 7) || (r >= size - 7 && c < 7);
   return (
-    <div className="rounded-2xl bg-white p-3">
+    <div className="rounded-2xl border border-border bg-white p-4">
       <div
         className="grid gap-px"
-        style={{ gridTemplateColumns: `repeat(${size}, minmax(0, 1fr))`, width: 176, height: 176 }}
+        style={{ gridTemplateColumns: `repeat(${size}, minmax(0, 1fr))`, width: 220, height: 220 }}
       >
         {cells.map((on, i) => {
           const r = Math.floor(i / size);
@@ -62,7 +157,10 @@ function PseudoQR({ seed }: { seed: string }) {
           return (
             <div
               key={i}
-              className={cn("h-full w-full", finder ? "bg-[#1a1a1a]" : on ? "bg-[#2b2b2b]" : "bg-transparent")}
+              className={cn(
+                "h-full w-full",
+                finder ? "bg-[#0f2a23]" : on ? "bg-[#0f3b30]" : "bg-transparent",
+              )}
             />
           );
         })}
@@ -71,54 +169,504 @@ function PseudoQR({ seed }: { seed: string }) {
   );
 }
 
-/** idle = montando a cobrança; pending = QR gerado, aguardando webhook real; paid = confirmado. */
-type ChargeStatus = "idle" | "pending" | "paid";
+/**
+ * Painel lateral (desktop only) com prévia do que será gerado + contexto sobre as
+ * carteiras. Puramente apresentacional/derivado do estado já existente no form —
+ * não dispara nenhuma chamada própria nem duplica a validação de `gerar()`.
+ */
+function ResumoCobranca({
+  wallet,
+  numericValor,
+  feeMode,
+  feeLoading,
+  feeError,
+  feePreview,
+  onRetryFee,
+}: {
+  wallet: Wallet;
+  numericValor: number;
+  feeMode: "absorb" | "pass";
+  feeLoading: boolean;
+  feeError: boolean;
+  feePreview: FeePreview | null;
+  onRetryFee: () => void;
+}) {
+  const minReais = WALLET_MIN_REAIS[wallet];
+  const hasValor = numericValor >= minReais;
+
+  return (
+    <div className="hidden gap-4 lg:sticky lg:top-6 lg:flex lg:flex-col">
+      {feeLoading ? (
+        <div className="space-y-3 rounded-3xl border border-border bg-card p-5">
+          <SkeletonBlock variant="line" width="45%" height="0.75rem" />
+          <SkeletonBlock variant="line" width="75%" height="1.75rem" />
+          <SkeletonBlock variant="line" width="60%" height="0.75rem" />
+        </div>
+      ) : feeError ? (
+        <div className="rounded-3xl border border-border bg-card p-5 text-center">
+          <p className="text-sm text-muted-foreground">
+            Não foi possível calcular a prévia das taxas agora.
+          </p>
+          <button
+            type="button"
+            onClick={onRetryFee}
+            className="mt-2 inline-flex items-center gap-1.5 text-xs font-semibold text-lp-orange hover:underline"
+          >
+            <RefreshCw className="h-3.5 w-3.5" /> Tentar novamente
+          </button>
+        </div>
+      ) : hasValor && feePreview ? (
+        <StatCard
+          label="Você vai receber"
+          value={formatBRL(feePreview.netCreditReais)}
+          sub={feeMode === "pass" ? "Taxas repassadas ao pagador" : "Taxas descontadas do valor"}
+          icon={WalletIcon}
+        />
+      ) : (
+        <EmptyState
+          title="Prévia da cobrança"
+          description={`Digite um valor a partir de ${formatBRL(minReais)} para ver quanto você vai receber.`}
+        />
+      )}
+
+      <div className="rounded-3xl border border-border bg-card p-5">
+        <p className="mb-3 text-sm font-semibold text-foreground">Sobre as carteiras</p>
+        <div className="space-y-3 text-xs text-muted-foreground">
+          <div className="flex items-start gap-2.5">
+            <span className="mt-0.5 grid h-6 w-6 shrink-0 place-items-center rounded-lg bg-lp-orange/15 text-lp-orange">
+              <Zap className="h-3.5 w-3.5" />
+            </span>
+            <p>
+              <span className="font-semibold text-foreground">{WALLET_LABEL.onlyup}</span> — pagador
+              pode ficar anônimo (nome e CPF/CNPJ opcionais).
+            </p>
+          </div>
+          <div className="flex items-start gap-2.5">
+            <span className="mt-0.5 grid h-6 w-6 shrink-0 place-items-center rounded-lg bg-sky-500/15 text-sky-500">
+              <Gem className="h-3.5 w-3.5" />
+            </span>
+            <p>
+              <span className="font-semibold text-foreground">{WALLET_LABEL.ggpix}</span> — exige
+              identificação do pagador (nome e CPF/CNPJ).
+            </p>
+          </div>
+          <div className="flex items-start gap-2.5">
+            <span className="mt-0.5 grid h-6 w-6 shrink-0 place-items-center rounded-lg bg-emerald-500/15 text-emerald-500">
+              <Landmark className="h-3.5 w-3.5" />
+            </span>
+            <p>
+              <span className="font-semibold text-foreground">{WALLET_LABEL.asaas}</span> — carteira
+              principal; identificação do pagador conforme Cliente Fixo configurado.
+            </p>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Anel de contagem regressiva da chave temporária. Puramente apresentacional —
+ * recebe segundos restantes e o total observado da sessão atual (capturado no
+ * primeiro tick, ver `Receber`) só pra normalizar o progresso do traço. Muda de
+ * cor nos últimos 60s (âmbar) e ao expirar (vermelho), mesma linguagem de
+ * "urgência" que os badges de status já usam em `admin.configuracoes`.
+ */
+function CountdownRing({
+  remainingSeconds,
+  totalSeconds,
+  size = 132,
+}: {
+  remainingSeconds: number;
+  totalSeconds: number;
+  size?: number;
+}) {
+  const strokeWidth = 9;
+  const radius = (size - strokeWidth) / 2;
+  const circumference = 2 * Math.PI * radius;
+  const progress = totalSeconds > 0 ? Math.min(1, Math.max(0, remainingSeconds / totalSeconds)) : 0;
+  const expired = remainingSeconds <= 0;
+  const urgent = !expired && remainingSeconds <= 60;
+  const ringColor = expired ? "var(--destructive)" : urgent ? "var(--warning)" : "var(--lp-orange)";
+  const minutes = Math.floor(Math.max(0, remainingSeconds) / 60);
+  const seconds = Math.max(0, remainingSeconds) % 60;
+
+  return (
+    <div className="relative shrink-0" style={{ width: size, height: size }}>
+      <svg
+        width={size}
+        height={size}
+        viewBox={`0 0 ${size} ${size}`}
+        className="-rotate-90"
+        aria-hidden="true"
+      >
+        <circle
+          cx={size / 2}
+          cy={size / 2}
+          r={radius}
+          fill="none"
+          stroke="var(--border)"
+          strokeWidth={strokeWidth}
+        />
+        <circle
+          cx={size / 2}
+          cy={size / 2}
+          r={radius}
+          fill="none"
+          stroke={ringColor}
+          strokeWidth={strokeWidth}
+          strokeLinecap="round"
+          strokeDasharray={circumference}
+          strokeDashoffset={circumference * (1 - progress)}
+          className="transition-[stroke-dashoffset,stroke] duration-1000 ease-linear motion-reduce:transition-none"
+        />
+      </svg>
+      <div className="absolute inset-0 grid place-items-center">
+        <span
+          className={cn(
+            "text-2xl font-bold tabular-nums tracking-tight",
+            expired ? "text-destructive" : urgent ? "text-warning" : "text-foreground",
+          )}
+        >
+          {String(minutes).padStart(2, "0")}:{String(seconds).padStart(2, "0")}
+        </span>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Painel lateral (desktop only) explicando o modo "chave temporária" — mesmo
+ * papel/estilo do `ResumoCobranca` na aba de cobrança fixa: puramente
+ * informativo, não dispara chamadas próprias.
+ */
+function ChaveTemporariaInfo() {
+  return (
+    <div className="hidden gap-4 lg:sticky lg:top-6 lg:flex lg:flex-col">
+      <div className="rounded-3xl border border-border bg-card p-5">
+        <p className="mb-3 text-sm font-semibold text-foreground">Como funciona</p>
+        <div className="space-y-3 text-xs text-muted-foreground">
+          <div className="flex items-start gap-2.5">
+            <span className="mt-0.5 grid h-6 w-6 shrink-0 place-items-center rounded-lg bg-lp-orange/15 text-lp-orange">
+              <KeyRound className="h-3.5 w-3.5" />
+            </span>
+            <p>Gera uma chave Pix aleatória (EVP), válida por 20 minutos.</p>
+          </div>
+          <div className="flex items-start gap-2.5">
+            <span className="mt-0.5 grid h-6 w-6 shrink-0 place-items-center rounded-lg bg-lp-orange/15 text-lp-orange">
+              <WalletIcon className="h-3.5 w-3.5" />
+            </span>
+            <p>Aceita qualquer valor recebido — ideal para vendas avulsas sem valor fixo.</p>
+          </div>
+          <div className="flex items-start gap-2.5">
+            <span className="mt-0.5 grid h-6 w-6 shrink-0 place-items-center rounded-lg bg-lp-orange/15 text-lp-orange">
+              <Clock className="h-3.5 w-3.5" />
+            </span>
+            <p>Expira sozinha ao final do prazo, ou encerre manualmente a qualquer momento.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Conteúdo da aba "Chave Temporária". Estados: carregando, erro, sem sessão
+ * ativa (CTA de gerar), chave ainda sendo preparada (key === null — pool
+ * devolveu a sessão antes da EVP terminar de ativar, defensivo) e sessão ativa
+ * (chave + contador + copiar/encerrar), com tratamento visual pros últimos 60s.
+ */
+function ChaveTemporariaPanel({
+  isLoading,
+  isError,
+  onRetry,
+  data,
+  countdown,
+  countdownTotal,
+  onGerar,
+  gerarPending,
+  onEncerrar,
+  encerrarPending,
+}: {
+  isLoading: boolean;
+  isError: boolean;
+  onRetry: () => void;
+  data: ChaveTemporariaAtual;
+  countdown: number;
+  countdownTotal: number;
+  onGerar: () => void;
+  gerarPending: boolean;
+  onEncerrar: () => void;
+  encerrarPending: boolean;
+}) {
+  const [copied, setCopied] = useState(false);
+
+  useEffect(() => {
+    setCopied(false);
+  }, [data?.id]);
+
+  const handleCopy = () => {
+    if (!data?.key) return;
+    navigator.clipboard?.writeText(data.key);
+    setCopied(true);
+    toast.success("Chave copiada!");
+    setTimeout(() => setCopied(false), 2000);
+  };
+
+  if (isLoading) {
+    return (
+      <div className="space-y-4 rounded-3xl border border-border bg-card p-6">
+        <div className="flex justify-center">
+          <SkeletonBlock variant="circle" width="8.25rem" height="8.25rem" />
+        </div>
+        <SkeletonBlock variant="line" width="70%" height="1.25rem" className="mx-auto" />
+        <SkeletonBlock variant="line" width="100%" height="2.75rem" />
+      </div>
+    );
+  }
+
+  if (isError) {
+    return (
+      <div className="rounded-3xl border border-border bg-card p-6 text-center">
+        <p className="text-sm text-muted-foreground">
+          Não foi possível carregar sua chave temporária agora.
+        </p>
+        <button
+          type="button"
+          onClick={onRetry}
+          className="mt-3 inline-flex items-center gap-1.5 text-sm font-semibold text-lp-orange hover:underline"
+        >
+          <RefreshCw className="h-3.5 w-3.5" /> Tentar novamente
+        </button>
+      </div>
+    );
+  }
+
+  if (!data) {
+    return (
+      <EmptyState
+        title="Nenhuma chave temporária ativa"
+        description="Gere uma chave Pix aleatória, válida por 20 minutos, para receber pagamentos avulsos sem definir um valor."
+        action={
+          <button
+            type="button"
+            onClick={onGerar}
+            disabled={gerarPending}
+            className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-gradient-brand px-6 text-sm font-semibold text-primary-foreground transition-transform hover:scale-[1.01] disabled:opacity-70"
+          >
+            {gerarPending ? (
+              <>
+                <Loader2 className="h-4 w-4 animate-spin motion-reduce:animate-none" /> Gerando
+                chave…
+              </>
+            ) : (
+              <>
+                <KeyRound className="h-4 w-4" /> Gerar chave temporária
+              </>
+            )}
+          </button>
+        }
+      />
+    );
+  }
+
+  const expired = countdown <= 0;
+  const urgent = !expired && countdown <= 60;
+  const preparing = !data.key;
+
+  return (
+    <div
+      className={cn(
+        "rounded-3xl border p-6 transition-colors",
+        expired
+          ? "border-destructive/40 bg-destructive/5"
+          : urgent
+            ? "border-warning/40 bg-warning/5"
+            : "border-border bg-card",
+      )}
+    >
+      <div className="mb-5 flex items-center gap-3">
+        <span
+          className={cn(
+            "grid h-11 w-11 shrink-0 place-items-center rounded-xl",
+            expired
+              ? "bg-destructive/15 text-destructive"
+              : urgent
+                ? "bg-warning/15 text-warning"
+                : "bg-lp-orange/15 text-lp-orange",
+          )}
+        >
+          <KeyRound className="h-5 w-5" />
+        </span>
+        <div className="min-w-0">
+          <h2 className="text-lg font-semibold text-foreground">Chave temporária ativa</h2>
+          <p className="text-xs text-muted-foreground">
+            {expired ? "Encerrando…" : urgent ? "Expirando em breve" : "Válida por tempo limitado"}
+          </p>
+        </div>
+      </div>
+
+      <div className="flex flex-col items-center gap-3 py-2 text-center">
+        <CountdownRing remainingSeconds={countdown} totalSeconds={countdownTotal} />
+        <p className="text-xs text-muted-foreground">
+          {expired ? "Chave expirada — atualizando…" : "Expira em"}
+        </p>
+      </div>
+
+      <div className="mt-4">
+        <p className="mb-1.5 text-sm font-medium text-foreground">Chave Pix</p>
+        {preparing ? (
+          <div className="flex items-center gap-2 rounded-xl border border-border bg-muted/30 px-4 py-3.5 text-sm text-muted-foreground">
+            <Loader2 className="h-4 w-4 animate-spin motion-reduce:animate-none" /> Preparando sua
+            chave…
+          </div>
+        ) : (
+          <div className="flex items-stretch gap-2">
+            <p className="min-w-0 flex-1 break-all rounded-xl border border-border bg-muted/30 px-4 py-3.5 font-mono text-sm tracking-wide text-foreground">
+              {data.key}
+            </p>
+            <button
+              type="button"
+              onClick={handleCopy}
+              disabled={expired}
+              className={cn(
+                "inline-flex shrink-0 items-center gap-1.5 rounded-xl px-4 text-sm font-semibold transition-colors disabled:opacity-50",
+                copied
+                  ? "bg-success text-success-foreground"
+                  : "bg-primary text-primary-foreground",
+              )}
+            >
+              {copied ? <CheckCircle2 className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
+              {copied ? "Copiado!" : "Copiar"}
+            </button>
+          </div>
+        )}
+      </div>
+
+      <button
+        type="button"
+        onClick={onEncerrar}
+        disabled={encerrarPending || expired}
+        className="mt-4 inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl border border-border text-sm font-semibold text-muted-foreground transition-colors hover:border-destructive/40 hover:text-destructive disabled:opacity-60"
+      >
+        {encerrarPending ? (
+          <>
+            <Loader2 className="h-4 w-4 animate-spin motion-reduce:animate-none" /> Encerrando…
+          </>
+        ) : (
+          <>
+            <XCircle className="h-4 w-4" /> Encerrar agora
+          </>
+        )}
+      </button>
+    </div>
+  );
+}
 
 function Receber() {
-  const [wallet, setWallet] = useState<Wallet>("onlyup");
+  const [step, setStep] = useState<"form" | "charge">("form");
+  const [wallet, setWallet] = useState<Wallet>("asaas");
   const [feeMode, setFeeMode] = useState<"absorb" | "pass">("absorb");
   const [valor, setValor] = useState("");
   const [descricao, setDescricao] = useState("");
   const [payerNome, setPayerNome] = useState("");
   const [payerDoc, setPayerDoc] = useState("");
-
-  const [status, setStatus] = useState<ChargeStatus>("idle");
+  const [payerEmail, setPayerEmail] = useState("");
+  const [payerPhone, setPayerPhone] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
-  const [copied, setCopied] = useState(false);
-  const [modalOpen, setModalOpen] = useState(false);
-
+  const [paid, setPaid] = useState(false);
   const [cobrancaId, setCobrancaId] = useState("");
   const [qrCode, setQrCode] = useState("");
   const [qrImage, setQrImage] = useState("");
-
   const [feePreview, setFeePreview] = useState<FeePreview | null>(null);
   const [feeLoading, setFeeLoading] = useState(false);
   const [feeError, setFeeError] = useState(false);
   const [feeRetryNonce, setFeeRetryNonce] = useState(0);
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const numericValor = Number(valor.replace(/\D/g, "")) / 100;
-  const minReais = WALLET_MIN_REAIS[wallet];
-  const hasValor = numericValor >= minReais;
+  const [activeTab, setActiveTab] = useState<"cobranca" | "temporaria">("cobranca");
 
-  /** Volta ao builder e descarta qualquer cobrança/polling em andamento. */
-  const invalidar = () => {
-    setStatus("idle");
-    setModalOpen(false);
-    setCobrancaId("");
-    setQrCode("");
-    setQrImage("");
-    setError("");
-  };
+  const tempKeyQuery = useQuery({
+    queryKey: ["temp-pix-key-current"],
+    queryFn: () => getChaveTemporariaAtualFn(),
+    refetchInterval: activeTab === "temporaria" ? 5_000 : false,
+    enabled: activeTab === "temporaria",
+  });
+
+  // Contador local (tick de 1s) derivado do `expiresInSeconds` retornado pelo
+  // servidor a cada refetch (a cada 5s) — evita que o número trave entre
+  // refetches. `countdownTotal` guarda o valor observado no primeiro tick da
+  // sessão atual, só pra normalizar o progresso do anel (não é o TTL exato do
+  // backend; se a página recarrega no meio da sessão, o anel some do ponto em
+  // que a sessão foi observada, não do início real — comportamento aceitável).
+  const [countdown, setCountdown] = useState(0);
+  const [countdownTotal, setCountdownTotal] = useState(0);
+  useEffect(() => {
+    if (!tempKeyQuery.data) {
+      setCountdown(0);
+      setCountdownTotal(0);
+      return;
+    }
+    setCountdown(tempKeyQuery.data.expiresInSeconds);
+    setCountdownTotal(tempKeyQuery.data.expiresInSeconds);
+    const id = setInterval(() => setCountdown((c) => Math.max(0, c - 1)), 1000);
+    return () => clearInterval(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tempKeyQuery.data?.id]);
+
+  const gerarChaveTemp = useMutation({
+    mutationFn: () => criarChaveTemporariaFn(),
+    onSuccess: () => tempKeyQuery.refetch(),
+    onError: (e: Error) =>
+      toast.error(e.message || "Não foi possível gerar a chave temporária. Tente novamente."),
+  });
+
+  const encerrarChaveTemp = useMutation({
+    mutationFn: (sessionId: string) => encerrarChaveTemporariaFn({ data: { sessionId } }),
+    onSuccess: () => {
+      toast.success("Chave temporária encerrada.");
+      tempKeyQuery.refetch();
+    },
+    onError: (e: Error) => toast.error(e.message || "Não foi possível encerrar a chave agora."),
+  });
+
+  const { data: activeWalletsData, isLoading: walletsLoading } = useQuery({
+    queryKey: ["active-wallets"],
+    queryFn: () => getActiveWalletsFn(),
+  });
+  const activeWallets = activeWalletsData ?? [];
+  const walletMeta = activeWallets.find((w) => w.id === wallet);
+  // Asaas com Cliente Fixo desligado exige dados do pagador. Enquanto a lista de
+  // carteiras ativas ainda não chegou (walletMeta undefined), tratamos como "não exige"
+  // — os campos aparecem assim que a fn confirmar clienteFixo === false.
+  const asaasRequiresPayer = wallet === "asaas" && walletMeta?.clienteFixo === false;
+
+  // Se a carteira selecionada sumiu da lista de ativas (admin desligou no meio do
+  // fluxo), reseta pra primeira ativa.
+  useEffect(() => {
+    if (walletsLoading) return;
+    if (activeWallets.length === 0) return;
+    if (!activeWallets.some((w) => w.id === wallet)) {
+      setWallet(activeWallets[0].id);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [walletsLoading, activeWallets, wallet]);
+
+  const numericValor = Number(valor.replace(/\D/g, "")) / 100;
 
   const handleValorChange = (raw: string) => {
     const digits = raw.replace(/\D/g, "").slice(0, 9);
-    setValor(digits ? formatBRL(Number(digits) / 100).replace("R$", "").trim() : "");
-    if (status !== "idle") invalidar();
+    setValor(
+      digits
+        ? formatBRL(Number(digits) / 100)
+            .replace("R$", "")
+            .trim()
+        : "",
+    );
   };
 
-  // Prévia de taxa REAL (calcularTaxaFn) com debounce — nunca calculada no cliente.
+  // Fee preview with debounce
   useEffect(() => {
     if (debounceRef.current) clearTimeout(debounceRef.current);
     if (!numericValor || numericValor < WALLET_MIN_REAIS[wallet]) {
@@ -130,7 +678,9 @@ function Receber() {
     setFeeError(false);
     debounceRef.current = setTimeout(async () => {
       try {
-        const result = await calcularTaxaFn({ data: { valorReais: numericValor, wallet, feeMode } });
+        const result = await calcularTaxaFn({
+          data: { valorReais: numericValor, wallet, feeMode },
+        });
         setFeePreview(result);
         setFeeError(false);
       } catch {
@@ -146,12 +696,15 @@ function Receber() {
   }, [numericValor, wallet, feeMode, feeRetryNonce]);
 
   const gerar = async () => {
+    const minReais = WALLET_MIN_REAIS[wallet];
     if (numericValor < minReais) {
       setError(`Valor mínimo é ${formatBRL(minReais)}.`);
       return;
     }
-    // OnlyUp aceita cobrança sem identificar o pagador; GGPix exige (repassa ao provedor).
-    const requerPagador = wallet === "ggpix";
+    // OnlyUp aceita cobrança sem identificar o pagador; GGPix exige (repassa pro
+    // provedor); Asaas exige só quando o Cliente Fixo está desligado. Nome/CPF
+    // continuam opcionais pra quem quiser preencher mesmo na onlyup.
+    const requerPagador = wallet === "ggpix" || asaasRequiresPayer;
     if (requerPagador && !payerNome.trim()) {
       setError("Informe o nome do pagador.");
       return;
@@ -175,27 +728,37 @@ function Receber() {
           payerName: payerNome.trim(),
           payerDocument: docDigits,
           wallet,
-          feeMode,
+          ...(asaasRequiresPayer
+            ? {
+                asaasPayer: {
+                  name: payerNome.trim(),
+                  cpfCnpj: docDigits,
+                  email: payerEmail.trim() || undefined,
+                  phone: payerPhone.trim() || undefined,
+                },
+              }
+            : {}),
         },
       });
-      setCobrancaId(cobranca.id);
       setQrCode(cobranca.qrCode ?? "");
-      setStatus("pending");
+      setCobrancaId(cobranca.id);
+      setStep("charge");
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Não foi possível gerar a cobrança. Tente novamente.");
+      setError(
+        err instanceof Error ? err.message : "Não foi possível gerar a cobrança. Tente novamente.",
+      );
     } finally {
       setLoading(false);
     }
   };
 
-  // Rasteriza o QR real (copia-e-cola do provedor) com a logo.
   useEffect(() => {
     if (!qrCode) {
       setQrImage("");
       return;
     }
     let cancelled = false;
-    generateQrWithLogoDataUrl(qrCode, { margin: 1, width: 200 })
+    generateQrWithLogoDataUrl(qrCode, { margin: 1, width: 220 })
       .then((url) => {
         if (!cancelled) setQrImage(url);
       })
@@ -207,406 +770,371 @@ function Receber() {
     };
   }, [qrCode]);
 
-  // POLLING de status REAL — a confirmação NUNCA é assumida no cliente. Só quando
-  // getCobrancaStatusFn devolve 'paid' (crédito já processado no ledger via webhook)
-  // é que mostramos "aprovado".
+  // Confirmação REAL: faz polling do status da cobrança; quando 'paid', mostra sucesso.
+  // (Antes disso só existia um botão dev "Simular pagamento recebido" que fazia
+  // setPaid(true) local, sem nunca checar o status de verdade — removido por ser
+  // visível pra qualquer usuário em produção; esse polling é o substituto real.)
   useEffect(() => {
-    if (status !== "pending" || !cobrancaId) return;
-    let cancelled = false;
-    const check = async () => {
+    if (step !== "charge" || !cobrancaId || paid) return;
+    const interval = setInterval(async () => {
       try {
-        const res = await getCobrancaStatusFn({ data: { id: cobrancaId } });
-        if (!cancelled && res.status === "paid") {
-          setStatus("paid");
-          setModalOpen(true);
-        }
+        const { status } = await getCobrancaStatusFn({ data: { id: cobrancaId } });
+        if (status === "paid") setPaid(true);
       } catch {
-        /* rede instável: mantém aguardando e tenta de novo no próximo tick */
+        /* ignora erros transitórios de polling */
       }
-    };
-    check();
-    const timer = setInterval(check, 4000);
-    return () => {
-      cancelled = true;
-      clearInterval(timer);
-    };
-  }, [status, cobrancaId]);
+    }, 3000);
+    return () => clearInterval(interval);
+  }, [step, cobrancaId, paid]);
 
-  const handleCopy = () => {
-    if (!qrCode) return;
-    navigator.clipboard?.writeText(qrCode);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 1800);
-  };
-
-  const requerPagador = wallet === "ggpix";
-  const podeGerar = hasValor && !loading;
+  if (step === "charge") {
+    return (
+      <div className="mx-auto max-w-md space-y-5">
+        <div className="rounded-3xl border border-border bg-card p-6 text-center">
+          {paid ? (
+            <div className="space-y-3 py-6">
+              <CheckCircle2 className="mx-auto h-14 w-14 text-success" />
+              <h2 className="text-xl font-bold text-foreground">Pagamento recebido!</h2>
+              <p className="text-sm text-muted-foreground">
+                Você recebeu{" "}
+                <span className="font-semibold text-foreground">{formatBRL(numericValor)}</span>.
+              </p>
+              <Link
+                to="/app"
+                className="mt-2 inline-flex h-11 items-center justify-center rounded-xl bg-gradient-brand px-6 text-sm font-semibold text-primary-foreground"
+              >
+                Voltar ao início
+              </Link>
+            </div>
+          ) : (
+            <>
+              <p className="text-sm text-muted-foreground">Valor a receber</p>
+              <p className="text-3xl font-bold tabular-nums text-foreground">
+                {formatBRL(numericValor)}
+              </p>
+              {descricao && <p className="mt-1 text-sm text-muted-foreground">{descricao}</p>}
+              <div className="mt-5 flex justify-center">
+                {qrImage ? (
+                  <div className="rounded-2xl border border-border bg-white p-4">
+                    <img src={qrImage} alt="QR Code PIX" width={220} height={220} />
+                  </div>
+                ) : (
+                  <PseudoQR seed={qrCode || "laranajapay"} />
+                )}
+              </div>
+              <div className="mt-5 text-left">
+                <p className="mb-1.5 text-sm font-medium text-foreground">Código copia e cola</p>
+                <div className="flex items-stretch gap-2">
+                  <p className="min-w-0 flex-1 truncate rounded-xl border border-border bg-muted/50 px-3 py-2.5 text-xs text-muted-foreground">
+                    {qrCode}
+                  </p>
+                  <button
+                    onClick={() => {
+                      navigator.clipboard?.writeText(qrCode);
+                      toast.success("Código copiado!");
+                    }}
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-3 text-sm font-semibold text-primary-foreground"
+                  >
+                    <Copy className="h-4 w-4" /> Copiar
+                  </button>
+                </div>
+              </div>
+              <div className="mt-5 flex items-center justify-center gap-2 rounded-xl bg-warning/15 py-2.5 text-sm font-medium text-warning-foreground">
+                <Loader2 className="h-4 w-4 animate-spin motion-reduce:animate-none" /> Aguardando
+                pagamento
+              </div>
+            </>
+          )}
+        </div>
+        {!paid && (
+          <button
+            onClick={() => setStep("form")}
+            className="mx-auto block text-sm font-medium text-muted-foreground hover:text-foreground"
+          >
+            Cancelar cobrança
+          </button>
+        )}
+      </div>
+    );
+  }
 
   return (
-    <div className="mx-auto max-w-6xl space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <SectionLabel>Receber via PIX</SectionLabel>
-          <h2 className="mt-1.5 text-3xl font-medium tracking-tight text-balance text-white">Cobrar um cliente</h2>
-        </div>
-        <div className="rounded-xl border border-white/[0.08] bg-black/30 px-4 py-2.5">
-          <p className="flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-[0.1em] text-white/40">
-            <Percent className="h-3 w-3" /> Sem letra miúda
-          </p>
-          <p className="mt-0.5 text-[15px] font-semibold tabular-nums text-white">2% é 2%, sempre</p>
-        </div>
-      </div>
+    <div className="mx-auto max-w-4xl">
+      <PageHeader
+        title="Receber via PIX"
+        subtitle="Gere uma cobrança com valor fixo ou abra uma chave temporária para receber qualquer valor."
+      />
 
-      <div className="grid gap-6 lg:grid-cols-[1fr_380px] lg:items-start">
-        {/* Builder */}
-        <GlassCard className="space-y-5 sm:p-7">
-          <div className="inline-flex rounded-xl border border-white/[0.08] bg-white/[0.02] p-1">
-            {(["onlyup", "ggpix"] as Wallet[]).map((w) => (
-              <button
-                key={w}
-                onClick={() => {
-                  setWallet(w);
-                  if (status !== "idle") invalidar();
-                }}
-                className={cn(
-                  "flex items-center gap-2 rounded-lg px-4 py-2 text-[13px] font-medium transition-colors",
-                  wallet === w ? "bg-[#ff6a00] text-white" : "text-white/55 hover:text-white",
-                )}
-              >
-                {w === "onlyup" ? <Zap className="h-3.5 w-3.5" /> : <Gem className="h-3.5 w-3.5" />}
-                {WALLET_LABEL[w]}
-              </button>
-            ))}
-          </div>
+      <Tabs
+        value={activeTab}
+        onValueChange={(v) => setActiveTab(v as "cobranca" | "temporaria")}
+        className="mt-6"
+      >
+        <TabsList className="h-11 gap-1 p-1">
+          <TabsTrigger value="cobranca" className="gap-1.5 px-4">
+            <QrCode className="h-4 w-4" /> Cobrança
+          </TabsTrigger>
+          <TabsTrigger value="temporaria" className="gap-1.5 px-4">
+            <KeyRound className="h-4 w-4" /> Chave temporária
+          </TabsTrigger>
+        </TabsList>
 
-          <div>
-            <label className="mb-2 block font-mono text-[11px] uppercase tracking-[0.14em] text-white/40">
-              Quanto você quer cobrar?
-            </label>
-            <div className="relative">
-              <span className="absolute left-5 top-1/2 -translate-y-1/2 text-2xl font-semibold text-white/30">R$</span>
-              <input
-                inputMode="numeric"
-                value={valor}
-                onChange={(e) => handleValorChange(e.target.value)}
-                placeholder="0,00"
-                className="h-20 w-full rounded-2xl border border-white/[0.08] bg-white/[0.03] pl-16 pr-5 text-5xl font-semibold tabular-nums tracking-tight text-white outline-none transition-colors focus:border-[#ff6a00]/50"
-              />
+        <TabsContent value="cobranca" className="mt-6">
+          {walletsLoading ? (
+            <div className="space-y-3 rounded-3xl border border-border bg-card p-6">
+              <SkeletonBlock variant="line" width="40%" height="1rem" />
+              <SkeletonBlock variant="line" width="100%" height="3.5rem" />
+              <SkeletonBlock variant="line" width="70%" height="1rem" />
             </div>
-            <div className="mt-3 flex flex-wrap gap-2">
-              {CHIPS.map((v) => (
-                <button
-                  key={v}
-                  onClick={() => handleValorChange(String(v * 100))}
-                  className="rounded-lg border border-white/[0.08] bg-white/[0.02] px-3 py-1.5 font-mono text-[12px] tabular-nums text-white/60 transition-colors hover:border-white/20 hover:text-white"
-                >
-                  +{formatBRL(v)}
-                </button>
-              ))}
-            </div>
-            <p className="mt-2 text-xs tabular-nums text-white/40">Valor mínimo: {formatBRL(minReais)}</p>
-            {error && (
-              <p role="alert" className="mt-2 text-sm text-red-400">
-                {error}
-              </p>
-            )}
-          </div>
-
-          <div className="flex items-center justify-between rounded-xl border border-white/[0.08] bg-white/[0.02] px-4 py-3">
-            <div className="pr-4">
-              <p className="text-sm font-medium text-white/80">Repassar taxas ao pagador</p>
-              <p className="mt-0.5 text-[12px] text-white/45">
-                {feeMode === "pass" ? "Você recebe o valor cheio." : "Taxa descontada do que você recebe."}
-              </p>
-            </div>
-            <button
-              type="button"
-              role="switch"
-              aria-checked={feeMode === "pass"}
-              onClick={() => {
-                setFeeMode(feeMode === "pass" ? "absorb" : "pass");
-                if (status !== "idle") invalidar();
-              }}
-              className={cn(
-                "relative h-6 w-11 shrink-0 rounded-full transition-colors",
-                feeMode === "pass" ? "bg-[#ff6a00]" : "bg-white/[0.12]",
-              )}
-            >
-              <span
-                className={cn(
-                  "absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-all",
-                  feeMode === "pass" ? "left-[calc(100%-1.375rem)]" : "left-0.5",
-                )}
-              />
-            </button>
-          </div>
-
-          {/* Dados do pagador — obrigatórios na PIX Plus (o servidor exige e revalida). */}
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div>
-              <label className="mb-1.5 block text-sm font-medium text-white/80">
-                Nome do pagador
-                {!requerPagador && <span className="font-normal text-white/40"> (opcional)</span>}
-              </label>
-              <input
-                value={payerNome}
-                onChange={(e) => setPayerNome(e.target.value)}
-                placeholder="Ex.: João Silva"
-                className="h-11 w-full rounded-xl border border-white/[0.08] bg-white/[0.03] px-4 text-sm text-white outline-none transition-colors focus:border-[#ff6a00]/50"
-              />
-            </div>
-            <div>
-              <label className="mb-1.5 block text-sm font-medium text-white/80">
-                CPF/CNPJ do pagador
-                {!requerPagador && <span className="font-normal text-white/40"> (opcional)</span>}
-              </label>
-              <input
-                inputMode="numeric"
-                value={payerDoc}
-                onChange={(e) => setPayerDoc(e.target.value)}
-                placeholder="Ex.: 000.000.000-00"
-                className="h-11 w-full rounded-xl border border-white/[0.08] bg-white/[0.03] px-4 text-sm text-white outline-none transition-colors focus:border-[#ff6a00]/50"
-              />
-            </div>
-          </div>
-
-          <div>
-            <label className="mb-1.5 block text-sm font-medium text-white/80">Descrição (opcional)</label>
-            <input
-              value={descricao}
-              onChange={(e) => setDescricao(e.target.value)}
-              placeholder="Ex.: Pedido #123"
-              className="h-11 w-full rounded-xl border border-white/[0.08] bg-white/[0.03] px-4 text-sm text-white outline-none transition-colors focus:border-[#ff6a00]/50"
+          ) : activeWallets.length === 0 ? (
+            <EmptyState
+              title="Recebimentos temporariamente indisponíveis."
+              description="Nenhuma carteira de recebimento está ativa no momento. Tente novamente em instantes."
             />
-          </div>
-        </GlassCard>
-
-        {/* Resumo / QR */}
-        <div className="lg:sticky lg:top-6">
-          <GlassCard className="text-center">
-            {status === "paid" ? (
-              <div className="space-y-2.5 py-8">
-                <span className="mx-auto grid h-14 w-14 place-items-center rounded-full bg-emerald-500/15 text-emerald-400">
-                  <Check className="h-7 w-7" />
-                </span>
-                <p className="text-lg font-semibold text-white">Pagamento recebido</p>
-                <p className="text-sm tabular-nums text-white/55">
-                  {formatBRL(numericValor)} caiu na {WALLET_LABEL[wallet]}
-                </p>
-              </div>
-            ) : status === "pending" ? (
-              <>
-                <SectionLabel>Aguardando pagamento</SectionLabel>
-                <p className="mt-1.5 text-3xl font-semibold tabular-nums text-white">{formatBRL(numericValor)}</p>
-                {descricao && <p className="mt-1 truncate text-[13px] text-white/50">{descricao}</p>}
-
-                <div className="mt-5 flex justify-center">
-                  {qrImage ? (
-                    <div className="rounded-2xl bg-white p-3">
-                      <img src={qrImage} alt="QR Code PIX" width={176} height={176} />
-                    </div>
-                  ) : (
-                    <PseudoQR seed={qrCode || "laranjapay"} />
-                  )}
+          ) : (
+            <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px] lg:items-start">
+              <div className="mx-auto w-full max-w-md rounded-3xl border border-border bg-card p-6 lg:mx-0 lg:max-w-none">
+                <div className="mb-5 flex items-center gap-3">
+                  <span className="grid h-11 w-11 place-items-center rounded-xl bg-success/15 text-success">
+                    <QrCode className="h-5 w-5" />
+                  </span>
+                  <h2 className="text-lg font-semibold text-foreground">Detalhes da cobrança</h2>
                 </div>
 
-                <div className="mt-4">
+                {/* Wallet selector */}
+                <p className="mb-2 text-sm font-medium text-foreground">Carteira de recebimento</p>
+                <div className="mb-5 flex flex-wrap gap-3">
+                  {activeWallets.map((w) => (
+                    <WalletCard
+                      key={w.id}
+                      walletId={w.id}
+                      label={w.label}
+                      minReais={w.minCents / 100}
+                      selected={wallet === w.id}
+                      onClick={() => setWallet(w.id)}
+                    />
+                  ))}
+                </div>
+
+                <label className="mb-1.5 block text-sm font-medium text-foreground">Valor</label>
+                <div className="relative">
+                  <span className="absolute left-4 top-1/2 -translate-y-1/2 text-lg font-semibold text-muted-foreground">
+                    R$
+                  </span>
+                  <input
+                    inputMode="numeric"
+                    value={valor}
+                    onChange={(e) => handleValorChange(e.target.value)}
+                    placeholder="0,00"
+                    className="h-14 w-full rounded-xl border border-border bg-background pl-12 pr-4 text-2xl font-bold tabular-nums text-foreground outline-none focus:border-lp-orange-light focus:ring-2 focus:ring-lp-orange-light/40"
+                  />
+                </div>
+                {!error && (
+                  <p className="mt-1.5 text-xs text-muted-foreground">
+                    Valor mínimo: {formatBRL(WALLET_MIN_REAIS[wallet])}
+                  </p>
+                )}
+                {error && (
+                  <p role="alert" className="mt-1.5 text-sm text-destructive">
+                    {error}
+                  </p>
+                )}
+
+                {/* Fee mode toggle */}
+                <div className="mt-4 flex items-center justify-between rounded-xl border border-border bg-muted/30 px-4 py-3">
+                  <div>
+                    <p className="text-sm font-medium text-foreground">Repassar taxas ao pagador</p>
+                    <p className="text-xs text-muted-foreground">
+                      {feeMode === "pass"
+                        ? "Você recebe o valor digitado; pagador paga as taxas."
+                        : "Pagador paga o valor digitado; taxas descontadas do que você recebe."}
+                    </p>
+                  </div>
                   <button
-                    onClick={handleCopy}
-                    className="flex h-11 w-full items-center justify-center gap-2 rounded-xl border border-white/[0.1] bg-white/[0.03] text-[13px] font-medium text-white/80 transition-colors hover:border-white/20 hover:text-white"
+                    type="button"
+                    role="switch"
+                    aria-checked={feeMode === "pass"}
+                    onClick={() => setFeeMode(feeMode === "pass" ? "absorb" : "pass")}
+                    className={cn(
+                      "relative ml-4 h-6 w-11 shrink-0 rounded-full transition-colors",
+                      feeMode === "pass" ? "bg-lp-orange" : "bg-muted",
+                    )}
                   >
-                    {copied ? <Check className="h-4 w-4 text-emerald-400" /> : <Copy className="h-4 w-4" />}
-                    {copied ? "Copiado!" : "Copiar código PIX"}
+                    <span
+                      className={cn(
+                        "absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-all",
+                        feeMode === "pass" ? "left-[calc(100%-1.375rem)]" : "left-0.5",
+                      )}
+                    />
                   </button>
                 </div>
 
-                <div className="mt-4 flex items-center justify-center gap-2 rounded-xl bg-[#ffb566]/[0.1] py-2.5 text-[13px] font-medium text-[#ffb566]">
-                  <Loader2 className="h-4 w-4 animate-spin motion-reduce:animate-none" /> Aguardando confirmação
-                </div>
+                {/* Fee preview */}
+                {numericValor >= WALLET_MIN_REAIS[wallet] &&
+                  (feePreview || feeLoading || feeError) && (
+                    <div className="mt-3 rounded-xl border border-border bg-muted/20 px-4 py-3 text-sm">
+                      {feeLoading ? (
+                        <div className="space-y-1.5">
+                          <SkeletonBlock variant="line" width="55%" height="0.8rem" />
+                          <SkeletonBlock variant="line" width="70%" height="0.8rem" />
+                          <SkeletonBlock variant="line" width="45%" height="0.8rem" />
+                        </div>
+                      ) : feeError ? (
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-muted-foreground">
+                            Não foi possível calcular as taxas.
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => setFeeRetryNonce((n) => n + 1)}
+                            className="inline-flex shrink-0 items-center gap-1 text-xs font-semibold text-lp-orange hover:underline"
+                          >
+                            <RefreshCw className="h-3.5 w-3.5" /> Tentar novamente
+                          </button>
+                        </div>
+                      ) : feePreview ? (
+                        <div className="space-y-1.5">
+                          <div className="flex items-center justify-between">
+                            <span className="text-muted-foreground">Pagador paga</span>
+                            <span className="font-semibold tabular-nums text-foreground">
+                              {formatBRL(feePreview.payerPaysReais)}
+                            </span>
+                          </div>
+                          <div className="flex items-center justify-between">
+                            <span className="text-muted-foreground">Taxa da plataforma</span>
+                            <span className="tabular-nums text-muted-foreground">
+                              − {formatBRL(feePreview.feeReais)}
+                            </span>
+                          </div>
+                          <div className="flex items-center justify-between border-t border-border pt-1.5">
+                            <span className="font-medium text-foreground">Você recebe</span>
+                            <span className="font-bold tabular-nums text-success">
+                              {formatBRL(feePreview.netCreditReais)}
+                            </span>
+                          </div>
+                        </div>
+                      ) : null}
+                    </div>
+                  )}
 
-                <button
-                  onClick={invalidar}
-                  className="mt-3 block w-full text-xs font-medium text-white/40 hover:text-white/70"
-                >
-                  Cancelar cobrança
-                </button>
-              </>
-            ) : (
-              <>
-                <SectionLabel>Prévia da cobrança</SectionLabel>
-                <p className="mt-1.5 text-3xl font-semibold tabular-nums text-white">
-                  {hasValor ? formatBRL(numericValor) : "—"}
+                {/* Dados do pagador — ocultos apenas quando Asaas está com Cliente Fixo ligado
+              (spec §7.5): nesse caso a cobrança usa o próprio usuário como cliente e não
+              há nada a coletar aqui. */}
+                {!(wallet === "asaas" && walletMeta?.clienteFixo === true) && (
+                  <>
+                    <label className="mb-1.5 mt-4 block text-sm font-medium text-foreground">
+                      Nome do pagador
+                      {wallet === "onlyup" && (
+                        <span className="font-normal text-muted-foreground"> (opcional)</span>
+                      )}
+                    </label>
+                    <input
+                      value={payerNome}
+                      onChange={(e) => setPayerNome(e.target.value)}
+                      placeholder="Ex.: João Silva"
+                      className="h-11 w-full rounded-xl border border-border bg-background px-4 text-sm text-foreground outline-none focus:border-lp-orange-light focus:ring-2 focus:ring-lp-orange-light/40"
+                    />
+
+                    <label className="mb-1.5 mt-4 block text-sm font-medium text-foreground">
+                      CPF/CNPJ do pagador
+                      {wallet === "onlyup" && (
+                        <span className="font-normal text-muted-foreground"> (opcional)</span>
+                      )}
+                    </label>
+                    <input
+                      inputMode="numeric"
+                      value={payerDoc}
+                      onChange={(e) => setPayerDoc(e.target.value)}
+                      placeholder="Ex.: 000.000.000-00"
+                      className="h-11 w-full rounded-xl border border-border bg-background px-4 text-sm text-foreground outline-none focus:border-lp-orange-light focus:ring-2 focus:ring-lp-orange-light/40"
+                    />
+
+                    {asaasRequiresPayer && (
+                      <>
+                        <label className="mb-1.5 mt-4 block text-sm font-medium text-foreground">
+                          Email do pagador
+                          <span className="font-normal text-muted-foreground"> (opcional)</span>
+                        </label>
+                        <input
+                          type="email"
+                          value={payerEmail}
+                          onChange={(e) => setPayerEmail(e.target.value)}
+                          placeholder="Ex.: pagador@email.com"
+                          className="h-11 w-full rounded-xl border border-border bg-background px-4 text-sm text-foreground outline-none focus:border-lp-orange-light focus:ring-2 focus:ring-lp-orange-light/40"
+                        />
+
+                        <label className="mb-1.5 mt-4 block text-sm font-medium text-foreground">
+                          Telefone do pagador
+                          <span className="font-normal text-muted-foreground"> (opcional)</span>
+                        </label>
+                        <input
+                          value={payerPhone}
+                          onChange={(e) => setPayerPhone(e.target.value)}
+                          placeholder="Ex.: (11) 91234-5678"
+                          className="h-11 w-full rounded-xl border border-border bg-background px-4 text-sm text-foreground outline-none focus:border-lp-orange-light focus:ring-2 focus:ring-lp-orange-light/40"
+                        />
+                      </>
+                    )}
+                  </>
+                )}
+
+                <label className="mb-1.5 mt-4 block text-sm font-medium text-foreground">
+                  Descrição
+                </label>
+                <input
+                  value={descricao}
+                  onChange={(e) => setDescricao(e.target.value)}
+                  placeholder="Ex.: Pedido #123"
+                  className="h-11 w-full rounded-xl border border-border bg-background px-4 text-sm text-foreground outline-none focus:border-lp-orange-light focus:ring-2 focus:ring-lp-orange-light/40"
+                />
+                <p className="mt-1 text-xs text-muted-foreground">
+                  Opcional — ajuda você a identificar esse recebimento depois.
                 </p>
-                {descricao && hasValor && <p className="mt-1 truncate text-[13px] text-white/50">{descricao}</p>}
-
-                <div className="mt-5 grid h-[176px] place-items-center rounded-2xl border border-dashed border-white/[0.12] bg-white/[0.02]">
-                  <div className="text-white/25">
-                    <QrCode className="mx-auto h-9 w-9" />
-                    <p className="mt-2 text-[12px]">O QR é gerado ao confirmar</p>
-                  </div>
-                </div>
-
-                {hasValor && feeLoading && (
-                  <div className="mt-4 rounded-xl border border-white/[0.06] bg-white/[0.02] px-4 py-3 text-left text-[13px] text-white/45">
-                    Calculando taxas…
-                  </div>
-                )}
-                {hasValor && feeError && !feeLoading && (
-                  <div className="mt-4 flex items-center justify-between gap-2 rounded-xl border border-white/[0.06] bg-white/[0.02] px-4 py-3 text-left text-[13px]">
-                    <span className="text-white/45">Não foi possível calcular as taxas.</span>
-                    <button
-                      type="button"
-                      onClick={() => setFeeRetryNonce((n) => n + 1)}
-                      className="inline-flex shrink-0 items-center gap-1 text-xs font-semibold text-[#ff8a3d] hover:underline"
-                    >
-                      <RefreshCw className="h-3.5 w-3.5" /> Tentar
-                    </button>
-                  </div>
-                )}
-                {hasValor && feePreview && !feeLoading && !feeError && (
-                  <div className="mt-4 space-y-1.5 rounded-xl border border-white/[0.06] bg-white/[0.02] px-4 py-3 text-left text-[13px]">
-                    <div className="flex items-center justify-between">
-                      <span className="text-white/45">Pagador paga</span>
-                      <span className="tabular-nums text-white/60">{formatBRL(feePreview.payerPaysReais)}</span>
-                    </div>
-                    <div className="flex items-center justify-between">
-                      <span className="text-white/45">Taxa da plataforma</span>
-                      <span className="tabular-nums text-white/60">− {formatBRL(feePreview.feeReais)}</span>
-                    </div>
-                    <div className="flex items-center justify-between border-t border-white/[0.06] pt-1.5">
-                      <span className="font-medium text-white/70">Você recebe</span>
-                      <span className="font-semibold tabular-nums text-emerald-400">
-                        {formatBRL(feePreview.netCreditReais)}
-                      </span>
-                    </div>
-                  </div>
-                )}
 
                 <button
                   onClick={gerar}
-                  disabled={!podeGerar}
-                  className="mt-4 flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-gradient-brand text-sm font-semibold text-primary-foreground transition-transform hover:scale-[1.01] disabled:opacity-40 disabled:hover:scale-100"
+                  disabled={loading}
+                  className="mt-6 flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-gradient-brand text-sm font-semibold text-primary-foreground transition-transform hover:scale-[1.01] disabled:opacity-70"
                 >
                   {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : "Gerar cobrança"}
                 </button>
-              </>
-            )}
-          </GlassCard>
-        </div>
-      </div>
+              </div>
 
-      {/* Banner */}
-      <Banner
-        src="/images/receber-banner.png"
-        alt="Pintura de um rosto parcialmente coberto pelo braço, olhar atento, em tons de laranja"
-      >
-        <SectionLabel className="text-[#ff8a3d]">Sem letra miúda</SectionLabel>
-        <h3 className="text-xl font-medium tracking-tight text-white sm:text-2xl">2% é 2%, sempre</h3>
-        <p className="max-w-sm text-[13.5px] leading-relaxed text-white/60">
-          Nada de taxa escalonada ou surpresa no extrato — a mesma porcentagem em qualquer valor que você cobrar.
-        </p>
-      </Banner>
+              <ResumoCobranca
+                wallet={wallet}
+                numericValor={numericValor}
+                feeMode={feeMode}
+                feeLoading={feeLoading}
+                feeError={feeError}
+                feePreview={feePreview}
+                onRetryFee={() => setFeeRetryNonce((n) => n + 1)}
+              />
+            </div>
+          )}
+        </TabsContent>
 
-      {/* Confirmação — disparada SOMENTE pelo polling real de getCobrancaStatusFn. */}
-      <AnimatePresence>
-        {modalOpen && status === "paid" && (
-          <motion.div
-            className="fixed inset-0 z-[70] grid place-items-center bg-black/70 backdrop-blur-sm"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.2 }}
-            onClick={() => setModalOpen(false)}
-          >
-            <motion.div
-              onClick={(e) => e.stopPropagation()}
-              className="relative mx-4 w-full max-w-sm overflow-hidden rounded-3xl border border-white/[0.1] bg-[#0a0705] p-8 text-center shadow-[0_40px_120px_-30px_rgba(0,0,0,0.8)]"
-              initial={{ opacity: 0, scale: 0.85, y: 20 }}
-              animate={{ opacity: 1, scale: 1, y: 0 }}
-              exit={{ opacity: 0, scale: 0.9, y: 10 }}
-              transition={{ type: "spring", stiffness: 300, damping: 24 }}
-            >
-              <button
-                onClick={() => setModalOpen(false)}
-                aria-label="Fechar"
-                className="absolute right-4 top-4 grid h-8 w-8 place-items-center rounded-full text-white/40 transition-colors hover:bg-white/[0.06] hover:text-white"
-              >
-                <X className="h-4 w-4" />
-              </button>
-
-              <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-emerald-500/[0.08] via-transparent to-transparent" />
-
-              <motion.span
-                className="relative mx-auto grid h-20 w-20 place-items-center rounded-full bg-emerald-500/15 text-emerald-400"
-                initial={{ scale: 0 }}
-                animate={{ scale: 1 }}
-                transition={{ type: "spring", stiffness: 260, damping: 16, delay: 0.1 }}
-              >
-                <motion.span
-                  className="absolute inset-0 rounded-full border border-emerald-400/30"
-                  initial={{ scale: 1, opacity: 0.6 }}
-                  animate={{ scale: 1.6, opacity: 0 }}
-                  transition={{ duration: 1.1, repeat: Infinity, ease: "easeOut" }}
-                />
-                <Check className="h-10 w-10" strokeWidth={2.5} />
-              </motion.span>
-
-              <motion.p
-                initial={{ opacity: 0, y: 8 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: 0.2, duration: 0.4 }}
-                className="relative mt-5 font-mono text-[11px] uppercase tracking-[0.14em] text-emerald-400/80"
-              >
-                Pagamento confirmado
-              </motion.p>
-              <motion.p
-                initial={{ opacity: 0, y: 8 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: 0.28, duration: 0.4 }}
-                className="relative mt-1.5 text-4xl font-semibold tabular-nums tracking-tight text-white"
-              >
-                {formatBRL(numericValor)}
-              </motion.p>
-              <motion.p
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                transition={{ delay: 0.36, duration: 0.4 }}
-                className="relative mt-1.5 text-sm text-white/50"
-              >
-                Creditado na {WALLET_LABEL[wallet]}
-                {descricao && ` · ${descricao}`}
-              </motion.p>
-
-              <motion.div
-                initial={{ opacity: 0, y: 8 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: 0.44, duration: 0.4 }}
-                className="relative mt-6 flex flex-col gap-2"
-              >
-                <Link
-                  to="/app"
-                  className="flex h-11 w-full items-center justify-center rounded-xl bg-gradient-brand text-sm font-semibold text-primary-foreground"
-                >
-                  Voltar ao início
-                </Link>
-                <button
-                  onClick={() => {
-                    setModalOpen(false);
-                    invalidar();
-                    setValor("");
-                    setDescricao("");
-                    setPayerNome("");
-                    setPayerDoc("");
-                  }}
-                  className="h-11 w-full rounded-xl text-sm font-medium text-white/50 transition-colors hover:text-white"
-                >
-                  Nova cobrança
-                </button>
-              </motion.div>
-            </motion.div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+        <TabsContent value="temporaria" className="mt-6">
+          <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px] lg:items-start">
+            <div className="mx-auto w-full max-w-md lg:mx-0 lg:max-w-none">
+              <ChaveTemporariaPanel
+                isLoading={tempKeyQuery.isLoading}
+                isError={tempKeyQuery.isError}
+                onRetry={() => tempKeyQuery.refetch()}
+                data={tempKeyQuery.data ?? null}
+                countdown={countdown}
+                countdownTotal={countdownTotal}
+                onGerar={() => gerarChaveTemp.mutate()}
+                gerarPending={gerarChaveTemp.isPending}
+                onEncerrar={() => {
+                  if (tempKeyQuery.data) encerrarChaveTemp.mutate(tempKeyQuery.data.id);
+                }}
+                encerrarPending={encerrarChaveTemp.isPending}
+              />
+            </div>
+            <ChaveTemporariaInfo />
+          </div>
+        </TabsContent>
+      </Tabs>
     </div>
   );
 }

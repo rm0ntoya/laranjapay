@@ -1,8 +1,9 @@
 import { eq, and } from 'drizzle-orm';
 import type { DB } from '@/db/client';
 import { feeConfig, userFees } from '@/db/schema';
-import { DEFAULT_FEE_CONFIG, type FeeConfig } from '@/domain/fee/fee-config';
+import { DEFAULT_FEE_CONFIG, type FeeConfig, type FeeSchedule } from '@/domain/fee/fee-config';
 import { DomainError } from '@/lib/errors';
+import type { WalletId } from '@/lib/payments/types';
 
 export type AnyDb = DB | Parameters<Parameters<DB['transaction']>[0]>[0];
 
@@ -63,7 +64,7 @@ export interface UserFeesPatch {
   supplierCashOutFixedCents?: number | null;
 }
 
-export async function getUserFees(db: AnyDb, userId: string, wallet: 'onlyup' | 'ggpix'): Promise<UserFeesPatch | null> {
+export async function getUserFees(db: AnyDb, userId: string, wallet: WalletId): Promise<UserFeesPatch | null> {
   const [r] = await db.select().from(userFees).where(and(eq(userFees.userId, userId), eq(userFees.wallet, wallet)));
   if (!r) return null;
   return {
@@ -78,7 +79,7 @@ export async function getUserFees(db: AnyDb, userId: string, wallet: 'onlyup' | 
   };
 }
 
-export async function setUserFees(db: AnyDb, userId: string, wallet: 'onlyup' | 'ggpix', patch: UserFeesPatch): Promise<void> {
+export async function setUserFees(db: AnyDb, userId: string, wallet: WalletId, patch: UserFeesPatch): Promise<void> {
   for (const [k, v] of Object.entries(patch)) {
     if (v != null && (!Number.isInteger(v) || v < 0 || (k.includes('Percent') && v >= 10000))) {
       throw new DomainError('valor de taxa inválido', 'INVALID_FEE');
@@ -91,11 +92,11 @@ export async function setUserFees(db: AnyDb, userId: string, wallet: 'onlyup' | 
     .onConflictDoUpdate({ target: [userFees.userId, userFees.wallet], set: { ...patch, updatedAt: new Date() } });
 }
 
-export async function clearUserFees(db: AnyDb, userId: string, wallet: 'onlyup' | 'ggpix'): Promise<void> {
+export async function clearUserFees(db: AnyDb, userId: string, wallet: WalletId): Promise<void> {
   await db.delete(userFees).where(and(eq(userFees.userId, userId), eq(userFees.wallet, wallet)));
 }
 
-export async function getWalletFeeConfig(db: AnyDb, wallet: 'onlyup' | 'ggpix'): Promise<FeeConfig | null> {
+export async function getWalletFeeConfig(db: AnyDb, wallet: WalletId): Promise<FeeConfig | null> {
   const [r] = await db.select().from(feeConfig).where(eq(feeConfig.id, wallet));
   if (!r) return null;
   return {
@@ -106,7 +107,7 @@ export async function getWalletFeeConfig(db: AnyDb, wallet: 'onlyup' | 'ggpix'):
   };
 }
 
-export async function setWalletFeeConfig(db: AnyDb, wallet: 'onlyup' | 'ggpix', config: FeeConfig): Promise<void> {
+export async function setWalletFeeConfig(db: AnyDb, wallet: WalletId, config: FeeConfig): Promise<void> {
   assertMargemPositiva(config);
   validarSchedule(config.cashIn.percentBps, config.cashIn.fixedCents);
   validarSchedule(config.cashOut.percentBps, config.cashOut.fixedCents);
@@ -127,7 +128,7 @@ export async function setWalletFeeConfig(db: AnyDb, wallet: 'onlyup' | 'ggpix', 
   await db.insert(feeConfig).values(values).onConflictDoUpdate({ target: feeConfig.id, set: values });
 }
 
-export async function resolveFeeConfig(db: AnyDb, userId: string, wallet: 'onlyup' | 'ggpix' = 'onlyup'): Promise<FeeConfig> {
+export async function resolveFeeConfig(db: AnyDb, userId: string, wallet: WalletId = 'onlyup'): Promise<FeeConfig> {
   const globalBase = (await getWalletFeeConfig(db, wallet)) ?? await getGlobalFeeConfig(db);
   const ov = await getUserFees(db, userId, wallet);
   if (!ov) return globalBase;
@@ -149,4 +150,38 @@ export async function resolveFeeConfig(db: AnyDb, userId: string, wallet: 'onlyu
       fixedCents: ov.supplierCashOutFixedCents ?? globalBase.supplierCashOut.fixedCents,
     },
   };
+}
+
+const TEMP_PIX_KEY_FEE_ID = 'temp_pix_key';
+
+/** Schedule DEDICADO da chave Pix temporária — não é o cash-in da carteira Asaas normal
+ *  (spec §21, decisão: repassar ao usuário com tarifa própria, configurável em Admin → Taxas).
+ *  Sem linha configurada ainda, cai no default do produto (mesmo DEFAULT_FEE_CONFIG.cashIn
+ *  usado por getGlobalFeeConfig) — nunca fica em 0/0 "por acidente" antes do admin mexer. */
+export async function getTempPixKeyFeeSchedule(db: AnyDb): Promise<FeeSchedule> {
+  const [r] = await db.select({
+    percentBps: feeConfig.cashInPercentBps,
+    fixedCents: feeConfig.cashInFixedCents,
+  }).from(feeConfig).where(eq(feeConfig.id, TEMP_PIX_KEY_FEE_ID));
+  return r ?? DEFAULT_FEE_CONFIG.cashIn;
+}
+
+/** cashOut/supplier* não fazem sentido pra esta feature (só recebimento, sem saque nem
+ *  custo de fornecedor estimado — o custo real da Asaas vem direto de transaction.chargedFeeValue,
+ *  não de um schedule) — gravados como 0 pra satisfazer as colunas NOT NULL de fee_config. */
+export async function setTempPixKeyFeeSchedule(db: AnyDb, schedule: FeeSchedule): Promise<void> {
+  validarSchedule(schedule.percentBps, schedule.fixedCents);
+  const values = {
+    id: TEMP_PIX_KEY_FEE_ID,
+    cashInPercentBps: schedule.percentBps,
+    cashInFixedCents: schedule.fixedCents,
+    cashOutPercentBps: 0,
+    cashOutFixedCents: 0,
+    supplierCashInPercentBps: 0,
+    supplierCashInFixedCents: 0,
+    supplierCashOutPercentBps: 0,
+    supplierCashOutFixedCents: 0,
+    updatedAt: new Date(),
+  };
+  await db.insert(feeConfig).values(values).onConflictDoUpdate({ target: feeConfig.id, set: values });
 }

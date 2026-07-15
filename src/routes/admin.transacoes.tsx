@@ -1,9 +1,9 @@
 import { createFileRoute } from '@tanstack/react-router';
 import { useState } from 'react';
-import { useQuery, useMutation } from '@tanstack/react-query';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
-import { X, Search, UserSearch } from 'lucide-react';
-import { listarTransacoesAdminFn, obterTransacaoAdminFn, consultarPagadorFn } from '@/lib/api/admin-transacoes.functions';
+import { X, Search, UserSearch, RotateCcw } from 'lucide-react';
+import { listarTransacoesAdminFn, obterTransacaoAdminFn, consultarPagadorFn, adminRetryEnvioFn } from '@/lib/api/admin-transacoes.functions';
 
 export const Route = createFileRoute('/admin/transacoes')({
   head: () => ({ meta: [{ title: 'Admin — Transações' }] }),
@@ -115,10 +115,24 @@ function Transacoes() {
   const [page, setPage] = useState(0);
   const [selected, setSelected] = useState<string | null>(null);
   const limit = 20;
+  const queryClient = useQueryClient();
 
   const { data, isLoading } = useQuery({
     queryKey: ['admin-transacoes', f, page],
     queryFn: () => listarTransacoesAdminFn({ data: { ...f, direcao: f.direcao || undefined, estado: f.estado || undefined, provider: f.provider || undefined, de: f.de || undefined, ate: f.ate || undefined, busca: f.busca || undefined, limit, offset: page * limit } as any }),
+  });
+
+  const retry = useMutation({
+    mutationFn: (transacaoId: string) =>
+      adminRetryEnvioFn({ data: { transacaoId, idempotencyKey: crypto.randomUUID() } }),
+    onSuccess: (r) => {
+      toast.success(`Reenviado: ${r.valor ? `R$ ${r.valor}` : ''} — ${r.status === 'completed' ? 'concluído' : 'em processamento'}`);
+      void queryClient.invalidateQueries({ queryKey: ['admin-transacoes'] });
+    },
+    onError: (err) => {
+      toast.error((err as { message?: string })?.message ?? 'Falha ao reenviar.');
+      void queryClient.invalidateQueries({ queryKey: ['admin-transacoes'] });
+    },
   });
 
   return (
@@ -140,10 +154,11 @@ function Transacoes() {
               <th className="px-4 py-3">Status</th>
               <th className="px-4 py-3">Carteira</th>
               <th className="px-4 py-3">Data</th>
+              <th className="px-4 py-3" />
             </tr>
           </thead>
           <tbody>
-            {isLoading && <tr><td colSpan={6} className="px-4 py-6 text-center text-muted-foreground">Carregando…</td></tr>}
+            {isLoading && <tr><td colSpan={7} className="px-4 py-6 text-center text-muted-foreground">Carregando…</td></tr>}
             {data?.items.map((tx) => (
               <tr key={tx.id} onClick={() => setSelected(tx.id)} className="cursor-pointer border-b border-border last:border-0 hover:bg-muted/40">
                 <td className="px-4 py-3">
@@ -155,10 +170,23 @@ function Transacoes() {
                 <td className={`px-4 py-3 font-medium ${ESTADO_COLOR[tx.estado] ?? ''}`}>{ESTADO_LABEL[tx.estado] ?? tx.estado}</td>
                 <td className="px-4 py-3 text-muted-foreground">{tx.provider}</td>
                 <td className="px-4 py-3 text-muted-foreground">{fmtDate(tx.createdAt)}</td>
+                <td className="px-4 py-3 text-right">
+                  {tx.direcao === 'cash_out' && (tx.estado === 'failed' || tx.estado === 'rejected') && tx.pixKey && (
+                    <button
+                      onClick={(e) => { e.stopPropagation(); if (!retry.isPending) retry.mutate(tx.id); }}
+                      disabled={retry.isPending}
+                      title={`Reenviar ${brl(tx.valorBaseCents)} para ${tx.contraparte ?? 'destinatário'} (mesma chave PIX)`}
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-border px-2.5 py-1.5 text-xs font-semibold text-foreground transition-colors hover:border-lp-orange hover:text-lp-orange disabled:opacity-50"
+                    >
+                      <RotateCcw className="h-3.5 w-3.5" />
+                      {retry.isPending && retry.variables === tx.id ? 'Reenviando…' : 'Tentar novamente'}
+                    </button>
+                  )}
+                </td>
               </tr>
             ))}
             {!isLoading && data?.items.length === 0 && (
-              <tr><td colSpan={6} className="px-4 py-6 text-center text-muted-foreground">Nenhuma transação encontrada.</td></tr>
+              <tr><td colSpan={7} className="px-4 py-6 text-center text-muted-foreground">Nenhuma transação encontrada.</td></tr>
             )}
           </tbody>
         </table>

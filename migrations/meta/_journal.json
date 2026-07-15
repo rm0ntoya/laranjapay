@@ -1,440 +1,559 @@
 {
-	"version": "7",
-	"dialect": "postgresql",
-	"entries": [
-		{
-			"idx": 0,
-			"version": "7",
-			"when": 1781331312181,
-			"tag": "0000_shiny_gateway",
-			"breakpoints": true
-		},
-		{
-			"idx": 1,
-			"version": "7",
-			"when": 1781347964520,
-			"tag": "0001_violet_steel_serpent",
-			"breakpoints": true
-		},
-		{
-			"idx": 2,
-			"version": "7",
-			"when": 1781358264429,
-			"tag": "0002_careless_legion",
-			"breakpoints": true
-		},
-		{
-			"idx": 3,
-			"version": "7",
-			"when": 1781373346073,
-			"tag": "0003_lowly_silver_samurai",
-			"breakpoints": true
-		},
-		{
-			"idx": 4,
-			"version": "7",
-			"when": 1781374431494,
-			"tag": "0004_third_forgotten_one",
-			"breakpoints": true
-		},
-		{
-			"idx": 5,
-			"version": "7",
-			"when": 1781387032610,
-			"tag": "0005_dizzy_sauron",
-			"breakpoints": true
-		},
-		{
-			"idx": 6,
-			"version": "7",
-			"when": 1781460874707,
-			"tag": "0006_brief_morbius",
-			"breakpoints": true
-		},
-		{
-			"idx": 7,
-			"version": "7",
-			"when": 1781613340027,
-			"tag": "0007_tiresome_domino",
-			"breakpoints": true
-		},
-		{
-			"idx": 8,
-			"version": "7",
-			"when": 1781653713127,
-			"tag": "0008_lazy_ultimo",
-			"breakpoints": true
-		},
-		{
-			"idx": 9,
-			"version": "7",
-			"when": 1781655661156,
-			"tag": "0009_broken_satana",
-			"breakpoints": true
-		},
-		{
-			"idx": 10,
-			"version": "7",
-			"when": 1781667881866,
-			"tag": "0010_harsh_jubilee",
-			"breakpoints": true
-		},
-		{
-			"idx": 11,
-			"version": "7",
-			"when": 1781885771347,
-			"tag": "0011_ambiguous_polaris",
-			"breakpoints": true
-		},
-		{
-			"idx": 12,
-			"version": "7",
-			"when": 1781906732612,
-			"tag": "0012_burly_sunspot",
-			"breakpoints": true
-		},
-		{
-			"idx": 13,
-			"version": "7",
-			"when": 1781920000000,
-			"tag": "0014_checkout_campos_coletados",
-			"breakpoints": true
-		},
-		{
-			"idx": 14,
-			"version": "7",
-			"when": 1781930000000,
-			"tag": "0015_product_offer",
-			"breakpoints": true
-		},
-		{
-			"idx": 15,
-			"version": "7",
-			"when": 1781940000000,
-			"tag": "0016_supplier_fee",
-			"breakpoints": true
-		},
-		{
-			"idx": 16,
-			"version": "7",
-			"when": 1781950000000,
-			"tag": "0017_affiliates",
-			"breakpoints": true
-		},
-		{
-			"idx": 17,
-			"version": "7",
-			"when": 1781960000000,
-			"tag": "0018_affiliate_commissions",
-			"breakpoints": true
-		},
-		{
-			"idx": 18,
-			"version": "7",
-			"when": 1781970000000,
-			"tag": "0019_affiliate_release_config",
-			"breakpoints": true
-		},
-		{
-			"idx": 19,
-			"version": "7",
-			"when": 1781980000000,
-			"tag": "0020_audit_log_extend",
-			"breakpoints": true
-		},
-		{
-			"idx": 20,
-			"version": "7",
-			"when": 1782000000000,
-			"tag": "0021_affiliate_withdrawals",
-			"breakpoints": true
-		},
-		{
-			"idx": 21,
-			"version": "7",
-			"when": 1782200000000,
-			"tag": "0022_affiliate_demo_transactions",
-			"breakpoints": true
-		},
-		{
-			"idx": 22,
-			"version": "7",
-			"when": 1782400000000,
-			"tag": "0023_ggpix_migration",
-			"breakpoints": true
-		},
-		{
-			"idx": 23,
-			"version": "7",
-			"when": 1782500000000,
-			"tag": "0024_user_cadastro_completo",
-			"breakpoints": true
-		},
-		{
-			"idx": 24,
-			"version": "7",
-			"when": 1782600000000,
-			"tag": "0025_two_factor",
-			"breakpoints": true
-		},
-		{
-			"idx": 25,
-			"version": "7",
-			"when": 1782700000000,
-			"tag": "0026_auto_withdrawal",
-			"breakpoints": true
-		},
-		{
-			"idx": 26,
-			"version": "7",
-			"when": 1782800000000,
-			"tag": "0027_telegram_bots_contacts",
-			"breakpoints": true
-		},
-		{
-			"idx": 27,
-			"version": "7",
-			"when": 1782899999999,
-			"tag": "0027a_flows_flow_versions",
-			"breakpoints": true
-		},
-		{
-			"idx": 28,
-			"version": "7",
-			"when": 1782900000000,
-			"tag": "0028_flow_executions_events_logs_jobs",
-			"breakpoints": true
-		},
-		{
-			"idx": 29,
-			"version": "7",
-			"when": 1782900050000,
-			"tag": "0029_funnels",
-			"breakpoints": true
-		},
-		{
-			"idx": 30,
-			"version": "7",
-			"when": 1782900100000,
-			"tag": "0030_funnel_sales_events",
-			"breakpoints": true
-		},
-		{
-			"idx": 31,
-			"version": "7",
-			"when": 1782900150000,
-			"tag": "0031_funnel_jobs",
-			"breakpoints": true
-		},
-		{
-			"idx": 32,
-			"version": "7",
-			"when": 1782900200000,
-			"tag": "0032_funnel_subscriptions",
-			"breakpoints": true
-		},
-		{
-			"idx": 33,
-			"version": "7",
-			"when": 1782900300000,
-			"tag": "0033_telegram_bot_chats",
-			"breakpoints": true
-		},
-		{
-			"idx": 34,
-			"version": "7",
-			"when": 1782900400000,
-			"tag": "0034_onlyup_provider_default",
-			"breakpoints": true
-		},
-		{
-			"idx": 35,
-			"version": "7",
-			"when": 1782900500000,
-			"tag": "0035_checkout_templates",
-			"breakpoints": true
-		},
-		{
-			"idx": 36,
-			"version": "7",
-			"when": 1782900600000,
-			"tag": "0036_checkout_templates_formal_completo",
-			"breakpoints": true
-		},
-		{
-			"idx": 37,
-			"version": "7",
-			"when": 1782900700000,
-			"tag": "0037_delivery_fields",
-			"breakpoints": true
-		},
-		{
-			"idx": 38,
-			"version": "7",
-			"when": 1782900800000,
-			"tag": "0038_link_subscribers",
-			"breakpoints": true
-		},
-		{
-			"idx": 39,
-			"version": "7",
-			"when": 1782900900000,
-			"tag": "0039_user_avatar",
-			"breakpoints": true
-		},
-		{
-			"idx": 40,
-			"version": "7",
-			"when": 1782901100000,
-			"tag": "0041_platform_settings",
-			"breakpoints": true
-		},
-		{
-			"idx": 41,
-			"version": "7",
-			"when": 1782901200000,
-			"tag": "0042_saldo_por_carteira",
-			"breakpoints": true
-		},
-		{
-			"idx": 42,
-			"version": "7",
-			"when": 1782901300000,
-			"tag": "0043_saldo_wallets_sum_constraint",
-			"breakpoints": true
-		},
-		{
-			"idx": 43,
-			"version": "7",
-			"when": 1782901400000,
-			"tag": "0044_cobranca_email",
-			"breakpoints": true
-		},
-		{
-			"idx": 44,
-			"version": "7",
-			"when": 1782901500000,
-			"tag": "0045_cobranca_whatsapp",
-			"breakpoints": true
-		},
-		{
-			"idx": 45,
-			"version": "7",
-			"when": 1782901600000,
-			"tag": "0046_cobranca_reminders",
-			"breakpoints": true
-		},
-		{
-			"idx": 46,
-			"version": "7",
-			"when": 1782901700000,
-			"tag": "0047_user_whatsapp_numbers",
-			"breakpoints": true
-		},
-		{
-			"idx": 47,
-			"version": "7",
-			"when": 1782901800000,
-			"tag": "0048_reminder_log",
-			"breakpoints": true
-		},
-		{
-			"idx": 48,
-			"version": "7",
-			"when": 1782901900000,
-			"tag": "0049_reminder_orderbump",
-			"breakpoints": true
-		},
-		{
-			"idx": 49,
-			"version": "7",
-			"when": 1782902000000,
-			"tag": "0050_cobranca_reminders_optout",
-			"breakpoints": true
-		},
-		{
-			"idx": 50,
-			"version": "7",
-			"when": 1782902100000,
-			"tag": "0051_cobrancas_pending_idx",
-			"breakpoints": true
-		},
-		{
-			"idx": 51,
-			"version": "7",
-			"when": 1782902200000,
-			"tag": "0052_whatsapp_broadcasts",
-			"breakpoints": true
-		},
-		{
-			"idx": 52,
-			"version": "7",
-			"when": 1782902300000,
-			"tag": "0053_email_broadcasts",
-			"breakpoints": true
-		},
-		{
-			"idx": 53,
-			"version": "7",
-			"when": 1782902400000,
-			"tag": "0054_broadcast_optout",
-			"breakpoints": true
-		},
-		{
-			"idx": 54,
-			"version": "7",
-			"when": 1782902500000,
-			"tag": "0055_mobile_auth",
-			"breakpoints": true
-		},
-		{
-			"idx": 55,
-			"version": "7",
-			"when": 1782902600000,
-			"tag": "0056_verification_attempts",
-			"breakpoints": true
-		},
-		{
-			"idx": 56,
-			"version": "7",
-			"when": 1782902700000,
-			"tag": "0057_user_push_tokens",
-			"breakpoints": true
-		},
-		{
-			"idx": 57,
-			"version": "7",
-			"when": 1782902800000,
-			"tag": "0058_web_push_subscriptions",
-			"breakpoints": true
-		},
-		{
-			"idx": 58,
-			"version": "7",
-			"when": 1782902900000,
-			"tag": "0059_vendedores_destaque",
-			"breakpoints": true
-		},
-		{
-			"idx": 59,
-			"version": "7",
-			"when": 1782903000000,
-			"tag": "0060_cobranca_webhook_url",
-			"breakpoints": true
-		},
-		{
-			"idx": 60,
-			"version": "7",
-			"when": 1782903100000,
-			"tag": "0061_user_fees_wallet",
-			"breakpoints": true
-		},
-		{
-			"idx": 61,
-			"version": "7",
-			"when": 1782903200000,
-			"tag": "0062_partner_accounts",
-			"breakpoints": true
-		}
-	]
+  "version": "7",
+  "dialect": "postgresql",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "7",
+      "when": 1781331312181,
+      "tag": "0000_shiny_gateway",
+      "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1781347964520,
+      "tag": "0001_violet_steel_serpent",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1781358264429,
+      "tag": "0002_careless_legion",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1781373346073,
+      "tag": "0003_lowly_silver_samurai",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1781374431494,
+      "tag": "0004_third_forgotten_one",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1781387032610,
+      "tag": "0005_dizzy_sauron",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1781460874707,
+      "tag": "0006_brief_morbius",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1781613340027,
+      "tag": "0007_tiresome_domino",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1781653713127,
+      "tag": "0008_lazy_ultimo",
+      "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1781655661156,
+      "tag": "0009_broken_satana",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1781667881866,
+      "tag": "0010_harsh_jubilee",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1781885771347,
+      "tag": "0011_ambiguous_polaris",
+      "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1781906732612,
+      "tag": "0012_burly_sunspot",
+      "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1781920000000,
+      "tag": "0014_checkout_campos_coletados",
+      "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1781930000000,
+      "tag": "0015_product_offer",
+      "breakpoints": true
+    },
+    {
+      "idx": 15,
+      "version": "7",
+      "when": 1781940000000,
+      "tag": "0016_supplier_fee",
+      "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1781950000000,
+      "tag": "0017_affiliates",
+      "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1781960000000,
+      "tag": "0018_affiliate_commissions",
+      "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1781970000000,
+      "tag": "0019_affiliate_release_config",
+      "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1781980000000,
+      "tag": "0020_audit_log_extend",
+      "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1782000000000,
+      "tag": "0021_affiliate_withdrawals",
+      "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1782200000000,
+      "tag": "0022_affiliate_demo_transactions",
+      "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1782400000000,
+      "tag": "0023_ggpix_migration",
+      "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1782500000000,
+      "tag": "0024_user_cadastro_completo",
+      "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1782600000000,
+      "tag": "0025_two_factor",
+      "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1782700000000,
+      "tag": "0026_auto_withdrawal",
+      "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1782800000000,
+      "tag": "0027_telegram_bots_contacts",
+      "breakpoints": true
+    },
+    {
+      "idx": 27,
+      "version": "7",
+      "when": 1782899999999,
+      "tag": "0027a_flows_flow_versions",
+      "breakpoints": true
+    },
+    {
+      "idx": 28,
+      "version": "7",
+      "when": 1782900000000,
+      "tag": "0028_flow_executions_events_logs_jobs",
+      "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "7",
+      "when": 1782900050000,
+      "tag": "0029_funnels",
+      "breakpoints": true
+    },
+    {
+      "idx": 30,
+      "version": "7",
+      "when": 1782900100000,
+      "tag": "0030_funnel_sales_events",
+      "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "7",
+      "when": 1782900150000,
+      "tag": "0031_funnel_jobs",
+      "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "7",
+      "when": 1782900200000,
+      "tag": "0032_funnel_subscriptions",
+      "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "7",
+      "when": 1782900300000,
+      "tag": "0033_telegram_bot_chats",
+      "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "7",
+      "when": 1782900400000,
+      "tag": "0034_onlyup_provider_default",
+      "breakpoints": true
+    },
+    {
+      "idx": 35,
+      "version": "7",
+      "when": 1782900500000,
+      "tag": "0035_checkout_templates",
+      "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "7",
+      "when": 1782900600000,
+      "tag": "0036_checkout_templates_formal_completo",
+      "breakpoints": true
+    },
+    {
+      "idx": 37,
+      "version": "7",
+      "when": 1782900700000,
+      "tag": "0037_delivery_fields",
+      "breakpoints": true
+    },
+    {
+      "idx": 38,
+      "version": "7",
+      "when": 1782900800000,
+      "tag": "0038_link_subscribers",
+      "breakpoints": true
+    },
+    {
+      "idx": 39,
+      "version": "7",
+      "when": 1782900900000,
+      "tag": "0039_user_avatar",
+      "breakpoints": true
+    },
+    {
+      "idx": 40,
+      "version": "7",
+      "when": 1782901000000,
+      "tag": "0040_wallet_multiprovider",
+      "breakpoints": true
+    },
+    {
+      "idx": 41,
+      "version": "7",
+      "when": 1782901100000,
+      "tag": "0041_platform_settings",
+      "breakpoints": true
+    },
+    {
+      "idx": 42,
+      "version": "7",
+      "when": 1782901200000,
+      "tag": "0042_saldo_por_carteira",
+      "breakpoints": true
+    },
+    {
+      "idx": 43,
+      "version": "7",
+      "when": 1782901300000,
+      "tag": "0043_saldo_wallets_sum_constraint",
+      "breakpoints": true
+    },
+    {
+      "idx": 44,
+      "version": "7",
+      "when": 1782901400000,
+      "tag": "0044_cobranca_email",
+      "breakpoints": true
+    },
+    {
+      "idx": 45,
+      "version": "7",
+      "when": 1782901500000,
+      "tag": "0045_cobranca_whatsapp",
+      "breakpoints": true
+    },
+    {
+      "idx": 46,
+      "version": "7",
+      "when": 1782901600000,
+      "tag": "0046_cobranca_reminders",
+      "breakpoints": true
+    },
+    {
+      "idx": 47,
+      "version": "7",
+      "when": 1782901700000,
+      "tag": "0047_user_whatsapp_numbers",
+      "breakpoints": true
+    },
+    {
+      "idx": 48,
+      "version": "7",
+      "when": 1782901800000,
+      "tag": "0048_reminder_log",
+      "breakpoints": true
+    },
+    {
+      "idx": 49,
+      "version": "7",
+      "when": 1782901900000,
+      "tag": "0049_reminder_orderbump",
+      "breakpoints": true
+    },
+    {
+      "idx": 50,
+      "version": "7",
+      "when": 1782902000000,
+      "tag": "0050_cobranca_reminders_optout",
+      "breakpoints": true
+    },
+    {
+      "idx": 51,
+      "version": "7",
+      "when": 1782902100000,
+      "tag": "0051_cobrancas_pending_idx",
+      "breakpoints": true
+    },
+    {
+      "idx": 52,
+      "version": "7",
+      "when": 1782902200000,
+      "tag": "0052_whatsapp_broadcasts",
+      "breakpoints": true
+    },
+    {
+      "idx": 53,
+      "version": "7",
+      "when": 1782902300000,
+      "tag": "0053_email_broadcasts",
+      "breakpoints": true
+    },
+    {
+      "idx": 54,
+      "version": "7",
+      "when": 1782902400000,
+      "tag": "0054_broadcast_optout",
+      "breakpoints": true
+    },
+    {
+      "idx": 55,
+      "version": "7",
+      "when": 1782902500000,
+      "tag": "0055_mobile_auth",
+      "breakpoints": true
+    },
+    {
+      "idx": 56,
+      "version": "7",
+      "when": 1782902600000,
+      "tag": "0056_verification_attempts",
+      "breakpoints": true
+    },
+    {
+      "idx": 57,
+      "version": "7",
+      "when": 1782902700000,
+      "tag": "0057_user_push_tokens",
+      "breakpoints": true
+    },
+    {
+      "idx": 58,
+      "version": "7",
+      "when": 1782902800000,
+      "tag": "0058_web_push_subscriptions",
+      "breakpoints": true
+    },
+    {
+      "idx": 59,
+      "version": "7",
+      "when": 1782902900000,
+      "tag": "0059_vendedores_destaque",
+      "breakpoints": true
+    },
+    {
+      "idx": 60,
+      "version": "7",
+      "when": 1782903000000,
+      "tag": "0060_cobranca_webhook_url",
+      "breakpoints": true
+    },
+    {
+      "idx": 61,
+      "version": "7",
+      "when": 1782903100000,
+      "tag": "0061_user_fees_wallet",
+      "breakpoints": true
+    },
+    {
+      "idx": 62,
+      "version": "7",
+      "when": 1782903200000,
+      "tag": "0062_partner_accounts",
+      "breakpoints": true
+    },
+    {
+      "idx": 63,
+      "version": "7",
+      "when": 1782903300000,
+      "tag": "0063_asaas_wallet",
+      "breakpoints": true
+    },
+    {
+      "idx": 64,
+      "version": "7",
+      "when": 1782903400000,
+      "tag": "0064_saldo_asaas",
+      "breakpoints": true
+    },
+    {
+      "idx": 65,
+      "version": "7",
+      "when": 1782903500000,
+      "tag": "0065_provider_credentials",
+      "breakpoints": true
+    },
+    {
+      "idx": 66,
+      "version": "7",
+      "when": 1782903600000,
+      "tag": "0066_withdrawal_pix_keys",
+      "breakpoints": true
+    },
+    {
+      "idx": 67,
+      "version": "7",
+      "when": 1782903700000,
+      "tag": "0067_boletos",
+      "breakpoints": true
+    },
+    {
+      "idx": 68,
+      "version": "7",
+      "when": 1782903800000,
+      "tag": "0068_temporary_pix_keys",
+      "breakpoints": true
+    },
+    {
+      "idx": 69,
+      "version": "7",
+      "when": 1782903900000,
+      "tag": "0069_asaas_sandbox_toggle",
+      "breakpoints": true
+    },
+    {
+      "idx": 70,
+      "version": "7",
+      "when": 1782904000000,
+      "breakpoints": true,
+      "tag": "0070_tutorials"
+    },
+    {
+      "idx": 71,
+      "version": "7",
+      "when": 1782904100000,
+      "breakpoints": true,
+      "tag": "0071_asaas_customer_env"
+    },
+    {
+      "idx": 72,
+      "version": "7",
+      "when": 1783807000000,
+      "breakpoints": true,
+      "tag": "0072_pix_dict_lookup"
+    },
+    {
+      "idx": 73,
+      "version": "7",
+      "when": 1783807100000,
+      "tag": "0073_card_cobrancas",
+      "breakpoints": true
+    },
+    {
+      "idx": 74,
+      "version": "7",
+      "when": 1783807200000,
+      "tag": "0074_saldo_negativo_chargeback",
+      "breakpoints": true
+    },
+    {
+      "idx": 75,
+      "version": "7",
+      "when": 1783807300000,
+      "breakpoints": true,
+      "tag": "0075_envio_retry"
+    },
+    {
+      "idx": 76,
+      "version": "7",
+      "when": 1783807400000,
+      "tag": "0076_card_fee_config",
+      "breakpoints": true
+    },
+    {
+      "idx": 77,
+      "version": "7",
+      "when": 1783807500000,
+      "tag": "0077_card_hold_and_no_interest",
+      "breakpoints": true
+    },
+    {
+      "idx": 78,
+      "version": "7",
+      "when": 1783807600000,
+      "tag": "0078_backfill_legacy_card_hold_and_fee_mode",
+      "breakpoints": true
+    }
+  ]
 }

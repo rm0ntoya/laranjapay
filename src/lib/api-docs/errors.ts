@@ -30,6 +30,14 @@ export const ERROR_CODES: ErrorCode[] = [
   { code: 'TWO_FACTOR_REQUIRED', status: 401, description: 'A conta tem 2FA ativado e o campo twoFactorCode está ausente ou incorreto — reenvie o login com o código correto.', occursOn: 'auth_login' },
   { code: 'ACCOUNT_SUSPENDED', status: 423, description: 'Conta suspensa — login bloqueado até a conta ser reativada. Só é retornado depois de validar a senha (não revela suspensão pra quem não tem a senha certa).', occursOn: 'auth_login' },
   { code: 'REFRESH_INVALID', status: 401, description: 'refresh_token inválido, expirado, desconhecido, ou já revogado (reuso de um refresh_token depois de rotacionado — ver get_security_guide).', occursOn: 'auth_refresh' },
+  { code: 'ASAAS_PAYER_REQUIRED', status: 422, description: 'A carteira Asaas está com Cliente Fixo desativado no admin — a requisição precisa do objeto payer (name e cpf_cnpj obrigatórios; email e phone opcionais).', occursOn: 'cashin (wallet terciaria), boleto_create' },
+  { code: 'ASAAS_PAYER_INCOMPLETE', status: 422, description: 'O objeto payer foi enviado mas está incompleto: ao informar qualquer dado do pagador, name e cpf_cnpj (11 ou 14 dígitos) são obrigatórios.', occursOn: 'cashin (wallet terciaria), boleto_create' },
+  { code: 'INVALID_WALLET_FOR_PAYER', status: 422, description: "O objeto payer só é aceito com wallet 'terciaria' (Asaas) — as demais carteiras não usam cadastro de pagador.", occursOn: 'cashin' },
+  { code: 'ASAAS_CUSTOMER_UNAVAILABLE', status: 422, description: 'Falha temporária ao preparar o cadastro do pagador na Asaas — tentar novamente em instantes.', occursOn: 'cashin (wallet terciaria), boleto_create' },
+  { code: 'INVALID_DUE_DATE', status: 422, description: 'due_date inválida: deve ser YYYY-MM-DD, hoje ou futura (calendário de São Paulo).', occursOn: 'boleto_create' },
+  { code: 'AMOUNT_BELOW_MIN', status: 422, description: 'Valor abaixo do mínimo permitido para boleto.', occursOn: 'boleto_create' },
+  { code: 'WALLET_DISABLED', status: 409, description: 'A carteira necessária está temporariamente desativada pelo admin.', occursOn: 'cashin, boleto_create' },
+  { code: 'INVALID_STATE', status: 409, description: 'Operação não permitida no estado atual do recurso (ex: cancelar boleto já pago ou já cancelado).', occursOn: 'boleto_cancel' },
 ];
 
 export function getErrorCodes(): ErrorCode[] {

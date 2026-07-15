@@ -1,6 +1,8 @@
 import { eq, and, sql } from "drizzle-orm";
 import type { DB } from "@/db/client";
-import type { PixProvider } from "@/lib/payments/types";
+import type { PixProvider, WalletId } from "@/lib/payments/types";
+import { walletFromProvider } from "@/lib/payments/types";
+import type { AsaasPayerInput } from "@/services/asaas-customer";
 import {
   cobrancas,
   transacoes,
@@ -43,8 +45,11 @@ export interface CriarCobrancaInput {
   /** Pagador informado (nem sempre é o dono da conta). Se ausente, usa os dados do usuário. */
   payerName?: string;
   payerDocument?: string;
-  /** Carteira de recebimento: 'onlyup' (padrão) ou 'ggpix'. */
-  wallet?: 'onlyup' | 'ggpix';
+  /** Carteira de recebimento: 'onlyup' (padrão), 'ggpix' ou 'asaas'. */
+  wallet?: WalletId;
+  /** Só carteira Asaas: pagador informado (vence o Cliente Fixo). Validação de
+   *  completude (name+cpfCnpj) é responsabilidade da borda (zod/route). */
+  asaasPayer?: AsaasPayerInput;
   /** absorb = taxa sai do recebível; pass = taxa somada ao QR (gross-up). */
   feeMode?: 'absorb' | 'pass';
   /** "Cobrar por Email": destinatário + customização de marca. Envio real acontece
@@ -119,6 +124,17 @@ export async function criarCobranca(
     recipientPhone = normalizePhone(input.recipientPhone);
   }
   const wallet = input.wallet ?? 'onlyup';
+  const { assertWalletEnabled } = await import("@/services/platform-settings");
+  await assertWalletEnabled(db, wallet);
+
+  let asaasCustomerId: string | undefined;
+  if (wallet === 'asaas') {
+    const { resolveAsaasCustomerId } = await import("@/services/asaas-customer");
+    const { getAsaasCustomers } = await import("@/lib/payments/instance");
+    const asaasCustomers = await getAsaasCustomers();
+    asaasCustomerId = await resolveAsaasCustomerId(db, asaasCustomers, input.userId, input.asaasPayer);
+  }
+
   const feeMode = input.feeMode ?? 'absorb';
   const { resolveFeeConfig } = await import("@/services/fee");
   const feeCfg = await resolveFeeConfig(db, input.userId, wallet);
@@ -158,6 +174,7 @@ export async function criarCobranca(
     externalId: cob.id,
     description: input.descricao ?? "Cobrança LaranjaPay",
     payer,
+    ...(asaasCustomerId ? { asaasCustomerId } : {}),
   });
 
   const [updated] = await db
@@ -248,7 +265,7 @@ export async function processCobrancaWebhook(
       valorBaseCents: cob.valorBaseCents,
       taxaCents: cob.taxaCents,
       custoGatewayCents: cob.custoGatewayCents,
-      provider: cob.provider === 'ggpix' ? 'ggpix' : 'onlyup',
+      provider: walletFromProvider(cob.provider),
       contraparte: ev.contraparte,
       providerRef: ev.providerEventId,
     });
@@ -321,8 +338,8 @@ export async function notifyCobrancaPaid(db: DB, cobrancaId: string): Promise<vo
   const { sendThankYouMessage } = await import('@/services/cobranca-reminders');
   await sendThankYouMessage(db, cob);
 
-  // Push notification (Plano 4, Task 0.6) — fire-and-forget, igual sendThankYouMessage:
-  // uma falha de push nunca pode derrubar o processamento do webhook de pagamento.
+  // Notificações (Plano 4, Task 0.6 + formalização 2026-07-11) — fire-and-forget, igual
+  // sendThankYouMessage: falha de notificação nunca pode derrubar o processamento do webhook.
   let contraparte = 'alguém';
   try {
     if (cob.transacaoId) {
@@ -332,14 +349,16 @@ export async function notifyCobrancaPaid(db: DB, cobrancaId: string): Promise<vo
         .where(eq(transacoes.id, cob.transacaoId));
       if (tx?.contraparte) contraparte = tx.contraparte;
     }
-    const { sendPushToUser } = await import('@/services/push');
     const titulo = 'PIX recebido';
     const mensagem = `Você recebeu ${formatBRL(cob.valorBaseCents)} de ${contraparte}`;
+    const { criarNotificacao } = await import('@/services/notificacoes');
+    await criarNotificacao(db, cob.userId, { tipo: 'pix_recebido', titulo, mensagem });
+    const { sendPushToUser } = await import('@/services/push');
     await sendPushToUser(db, cob.userId, titulo, mensagem);
     const { sendWebPushToUser } = await import('@/services/web-push');
     await sendWebPushToUser(db, cob.userId, titulo, mensagem);
   } catch (e) {
-    console.error('[notifyCobrancaPaid] push falhou', e);
+    console.error('[notifyCobrancaPaid] notificação falhou', e);
   }
 
   // Email de PIX recebido (Plano email 2026-07-06, Task 2) — best-effort, mesmo padrão.

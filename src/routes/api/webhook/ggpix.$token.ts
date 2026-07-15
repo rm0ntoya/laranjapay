@@ -15,18 +15,14 @@ function safeEqual(a: string, b: string): boolean {
 /**
  * Webhook da GGPixAPI.
  *
- * Tripla defesa:
- *  1) Token no PATH (GGPIXAPI_WEBHOOK_TOKEN) — a webhookUrl enviada à GGPix embute
- *     esse token; só quem o conhece chega aqui.
- *  2) Bearer token (GGPIXAPI_WEBHOOK_BEARER_TOKEN) — header `Authorization: Bearer ...`
- *     configurado no painel GGPix. Validado se a env estiver setada.
- *  3) HMAC-SHA256 (GGPIXAPI_WEBHOOK_HMAC_SECRET) sobre o corpo bruto, header
- *     `X-Webhook-Signature: t=,v1=`, com janela anti-replay de 300s. Validado se setado.
+ * Tripla defesa (agora lida via provider_credentials, com fallback env var — ver
+ * src/services/provider-credentials.ts):
+ *  1) Token no PATH (ggpix.WEBHOOK_TOKEN).
+ *  2) Bearer token (ggpix.WEBHOOK_BEARER_TOKEN) — header `Authorization: Bearer ...`.
+ *  3) HMAC-SHA256 (ggpix.WEBHOOK_HMAC_SECRET) sobre o corpo bruto, header
+ *     `X-Webhook-Signature: t=,v1=`, janela anti-replay de 300s.
  *
- * GGPix pode enviar Bearer, HMAC, ou ambos (config do painel). Exigimos cada um
- * cuja env correspondente esteja definida. Falha em qualquer um -> 401.
- * Autêntico -> 200 (mesmo sem cobrança/transação correspondente), para não
- * disparar os retries de 24h da GGPix.
+ * Falha em qualquer um -> 401. Autêntico -> 200 (evita retries de 24h da GGPix).
  */
 export const Route = createFileRoute("/api/webhook/ggpix/$token")({
   server: {
@@ -38,13 +34,16 @@ export const Route = createFileRoute("/api/webhook/ggpix/$token")({
             headers: { "Content-Type": "application/json" },
           });
 
-        const expectedToken = process.env.GGPIXAPI_WEBHOOK_TOKEN;
+        const { getDb } = await import("@/lib/server/db.server");
+        const { getCredential } = await import("@/services/provider-credentials");
+        const db = getDb();
+
+        const expectedToken = await getCredential(db, "ggpix", "WEBHOOK_TOKEN");
         if (!expectedToken || params.token !== expectedToken) {
           return unauthorized("unauthorized");
         }
 
-        // Bearer token (se configurado no painel + env).
-        const bearer = process.env.GGPIXAPI_WEBHOOK_BEARER_TOKEN;
+        const bearer = await getCredential(db, "ggpix", "WEBHOOK_BEARER_TOKEN");
         if (bearer) {
           const auth = request.headers.get("authorization") ?? "";
           if (!safeEqual(auth, `Bearer ${bearer}`)) return unauthorized("invalid bearer");
@@ -52,13 +51,11 @@ export const Route = createFileRoute("/api/webhook/ggpix/$token")({
 
         const rawBody = await request.text();
 
-        // HMAC (se configurado no painel + env).
-        const secret = process.env.GGPIXAPI_WEBHOOK_HMAC_SECRET;
+        const secret = await getCredential(db, "ggpix", "WEBHOOK_HMAC_SECRET");
         if (secret && !validateHmac(rawBody, request.headers.get("x-webhook-signature"), secret)) {
           return unauthorized("invalid signature");
         }
 
-        // exige pelo menos um mecanismo de autenticidade além do path token.
         if (!bearer && !secret) return unauthorized("auth not configured");
 
         return handleGgpixWebhook(rawBody);

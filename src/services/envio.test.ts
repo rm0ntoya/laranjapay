@@ -270,3 +270,107 @@ describe('criarEnvio', () => {
     expect(capturedDocument).toBe('11122233396');
   });
 });
+
+describe('retryEnvioAdmin', () => {
+  beforeAll(async () => { await ensureMigrated(); });
+  beforeEach(async () => { await truncateAll(); });
+
+  /** Cria um cash-out que FALHA no provedor (estornado, com destino gravado) e retorna a tx. */
+  async function criarEnvioFalho(userId: string) {
+    await setSecurityKey(testDb, userId, '246810');
+    const pixFalha: PixProvider = {
+      ...createMockGgpix(),
+      async cashOut() { return { providerRef: undefined, status: 'failed', failureReason: 'conta destino inexistente' } as never; },
+    };
+    await expect(criarEnvio(testDb, pixFalha, {
+      userId, amountCents: 50000, securityKey: '246810',
+      idempotencyKey: `env-falho-${Math.random().toString(36).slice(2)}`, ...RECIPIENT,
+    })).rejects.toMatchObject({ code: 'PAYMENT_REJECTED' });
+    const rows = await testDb.select().from(transacoes)
+      .where(eq(transacoes.userId, userId));
+    const tx = rows.filter((r) => r.estado === 'failed').at(-1)!;
+    expect(tx).toBeDefined();
+    expect(tx.pixKey).toBe(RECIPIENT.pixKey);
+    return tx;
+  }
+
+  it('reenviaa com o mesmo destino/valores e conclui', async () => {
+    const { user } = await createUser({ saldo: 100000, saldoGgpix: 100000 });
+    const falha = await criarEnvioFalho(user.id);
+    const saldoAntes = await getSaldo(testDb, user.id);
+
+    let captured: Record<string, unknown> = {};
+    const pixOk: PixProvider = {
+      ...createMockGgpix(),
+      async cashOut(i) { captured = i as unknown as Record<string, unknown>; return { providerRef: 'retry-ref-1', status: 'paid' }; },
+    };
+    const { retryEnvioAdmin } = await import('./envio');
+    const r = await retryEnvioAdmin(testDb, pixOk, {
+      transacaoId: falha.id, adminUserId: user.id, idempotencyKey: crypto.randomUUID(),
+    });
+
+    expect(r.status).toBe('completed');
+    expect(r.amountCents).toBe(falha.valorBaseCents);
+    expect(r.feeCents).toBe(falha.taxaCents);
+    expect(captured.pixKey).toBe(RECIPIENT.pixKey);
+    expect(captured.recipientName).toBe(RECIPIENT.recipientName);
+    // débito real de novo: valor+taxa saem do saldo
+    expect(await getSaldo(testDb, user.id)).toBe(saldoAntes - (falha.valorBaseCents + falha.taxaCents));
+    const [nova] = await testDb.select().from(transacoes).where(eq(transacoes.id, r.transacaoId));
+    expect(nova.retryOf).toBe(falha.id);
+    expect(nova.estado).toBe('completed');
+  });
+
+  it('bloqueia segunda retentativa quando já existe uma viva (ALREADY_RETRIED)', async () => {
+    const { user } = await createUser({ saldo: 200000, saldoGgpix: 200000 });
+    const falha = await criarEnvioFalho(user.id);
+    const pixOk: PixProvider = {
+      ...createMockGgpix(),
+      async cashOut() { return { providerRef: 'retry-ref-2', status: 'paid' }; },
+    };
+    const { retryEnvioAdmin } = await import('./envio');
+    await retryEnvioAdmin(testDb, pixOk, { transacaoId: falha.id, adminUserId: user.id, idempotencyKey: crypto.randomUUID() });
+    await expect(retryEnvioAdmin(testDb, pixOk, {
+      transacaoId: falha.id, adminUserId: user.id, idempotencyKey: crypto.randomUUID(),
+    })).rejects.toMatchObject({ code: 'ALREADY_RETRIED' });
+  });
+
+  it('retry que falha de novo libera nova retentativa e estorna o débito', async () => {
+    const { user } = await createUser({ saldo: 200000, saldoGgpix: 200000 });
+    const falha = await criarEnvioFalho(user.id);
+    const saldoAntes = await getSaldo(testDb, user.id);
+    const pixFalha: PixProvider = {
+      ...createMockGgpix(),
+      async cashOut() { return { providerRef: undefined, status: 'failed' } as never; },
+    };
+    const { retryEnvioAdmin } = await import('./envio');
+    await expect(retryEnvioAdmin(testDb, pixFalha, {
+      transacaoId: falha.id, adminUserId: user.id, idempotencyKey: crypto.randomUUID(),
+    })).rejects.toMatchObject({ code: 'PAYMENT_REJECTED' });
+    // saldo intocado (debitou e estornou) e uma nova retentativa é permitida
+    expect(await getSaldo(testDb, user.id)).toBe(saldoAntes);
+    const pixOk: PixProvider = { ...createMockGgpix(), async cashOut() { return { providerRef: 'ref', status: 'paid' }; } };
+    const r = await retryEnvioAdmin(testDb, pixOk, { transacaoId: falha.id, adminUserId: user.id, idempotencyKey: crypto.randomUUID() });
+    expect(r.status).toBe('completed');
+  });
+
+  it('rejeita transação completed (INVALID_STATE) e sem destino gravado (NO_RETRY_DATA)', async () => {
+    const { user } = await createUser({ saldo: 200000, saldoGgpix: 200000 });
+    await setSecurityKey(testDb, user.id, '246810');
+    const pixOk: PixProvider = { ...createMockGgpix(), async cashOut() { return { providerRef: 'x', status: 'paid' }; } };
+    const ok = await criarEnvio(testDb, pixOk, {
+      userId: user.id, amountCents: 10000, securityKey: '246810', idempotencyKey: 'env-ok-1', ...RECIPIENT,
+    });
+    const { retryEnvioAdmin } = await import('./envio');
+    await expect(retryEnvioAdmin(testDb, pixOk, {
+      transacaoId: ok.transacaoId, adminUserId: user.id, idempotencyKey: crypto.randomUUID(),
+    })).rejects.toMatchObject({ code: 'INVALID_STATE' });
+
+    // simula linha antiga (sem pix_key): falha + estornada mas sem dados de destino
+    const falha = await criarEnvioFalho(user.id);
+    await testDb.update(transacoes).set({ pixKey: null, pixKeyType: null }).where(eq(transacoes.id, falha.id));
+    await expect(retryEnvioAdmin(testDb, pixOk, {
+      transacaoId: falha.id, adminUserId: user.id, idempotencyKey: crypto.randomUUID(),
+    })).rejects.toMatchObject({ code: 'NO_RETRY_DATA' });
+  });
+});

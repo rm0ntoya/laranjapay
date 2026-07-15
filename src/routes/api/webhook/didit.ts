@@ -22,11 +22,11 @@ export const Route = createFileRoute("/api/webhook/didit")({
         const signature = request.headers.get("x-signature") ?? "";
         const timestamp = Number(request.headers.get("x-timestamp") ?? "0");
 
-        const valid = verifyWebhookSignature({
-          rawBody,
-          signature,
-          timestamp,
-          secret: process.env.DIDIT_WEBHOOK_SECRET!,
+        const { getCredential } = await import("@/services/provider-credentials");
+        const secret = await getCredential(db, "didit", "WEBHOOK_SECRET");
+
+        const valid = !!secret && verifyWebhookSignature({
+          rawBody, signature, timestamp, secret,
         });
         if (!valid) {
           return new Response(JSON.stringify({ error: "assinatura inválida" }), {

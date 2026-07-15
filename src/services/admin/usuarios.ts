@@ -57,7 +57,8 @@ export async function detalheUsuario(db: DB, userId: string): Promise<UsuarioDet
   const [k] = await db.select().from(kycSessions).where(eq(kycSessions.userId, userId));
   const carteiras = await movimentadoPorCarteira(db, userId);
   const saldoDisponivelCents = Number(c?.saldoDisponivelCents ?? 0);
-  const saldoALiberarCents = Number(c?.saldoALiberarCents ?? 0);
+  const { getSaldoPendenteCartao } = await import('@/services/card-balance-release');
+  const saldoALiberarCents = await getSaldoPendenteCartao(db, userId);
   return {
     id: u.id, fullName: u.fullName, email: u.email, username: u.username, cpf: u.cpf,
     status: u.status, kycStatus: u.kycStatus, createdAt: u.createdAt,

@@ -1,6 +1,6 @@
 export interface ApiEndpoint {
   name: string;
-  method: 'GET' | 'POST';
+  method: 'GET' | 'POST' | 'DELETE';
   path: string;
   scope: string | null;
   summary: string;
@@ -75,14 +75,66 @@ export const ENDPOINTS: ApiEndpoint[] = [
       currency: "string, opcional, só 'BRL' é aceito",
       external_id: 'string, opcional, idempotência — repetir gera DUPLICATE_EXTERNAL_ID',
       description: 'string, opcional',
-      wallet: "string, opcional, 'principal' | 'secundaria', default 'principal' — qual carteira recebe o PIX. Ver get_best_practices, seção 'Escolhendo a carteira'.",
+      wallet: "string, opcional, 'principal' | 'secundaria' | 'terciaria', default 'terciaria' (Asaas, carteira principal do produto) — qual carteira recebe o PIX. Ver get_best_practices, seção 'Escolhendo a carteira'.",
+      payer: "object, opcional, SÓ com wallet 'terciaria' (Asaas): { name, cpf_cnpj, email?, phone? }. Com 'Cliente Fixo (Asaas)' ATIVADO no admin, pode omitir — a cobrança usa os dados do próprio titular da conta e basta amount (+ description opcional). Com Cliente Fixo DESATIVADO, o payer é obrigatório (senão 422 ASAAS_PAYER_REQUIRED). Ao enviar qualquer campo do payer, name + cpf_cnpj (11 ou 14 dígitos) são obrigatórios.",
     },
     requestExample: `curl -X POST https://api.laranja.site/api/v2/transactions/cashin \\
   -H "Authorization: Bearer ACCESS_TOKEN" \\
   -H "Content-Type: application/json" \\
-  -d '{"amount": 10.50, "external_id": "pedido-123", "wallet": "secundaria"}'`,
-    responseExample: JSON.stringify({ success: true, transaction_id: 'uuid', external_id: 'pedido-123', currency: 'BRL', amount: 10.5, fee: 0.2, payment_method: 'pix', payment_info: { qrcode: '00020126...', expiration: 3600, expires_at: '2026-06-20T01:00:00Z' }, status: 'pending_payment', wallet: 'secundaria', postback_url: null, created_at: '2026-06-20T00:00:00Z' }, null, 2),
-    errors: ['UNAUTHORIZED', 'FORBIDDEN', 'MISSING_REQUIRED_FIELD', 'INVALID_AMOUNT', 'INVALID_CURRENCY', 'INVALID_WALLET', 'DUPLICATE_EXTERNAL_ID', 'NOT_FOUND'],
+  -d '{"amount": 10.50, "external_id": "pedido-123", "wallet": "terciaria", "payer": {"name": "Fulano da Silva", "cpf_cnpj": "12345678909"}}'`,
+    responseExample: JSON.stringify({ success: true, transaction_id: 'uuid', external_id: 'pedido-123', currency: 'BRL', amount: 10.5, fee: 0.2, payment_method: 'pix', payment_info: { qrcode: '00020126...', expiration: 3600, expires_at: '2026-06-20T01:00:00Z' }, status: 'pending_payment', wallet: 'terciaria', postback_url: null, created_at: '2026-06-20T00:00:00Z' }, null, 2),
+    errors: ['UNAUTHORIZED', 'FORBIDDEN', 'MISSING_REQUIRED_FIELD', 'INVALID_AMOUNT', 'INVALID_CURRENCY', 'INVALID_WALLET', 'INVALID_WALLET_FOR_PAYER', 'ASAAS_PAYER_REQUIRED', 'ASAAS_PAYER_INCOMPLETE', 'ASAAS_CUSTOMER_UNAVAILABLE', 'WALLET_DISABLED', 'DUPLICATE_EXTERNAL_ID', 'NOT_FOUND'],
+  },
+  {
+    name: 'boleto_create',
+    method: 'POST',
+    path: '/api/v2/boletos',
+    scope: 'boleto.manage',
+    summary: 'Gera um boleto bancário registrado (carteira Asaas).',
+    auth: 'Bearer access_token. Auth mobile (JWT de auth_login) ainda NÃO é aceita neste endpoint — ver get_security_guide.',
+    requestBody: {
+      amount: 'number, obrigatório, em reais (ex: 149.90)',
+      description: 'string, opcional',
+      due_date: "string, opcional, 'YYYY-MM-DD', hoje ou futura — default: hoje + 3 dias",
+      payer: "object, opcional: { name, cpf_cnpj, email?, phone? }. Com 'Cliente Fixo (Asaas)' ATIVADO no admin, pode omitir — o boleto sai em nome do próprio titular da conta e basta amount (+ description opcional). Com Cliente Fixo DESATIVADO, o payer é obrigatório (senão 422 ASAAS_PAYER_REQUIRED). Ao enviar qualquer campo do payer, name + cpf_cnpj (11 ou 14 dígitos) são obrigatórios.",
+      send_email: 'boolean, opcional, default false — envia o boleto por email pro pagador na criação (exige payer.email válido).',
+    },
+    requestExample: `curl -X POST https://api.laranja.site/api/v2/boletos \\
+  -H "Authorization: Bearer ACCESS_TOKEN" \\
+  -H "Content-Type: application/json" \\
+  -d '{"amount": 149.90, "description": "Pedido 123", "due_date": "2026-07-20", "payer": {"name": "Fulano da Silva", "cpf_cnpj": "12345678909", "email": "fulano@example.com"}}'`,
+    responseExample: JSON.stringify({
+      success: true,
+      boleto_id: 'uuid',
+      status: 'pending',
+      amount: 149.9,
+      fee: 3.5,
+      net_amount: 146.4,
+      description: 'Pedido 123',
+      due_date: '2026-07-20',
+      payer: { name: 'Fulano da Silva', cpf_cnpj: '12345678909' },
+      payment_info: {
+        bank_slip_url: 'https://api.laranja.site/boleto/uuid',
+        invoice_url: 'https://www.asaas.com/i/xxxx',
+        identification_field: null,
+      },
+      created_at: '2026-06-20T00:00:00Z',
+      request_id: 'uuid',
+      timestamp: '2026-06-20T00:00:00Z',
+    }, null, 2),
+    errors: ['UNAUTHORIZED', 'FORBIDDEN', 'MISSING_REQUIRED_FIELD', 'INVALID_AMOUNT', 'AMOUNT_BELOW_MIN', 'INVALID_DUE_DATE', 'ASAAS_PAYER_REQUIRED', 'ASAAS_PAYER_INCOMPLETE', 'ASAAS_CUSTOMER_UNAVAILABLE', 'WALLET_DISABLED'],
+  },
+  {
+    name: 'boleto_cancel',
+    method: 'DELETE',
+    path: '/api/v2/boletos/:id',
+    scope: 'boleto.manage',
+    summary: 'Cancela um boleto pendente. Boleto pago ou já cancelado retorna INVALID_STATE.',
+    auth: 'Bearer access_token. Auth mobile (JWT de auth_login) ainda NÃO é aceita neste endpoint.',
+    requestExample: `curl -X DELETE https://api.laranja.site/api/v2/boletos/BOLETO_ID \\
+  -H "Authorization: Bearer ACCESS_TOKEN"`,
+    responseExample: JSON.stringify({ success: true, boleto_id: 'uuid', status: 'canceled', request_id: 'uuid', timestamp: '2026-06-20T00:00:00Z' }, null, 2),
+    errors: ['UNAUTHORIZED', 'FORBIDDEN', 'NOT_FOUND', 'INVALID_STATE'],
   },
   {
     name: 'cashout',

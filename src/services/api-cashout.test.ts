@@ -150,7 +150,9 @@ describe('handleApiCashout', () => {
 
     await expect(handleApiCashout(testDb, onlyupPix, {
       userId: user.id, amountCents: 50000, apiAppId: app.id, externalId: 'ext-wallet-1', ...RECIPIENT,
-    })).rejects.toMatchObject({ code: 'INSUFFICIENT_FUNDS', message: expect.stringContaining('onlyup') });
+    // mensagem usa o rótulo público da carteira (principal/secundária), nunca o nome do
+    // provedor real (onlyup/ggpix) — ver PUBLIC_WALLET_LABEL em lib/errors.ts.
+    })).rejects.toMatchObject({ code: 'INSUFFICIENT_FUNDS', message: expect.stringContaining('principal') });
 
     const result = await handleApiCashout(testDb, ggpixPix, {
       userId: user.id, amountCents: 50000, apiAppId: app.id, externalId: 'ext-wallet-2', ...RECIPIENT,

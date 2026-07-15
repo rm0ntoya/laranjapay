@@ -1,5 +1,4 @@
 import { createFileRoute, useRouter } from "@tanstack/react-router";
-import { useState } from "react";
 import { ShieldCheck, Smartphone, RefreshCcw } from "lucide-react";
 import { getDashboardFn } from "@/lib/api/dashboard.functions";
 import { listarVendedoresDestaquePublicoFn } from "@/lib/api/vendedores-destaque-public.functions";
@@ -16,7 +15,6 @@ import GraficoRecebimentos from "@/painel/components/GraficoRecebimentos";
 import AtividadeRecente from "@/painel/components/AtividadeRecente";
 import TopVendedores from "@/painel/components/TopVendedores";
 import EliteBanner from "@/painel/components/EliteBanner";
-import { SacarAgoraModal } from "@/components/app/TransferModals";
 import { WebPushOptIn } from "@/components/app/WebPushOptIn";
 import { SkeletonBlock, SkeletonCard, SkeletonText } from "@/components/ui-pro/SkeletonBlock";
 
@@ -39,7 +37,6 @@ export const Route = createFileRoute("/app/")({
 function Dashboard() {
   const { dashboard, vendedores, links, seguranca } = Route.useLoaderData();
   const data = mapDashboardToPainelData(dashboard, vendedores, links, seguranca);
-  const [sacarOpen, setSacarOpen] = useState(false);
 
   return (
     <PainelDataProvider value={data}>
@@ -60,10 +57,7 @@ function Dashboard() {
 
         <PrimeirosPassos />
         <SaldoCard />
-        <AcoesRapidas
-          onSacar={() => data.autoWithdrawRaw && setSacarOpen(true)}
-          sacarDisabled={!data.autoWithdrawRaw}
-        />
+        <AcoesRapidas />
         <StatCards />
         <SaqueAutomatico />
         <GraficoRecebimentos />
@@ -85,9 +79,6 @@ function Dashboard() {
         )}
       </div>
 
-      {data.autoWithdrawRaw && (
-        <SacarAgoraModal open={sacarOpen} onClose={() => setSacarOpen(false)} autoWithdraw={data.autoWithdrawRaw} />
-      )}
       <WebPushOptIn />
     </PainelDataProvider>
   );

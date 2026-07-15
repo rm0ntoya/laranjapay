@@ -1,6 +1,6 @@
 import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
-import { LayoutDashboard, Users, Percent, Bell, ShieldCheck, Gift, Coins, Settings, ArrowLeftRight, MessageCircle, Send, Trophy } from 'lucide-react';
+import { LayoutDashboard, Users, Percent, Bell, ShieldCheck, Gift, Coins, Settings, ArrowLeftRight, MessageCircle, Send, Trophy, KeyRound, CreditCard } from 'lucide-react';
 
 const NAV = [
   { to: '/admin', label: 'Visão geral', icon: LayoutDashboard, enabled: true },
@@ -9,9 +9,11 @@ const NAV = [
   { to: '/admin/afiliados', label: 'Afiliados', icon: Gift, enabled: true },
   { to: '/admin/taxas', label: 'Taxas', icon: Percent, enabled: true },
   { to: '/admin/taxas-whatsapp', label: 'Taxas WhatsApp', icon: MessageCircle, enabled: true },
+  { to: '/admin/taxas-cartao', label: 'Taxas Cartão', icon: CreditCard, enabled: true },
   { to: '/admin/envio-em-massa', label: 'Envio em Massa', icon: Send, enabled: true },
   { to: '/admin/tesouraria', label: 'Tesouraria', icon: Coins, enabled: true },
   { to: '/admin/configuracoes', label: 'Configurações', icon: Settings, enabled: true },
+  { to: '/admin/integracoes', label: 'Integrações', icon: KeyRound, enabled: true },
   { to: '/admin/notificacoes-teste', label: 'Notificações', icon: Bell, enabled: true },
   { to: '/admin/vendedores-destaque', label: 'Vendedores em Destaque', icon: Trophy, enabled: true },
   { to: '#', label: 'Auditoria', icon: ShieldCheck, enabled: false },

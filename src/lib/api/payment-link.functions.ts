@@ -2,7 +2,9 @@ import { createServerFn } from '@tanstack/react-start';
 import { z } from 'zod';
 import { authMiddleware } from '@/lib/auth-middleware';
 
-const baseLinkInput = {
+/** Exportado pra teste de contrato do schema (ver payment-link-schema.test.ts): garante
+ *  que `wallet` omitido não colapsa pra um default que sobrescreveria o valor no update. */
+export const baseLinkInput = {
   title: z.string().min(1).max(120),
   description: z.string().max(500).optional(),
   priceMode: z.enum(['fixed', 'open', 'offer']),
@@ -11,7 +13,12 @@ const baseLinkInput = {
   minAmountCents: z.number().int().positive().nullable().optional(),
   maxAmountCents: z.number().int().positive().nullable().optional(),
   feeMode: z.enum(['absorb', 'pass']).optional(),
-  wallet: z.enum(['onlyup', 'ggpix']).optional().default('onlyup'),
+  // SEM .default('onlyup'): o schema é compartilhado entre criar e atualizar. Com default,
+  // omitir wallet num update virava 'onlyup' e sobrescrevia o valor existente do link
+  // (quebrando links 'asaas'+acceptsBoleto no 1º edite). O default de criação fica no
+  // serviço (criarLink: `args.wallet ?? "onlyup"`); no update, `args.wallet ?? existing.wallet`
+  // preserva. Optional puro faz a chave sumir do parse quando omitida — que é o correto aqui.
+  wallet: z.enum(['onlyup', 'ggpix', 'asaas']).optional(),
   bannerAssetId: z.string().uuid().nullable().optional(),
   primaryColor: z.string().optional(),
   accentColor: z.string().optional(),
@@ -27,6 +34,10 @@ const baseLinkInput = {
   deliveryContent: z.string().max(2000).nullable().optional(),
   deliveryEmailSubject: z.string().max(200).nullable().optional(),
   deliveryEmailBody: z.string().max(5000).nullable().optional(),
+  acceptsBoleto: z.boolean().optional(),
+  acceptsCard: z.boolean().optional(),
+  maxInstallments: z.number().int().min(1).max(12).optional(),
+  maxInstallmentsNoInterest: z.number().int().min(1).max(12).optional(),
 };
 
 export const listarLinksFn = createServerFn({ method: 'GET' })
@@ -103,6 +114,7 @@ export const getCheckoutFn = createServerFn({ method: 'GET' })
 export const criarCheckoutCobrancaFn = createServerFn({ method: 'POST' })
   .inputValidator(z.object({
     slug: z.string().min(1).max(64),
+    method: z.enum(['pix', 'boleto']).optional().default('pix'),
     payerName: z.string().max(120).optional(),
     payerEmail: z.string().max(160).optional(),
     payerCpf: z.string().max(20).optional(),
@@ -111,10 +123,33 @@ export const criarCheckoutCobrancaFn = createServerFn({ method: 'POST' })
   }))
   .handler(async ({ data }) => {
     const { getDb } = await import('@/lib/server/db.server');
-    const { pix } = await import('@/lib/payments/instance');
+    const db = getDb();
+
+    if (data.method === 'boleto') {
+      const { DomainError } = await import('@/lib/errors');
+      if (!data.payerName?.trim() || !data.payerCpf?.trim()) {
+        throw new DomainError('nome e CPF são obrigatórios para boleto', 'PAYER_DOC_REQUIRED');
+      }
+      const { getAsaasBoleto, getAsaasCustomers } = await import('@/lib/payments/instance');
+      const [boletoClient, customersClient] = await Promise.all([getAsaasBoleto(), getAsaasCustomers()]);
+      const { criarBoletoCheckout } = await import('@/services/payment-link');
+      const r = await criarBoletoCheckout(db, boletoClient, customersClient, {
+        slug: data.slug,
+        payerName: data.payerName,
+        payerEmail: data.payerEmail,
+        payerCpf: data.payerCpf,
+        amountCents: data.amountCents,
+        couponCode: data.couponCode,
+        postbackUrl: `${process.env.APP_URL}/api/webhook/ggpix`,
+      });
+      return { method: 'boleto' as const, boletoId: r.boletoId, bankSlipUrl: r.bankSlipUrl, invoiceUrl: r.invoiceUrl };
+    }
+
+    const { getPix } = await import('@/lib/payments/instance');
+    const pix = await getPix();
     const { criarCheckoutCobranca } = await import('@/services/payment-link');
     const { centsToReais } = await import('@/adapters/money');
-    const r = await criarCheckoutCobranca(getDb(), pix, {
+    const r = await criarCheckoutCobranca(db, pix, {
       slug: data.slug,
       payerName: data.payerName,
       payerEmail: data.payerEmail,
@@ -123,7 +158,7 @@ export const criarCheckoutCobrancaFn = createServerFn({ method: 'POST' })
       couponCode: data.couponCode,
       postbackUrl: `${process.env.APP_URL}/api/webhook/ggpix`,
     });
-    return { cobrancaId: r.cobrancaId, qrCode: r.qrCode, valorExibicao: centsToReais(r.valorExibicaoCents) };
+    return { method: 'pix' as const, cobrancaId: r.cobrancaId, qrCode: r.qrCode, valorExibicao: centsToReais(r.valorExibicaoCents) };
   });
 
 export const getCheckoutStatusFn = createServerFn({ method: 'GET' })
@@ -132,4 +167,62 @@ export const getCheckoutStatusFn = createServerFn({ method: 'GET' })
     const { getDb } = await import('@/lib/server/db.server');
     const { getCheckoutStatus } = await import('@/services/payment-link');
     return getCheckoutStatus(getDb(), data.cobrancaId);
+  });
+
+export const previewCardInstallmentsFn = createServerFn({ method: 'GET' })
+  .inputValidator(z.object({
+    slug: z.string().min(1).max(64),
+    amountCents: z.number().int().positive().optional(),
+    couponCode: z.string().max(40).optional(),
+  }))
+  .handler(async ({ data }) => {
+    const { getDb } = await import('@/lib/server/db.server');
+    const { previewCardInstallments } = await import('@/services/payment-link');
+    return previewCardInstallments(getDb(), data);
+  });
+
+// ---- Checkout de cartão (público, sem auth) ----
+
+/** Exportado pra teste de contrato (ver card-checkout.functions.test.ts). */
+export const cardCheckoutInputSchema = z.object({
+  slug: z.string().min(1).max(64),
+  payerName: z.string().min(3).max(120),
+  payerEmail: z.string().email().max(160),
+  payerCpf: z.string().max(20),
+  postalCode: z.string().max(12),
+  addressNumber: z.string().max(12),
+  phone: z.string().max(20),
+  amountCents: z.number().int().positive().optional(),
+  couponCode: z.string().max(40).optional(),
+  installmentCount: z.number().int().min(1).max(12).default(1),
+  card: z.object({
+    holderName: z.string().min(2).max(60),
+    number: z.string().regex(/^\d{13,19}$/),
+    expiryMonth: z.string().regex(/^(0?[1-9]|1[0-2])$/),
+    expiryYear: z.string().regex(/^20\d{2}$/),
+    ccv: z.string().regex(/^\d{3,4}$/),
+  }),
+});
+
+export const criarCheckoutCartaoFn = createServerFn({ method: 'POST' })
+  .inputValidator(cardCheckoutInputSchema)
+  .handler(async ({ data }) => {
+    // IP do comprador: mesmo padrão já usado no repo (auth.functions.ts,
+    // verification.functions.ts, partner.functions.ts) — getRequestHeaders() do TanStack
+    // Start só resolve dentro do contexto de uma request HTTP real.
+    const { getRequestHeaders } = await import('@tanstack/react-start/server');
+    const { clientIpFrom } = await import('@/lib/server/rate-limit');
+    const ip = clientIpFrom(getRequestHeaders());
+
+    const { getDb } = await import('@/lib/server/db.server');
+    const { getAsaasCard, getAsaasCustomers } = await import('@/lib/payments/instance');
+    const [cardClient, customersClient] = await Promise.all([getAsaasCard(), getAsaasCustomers()]);
+
+    // processarCheckoutCartao mora em services/card-checkout.ts (não neste arquivo) — este
+    // módulo é importado por componentes client (LinkEditor.tsx) pros outros server fns; um
+    // export de função com corpo real (mesmo só com imports dinâmicos dentro) no topo deste
+    // arquivo puxa a cadeia pro bundle do navegador e quebra o build (driver postgres não
+    // roda no client). Import dinâmico aqui mantém esse arquivo só com stubs/schema puros.
+    const { processarCheckoutCartao } = await import('@/services/card-checkout');
+    return processarCheckoutCartao(getDb(), cardClient, customersClient, ip, data);
   });

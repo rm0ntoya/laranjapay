@@ -2,16 +2,24 @@ import { useState, useRef } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { Upload, Loader2, X, Plus } from "lucide-react";
+import { Upload, Loader2, X, Plus, Zap, Building2, Layers, Palette, Lightbulb, Mail, CreditCard, FileText } from "lucide-react";
 import { criarLinkFn, atualizarLinkFn } from "@/lib/api/payment-link.functions";
 import { listarOfertasAtivasFn } from "@/lib/api/product.functions";
 import { listarCuponsFn, criarCupomFn, excluirCupomFn } from "@/lib/api/coupon.functions";
 import { uploadAssetFn } from "@/lib/api/link-asset.functions";
 import type { CreatorPack } from "@/db/schema";
+import type { WalletId } from "@/lib/payments/types";
 
 type PriceMode = "fixed" | "open" | "offer";
 type FeeMode = "absorb" | "pass";
 type FieldMode = "off" | "optional" | "required";
+
+/** Nomes de exibição — nunca expomos o provedor real ao usuário final. */
+const WALLET_LABEL: Record<WalletId, string> = {
+  onlyup: "PIX Principal",
+  ggpix: "PIX Plus",
+  asaas: "PIX Turbo",
+};
 
 export interface LinkEditorInitial {
   id?: string;
@@ -24,6 +32,11 @@ export interface LinkEditorInitial {
   minReais?: string;
   maxReais?: string;
   feeMode?: FeeMode;
+  wallet?: WalletId;
+  acceptsBoleto?: boolean;
+  acceptsCard?: boolean;
+  maxInstallments?: number;
+  maxInstallmentsNoInterest?: number;
   bannerAssetId?: string | null;
   primaryColor?: string;
   accentColor?: string;
@@ -61,6 +74,15 @@ export function LinkEditor({
   const [min, setMin] = useState(initial.minReais ?? "");
   const [max, setMax] = useState(initial.maxReais ?? "");
   const [feeMode, setFeeMode] = useState<FeeMode>(initial.feeMode ?? "absorb");
+  const [wallet, setWallet] = useState<WalletId>(initial.wallet ?? "onlyup");
+  const [acceptsBoleto, setAcceptsBoleto] = useState(initial.acceptsBoleto ?? false);
+  const [acceptsCard, setAcceptsCard] = useState(initial.acceptsCard ?? false);
+  const [maxInstallments, setMaxInstallments] = useState(initial.maxInstallments ?? 1);
+  const [maxInstallmentsNoInterest, setMaxInstallmentsNoInterest] = useState(initial.maxInstallmentsNoInterest ?? 1);
+  const handleWalletChange = (w: WalletId) => {
+    setWallet(w);
+    if (w !== "asaas") setAcceptsBoleto(false);
+  };
   const [bannerAssetId, setBannerAssetId] = useState<string | null>(initial.bannerAssetId ?? null);
   const [primaryColor, setPrimaryColor] = useState(initial.primaryColor ?? "#10b981");
   const [accentColor, setAccentColor] = useState(initial.accentColor ?? "#0ea5e9");
@@ -103,6 +125,13 @@ export function LinkEditor({
 
   const effectivePriceMode: PriceMode = checkoutTemplate === "creator" ? "open" : priceMode;
 
+  // Só estes modelos de checkout renderizam a opção de boleto pro comprador
+  // (simples/creator não têm seletor de método). Boleto exige carteira asaas E um
+  // desses modelos — senão o toggle não teria efeito no checkout (era um no-op silencioso).
+  const BOLETO_TEMPLATES = ["formal", "completo"] as const;
+  const templateSuportaBoleto = (BOLETO_TEMPLATES as readonly string[]).includes(checkoutTemplate);
+  const boletoDisponivel = wallet === "asaas" && templateSuportaBoleto;
+
   const buildPayload = () => ({
     title,
     description: description || undefined,
@@ -122,6 +151,11 @@ export function LinkEditor({
           ? Math.max(...creatorPacks.map((p) => p.priceCents))
           : null,
     feeMode,
+    wallet,
+    acceptsBoleto: boletoDisponivel ? acceptsBoleto : false,
+    acceptsCard,
+    maxInstallments: acceptsCard ? maxInstallments : 1,
+    maxInstallmentsNoInterest: acceptsCard ? Math.min(maxInstallmentsNoInterest, maxInstallments) : 1,
     bannerAssetId,
     primaryColor,
     accentColor,
@@ -349,6 +383,90 @@ export function LinkEditor({
                 recebe o valor cheio. Desligado: a taxa sai do que você recebe.
               </span>
             </label>
+
+            <div className="space-y-2">
+              <p className="text-sm font-medium">Carteira de recebimento</p>
+              <div className="flex flex-wrap gap-2">
+                {(["onlyup", "ggpix", "asaas"] as WalletId[]).map((w) => (
+                  <button
+                    key={w}
+                    type="button"
+                    onClick={() => handleWalletChange(w)}
+                    className={
+                      wallet === w
+                        ? "rounded-lg border-2 border-primary px-3 py-2 text-sm font-medium"
+                        : "rounded-lg border border-border px-3 py-2 text-sm text-muted-foreground"
+                    }
+                  >
+                    {WALLET_LABEL[w]}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {boletoDisponivel && (
+              <label className="flex items-center gap-3 rounded-xl border border-border p-3 text-sm">
+                <input
+                  type="checkbox"
+                  checked={acceptsBoleto}
+                  onChange={(e) => setAcceptsBoleto(e.target.checked)}
+                />
+                <span>
+                  <b>Aceitar pagamento por boleto.</b> O comprador poderá escolher pagar por
+                  boleto bancário além do PIX neste link.
+                </span>
+              </label>
+            )}
+            {wallet === "asaas" && !templateSuportaBoleto && (
+              <p className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-xs text-amber-700 dark:text-amber-400">
+                O boleto está disponível apenas nos modelos de checkout <b>Formal</b> e{" "}
+                <b>Completo</b> (aba Modelo). Troque o modelo para oferecer boleto neste link.
+              </p>
+            )}
+
+            <label className="flex items-center gap-3 rounded-xl border border-border p-3 text-sm">
+              <input
+                type="checkbox"
+                checked={acceptsCard}
+                onChange={(e) => setAcceptsCard(e.target.checked)}
+              />
+              <span>
+                <b>Aceitar cartão de crédito.</b> O comprador poderá pagar com cartão de crédito
+                (à vista ou parcelado) além do PIX neste link.
+              </span>
+            </label>
+
+            {acceptsCard && (
+              <div className="space-y-2">
+                <p className="text-sm font-medium">Parcelamento máximo</p>
+                <select
+                  value={maxInstallments}
+                  onChange={(e) => setMaxInstallments(parseInt(e.target.value, 10))}
+                  className="rounded-lg border border-border bg-background px-3 py-2 text-sm"
+                >
+                  {Array.from({ length: 12 }, (_, i) => i + 1).map((n) => (
+                    <option key={n} value={n}>
+                      {n === 1 ? "1x (à vista)" : `${n}x`}
+                    </option>
+                  ))}
+                </select>
+
+                <div className="mt-3">
+                  <p className="text-sm font-medium">Sem juros até</p>
+                  <select
+                    value={maxInstallmentsNoInterest}
+                    onChange={(e) => setMaxInstallmentsNoInterest(Number(e.target.value))}
+                    className="mt-1 w-full rounded-xl border border-border bg-background px-3 py-2 text-sm"
+                  >
+                    {Array.from({ length: maxInstallments }, (_, i) => i + 1).map((n) => (
+                      <option key={n} value={n}>
+                        {n}x sem juros{n < maxInstallments ? ` (acima de ${n}x, juros pro comprador)` : " (todas sem juros)"}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+            )}
           </div>
         )}
 
@@ -472,10 +590,10 @@ export function LinkEditor({
             <p className="text-sm font-medium text-white">Modelo de checkout</p>
             <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
               {([
-                { id: "simples", title: "Simples / Express", subtitle: "mínimo de fricção, ideal para produtos digitais", emoji: "⚡" },
-                { id: "formal", title: "Formal / Corporativo", subtitle: "2 colunas, todos os campos, aspecto profissional", emoji: "🏢" },
-                { id: "completo", title: "Completo / Multi-Etapas", subtitle: "PIX + cartão + boleto + wallets", emoji: "🔷" },
-                { id: "creator", title: "Creator / Premium", subtitle: "prévias, packs, conteúdo exclusivo", emoji: "🎨" },
+                { id: "simples", title: "Simples / Express", subtitle: "mínimo de fricção, ideal para produtos digitais", Icon: Zap },
+                { id: "formal", title: "Formal / Corporativo", subtitle: "2 colunas, todos os campos, aspecto profissional", Icon: Building2 },
+                { id: "completo", title: "Completo / Multi-Etapas", subtitle: "PIX + cartão + boleto + wallets", Icon: Layers },
+                { id: "creator", title: "Creator / Premium", subtitle: "prévias, packs, conteúdo exclusivo", Icon: Palette },
               ] as const).map((t) => (
                 <button
                   key={t.id}
@@ -486,7 +604,7 @@ export function LinkEditor({
                       : "border-white/[0.06] bg-white/[0.02] hover:border-white/20"
                   }`}
                 >
-                  <span className="text-2xl">{t.emoji}</span>
+                  <t.Icon className={`h-6 w-6 ${checkoutTemplate === t.id ? "text-[#ff8a3d]" : "text-white/70"}`} />
                   <p className={`text-[13.5px] font-semibold ${checkoutTemplate === t.id ? "text-white" : "text-white/80"}`}>
                     {t.title}
                   </p>
@@ -662,7 +780,7 @@ export function LinkEditor({
                       <input
                         value={deliveryEmailSubject}
                         onChange={(e) => setDeliveryEmailSubject(e.target.value)}
-                        placeholder="Seu acesso chegou! 🎉"
+                        placeholder="Seu acesso chegou!"
                         maxLength={200}
                         className="mt-1 w-full rounded-xl border border-white/[0.08] bg-white/[0.03] text-white outline-none transition-colors focus:border-[#ff6a00]/50 px-4 py-2.5"
                       />
@@ -700,8 +818,8 @@ export function LinkEditor({
                     style={{ transform: "scale(0.85)", transformOrigin: "top center", width: "118%", height: "118%", marginLeft: "-9%" }}
                   />
                 </div>
-                <p className="text-xs text-white/45 text-center">
-                  💡 Salve o link para ver as mudanças refletidas na prévia
+                <p className="flex items-center justify-center gap-1 text-xs text-white/45 text-center">
+                  <Lightbulb className="h-3.5 w-3.5" /> Salve o link para ver as mudanças refletidas na prévia
                 </p>
               </div>
             ) : (
@@ -980,8 +1098,8 @@ function CheckoutPreviewMock({
           <div className="p-4 space-y-3">
             <div className="rounded-2xl border border-gray-200 bg-white overflow-hidden">
               <div className="flex border-b border-gray-200">
-                {["⚡ PIX", "💳 Cartão", "📄 Boleto"].map((t, i) => (
-                  <div key={t} className={`flex-1 py-2 text-center text-xs font-semibold ${i === 0 ? "border-b-2" : "text-gray-400"}`} style={i === 0 ? { borderColor: primaryColor, color: primaryColor } : {}}>{t}</div>
+                {[{ Icon: Zap, label: "PIX" }, { Icon: CreditCard, label: "Cartão" }, { Icon: FileText, label: "Boleto" }].map(({ Icon, label }, i) => (
+                  <div key={label} className={`flex flex-1 items-center justify-center gap-1 py-2 text-center text-xs font-semibold ${i === 0 ? "border-b-2" : "text-gray-400"}`} style={i === 0 ? { borderColor: primaryColor, color: primaryColor } : {}}><Icon className="h-3 w-3" /> {label}</div>
                 ))}
               </div>
               <div className="p-4 space-y-2">
@@ -1009,7 +1127,7 @@ function CheckoutPreviewMock({
           <div className="h-10 w-full rounded-xl border border-white/[0.08] bg-white/[0.03] text-white outline-none transition-colors focus:border-[#ff6a00]/50" />
         </div>
         {hasDelivery && (
-          <p className="text-xs text-muted-foreground">✉️ Acesso enviado por email após pagamento</p>
+          <p className="flex items-center gap-1 text-xs text-muted-foreground"><Mail className="h-3.5 w-3.5" /> Acesso enviado por email após pagamento</p>
         )}
         <button className="w-full rounded-xl py-3 text-sm font-semibold text-white" style={{ background: primaryColor }}>
           Pagar com PIX

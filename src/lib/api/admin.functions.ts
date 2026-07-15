@@ -45,7 +45,8 @@ export const getAdminMetricsFn = createServerFn({ method: 'GET' })
 export const getAdminBalanceFn = createServerFn({ method: 'GET' })
   .middleware([adminMiddleware])
   .handler(async () => {
-    const { pix } = await import('@/lib/payments/instance');
+    const { getPix } = await import('@/lib/payments/instance');
+    const pix = await getPix();
     try {
       return { ok: true as const, ...(await pix.getBalance()) };
     } catch {

@@ -18,6 +18,10 @@ import {
   ShieldCheck,
   ChevronLeft,
   Download,
+  Info,
+  Rocket,
+  Zap,
+  Gem,
 } from "lucide-react";
 import { toast } from "sonner";
 import { generateQrWithLogoDataUrl } from "@/lib/qrcode-with-logo";
@@ -30,14 +34,14 @@ import {
   calcularTaxaFn,
   getWalletFeesFn,
 } from "@/lib/api/cobranca.functions";
-import { criarEnvioFn } from "@/lib/api/envio.functions";
+import { getActiveWalletsFn, getSendableWalletsFn } from "@/lib/api/wallets.functions";
+import { criarEnvioFn, consultarChavePixFn } from "@/lib/api/envio.functions";
 import { status2faFn } from "@/lib/api/two-factor.functions";
 import { SecurityKeypad } from "@/components/security/SecurityKeypad";
-import { detectPixKeyType, pixKeyTypeLabel } from "@/domain/pix";
-import { useQuery } from "@tanstack/react-query";
+import { detectPixKeyType, pixKeyTypeLabel, isAmbiguousPixKey } from "@/domain/pix";
+import { useQuery, useMutation } from "@tanstack/react-query";
 import { gerarComprovantePdf } from "@/lib/comprovante-pdf";
 import logoUrl from "@/assets/laranajapay-logo.png";
-import type { AutoWithdrawView } from "@/adapters/auto-withdraw";
 
 /* ----------------------------- Context ----------------------------- */
 
@@ -102,13 +106,12 @@ function Modal({
   return createPortal(
     <div className="fixed inset-0 z-[100] flex items-end justify-center p-0 sm:items-center sm:p-4">
       <div
-        className="absolute inset-0 bg-black/70 backdrop-blur-md animate-in fade-in"
+        className="absolute inset-0 bg-foreground/50 backdrop-blur-sm animate-in fade-in"
         onClick={onClose}
       />
       <div className="relative w-full max-w-md animate-in fade-in slide-in-from-bottom-4 sm:zoom-in-95">
-        <div className="max-h-[90dvh] overflow-y-auto rounded-t-3xl border border-white/[0.08] bg-black/60 p-6 shadow-2xl shadow-black/60 backdrop-blur-xl sm:rounded-3xl">
-          <div className="pointer-events-none absolute inset-x-0 top-0 h-32 rounded-t-3xl bg-gradient-to-b from-[#ff6a00]/[0.07] to-transparent" />
-          <div className="relative">{children}</div>
+        <div className="max-h-[90dvh] overflow-y-auto rounded-t-3xl border border-border bg-card p-6 shadow-elevated sm:rounded-3xl">
+          {children}
         </div>
       </div>
     </div>,
@@ -132,26 +135,26 @@ function ModalHeader({
   tint: string;
 }) {
   return (
-    <div className="mb-6 flex items-center gap-3">
+    <div className="mb-5 flex items-center gap-3">
       {onBack ? (
         <button
           onClick={onBack}
           aria-label="Voltar"
-          className="relative grid h-9 w-9 place-items-center rounded-xl border border-white/[0.08] bg-white/[0.03] text-white transition-colors after:absolute after:-inset-0.5 hover:bg-white/[0.06]"
+          className="relative grid h-9 w-9 place-items-center rounded-lg text-foreground after:absolute after:-inset-0.5 hover:bg-muted"
         >
           <ChevronLeft className="h-5 w-5" />
         </button>
       ) : (
-        <span className={cn("grid h-11 w-11 place-items-center rounded-2xl ring-1 ring-white/10", tint)}>{icon}</span>
+        <span className={cn("grid h-11 w-11 place-items-center rounded-xl", tint)}>{icon}</span>
       )}
       <div className="flex-1">
-        <h2 className="text-lg font-semibold tracking-tight text-white">{title}</h2>
-        {subtitle && <p className="font-mono text-[11px] uppercase tracking-wider text-white/50">{subtitle}</p>}
+        <h2 className="text-lg font-semibold text-foreground">{title}</h2>
+        {subtitle && <p className="text-xs text-muted-foreground">{subtitle}</p>}
       </div>
       <button
         onClick={onClose}
         aria-label="Fechar"
-        className="relative grid h-9 w-9 place-items-center rounded-xl border border-white/[0.08] bg-white/[0.03] text-white/60 transition-colors after:absolute after:-inset-0.5 hover:bg-white/[0.06] hover:text-white"
+        className="relative grid h-9 w-9 place-items-center rounded-lg text-muted-foreground after:absolute after:-inset-0.5 hover:bg-muted hover:text-foreground"
       >
         <X className="h-5 w-5" />
       </button>
@@ -171,15 +174,15 @@ function SuccessAnim({
   return (
     <div className="py-4 text-center">
       <div className="relative mx-auto grid h-24 w-24 place-items-center">
-        <span className="absolute inset-0 rounded-full bg-[#ff6a00]/20 animate-ping-slow" />
-        <span className="absolute inset-2 rounded-full bg-[#ff6a00]/15" />
-        <CheckCircle2 className="relative h-16 w-16 text-[#ff8a3d] animate-pop" />
+        <span className="absolute inset-0 rounded-full bg-success/20 animate-ping-slow" />
+        <span className="absolute inset-2 rounded-full bg-success/15" />
+        <CheckCircle2 className="relative h-16 w-16 text-success animate-pop" />
       </div>
-      <h2 className="mt-4 text-xl font-bold text-balance text-white">{title}</h2>
-      <p className="mt-1 text-sm text-white/60">{description}</p>
+      <h2 className="mt-4 text-xl font-bold text-balance text-foreground">{title}</h2>
+      <p className="mt-1 text-sm text-muted-foreground">{description}</p>
       <button
         onClick={onClose}
-        className="mt-6 h-12 w-full rounded-2xl bg-gradient-brand text-sm font-semibold text-primary-foreground shadow-lg shadow-[#ff6a00]/25 transition-transform active:scale-[0.96]"
+        className="mt-6 h-12 w-full rounded-xl bg-gradient-brand text-sm font-semibold text-primary-foreground transition-transform active:scale-[0.96]"
       >
         Concluir
       </button>
@@ -188,12 +191,12 @@ function SuccessAnim({
 }
 
 function inputCls() {
-  return "h-11 w-full rounded-xl border border-white/[0.08] bg-white/[0.03] px-4 text-[16px] text-white outline-none transition-colors placeholder:text-white/30 focus:border-[#ff6a00] focus:ring-2 focus:ring-[#ff6a00]/30 sm:text-sm";
+  return "h-11 w-full rounded-xl border border-border bg-background px-4 text-[16px] text-foreground outline-none focus:border-lp-orange-light focus:ring-2 focus:ring-lp-orange-light/40 sm:text-sm";
 }
 
 /* ----------------------------- Send modal ----------------------------- */
 
-type SendStep = "form" | "confirm" | "key" | "totp" | "loading" | "success";
+type SendStep = "wallet" | "details" | "valor" | "confirm" | "key" | "totp" | "loading" | "success";
 
 interface EnvioResultado {
   transacaoId: string;
@@ -208,28 +211,8 @@ const STATUS_ENVIO: Record<string, string> = {
   pending: "Pendente",
 };
 
-/** Monta o payload de `criarEnvioFn` a partir da config de saque automático + valor digitado pelo usuário. */
-export function buildSacarAgoraPayload(
-  autoWithdraw: AutoWithdrawView,
-  valorReais: number,
-  securityKey: string,
-  totpToken: string | undefined,
-  idempotencyKey: string,
-) {
-  return {
-    valorReais,
-    pixKey: autoWithdraw.pixKey,
-    pixKeyType: autoWithdraw.pixKeyType as "cpf" | "cnpj" | "email" | "phone" | "random",
-    recipientName: autoWithdraw.recipientName,
-    ...(autoWithdraw.recipientDocument ? { recipientDocument: autoWithdraw.recipientDocument } : {}),
-    securityKey,
-    ...(totpToken ? { totpToken } : {}),
-    idempotencyKey,
-  };
-}
-
 function SendModal({ open, onClose }: { open: boolean; onClose: () => void }) {
-  const [step, setStep] = useState<SendStep>("form");
+  const [step, setStep] = useState<SendStep>("wallet");
   const [valor, setValor] = useState(100);
   const [custom, setCustom] = useState("");
   const [nome, setNome] = useState("");
@@ -240,12 +223,67 @@ function SendModal({ open, onClose }: { open: boolean; onClose: () => void }) {
   const [resultado, setResultado] = useState<EnvioResultado | null>(null);
   const [baixando, setBaixando] = useState(false);
   const idempRef = useRef<string | null>(null);
-  const [wallet, setWallet] = useState<"onlyup" | "ggpix">("onlyup");
+  const [wallet, setWallet] = useState<ReceiveWallet>("asaas");
 
-  const tipoChave = chave.trim() ? detectPixKeyType(chave) : "random";
+  const { data: activeWalletsData, isLoading: walletsLoading } = useQuery({
+    queryKey: ["sendable-wallets"],
+    queryFn: () => getSendableWalletsFn(),
+  });
+  const activeWallets = activeWalletsData ?? [];
+
+  useEffect(() => {
+    if (walletsLoading || activeWallets.length === 0) return;
+    if (!activeWallets.some((w) => w.id === wallet)) {
+      setWallet((activeWallets.find((w) => w.enabled) ?? activeWallets[0]).id as ReceiveWallet);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [walletsLoading, activeWallets, wallet]);
+
+  // Só 1 carteira disponível pra enviar: nem mostra a etapa de escolha, pula
+  // direto pro formulário de valor/destinatário.
+  useEffect(() => {
+    if (step !== "wallet" || walletsLoading || activeWallets.length !== 1) return;
+    setWallet(activeWallets[0].id as ReceiveWallet);
+    setStep("details");
+  }, [step, walletsLoading, activeWallets]);
+
+  // Chave de 11 dígitos pode ser celular OU CPF — o usuário É OBRIGADO a escolher
+  // antes de continuar; o tipo escolhido é consultado primeiro no DICT e o outro
+  // fica de fallback automático no servidor.
+  const [tipoEscolhido, setTipoEscolhido] = useState<"PHONE" | "CPF" | null>(null);
+  const chaveAmbigua = isAmbiguousPixKey(chave);
+  const tipoChave = chaveAmbigua && tipoEscolhido
+    ? (tipoEscolhido === "PHONE" ? "phone" : "cpf")
+    : chave.trim() ? detectPixKeyType(chave) : "random";
+
+  // Consulta DICT (nome/banco do dono da chave) no Continuar do details — sempre via
+  // Asaas. found:false bloqueia; found:null (limite/indisponível) degrada: o passo do
+  // valor pede o nome manualmente.
+  type DictResult = Awaited<ReturnType<typeof consultarChavePixFn>>;
+  const [dictResult, setDictResult] = useState<DictResult | null>(null);
+  const consultaMutation = useMutation({
+    mutationFn: (c: string) =>
+      consultarChavePixFn({ data: { chave: c, ...(chaveAmbigua && tipoEscolhido ? { tipo: tipoEscolhido } : {}) } }),
+    onSuccess: (r: DictResult) => {
+      setDictResult(r);
+      if (r.found === true) {
+        setNome(r.ownerName);
+        setStep("valor");
+      } else if (r.found === null) {
+        setNome("");
+        setStep("valor"); // degradado: pede o nome no passo do valor
+      }
+      // found === false: fica no details com o erro inline
+    },
+    onError: () => {
+      setDictResult({ found: null, reason: "UNAVAILABLE" } as DictResult);
+      setNome("");
+      setStep("valor");
+    },
+  });
 
   const reset = useCallback(() => {
-    setStep("form");
+    setStep("wallet");
     setValor(100);
     setCustom("");
     setNome("");
@@ -256,7 +294,9 @@ function SendModal({ open, onClose }: { open: boolean; onClose: () => void }) {
     setResultado(null);
     setBaixando(false);
     idempRef.current = null;
-    setWallet("onlyup");
+    setWallet("asaas");
+    setDictResult(null);
+    setTipoEscolhido(null);
   }, []);
 
   const close = useCallback(() => {
@@ -314,7 +354,7 @@ function SendModal({ open, onClose }: { open: boolean; onClose: () => void }) {
       const code = (err as { code?: string })?.code;
       // Erros de 2FA: volta pra etapa do código.
       if (code === "TOTP_REQUIRED" || code === "TOTP_INVALID") {
-        setError(code === "TOTP_REQUIRED" ? "Digite o código do seu app autenticador." : "Código 2FA inválido.");
+        setError("Código 2FA inválido.");
         setTotp("");
         setStep("totp");
         return;
@@ -359,56 +399,170 @@ function SendModal({ open, onClose }: { open: boolean; onClose: () => void }) {
     }
   };
 
-  const podeContinuar = nome.trim().length >= 3 && valor > 0 && chave.trim().length >= 3;
+  const podeConsultar = chave.trim().length >= 3 && (!chaveAmbigua || tipoEscolhido !== null);
+  const podeIrParaConfirm = valor > 0 && (dictResult?.found === true || nome.trim().length >= 3);
 
   return (
     <Modal open={open} onClose={close}>
-      {step === "form" && (
+      {step === "wallet" && (
         <>
           <ModalHeader
             icon={<ArrowUpRight className="h-5 w-5 text-primary-foreground" />}
             title="Enviar dinheiro"
-            subtitle="Transferência instantânea"
+            subtitle="De qual carteira?"
             onClose={close}
             tint="bg-gradient-brand"
           />
-          <div>
-            <label className="mb-2 block font-mono text-xs uppercase tracking-wider text-white/50">Carteira de envio</label>
+          {walletsLoading ? (
             <div className="grid grid-cols-2 gap-3">
-              {(Object.keys(WALLET_META) as (keyof typeof WALLET_META)[]).map((w) => {
+              <div className="h-[3.75rem] animate-pulse rounded-2xl bg-muted/40" />
+              <div className="h-[3.75rem] animate-pulse rounded-2xl bg-muted/40" />
+            </div>
+          ) : activeWallets.length === 0 ? (
+            <p className="rounded-2xl border border-border bg-muted/20 p-4 text-sm text-muted-foreground">
+              Nenhuma carteira de envio está ativa no momento.
+            </p>
+          ) : (
+            <div className="grid grid-cols-2 gap-3">
+              {activeWallets.map((aw) => {
+                const w = aw.id as ReceiveWallet;
                 const m = WALLET_META[w];
-                const disabled = false; // Ambas as carteiras suportam saque agora.
-                const active = wallet === w;
                 return (
                   <button
                     key={w}
                     type="button"
-                    disabled={disabled}
-                    onClick={() => !disabled && setWallet(w)}
-                    className={cn(
-                      "relative flex flex-col gap-1.5 rounded-2xl border p-3 text-left transition-[border-color,background-color,transform] active:scale-[0.96]",
-                      disabled
-                        ? "cursor-not-allowed border-white/[0.06] bg-white/[0.02] opacity-40"
-                        : active
-                          ? "border-[#ff6a00]/60 bg-[#ff6a00]/[0.08] shadow-[0_0_0_1px_rgba(255,106,0,0.2)]"
-                          : "border-white/[0.08] bg-white/[0.03] hover:border-white/20",
-                    )}
+                    onClick={() => { setWallet(w); setStep("details"); }}
+                    className="relative flex flex-col gap-1.5 rounded-2xl border-2 border-border bg-card p-3 text-left transition-[border-color,background-color,transform] hover:border-muted-foreground/30 active:scale-[0.96]"
                   >
-                    {disabled && (
-                      <span className="absolute right-2 top-2 rounded-full bg-white/[0.06] px-1.5 py-0.5 font-mono text-[10px] font-bold uppercase tracking-wider text-white/40">
-                        Em breve
+                    <m.Icon className="h-5 w-5" />
+                    <p className="text-sm font-bold text-foreground">{m.label}</p>
+                    {aw.enabled === false && (
+                      <span className="absolute right-2 top-2 rounded-full bg-muted px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider text-muted-foreground">
+                        Só saque
                       </span>
                     )}
-                    <span className="text-lg">{m.emoji}</span>
-                    <p className={cn("text-sm font-bold", active && !disabled ? "text-[#ff8a3d]" : "text-white")}>{m.label}</p>
                   </button>
                 );
               })}
             </div>
-          </div>
-          <div className="mt-5 space-y-5">
+          )}
+        </>
+      )}
+
+      {step === "details" && (
+        <>
+          <ModalHeader
+            icon={<ArrowUpRight className="h-5 w-5 text-primary-foreground" />}
+            title="Enviar dinheiro"
+            subtitle={WALLET_META[wallet].label}
+            {...(activeWallets.length > 1 ? { onBack: () => setStep("wallet") } : {})}
+            onClose={close}
+            tint="bg-gradient-brand"
+          />
+          <div className="space-y-4">
             <div>
-              <label className="mb-2 block font-mono text-xs uppercase tracking-wider text-white/50">Valor</label>
+              <label className="mb-1.5 block text-sm font-medium text-foreground">
+                Chave PIX do destinatário
+              </label>
+              <input
+                value={chave}
+                onChange={(e) => { setChave(e.target.value); setDictResult(null); setTipoEscolhido(null); }}
+                placeholder="CPF, e-mail, telefone ou chave aleatória"
+                className={inputCls()}
+              />
+              {chave.trim() && !chaveAmbigua && (
+                <p className="mt-1 text-xs text-muted-foreground">
+                  Tipo detectado: {pixKeyTypeLabel(tipoChave)}
+                </p>
+              )}
+              {chaveAmbigua && (
+                <div className="mt-2">
+                  <p className="text-xs font-medium text-foreground">Essa chave é um telefone ou um CPF?</p>
+                  <div className="mt-1.5 flex gap-2">
+                    {([["PHONE", "Telefone"], ["CPF", "CPF"]] as const).map(([t, label]) => (
+                      <button
+                        key={t}
+                        type="button"
+                        onClick={() => { setTipoEscolhido(t); setDictResult(null); }}
+                        className={cn(
+                          "h-9 flex-1 rounded-xl border text-xs font-semibold transition-colors",
+                          tipoEscolhido === t
+                            ? "border-lp-orange bg-lp-orange/10 text-lp-orange"
+                            : "border-border bg-background text-muted-foreground hover:border-lp-orange-light/60",
+                        )}
+                      >
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+              {dictResult?.found === false && (
+                <p className="mt-1 text-xs font-medium text-destructive">
+                  Chave Pix não encontrada — confira e tente novamente.
+                </p>
+              )}
+            </div>
+            <button
+              onClick={() => podeConsultar && consultaMutation.mutate(chave.trim())}
+              disabled={!podeConsultar || consultaMutation.isPending}
+              className="h-12 w-full rounded-xl bg-gradient-brand text-sm font-semibold text-primary-foreground disabled:opacity-50"
+            >
+              {consultaMutation.isPending ? "Consultando chave…" : "Continuar"}
+            </button>
+          </div>
+        </>
+      )}
+
+      {step === "valor" && (
+        <>
+          <ModalHeader
+            icon={<ArrowUpRight className="h-5 w-5 text-primary-foreground" />}
+            title="Enviar dinheiro"
+            subtitle="Quanto você quer enviar?"
+            onBack={() => setStep("details")}
+            onClose={close}
+            tint="bg-gradient-brand"
+          />
+          <div className="space-y-4">
+            {dictResult?.found === true ? (
+              <div className="rounded-2xl border border-border bg-muted/40 p-4">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-sm font-semibold text-foreground">{dictResult.ownerName}</p>
+                  <span className="shrink-0 rounded-full bg-lp-orange/10 px-2.5 py-0.5 text-[11px] font-semibold text-lp-orange">
+                    {pixKeyTypeLabel(tipoChave)}
+                  </span>
+                </div>
+                <div className="mt-2 space-y-1 text-xs text-muted-foreground">
+                  {dictResult.ownerDocument && <p>Documento: {dictResult.ownerDocument}</p>}
+                  {dictResult.bankName && <p>Banco: {dictResult.bankName}</p>}
+                  <p className="truncate">Chave: {chave}</p>
+                </div>
+              </div>
+            ) : (
+              <>
+                <div className="rounded-2xl border border-yellow-500/40 bg-yellow-500/10 p-3">
+                  <p className="text-xs text-yellow-600 dark:text-yellow-400">
+                    {dictResult?.found === null && dictResult.reason === "RATE_LIMITED"
+                      ? "Muitas consultas agora — não foi possível confirmar os dados do destinatário. Confira a chave e informe o nome."
+                      : "Não foi possível consultar os dados do destinatário. Confira a chave e informe o nome."}
+                  </p>
+                </div>
+                <div>
+                  <label className="mb-1.5 block text-sm font-medium text-foreground">
+                    Nome completo do destinatário
+                  </label>
+                  <input
+                    value={nome}
+                    onChange={(e) => setNome(e.target.value)}
+                    placeholder="Ex.: Carlos Mendes Silva"
+                    className={inputCls()}
+                  />
+                </div>
+              </>
+            )}
+            <div>
+              <label className="mb-2 block text-sm font-medium text-foreground">Valor</label>
               <div className="grid grid-cols-3 gap-2">
                 {PRESETS.map((v) => (
                   <button
@@ -420,15 +574,15 @@ function SendModal({ open, onClose }: { open: boolean; onClose: () => void }) {
                     className={cn(
                       "h-11 rounded-xl border text-sm font-semibold tabular-nums transition-colors",
                       valor === v && !custom
-                        ? "border-[#ff6a00]/60 bg-[#ff6a00]/[0.12] text-[#ff8a3d]"
-                        : "border-white/[0.08] bg-white/[0.03] text-white hover:bg-white/[0.06]",
+                        ? "border-transparent bg-gradient-brand text-primary-foreground"
+                        : "border-border bg-background text-foreground hover:bg-muted",
                     )}
                   >
                     {formatBRL(v)}
                   </button>
                 ))}
                 <div className="relative col-span-3">
-                  <span className="absolute left-4 top-1/2 -translate-y-1/2 text-sm font-semibold text-white/50">
+                  <span className="absolute left-4 top-1/2 -translate-y-1/2 text-sm font-semibold text-muted-foreground">
                     R$
                   </span>
                   <input
@@ -442,56 +596,29 @@ function SendModal({ open, onClose }: { open: boolean; onClose: () => void }) {
                     }
                     onChange={(e) => handleCustom(e.target.value)}
                     placeholder="Outro valor"
-                    className="h-11 w-full rounded-xl border border-white/[0.08] bg-white/[0.03] pl-11 pr-4 text-[16px] font-semibold tabular-nums text-white outline-none transition-colors placeholder:text-white/30 focus:border-[#ff6a00] focus:ring-2 focus:ring-[#ff6a00]/30 sm:text-sm"
+                    className="h-11 w-full rounded-xl border border-border bg-background pl-11 pr-4 text-[16px] font-semibold tabular-nums text-foreground outline-none focus:border-lp-orange-light focus:ring-2 focus:ring-lp-orange-light/40 sm:text-sm"
                   />
                 </div>
               </div>
             </div>
-            <div>
-              <label className="mb-1.5 block font-mono text-xs uppercase tracking-wider text-white/50">
-                Chave PIX do destinatário
-              </label>
-              <input
-                value={chave}
-                onChange={(e) => setChave(e.target.value)}
-                placeholder="CPF, e-mail, telefone ou chave aleatória"
-                className={inputCls()}
-              />
-              {chave.trim() && (
-                <p className="mt-1 text-xs text-white/50">
-                  Tipo detectado: <span className="text-[#ff8a3d]">{pixKeyTypeLabel(tipoChave)}</span>
-                </p>
-              )}
-            </div>
-            <div>
-              <label className="mb-1.5 block font-mono text-xs uppercase tracking-wider text-white/50">
-                Nome completo do destinatário
-              </label>
-              <input
-                value={nome}
-                onChange={(e) => setNome(e.target.value)}
-                placeholder="Ex.: Carlos Mendes Silva"
-                className={inputCls()}
-              />
-            </div>
-            <div className="space-y-1.5 rounded-2xl border border-white/[0.08] bg-white/[0.03] p-4 text-sm">
-              <div className="flex justify-between text-white/60">
+            <div className="space-y-1.5 rounded-xl bg-muted/50 p-3 text-sm">
+              <div className="flex justify-between text-muted-foreground">
                 <span>Valor</span>
-                <span className="tabular-nums text-white">{formatBRL(valor)}</span>
+                <span className="tabular-nums text-foreground">{formatBRL(valor)}</span>
               </div>
-              <div className="flex justify-between text-white/60">
+              <div className="flex justify-between text-muted-foreground">
                 <span>Taxa</span>
-                <span className="tabular-nums text-white">{formatBRL(FEE)}</span>
+                <span className="tabular-nums text-foreground">{formatBRL(FEE)}</span>
               </div>
-              <div className="flex justify-between border-t border-white/[0.08] pt-2 font-semibold text-white">
+              <div className="flex justify-between border-t border-border pt-1.5 font-semibold text-foreground">
                 <span>Total</span>
-                <span className="tabular-nums text-[#ff8a3d]">{formatBRL(total)}</span>
+                <span className="tabular-nums">{formatBRL(total)}</span>
               </div>
             </div>
             <button
-              onClick={() => podeContinuar && setStep("confirm")}
-              disabled={!podeContinuar}
-              className="h-12 w-full rounded-2xl bg-gradient-brand text-sm font-semibold text-primary-foreground shadow-lg shadow-[#ff6a00]/25 transition-transform active:scale-[0.96] disabled:opacity-40 disabled:shadow-none"
+              onClick={() => podeIrParaConfirm && setStep("confirm")}
+              disabled={!podeIrParaConfirm}
+              className="h-12 w-full rounded-xl bg-gradient-brand text-sm font-semibold text-primary-foreground disabled:opacity-50"
             >
               Continuar
             </button>
@@ -505,38 +632,56 @@ function SendModal({ open, onClose }: { open: boolean; onClose: () => void }) {
             icon={null}
             title="Confirmar transferência"
             subtitle="Revise os dados"
-            onBack={() => setStep("form")}
+            onBack={() => setStep("valor")}
             onClose={close}
             tint="bg-gradient-brand"
           />
           <div className="space-y-4">
-            <div className="rounded-2xl border border-white/[0.08] bg-white/[0.03] p-4">
+            {dictResult?.found === true && (
+              <div className="rounded-2xl border border-border bg-muted/40 p-4">
+                <p className="text-sm font-semibold text-foreground">{dictResult.ownerName}</p>
+                <p className="mt-0.5 text-xs text-muted-foreground">
+                  {dictResult.bankName}
+                  {dictResult.ownerDocument ? ` · ${dictResult.ownerDocument}` : ""}
+                </p>
+              </div>
+            )}
+            {dictResult?.found === null && (
+              <div className="rounded-2xl border border-yellow-500/40 bg-yellow-500/10 p-3">
+                <p className="text-xs text-yellow-600 dark:text-yellow-400">
+                  {dictResult.reason === "RATE_LIMITED"
+                    ? "Muitas consultas agora — não foi possível confirmar os dados do destinatário. Confira a chave antes de enviar."
+                    : "Não foi possível consultar os dados do destinatário. Confira a chave antes de enviar."}
+                </p>
+              </div>
+            )}
+            <div className="rounded-2xl border border-border bg-muted/40 p-4">
               <div className="flex items-center justify-between text-sm">
-                <span className="text-white/50">Destinatário</span>
-                <span className="font-semibold text-white">{nome}</span>
+                <span className="text-muted-foreground">Destinatário</span>
+                <span className="font-semibold text-foreground">{nome}</span>
               </div>
               <div className="mt-2.5 flex items-center justify-between gap-3 text-sm">
-                <span className="text-white/50">Chave PIX</span>
-                <span className="truncate font-medium text-white">{chave}</span>
+                <span className="text-muted-foreground">Chave PIX</span>
+                <span className="truncate font-medium text-foreground">{chave}</span>
               </div>
               <div className="mt-2.5 flex items-center justify-between text-sm">
-                <span className="text-white/50">Valor</span>
-                <span className="tabular-nums text-white">{formatBRL(valor)}</span>
+                <span className="text-muted-foreground">Valor</span>
+                <span className="tabular-nums text-foreground">{formatBRL(valor)}</span>
               </div>
               <div className="mt-2 flex items-center justify-between text-sm">
-                <span className="text-white/50">Taxa</span>
-                <span className="tabular-nums text-white">{formatBRL(FEE)}</span>
+                <span className="text-muted-foreground">Taxa</span>
+                <span className="tabular-nums text-foreground">{formatBRL(FEE)}</span>
               </div>
-              <div className="mt-2.5 flex items-center justify-between border-t border-white/[0.08] pt-2.5">
-                <span className="text-sm text-white/50">Total debitado</span>
-                <span className="text-xl font-bold tabular-nums text-[#ff8a3d]">
+              <div className="mt-2.5 flex items-center justify-between border-t border-border pt-2.5">
+                <span className="text-sm text-muted-foreground">Total debitado</span>
+                <span className="text-xl font-bold tabular-nums text-foreground">
                   {formatBRL(total)}
                 </span>
               </div>
             </div>
             <button
               onClick={() => setStep("key")}
-              className="h-12 w-full rounded-2xl bg-gradient-brand text-sm font-semibold text-primary-foreground shadow-lg shadow-[#ff6a00]/25 transition-transform active:scale-[0.96]"
+              className="h-12 w-full rounded-xl bg-gradient-brand text-sm font-semibold text-primary-foreground transition-transform active:scale-[0.96]"
             >
               Confirmar
             </button>
@@ -555,8 +700,8 @@ function SendModal({ open, onClose }: { open: boolean; onClose: () => void }) {
             tint="bg-gradient-brand"
           />
           <div className="space-y-4">
-            <p className="text-center text-xs text-white/50">
-              Enviando <span className="font-semibold text-white">{formatBRL(total)}</span> para <span className="font-semibold text-white">{nome}</span>.
+            <p className="text-center text-xs text-muted-foreground">
+              Enviando {formatBRL(total)} para {nome}.
             </p>
             <SecurityKeypad onComplete={onPinComplete} error={error || null} />
           </div>
@@ -587,10 +732,10 @@ function SendModal({ open, onClose }: { open: boolean; onClose: () => void }) {
                 setError("");
               }}
               placeholder="000000"
-              className="h-14 w-full rounded-2xl border border-white/[0.08] bg-white/[0.03] text-center text-2xl tracking-[0.4em] tabular-nums text-white outline-none transition-colors placeholder:text-white/25 focus:border-[#ff6a00] focus:ring-2 focus:ring-[#ff6a00]/30"
+              className="h-14 w-full rounded-xl border border-border bg-background text-center text-2xl tracking-[0.4em] tabular-nums text-foreground outline-none focus:border-lp-orange-light focus:ring-2 focus:ring-lp-orange-light/40"
             />
             {error && (
-              <p role="alert" className="text-sm text-red-400">
+              <p role="alert" className="text-sm text-destructive">
                 {error}
               </p>
             )}
@@ -602,7 +747,7 @@ function SendModal({ open, onClose }: { open: boolean; onClose: () => void }) {
                 }
                 void submit(pin, totp);
               }}
-              className="h-12 w-full rounded-2xl bg-gradient-brand text-sm font-semibold text-primary-foreground shadow-lg shadow-[#ff6a00]/25 transition-transform active:scale-[0.96]"
+              className="h-12 w-full rounded-xl bg-gradient-brand text-sm font-semibold text-primary-foreground transition-transform active:scale-[0.96]"
             >
               Confirmar transferência
             </button>
@@ -612,28 +757,27 @@ function SendModal({ open, onClose }: { open: boolean; onClose: () => void }) {
 
       {step === "loading" && (
         <div className="grid place-items-center gap-4 py-12 text-center">
-          <Loader2 className="h-12 w-12 animate-spin text-[#ff8a3d]" />
-          <p className="text-sm font-medium text-white/70">Processando transferência…</p>
+          <Loader2 className="h-12 w-12 animate-spin text-lp-orange-light" />
+          <p className="text-sm font-medium text-foreground">Processando transferência…</p>
         </div>
       )}
 
       {step === "success" && resultado && (
         <div>
           {/* Comprovante */}
-          <div className="overflow-hidden rounded-2xl border border-white/[0.08] bg-white/[0.03]">
-            <div className="relative flex flex-col items-center gap-2 border-b border-white/[0.08] px-6 pb-5 pt-6 text-center">
-              <div className="pointer-events-none absolute inset-x-0 top-0 h-24 bg-gradient-to-b from-[#ff6a00]/[0.08] to-transparent" />
-              <img src={logoUrl} alt="LaranjaPay" className="relative h-7 w-auto" />
-              <div className="relative mt-1 grid h-12 w-12 place-items-center rounded-full bg-[#ff6a00]/15 ring-1 ring-[#ff6a00]/25">
-                <CheckCircle2 className="h-7 w-7 text-[#ff8a3d]" />
+          <div className="rounded-2xl border border-border bg-card">
+            <div className="flex flex-col items-center gap-2 border-b border-border px-6 pb-5 pt-6 text-center">
+              <img src={logoUrl} alt="LaranjaPay" className="h-7 w-auto" />
+              <div className="mt-1 grid h-12 w-12 place-items-center rounded-full bg-success/15">
+                <CheckCircle2 className="h-7 w-7 text-success" />
               </div>
-              <h2 className="relative text-base font-bold text-white">
+              <h2 className="text-base font-bold text-foreground">
                 Comprovante de transferência PIX
               </h2>
-              <p className="relative text-3xl font-bold tabular-nums text-white">
+              <p className="text-3xl font-bold tabular-nums text-foreground">
                 {formatBRL(resultado.valor)}
               </p>
-              <p className="relative text-xs text-white/50">
+              <p className="text-xs text-muted-foreground">
                 {new Intl.DateTimeFormat("pt-BR", {
                   dateStyle: "short",
                   timeStyle: "short",
@@ -651,8 +795,8 @@ function SendModal({ open, onClose }: { open: boolean; onClose: () => void }) {
                 ["ID da transação", resultado.transacaoId],
               ].map(([k, v]) => (
                 <div key={k} className="flex items-start justify-between gap-3">
-                  <dt className="text-white/50">{k}</dt>
-                  <dd className="max-w-[60%] break-all text-right font-medium text-white">
+                  <dt className="text-muted-foreground">{k}</dt>
+                  <dd className="max-w-[60%] break-all text-right font-medium text-foreground">
                     {v}
                   </dd>
                 </div>
@@ -663,7 +807,7 @@ function SendModal({ open, onClose }: { open: boolean; onClose: () => void }) {
             <button
               onClick={baixarPdf}
               disabled={baixando}
-              className="flex h-12 flex-1 items-center justify-center gap-2 rounded-2xl border border-white/[0.08] bg-white/[0.03] text-sm font-semibold text-white transition-colors hover:bg-white/[0.06] disabled:opacity-60"
+              className="flex h-12 flex-1 items-center justify-center gap-2 rounded-xl border border-border bg-background text-sm font-semibold text-foreground hover:bg-muted disabled:opacity-60"
             >
               {baixando ? (
                 <Loader2 className="h-4 w-4 animate-spin" />
@@ -674,7 +818,7 @@ function SendModal({ open, onClose }: { open: boolean; onClose: () => void }) {
             </button>
             <button
               onClick={close}
-              className="h-12 flex-1 rounded-2xl bg-gradient-brand text-sm font-semibold text-primary-foreground shadow-lg shadow-[#ff6a00]/25 transition-transform active:scale-[0.96]"
+              className="h-12 flex-1 rounded-xl bg-gradient-brand text-sm font-semibold text-primary-foreground"
             >
               Concluir
             </button>
@@ -685,222 +829,9 @@ function SendModal({ open, onClose }: { open: boolean; onClose: () => void }) {
   );
 }
 
-/* ----------------------------- Sacar agora modal ----------------------------- */
-
-type SacarAgoraStep = "form" | "key" | "totp" | "loading" | "success";
-
-export function SacarAgoraModal({
-  open,
-  onClose,
-  autoWithdraw,
-}: {
-  open: boolean;
-  onClose: () => void;
-  autoWithdraw: AutoWithdrawView;
-}) {
-  const [step, setStep] = useState<SacarAgoraStep>("form");
-  const [valor, setValor] = useState(autoWithdraw.thresholdReais);
-  const [custom, setCustom] = useState("");
-  const [pin, setPin] = useState("");
-  const [totp, setTotp] = useState("");
-  const [error, setError] = useState("");
-  const [resultado, setResultado] = useState<EnvioResultado | null>(null);
-  const idempRef = useRef<string | null>(null);
-
-  const reset = useCallback(() => {
-    setStep("form");
-    setValor(autoWithdraw.thresholdReais);
-    setCustom("");
-    setPin("");
-    setTotp("");
-    setError("");
-    setResultado(null);
-    idempRef.current = null;
-  }, [autoWithdraw.thresholdReais]);
-
-  const close = useCallback(() => {
-    onClose();
-    setTimeout(reset, 200);
-  }, [onClose, reset]);
-
-  const handleCustom = (raw: string) => {
-    const digits = raw.replace(/\D/g, "").slice(0, 9);
-    setCustom(digits);
-    if (digits) setValor(Number(digits) / 100);
-  };
-
-  const onPinComplete = async (code: string) => {
-    setPin(code);
-    setError("");
-    const enabled = await get2FAEnabled();
-    if (enabled) {
-      setTotp("");
-      setStep("totp");
-    } else {
-      void submit(code, undefined);
-    }
-  };
-
-  const submit = async (pinCode: string, totpCode: string | undefined) => {
-    if (!idempRef.current) idempRef.current = crypto.randomUUID();
-    setError("");
-    setStep("loading");
-    try {
-      const payload = buildSacarAgoraPayload(autoWithdraw, valor, pinCode, totpCode, idempRef.current);
-      const r = await criarEnvioFn({ data: payload });
-      setResultado({
-        transacaoId: r.transacaoId,
-        valor: r.valor,
-        taxa: r.taxa,
-        status: STATUS_ENVIO[r.status] ?? r.status,
-      });
-      setStep("success");
-    } catch (err) {
-      const code = (err as { code?: string })?.code;
-      if (code === "TOTP_REQUIRED" || code === "TOTP_INVALID") {
-        setError(code === "TOTP_REQUIRED" ? "Digite o código do seu app autenticador." : "Código 2FA inválido.");
-        setTotp("");
-        setStep("totp");
-        return;
-      }
-      const msg =
-        code === "SECURITY_KEY_INVALID"
-          ? "Chave de segurança incorreta."
-          : code === "SECURITY_KEY_LOCKED"
-            ? "Chave bloqueada por tentativas. Tente novamente mais tarde."
-            : code === "INSUFFICIENT_FUNDS"
-              ? "Saldo insuficiente para esta transferência."
-              : ((err as { message?: string })?.message ?? "Não foi possível concluir o saque.");
-      setError(msg);
-      setPin("");
-      setStep("key");
-      if (code !== "SECURITY_KEY_INVALID" && code !== "SECURITY_KEY_LOCKED") idempRef.current = null;
-    }
-  };
-
-  return (
-    <Modal open={open} onClose={close}>
-      {step === "form" && (
-        <>
-          <ModalHeader
-            icon={<ArrowUpRight className="h-5 w-5 text-primary-foreground" />}
-            title="Sacar agora"
-            subtitle={`Para ${autoWithdraw.recipientName}`}
-            onClose={close}
-            tint="bg-gradient-brand"
-          />
-          <div className="space-y-4">
-            <div>
-              <label className="mb-2 block font-mono text-xs uppercase tracking-wider text-white/50">Valor</label>
-              <div className="relative">
-                <span className="absolute left-4 top-1/2 -translate-y-1/2 text-sm font-semibold text-white/50">
-                  R$
-                </span>
-                <input
-                  inputMode="numeric"
-                  value={custom ? formatBRL(Number(custom) / 100).replace("R$", "").trim() : formatBRL(valor).replace("R$", "").trim()}
-                  onChange={(e) => handleCustom(e.target.value)}
-                  className="h-11 w-full rounded-xl border border-white/[0.08] bg-white/[0.03] pl-11 pr-4 text-sm font-semibold tabular-nums text-white outline-none transition-colors focus:border-[#ff6a00] focus:ring-2 focus:ring-[#ff6a00]/30"
-                />
-              </div>
-            </div>
-            <button
-              onClick={() => valor > 0 && setStep("key")}
-              disabled={!(valor > 0)}
-              className="h-12 w-full rounded-2xl bg-gradient-brand text-sm font-semibold text-primary-foreground shadow-lg shadow-[#ff6a00]/25 transition-transform active:scale-[0.96] disabled:opacity-40 disabled:shadow-none"
-            >
-              Continuar
-            </button>
-          </div>
-        </>
-      )}
-
-      {step === "key" && (
-        <>
-          <ModalHeader
-            icon={<ShieldCheck className="h-5 w-5 text-primary-foreground" />}
-            title="Chave de segurança"
-            subtitle="Digite sua chave de 6 dígitos"
-            onBack={() => setStep("form")}
-            onClose={close}
-            tint="bg-gradient-brand"
-          />
-          <div className="space-y-4">
-            <p className="text-center text-xs text-white/50">
-              Sacando <span className="font-semibold text-white">{formatBRL(valor)}</span> para <span className="font-semibold text-white">{autoWithdraw.recipientName}</span>.
-            </p>
-            <SecurityKeypad onComplete={onPinComplete} error={error || null} />
-          </div>
-        </>
-      )}
-
-      {step === "totp" && (
-        <>
-          <ModalHeader
-            icon={<ShieldCheck className="h-5 w-5 text-primary-foreground" />}
-            title="Autenticação em duas etapas"
-            subtitle="Código do seu aplicativo autenticador"
-            onBack={() => { setStep("key"); setError(""); }}
-            onClose={close}
-            tint="bg-gradient-brand"
-          />
-          <div className="space-y-4">
-            <input
-              autoFocus
-              inputMode="numeric"
-              value={totp}
-              maxLength={6}
-              onChange={(e) => { setTotp(e.target.value.replace(/\D/g, "").slice(0, 6)); setError(""); }}
-              placeholder="000000"
-              className="h-14 w-full rounded-2xl border border-white/[0.08] bg-white/[0.03] text-center text-2xl tracking-[0.4em] tabular-nums text-white outline-none transition-colors placeholder:text-white/25 focus:border-[#ff6a00] focus:ring-2 focus:ring-[#ff6a00]/30"
-            />
-            {error && <p role="alert" className="text-sm text-red-400">{error}</p>}
-            <button
-              onClick={() => {
-                if (totp.length < 6) { setError("Informe o código de 6 dígitos."); return; }
-                void submit(pin, totp);
-              }}
-              className="h-12 w-full rounded-2xl bg-gradient-brand text-sm font-semibold text-primary-foreground shadow-lg shadow-[#ff6a00]/25 transition-transform active:scale-[0.96]"
-            >
-              Confirmar saque
-            </button>
-          </div>
-        </>
-      )}
-
-      {step === "loading" && (
-        <div className="grid place-items-center gap-4 py-12 text-center">
-          <Loader2 className="h-12 w-12 animate-spin text-[#ff8a3d]" />
-          <p className="text-sm font-medium text-white/70">Processando saque…</p>
-        </div>
-      )}
-
-      {step === "success" && resultado && (
-        <div>
-          <div className="relative flex flex-col items-center gap-2 py-6 text-center">
-            <div className="pointer-events-none absolute inset-x-0 top-0 h-20 bg-gradient-to-b from-[#ff6a00]/[0.08] to-transparent" />
-            <div className="relative grid h-12 w-12 place-items-center rounded-full bg-[#ff6a00]/15 ring-1 ring-[#ff6a00]/25">
-              <CheckCircle2 className="h-7 w-7 text-[#ff8a3d]" />
-            </div>
-            <h2 className="relative text-base font-bold text-white">Saque enviado!</h2>
-            <p className="relative text-3xl font-bold tabular-nums text-white">{formatBRL(resultado.valor)}</p>
-            <p className="relative text-xs text-white/50">{resultado.status}</p>
-          </div>
-          <button
-            onClick={close}
-            className="h-12 w-full rounded-2xl bg-gradient-brand text-sm font-semibold text-primary-foreground shadow-lg shadow-[#ff6a00]/25 transition-transform active:scale-[0.96]"
-          >
-            Concluir
-          </button>
-        </div>
-      )}
-    </Modal>
-  );
-}
-
 /* ----------------------------- Receive modal ----------------------------- */
 
-type ReceiveStep = "form" | "charge" | "success";
+type ReceiveStep = "wallet" | "amount" | "payer" | "charge" | "success";
 
 function PseudoQR({ seed }: { seed: string }) {
   const size = 21;
@@ -914,7 +845,7 @@ function PseudoQR({ seed }: { seed: string }) {
   const isFinder = (r: number, c: number) =>
     (r < 7 && c < 7) || (r < 7 && c >= size - 7) || (r >= size - 7 && c < 7);
   return (
-    <div className="rounded-2xl border border-white/[0.08] bg-white p-4 shadow-lg shadow-black/40">
+    <div className="rounded-2xl border border-border bg-white p-4">
       <div
         className="grid gap-px"
         style={{ gridTemplateColumns: `repeat(${size}, minmax(0, 1fr))`, width: 200, height: 200 }}
@@ -939,21 +870,24 @@ function PseudoQR({ seed }: { seed: string }) {
 }
 
 const WALLET_META = {
-  onlyup: { label: "PIX Principal", emoji: "⚡", minReais: 5, badge: "Padrão", color: "border-lp-orange bg-lp-orange/8 text-lp-orange", gradient: "from-orange-500/10 to-amber-500/5" },
-  ggpix:  { label: "PIX Plus",      emoji: "💎", minReais: 5, badge: "Premium", color: "border-sky-500 bg-sky-500/8 text-sky-500", gradient: "from-sky-500/10 to-cyan-500/5" },
+  asaas:  { label: "PIX Turbo",     Icon: Rocket, minReais: 5, badge: "Principal", color: "border-emerald-500 bg-emerald-500/8 text-emerald-500", gradient: "from-emerald-500/10 to-teal-500/5" },
+  onlyup: { label: "PIX Principal", Icon: Zap, minReais: 5, badge: "Padrão", color: "border-lp-orange bg-lp-orange/8 text-lp-orange", gradient: "from-orange-500/10 to-amber-500/5" },
+  ggpix:  { label: "PIX Plus",      Icon: Gem, minReais: 5, badge: "Premium", color: "border-sky-500 bg-sky-500/8 text-sky-500", gradient: "from-sky-500/10 to-cyan-500/5" },
 } as const;
 type ReceiveWallet = keyof typeof WALLET_META;
 
 type FeePreview = { payerPaysReais: number; feeReais: number; netCreditReais: number };
 
 function ReceiveModal({ open, onClose }: { open: boolean; onClose: () => void }) {
-  const [step, setStep] = useState<ReceiveStep>("form");
-  const [wallet, setWallet] = useState<ReceiveWallet>("onlyup");
+  const [step, setStep] = useState<ReceiveStep>("wallet");
+  const [wallet, setWallet] = useState<ReceiveWallet>("asaas");
   const [feeMode, setFeeMode] = useState<"absorb" | "pass">("absorb");
   const [valor, setValor] = useState("");
   const [descricao, setDescricao] = useState("");
   const [payerNome, setPayerNome] = useState("");
   const [payerDoc, setPayerDoc] = useState("");
+  const [payerEmail, setPayerEmail] = useState("");
+  const [payerPhone, setPayerPhone] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const [cobrancaId, setCobrancaId] = useState("");
@@ -971,6 +905,37 @@ function ReceiveModal({ open, onClose }: { open: boolean; onClose: () => void })
     staleTime: 5 * 60_000,
     retry: false,
   });
+
+  const { data: activeWalletsData, isLoading: walletsLoading } = useQuery({
+    queryKey: ["active-wallets"],
+    queryFn: () => getActiveWalletsFn(),
+  });
+  const activeWallets = activeWalletsData ?? [];
+
+  // Se a carteira selecionada não está mais ativa (ou ainda não chegou a lista
+  // real), troca pra primeira ativa assim que a fn responder.
+  useEffect(() => {
+    if (walletsLoading || activeWallets.length === 0) return;
+    if (!activeWallets.some((w) => w.id === wallet)) {
+      setWallet(activeWallets[0].id as ReceiveWallet);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [walletsLoading, activeWallets, wallet]);
+
+  // Só 1 carteira ativa pra receber: nem mostra a etapa de escolha, pula
+  // direto pro valor.
+  useEffect(() => {
+    if (step !== "wallet" || walletsLoading || activeWallets.length !== 1) return;
+    setWallet(activeWallets[0].id as ReceiveWallet);
+    setStep("amount");
+  }, [step, walletsLoading, activeWallets]);
+
+  const walletMeta = activeWallets.find((w) => w.id === wallet);
+  // Asaas com Cliente Fixo ligado usa o próprio usuário como cliente — nada a
+  // coletar. Desligado, exige nome+CPF/CNPJ igual GGPix. OnlyUp nunca exige.
+  const asaasRequiresPayer = wallet === "asaas" && walletMeta?.clienteFixo === false;
+  const asaasHidesPayer = wallet === "asaas" && walletMeta?.clienteFixo === true;
+  const requerPagador = wallet === "ggpix" || asaasRequiresPayer;
 
   const numericValor = Number(valor.replace(/\D/g, "")) / 100;
 
@@ -998,13 +963,15 @@ function ReceiveModal({ open, onClose }: { open: boolean; onClose: () => void })
   }, []);
 
   const reset = useCallback(() => {
-    setStep("form");
-    setWallet("onlyup");
+    setStep("wallet");
+    setWallet("asaas");
     setFeeMode("absorb");
     setValor("");
     setDescricao("");
     setPayerNome("");
     setPayerDoc("");
+    setPayerEmail("");
+    setPayerPhone("");
     setError("");
     setCobrancaId("");
     setQrCode("");
@@ -1071,13 +1038,18 @@ function ReceiveModal({ open, onClose }: { open: boolean; onClose: () => void })
       setError(`Valor mínimo é ${formatBRL(minReais)}.`);
       return;
     }
-    if (!payerNome.trim()) {
-      setError("Informe o nome do pagador.");
-      return;
-    }
     const docDigits = payerDoc.replace(/\D/g, "");
-    if (docDigits.length !== 11 && docDigits.length !== 14) {
-      setError("Informe um CPF (11 dígitos) ou CNPJ (14 dígitos) válido.");
+    if (requerPagador) {
+      if (!payerNome.trim()) {
+        setError("Informe o nome do pagador.");
+        return;
+      }
+      if (docDigits.length !== 11 && docDigits.length !== 14) {
+        setError("Informe um CPF (11 dígitos) ou CNPJ (14 dígitos) válido.");
+        return;
+      }
+    } else if (docDigits && docDigits.length !== 11 && docDigits.length !== 14) {
+      setError("CPF deve ter 11 dígitos ou CNPJ 14 dígitos.");
       return;
     }
     setError("");
@@ -1091,14 +1063,26 @@ function ReceiveModal({ open, onClose }: { open: boolean; onClose: () => void })
           descricao: descricao || undefined,
           payerName: payerNome.trim(),
           payerDocument: docDigits,
+          ...(asaasRequiresPayer
+            ? {
+                asaasPayer: {
+                  name: payerNome.trim(),
+                  cpfCnpj: docDigits,
+                  email: payerEmail.trim() || undefined,
+                  phone: payerPhone.trim() || undefined,
+                },
+              }
+            : {}),
         },
       });
       setCobrancaId(cobranca.id);
       setQrCode(cobranca.qrCode ?? "");
       setStep("charge");
-    } catch {
+    } catch (err) {
       setError(
-        `Não foi possível gerar a cobrança. Verifique o valor mínimo (${formatBRL(WALLET_META[wallet].minReais)}) e tente novamente.`,
+        err instanceof Error && err.message
+          ? err.message
+          : `Não foi possível gerar a cobrança. Verifique o valor mínimo (${formatBRL(WALLET_META[wallet].minReais)}) e tente novamente.`,
       );
     } finally {
       setLoading(false);
@@ -1119,83 +1103,129 @@ function ReceiveModal({ open, onClose }: { open: boolean; onClose: () => void })
 
   return (
     <Modal open={open} onClose={close}>
-      {step === "form" && (
+      {step === "wallet" && (
         <>
-          {/* Header compacto */}
           <div className="flex items-start justify-between p-5 pb-0">
             <div className="flex items-center gap-3">
-              <div className="grid h-10 w-10 place-items-center rounded-2xl bg-[#ff6a00]/15 ring-1 ring-[#ff6a00]/25">
-                <ArrowDownLeft className="h-5 w-5 text-[#ff8a3d]" />
+              <div className="grid h-10 w-10 place-items-center rounded-xl bg-success/15">
+                <ArrowDownLeft className="h-5 w-5 text-success" />
               </div>
               <div>
-                <h2 className="text-lg font-bold tracking-tight text-white">Receber via PIX</h2>
-                <p className="font-mono text-[11px] uppercase tracking-wider text-white/50">Gere uma cobrança instantânea</p>
+                <h2 className="text-lg font-bold tracking-tight text-foreground">Receber via PIX</h2>
+                <p className="text-xs text-muted-foreground">De qual carteira?</p>
               </div>
             </div>
-            <button onClick={close} className="grid h-8 w-8 place-items-center rounded-xl border border-white/[0.08] bg-white/[0.03] text-white/60 transition-colors hover:bg-white/[0.06] hover:text-white">
+            <button onClick={close} className="grid h-8 w-8 place-items-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground transition-colors">
+              <X className="h-4 w-4" />
+            </button>
+          </div>
+
+          <div className="p-5">
+            {walletsLoading ? (
+              <div className="grid grid-cols-2 gap-3">
+                <div className="h-[4.75rem] animate-pulse rounded-2xl bg-muted/40" />
+                <div className="h-[4.75rem] animate-pulse rounded-2xl bg-muted/40" />
+              </div>
+            ) : activeWallets.length === 0 ? (
+              <p className="rounded-2xl border border-border bg-muted/20 p-4 text-sm text-muted-foreground">
+                Nenhuma carteira de recebimento está ativa no momento.
+              </p>
+            ) : (
+              <div className="grid grid-cols-2 gap-3">
+                {activeWallets.map((aw) => {
+                  const w = aw.id as ReceiveWallet;
+                  const m = WALLET_META[w];
+                  const feeStr = walletFees ? walletFees[w].percentStr + walletFees[w].fixedStr : null;
+                  return (
+                    <button
+                      key={w}
+                      type="button"
+                      onClick={() => { setWallet(w); setError(""); setFeePreview(null); setStep("amount"); }}
+                      className="relative flex flex-col gap-2 rounded-2xl border-2 border-border bg-card p-4 text-left transition-[border-color,background-color,transform] hover:border-muted-foreground/30 active:scale-[0.96]"
+                    >
+                      <m.Icon className="h-6 w-6" />
+                      <div>
+                        <p className="text-sm font-bold text-foreground">{m.label}</p>
+                        <p className="text-xs text-muted-foreground">{feeStr ?? `mín. ${formatBRL(m.minReais)}`}</p>
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        </>
+      )}
+
+      {step === "amount" && (
+        <>
+          <div className="flex items-start justify-between p-5 pb-0">
+            <div className="flex items-center gap-3">
+              {activeWallets.length > 1 ? (
+                <button
+                  onClick={() => setStep("wallet")}
+                  aria-label="Voltar"
+                  className="relative grid h-10 w-10 place-items-center rounded-xl text-foreground hover:bg-muted"
+                >
+                  <ChevronLeft className="h-5 w-5" />
+                </button>
+              ) : (
+                <div className="grid h-10 w-10 place-items-center rounded-xl bg-success/15">
+                  <ArrowDownLeft className="h-5 w-5 text-success" />
+                </div>
+              )}
+              <div>
+                <h2 className="text-lg font-bold tracking-tight text-foreground">Receber via PIX</h2>
+                <p className="text-xs text-muted-foreground">{WALLET_META[wallet].label}</p>
+              </div>
+            </div>
+            <button onClick={close} className="grid h-8 w-8 place-items-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground transition-colors">
               <X className="h-4 w-4" />
             </button>
           </div>
 
           <div className="space-y-5 p-5">
-            {/* Wallet selector */}
-            <div className="grid grid-cols-2 gap-3">
-              {(Object.keys(WALLET_META) as ReceiveWallet[]).map((w) => {
-                const m = WALLET_META[w];
-                const active = wallet === w;
-                const feeStr = walletFees ? walletFees[w].percentStr + walletFees[w].fixedStr : null;
-                return (
-                  <button
-                    key={w}
-                    type="button"
-                    onClick={() => { setWallet(w); setError(""); setFeePreview(null); }}
-                    className={cn(
-                      "relative flex flex-col gap-2 rounded-2xl border p-4 text-left transition-[border-color,background-color,transform] active:scale-[0.96]",
-                      active
-                        ? cn("border-current bg-gradient-to-br", m.color, m.gradient)
-                        : "border-white/[0.08] bg-white/[0.03] hover:border-white/20",
-                    )}
-                  >
-                    {active && (
-                      <span className="absolute right-2 top-2 flex h-5 items-center rounded-full bg-current/15 px-1.5 font-mono text-[10px] font-bold uppercase tracking-wider">
-                        {m.badge}
-                      </span>
-                    )}
-                    <span className="text-xl">{m.emoji}</span>
-                    <div>
-                      <p className={cn("text-sm font-bold", active ? "text-current" : "text-white")}>{m.label}</p>
-                      <p className={cn("text-xs", active ? "text-current/70" : "text-white/50")}>
-                        {feeStr ?? `mín. ${formatBRL(m.minReais)}`}
-                      </p>
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
-
-            {/* Valor + fee mode toggle em bloco integrado */}
-            <div className="rounded-2xl border border-white/[0.08] bg-white/[0.03] p-4 space-y-4">
-              {/* Input valor */}
+            <div className="rounded-2xl border border-border bg-muted/20 p-4 space-y-4">
               <div>
-                <label className="mb-2 block font-mono text-xs uppercase tracking-wider text-white/50">Valor a cobrar</label>
-                <div className="flex items-baseline gap-2">
-                  <span className="text-2xl font-bold text-white/50">R$</span>
+                <label className="mb-2 block text-xs font-semibold uppercase tracking-wider text-muted-foreground">Valor a cobrar</label>
+                <div className="flex min-w-0 items-baseline gap-2">
+                  <span className="shrink-0 text-2xl font-bold text-muted-foreground">R$</span>
                   <input
                     inputMode="numeric"
                     value={valor}
                     onChange={(e) => handleValor(e.target.value)}
                     placeholder="0,00"
-                    className="flex-1 bg-transparent text-4xl font-black tabular-nums text-white outline-none placeholder:text-white/20"
+                    className="min-w-0 flex-1 bg-transparent text-4xl font-black tabular-nums text-foreground outline-none placeholder:text-muted-foreground/30"
                   />
                 </div>
-                {error && <p role="alert" className="mt-1 text-xs text-red-400">{error}</p>}
+                {error && <p role="alert" className="mt-1 text-xs text-destructive">{error}</p>}
               </div>
 
-              {/* Fee mode toggle */}
-              <div className="flex items-center justify-between border-t border-white/[0.08] pt-3">
+              <div className="grid grid-cols-3 gap-2 border-t border-border/50 pt-4">
+                {PRESETS.map((v) => {
+                  const active = numericValor === v;
+                  return (
+                    <button
+                      key={v}
+                      type="button"
+                      onClick={() => setValor(formatBRL(v).replace("R$", "").trim())}
+                      className={cn(
+                        "h-9 rounded-xl border text-xs font-semibold tabular-nums transition-colors",
+                        active
+                          ? "border-transparent bg-gradient-brand text-primary-foreground"
+                          : "border-border bg-background text-foreground hover:bg-muted",
+                      )}
+                    >
+                      {formatBRL(v)}
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div className="flex items-center justify-between border-t border-border/50 pt-3">
                 <div className="min-w-0">
-                  <p className="text-sm font-medium text-white">Repassar taxa ao pagador</p>
-                  <p className="text-xs text-white/50">
+                  <p className="text-sm font-medium text-foreground">Repassar taxa ao pagador</p>
+                  <p className="text-xs text-muted-foreground">
                     {feeMode === "pass" ? "Pagador paga a mais; você recebe o valor exato." : "Taxa sai do valor que você recebe."}
                   </p>
                 </div>
@@ -1204,33 +1234,32 @@ function ReceiveModal({ open, onClose }: { open: boolean; onClose: () => void })
                   role="switch"
                   aria-checked={feeMode === "pass"}
                   onClick={() => setFeeMode(feeMode === "pass" ? "absorb" : "pass")}
-                  className={cn("relative ml-4 h-6 w-11 shrink-0 rounded-full transition-colors", feeMode === "pass" ? "bg-[#ff6a00]" : "bg-white/10")}
+                  className={cn("relative ml-4 h-6 w-11 shrink-0 rounded-full transition-colors", feeMode === "pass" ? "bg-lp-orange" : "bg-muted")}
                 >
                   <span className={cn("absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-all", feeMode === "pass" ? "left-[calc(100%-1.375rem)]" : "left-0.5")} />
                 </button>
               </div>
 
-              {/* Fee preview */}
               {(feePreview || feeLoading) && numericValor >= WALLET_META[wallet].minReais && (
-                <div className="rounded-xl border border-white/[0.08] bg-black/40 px-3 py-2.5">
+                <div className="rounded-xl bg-background border border-border/60 px-3 py-2.5">
                   {feeLoading ? (
-                    <div className="flex items-center gap-2 text-xs text-white/50">
+                    <div className="flex items-center gap-2 text-xs text-muted-foreground">
                       <Loader2 className="h-3 w-3 animate-spin" />
                       <span>Calculando...</span>
                     </div>
                   ) : feePreview ? (
                     <div className="space-y-1 text-xs">
-                      <div className="flex justify-between text-white/50">
+                      <div className="flex justify-between text-muted-foreground">
                         <span>Pagador paga</span>
-                        <span className="tabular-nums font-medium text-white">{formatBRL(feePreview.payerPaysReais)}</span>
+                        <span className="tabular-nums font-medium text-foreground">{formatBRL(feePreview.payerPaysReais)}</span>
                       </div>
-                      <div className="flex justify-between text-white/50">
+                      <div className="flex justify-between text-muted-foreground">
                         <span>Taxa plataforma</span>
                         <span className="tabular-nums">− {formatBRL(feePreview.feeReais)}</span>
                       </div>
-                      <div className="flex justify-between border-t border-white/[0.08] pt-1 font-semibold">
-                        <span className="text-white">Você recebe</span>
-                        <span className="tabular-nums text-[#ff8a3d]">{formatBRL(feePreview.netCreditReais)}</span>
+                      <div className="flex justify-between border-t border-border pt-1 font-semibold">
+                        <span className="text-foreground">Você recebe</span>
+                        <span className="tabular-nums text-success">{formatBRL(feePreview.netCreditReais)}</span>
                       </div>
                     </div>
                   ) : null}
@@ -1238,34 +1267,129 @@ function ReceiveModal({ open, onClose }: { open: boolean; onClose: () => void })
               )}
             </div>
 
-            {/* Dados do pagador */}
-            <div className="space-y-3">
-              <p className="font-mono text-xs uppercase tracking-wider text-white/50">Dados do pagador</p>
-              <input
-                value={payerNome}
-                onChange={(e) => setPayerNome(e.target.value)}
-                placeholder="Nome completo"
-                className={inputCls()}
-              />
-              <input
-                inputMode="numeric"
-                value={payerDoc}
-                onChange={(e) => setPayerDoc(e.target.value)}
-                placeholder="CPF ou CNPJ"
-                className={inputCls()}
-              />
+            <button
+              onClick={() => {
+                if (numericValor < WALLET_META[wallet].minReais) {
+                  setError(`Valor mínimo é ${formatBRL(WALLET_META[wallet].minReais)}.`);
+                  return;
+                }
+                setError("");
+                setStep("payer");
+              }}
+              className="flex h-13 w-full items-center justify-center gap-2 rounded-2xl bg-gradient-brand text-sm font-bold text-primary-foreground shadow-glow-mint transition-all hover:opacity-90"
+              style={{ height: "3.25rem" }}
+            >
+              Continuar
+            </button>
+          </div>
+        </>
+      )}
+
+      {step === "payer" && (
+        <>
+          <div className="flex items-start justify-between p-5 pb-0">
+            <div className="flex items-center gap-3">
+              <button
+                onClick={() => setStep("amount")}
+                aria-label="Voltar"
+                className="relative grid h-10 w-10 place-items-center rounded-xl text-foreground hover:bg-muted"
+              >
+                <ChevronLeft className="h-5 w-5" />
+              </button>
+              <div>
+                <h2 className="text-lg font-bold tracking-tight text-foreground">Receber via PIX</h2>
+                <p className="text-xs text-muted-foreground">{formatBRL(numericValor)}</p>
+              </div>
+            </div>
+            <button onClick={close} className="grid h-8 w-8 place-items-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground transition-colors">
+              <X className="h-4 w-4" />
+            </button>
+          </div>
+
+          <div className="space-y-5 p-5">
+            {/* Dados do pagador — ocultos quando Asaas está com Cliente Fixo ligado: a
+                cobrança usa o próprio usuário como cliente, não há nada a coletar. */}
+            {asaasHidesPayer ? (
+              <div className="flex items-start gap-2.5 rounded-2xl border border-border bg-muted/20 p-4">
+                <Info className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
+                <p className="text-xs text-muted-foreground">
+                  Cliente Fixo está ativo pra essa carteira — a cobrança usa seus próprios dados
+                  como cliente, sem precisar identificar o pagador.
+                </p>
+              </div>
+            ) : (
+              <div className="space-y-3">
+                <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                  Dados do pagador
+                  {!requerPagador && <span className="normal-case font-normal"> (opcional)</span>}
+                </p>
+                <div>
+                  <label className="mb-1 block text-xs font-medium text-muted-foreground">Nome completo</label>
+                  <input
+                    value={payerNome}
+                    onChange={(e) => setPayerNome(e.target.value)}
+                    placeholder="Ex.: João Silva"
+                    className={inputCls()}
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-medium text-muted-foreground">CPF ou CNPJ</label>
+                  <input
+                    inputMode="numeric"
+                    value={payerDoc}
+                    onChange={(e) => setPayerDoc(e.target.value)}
+                    placeholder="Ex.: 000.000.000-00"
+                    className={inputCls()}
+                  />
+                </div>
+                {asaasRequiresPayer && (
+                  <div className="grid grid-cols-2 gap-3">
+                    <div>
+                      <label className="mb-1 block text-xs font-medium text-muted-foreground">
+                        Email <span className="font-normal">(opcional)</span>
+                      </label>
+                      <input
+                        type="email"
+                        value={payerEmail}
+                        onChange={(e) => setPayerEmail(e.target.value)}
+                        placeholder="pagador@email.com"
+                        className={inputCls()}
+                      />
+                    </div>
+                    <div>
+                      <label className="mb-1 block text-xs font-medium text-muted-foreground">
+                        Telefone <span className="font-normal">(opcional)</span>
+                      </label>
+                      <input
+                        value={payerPhone}
+                        onChange={(e) => setPayerPhone(e.target.value)}
+                        placeholder="(00) 00000-0000"
+                        className={inputCls()}
+                      />
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+
+            <div>
+              <label className="mb-1 block text-xs font-medium text-muted-foreground">
+                Descrição <span className="font-normal">(opcional)</span>
+              </label>
               <input
                 value={descricao}
                 onChange={(e) => setDescricao(e.target.value)}
-                placeholder="Descrição (opcional)"
+                placeholder="Ex.: Pedido #123"
                 className={inputCls()}
               />
             </div>
 
+            {error && <p role="alert" className="text-xs text-destructive">{error}</p>}
+
             <button
               onClick={gerar}
               disabled={loading}
-              className="flex h-13 w-full items-center justify-center gap-2 rounded-2xl bg-gradient-brand text-sm font-bold text-primary-foreground shadow-lg shadow-[#ff6a00]/25 transition-all hover:opacity-90 active:scale-[0.98] disabled:opacity-60"
+              className="flex h-13 w-full items-center justify-center gap-2 rounded-2xl bg-gradient-brand text-sm font-bold text-primary-foreground shadow-glow-mint transition-all hover:opacity-90 disabled:opacity-60"
               style={{ height: "3.25rem" }}
             >
               {loading ? (
@@ -1281,17 +1405,17 @@ function ReceiveModal({ open, onClose }: { open: boolean; onClose: () => void })
       {step === "charge" && (
         <>
           <ModalHeader
-            icon={<ArrowDownLeft className="h-5 w-5 text-[#ff8a3d]" />}
+            icon={<ArrowDownLeft className="h-5 w-5 text-success" />}
             title="Aguardando pagamento"
             subtitle={formatBRL(numericValor)}
             onClose={close}
-            tint="bg-[#ff6a00]/15"
+            tint="bg-success/15"
           />
           <div className="text-center">
-            {descricao && <p className="mb-3 text-sm text-white/60">{descricao}</p>}
+            {descricao && <p className="mb-3 text-sm text-muted-foreground">{descricao}</p>}
             <div className="flex justify-center">
               {qrImage ? (
-                <div className="rounded-2xl border border-white/[0.08] bg-white p-4 shadow-lg shadow-black/40">
+                <div className="rounded-2xl border border-border bg-white p-4">
                   <img src={qrImage} alt="QR Code PIX" width={200} height={200} />
                 </div>
               ) : (
@@ -1299,9 +1423,9 @@ function ReceiveModal({ open, onClose }: { open: boolean; onClose: () => void })
               )}
             </div>
             <div className="mt-4 text-left">
-              <p className="mb-1.5 font-mono text-xs uppercase tracking-wider text-white/50">Código copia e cola</p>
+              <p className="mb-1.5 text-sm font-medium text-foreground">Código copia e cola</p>
               <div className="flex items-stretch gap-2">
-                <p className="min-w-0 flex-1 truncate rounded-xl border border-white/[0.08] bg-white/[0.03] px-3 py-2.5 text-xs text-white/60">
+                <p className="min-w-0 flex-1 truncate rounded-xl border border-border bg-muted/50 px-3 py-2.5 text-xs text-muted-foreground">
                   {qrCode}
                 </p>
                 <button
@@ -1309,13 +1433,13 @@ function ReceiveModal({ open, onClose }: { open: boolean; onClose: () => void })
                     navigator.clipboard?.writeText(qrCode);
                     toast.success("Código copiado!");
                   }}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-brand px-3 text-sm font-semibold text-primary-foreground shadow-lg shadow-[#ff6a00]/25 transition-transform active:scale-[0.96]"
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-3 text-sm font-semibold text-primary-foreground"
                 >
                   <Copy className="h-4 w-4" /> Copiar
                 </button>
               </div>
             </div>
-            <div className="mt-5 flex items-center justify-center gap-2 rounded-xl border border-[#ff6a00]/25 bg-[#ff6a00]/[0.08] py-3 text-sm font-medium text-[#ff8a3d]">
+            <div className="mt-5 flex items-center justify-center gap-2 rounded-xl bg-warning/15 py-3 text-sm font-medium text-warning-foreground">
               <Loader2 className="h-4 w-4 animate-spin motion-reduce:animate-none" /> Aguardando
               pagamento…
             </div>
@@ -1323,7 +1447,7 @@ function ReceiveModal({ open, onClose }: { open: boolean; onClose: () => void })
               <button
                 onClick={simular}
                 disabled={simulando}
-                className="mt-3 text-xs font-medium text-[#ff8a3d] hover:underline disabled:opacity-60"
+                className="mt-3 text-xs font-medium text-lp-orange hover:underline disabled:opacity-60"
               >
                 {simulando ? "Confirmando…" : "(DEV) Simular pagamento recebido"}
               </button>

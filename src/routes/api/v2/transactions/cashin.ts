@@ -28,14 +28,28 @@ export const Route = createFileRoute('/api/v2/transactions/cashin')({
           return apiError('INVALID_CURRENCY', 'Apenas BRL suportado.', 422);
         }
 
-        let publicWallet: 'principal' | 'secundaria' = 'principal';
+        // Default sem wallet no body = terciaria (Asaas) — carteira principal do produto
+        // desde 2026-07-11. 'principal'/'secundaria' continuam funcionando se explícitas.
+        let publicWallet: 'principal' | 'secundaria' | 'terciaria' = 'terciaria';
         if (body.wallet !== undefined) {
-          if (body.wallet !== 'principal' && body.wallet !== 'secundaria') {
-            return apiError('INVALID_WALLET', 'wallet deve ser principal ou secundaria.', 422);
+          if (body.wallet !== 'principal' && body.wallet !== 'secundaria' && body.wallet !== 'terciaria') {
+            return apiError('INVALID_WALLET', 'wallet deve ser principal, secundaria ou terciaria.', 422);
           }
           publicWallet = body.wallet;
         }
-        const wallet: 'onlyup' | 'ggpix' = publicWallet === 'secundaria' ? 'ggpix' : 'onlyup';
+        const wallet: 'onlyup' | 'ggpix' | 'asaas' =
+          publicWallet === 'secundaria' ? 'ggpix' : publicWallet === 'terciaria' ? 'asaas' : 'onlyup';
+
+        const { parseAsaasPayer } = await import('@/lib/api-payer');
+        const payerResult = parseAsaasPayer(body);
+        if (!payerResult.ok) return apiError(payerResult.code, payerResult.message, 422);
+        if (payerResult.payer && wallet !== 'asaas') {
+          return apiError(
+            'INVALID_WALLET_FOR_PAYER',
+            'O objeto payer só é aceito com wallet terciaria.',
+            422,
+          );
+        }
 
         let webhookUrl: string | undefined;
         if (body.webhook_url !== undefined) {
@@ -54,7 +68,7 @@ export const Route = createFileRoute('/api/v2/transactions/cashin')({
         const amountCents = Math.round(amount * 100);
         const { handleApiCashin } = await import('@/services/api-cashin');
         const { getPixProvider } = await import('@/lib/payments/instance');
-        const pix = getPixProvider(wallet);
+        const pix = await getPixProvider(wallet);
 
         try {
           const result = await handleApiCashin(db, pix, {
@@ -64,6 +78,7 @@ export const Route = createFileRoute('/api/v2/transactions/cashin')({
             externalId: typeof body.external_id === 'string' ? body.external_id : undefined,
             descricao: typeof body.description === 'string' ? body.description : undefined,
             wallet,
+            asaasPayer: payerResult.payer,
             webhookUrl,
           });
 

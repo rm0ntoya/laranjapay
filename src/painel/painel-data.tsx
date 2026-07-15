@@ -22,7 +22,8 @@ export type PainelData = {
     iniciais: string
   }
   saldoReais: number
-  saldoPorCarteira: { principal: number; plus: number }
+  /** Breakdown por carteira — só as relevantes (ativa OU com saldo > 0). */
+  carteiras: { key: 'onlyup' | 'ggpix' | 'asaas'; label: string; saldo: number }[]
   saldoPendenteCartao: number
   variacaoDia: { valor: number; pct: number; direction: 'up' | 'down' }
   statsHoje: { recebidoHoje: number; enviadoHoje: number; cobrancasPendentes: number; taxaMediaPct: number }
@@ -39,6 +40,9 @@ export type PainelData = {
   /** Usuário já tem WhatsApp cadastrado no perfil. */
   whatsappCadastrado: boolean
 }
+
+/** Rótulos de carteira voltados ao usuário — o nome do provedor nunca vaza. */
+const WALLET_LABELS = { onlyup: 'PIX Principal', ggpix: 'PIX Plus', asaas: 'PIX Turbo' } as const
 
 function iniciaisDe(nome: string): string {
   const partes = nome.trim().split(/\s+/).filter(Boolean)
@@ -69,14 +73,12 @@ export function mapDashboardToPainelData(
       iniciais: iniciaisDe(dash.user.nome),
     },
     saldoReais: dash.user.saldo,
-    saldoPorCarteira: {
-      // Rótulos voltados ao usuário: onlyup = "PIX Principal", ggpix = "PIX Plus".
-      // O nome do provedor nunca vaza.
-      principal: dash.saldoPorCarteira.onlyup,
-      plus: dash.saldoPorCarteira.ggpix,
-    },
-    // Backend não expõe saldo pendente de cartão — 0 esconde a linha (sem inventar valor).
-    saldoPendenteCartao: 0,
+    // Carteira "relevante": ativa OU com saldo > 0 (desativada mas com dinheiro parado
+    // nela ainda merece aparecer, só pra saque). Mesma regra usada no resto do app.
+    carteiras: (Object.keys(WALLET_LABELS) as Array<keyof typeof WALLET_LABELS>)
+      .filter((key) => dash.walletsEnabled[key] || dash.saldoPorCarteira[key] > 0)
+      .map((key) => ({ key, label: WALLET_LABELS[key], saldo: dash.saldoPorCarteira[key] })),
+    saldoPendenteCartao: dash.saldoPendenteCartao,
     variacaoDia: dash.variacaoDia,
     statsHoje: dash.statsHoje,
     trend: dash.trend,

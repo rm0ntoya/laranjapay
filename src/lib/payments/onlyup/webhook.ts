@@ -23,6 +23,32 @@ function mapStatusBacen(raw: unknown): TxStatus {
   }
 }
 
+/** Status do webhook `type: "TRANSFER"` (cash-out real observado em produção) — mistura
+ *  enum em inglês (LIQUIDATED) com os mesmos valores em português do formato BACEN
+ *  legado. Desconhecido fica 'pending' (no-op seguro — não reverte nem confirma à toa;
+ *  ver `processTransferEvent`, que só age em 'paid'/'failed'/'canceled'). */
+function mapTransferStatus(raw: unknown): TxStatus {
+  switch (String(raw).toUpperCase()) {
+    case 'LIQUIDATED':
+    case 'PAID':
+    case 'CONCLUIDA':
+      return 'paid';
+    case 'CANCELLED':
+    case 'CANCELED':
+    case 'REMOVIDA_PELO_USUARIO_RECEBEDOR':
+    case 'REMOVIDA_PELO_PSP':
+      return 'canceled';
+    case 'FAILED':
+    case 'REJECTED':
+    case 'REFUSED':
+    case 'FALHA':
+    case 'DEVOLVIDA':
+      return 'failed';
+    default:
+      return 'pending';
+  }
+}
+
 function extractExternalId(entry: Record<string, unknown>, txid: string): string {
   const adicionals = Array.isArray(entry.infoAdicionais) ? (entry.infoAdicionais as Array<Record<string, unknown>>) : [];
   const refItem = adicionals.find(i => String(i.nome ?? '') === 'ref');
@@ -50,11 +76,13 @@ export function validateOnlyUpHeader(
 /**
  * Parseia evento webhook da OnlyUp.
  *
- * Suporta dois formatos:
- * 1. Novo formato: {data: {txId, status: "LIQUIDATED", ...}, type: "RECEIVE"}
- * 2. Formato BACEN legado: {pix: [{txid, ...}]} ou {idempotencyKey}
+ * Suporta três formatos:
+ * 1. Novo formato PIX_IN/PIX_OUT: {data: {txId, status: "LIQUIDATED", ...}, type: "RECEIVE"|"SEND"}
+ * 2. Formato real de cash-out em produção: {data: {id, status, idempotencyKey,
+ *    creditDebitType: "DEBIT"}, type: "TRANSFER"}
+ * 3. Formato BACEN legado: {pix: [{txid, ...}]} ou {idempotencyKey}
  *
- * Para o formato novo, externalId = providerRef = 'in:' + txId e
+ * Para o formato novo de PIX_IN, externalId = providerRef = 'in:' + txId e
  * needsProviderRefLookup = true (handler faz lookup no DB para obter UUID).
  */
 export function parseOnlyUpEvent(rawBody: string): OnlyUpEvent | null {
@@ -105,6 +133,26 @@ export function parseOnlyUpEvent(rawBody: string): OnlyUpEvent | null {
         providerRef: `out:${externalId}`,
         type: 'PIX_OUT',
         status: mapStatusBacen(data.status),
+        endToEndId: data.endToEndId != null ? String(data.endToEndId) : null,
+        counterparty: null,
+      };
+    }
+
+    // Formato real observado em produção pra cash-out: {type: "TRANSFER", data: {id,
+    // status: "LIQUIDATED", idempotencyKey, creditDebitType: "DEBIT", ...}} — nem "SEND"
+    // nem "PIX_OUT" (os dois tipos que o parser tratava antes), então caía sempre em
+    // `parsed: false` e a transação ficava presa em 'processing' pra sempre (saldo já
+    // debitado, nunca confirmado nem revertido). creditDebitType distingue DEBIT (saque
+    // nosso) de CREDIT (não usado aqui — ignorado até termos caso real que precise).
+    if (type === 'TRANSFER') {
+      if (String(data.creditDebitType ?? '').toUpperCase() !== 'DEBIT') return null;
+      const externalId = String(data.idempotencyKey ?? data.id ?? data.txId ?? '');
+      if (!externalId) return null;
+      return {
+        externalId,
+        providerRef: `out:${data.id ?? externalId}`,
+        type: 'PIX_OUT',
+        status: mapTransferStatus(data.status),
         endToEndId: data.endToEndId != null ? String(data.endToEndId) : null,
         counterparty: null,
       };

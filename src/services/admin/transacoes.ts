@@ -62,6 +62,7 @@ export async function listarTransacoesAdmin(
       liquidoCents: transacoes.liquidoCents, contraparte: transacoes.contraparte, providerRef: transacoes.providerRef,
       provider: transacoes.provider, idempotencyKey: transacoes.idempotencyKey, externalId: transacoes.externalId,
       apiAppId: transacoes.apiAppId, createdAt: transacoes.createdAt, estornada: transacoes.estornada, estornadaEm: transacoes.estornadaEm,
+    pixKey: transacoes.pixKey, pixKeyType: transacoes.pixKeyType, recipientDocument: transacoes.recipientDocument, retryOf: transacoes.retryOf,
       usuarioEmail: users.email, usuarioNome: users.fullName,
     }).from(transacoes).innerJoin(users, eq(users.id, transacoes.userId)).where(where)
       .orderBy(desc(transacoes.createdAt)).limit(limit).offset(offset),
@@ -80,6 +81,7 @@ export async function obterTransacaoAdmin(db: DB, id: string): Promise<Transacao
     liquidoCents: transacoes.liquidoCents, contraparte: transacoes.contraparte, providerRef: transacoes.providerRef,
     provider: transacoes.provider, idempotencyKey: transacoes.idempotencyKey, externalId: transacoes.externalId,
     apiAppId: transacoes.apiAppId, createdAt: transacoes.createdAt, estornada: transacoes.estornada, estornadaEm: transacoes.estornadaEm,
+    pixKey: transacoes.pixKey, pixKeyType: transacoes.pixKeyType, recipientDocument: transacoes.recipientDocument, retryOf: transacoes.retryOf,
     usuarioEmail: users.email, usuarioNome: users.fullName,
   }).from(transacoes).innerJoin(users, eq(users.id, transacoes.userId)).where(eq(transacoes.id, id));
   return tx ?? null;

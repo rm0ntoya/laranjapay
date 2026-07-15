@@ -27,7 +27,9 @@ export async function truncateAll() {
   await testDb.execute(sql`
     TRUNCATE TABLE
       audit_log, webhook_eventos, verification_codes,
-      treasury_withdrawals,
+      treasury_withdrawals, asaas_customers, provider_credentials,
+      temporary_pix_key_receipts, temporary_pix_sessions, temporary_pix_keys,
+      pix_dict_lookups,
       ledger_entries, transacoes,
       contatos, tickets, notificacoes, security_keys, contas, users,
       user_fees, fee_config,
@@ -37,7 +39,8 @@ export async function truncateAll() {
       user_whatsapp_numbers, whatsapp_fee_config,
       reminder_send_log,
       mobile_refresh_tokens, login_attempts, verification_attempts,
-      user_push_tokens, vendedores_destaque
+      user_push_tokens, vendedores_destaque,
+      tutorial_progress, tutorial_videos, tutorial_modules
     RESTART IDENTITY CASCADE;
   `);
 }
