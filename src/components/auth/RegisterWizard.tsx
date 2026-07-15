@@ -26,7 +26,7 @@ import { Link, useNavigate } from "@tanstack/react-router";
 import { cn } from "@/lib/utils";
 import { ButtonLoadingContent } from "@/components/ui/animated-loader";
 import { setRememberMe } from "@/hooks/useIdleTimeout";
-import { signupFn } from "@/lib/api/auth.functions";
+import { signupFn, avaliarSenhaFn } from "@/lib/api/auth.functions";
 import { salvarEnderecoFn } from "@/lib/api/cadastro.functions";
 import { confirmEmailCodeFn, requestEmailCodeFn } from "@/lib/api/verification.functions";
 import { startKycFn } from "@/lib/api/kyc.functions";
@@ -355,6 +355,24 @@ export default function RegisterWizard({ onLoginClick }: { onLoginClick: () => v
   const [email, setEmail] = useState("");
   const [whatsapp, setWhatsapp] = useState("");
   const [password, setPassword] = useState("");
+  const [senhaAvaliacao, setSenhaAvaliacao] = useState<{ forca: "fraca" | "media" | "forte"; vazada: boolean } | null>(null);
+
+  // Avalia a senha (força + já vazou em algum banco de dados conhecido, via
+  // Pwned Passwords) com debounce — feedback ao vivo enquanto o usuário digita,
+  // sem martelar a API a cada tecla.
+  useEffect(() => {
+    if (password.length < 8) {
+      setSenhaAvaliacao(null);
+      return;
+    }
+    const t = setTimeout(() => {
+      avaliarSenhaFn({ data: { password } })
+        .then(setSenhaAvaliacao)
+        .catch(() => setSenhaAvaliacao(null));
+    }, 500);
+    return () => clearTimeout(t);
+  }, [password]);
+
   const [ramo, setRamo] = useState("");
   const [site, setSite] = useState("");
   const [referralCode, setReferralCode] = useState("");
@@ -674,6 +692,28 @@ export default function RegisterWizard({ onLoginClick }: { onLoginClick: () => v
                   </button>
                 }
               />
+              {senhaAvaliacao && (
+                <p
+                  className={cn(
+                    "-mt-3 flex items-center gap-1.5 text-[11.5px]",
+                    senhaAvaliacao.vazada
+                      ? "text-red-400"
+                      : senhaAvaliacao.forca === "fraca"
+                        ? "text-[#ffb566]"
+                        : senhaAvaliacao.forca === "media"
+                          ? "text-white/50"
+                          : "text-emerald-400",
+                  )}
+                >
+                  {senhaAvaliacao.vazada
+                    ? "⚠️ Essa senha já apareceu em vazamentos conhecidos — escolha outra."
+                    : senhaAvaliacao.forca === "fraca"
+                      ? "Senha fraca — misture letras, números e símbolos."
+                      : senhaAvaliacao.forca === "media"
+                        ? "Senha razoável."
+                        : "Senha forte."}
+                </p>
+              )}
               <SelectField
                 id="ramo"
                 label="Ramo de Atuação"

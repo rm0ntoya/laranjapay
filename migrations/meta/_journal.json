@@ -554,6 +554,13 @@
       "when": 1783807600000,
       "tag": "0078_backfill_legacy_card_hold_and_fee_mode",
       "breakpoints": true
+    },
+    {
+      "idx": 79,
+      "version": "7",
+      "when": 1783807700000,
+      "tag": "0079_payment_link_clicks",
+      "breakpoints": true
     }
   ]
 }

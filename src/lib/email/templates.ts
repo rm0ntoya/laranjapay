@@ -292,6 +292,34 @@ export function transferReceivedEmail(name: string, amountReais: number, contrap
   return { subject, html, text };
 }
 
+export function loginAlertEmail(name: string, opts: {
+  ip: string | null;
+  country: string | null;
+  countryCode: string | null;
+  userAgent: string | null;
+  when: Date;
+}): EmailContent {
+  const subject = 'Novo login na sua conta — LaranjaPay';
+  const appUrl = process.env.APP_URL ?? 'https://www.laranja.site';
+  const local = opts.country ? `${opts.country}${opts.countryCode ? ` (${opts.countryCode})` : ''}` : 'localização desconhecida';
+  const quando = opts.when.toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', dateStyle: 'short', timeStyle: 'short' });
+  const html = contentShell({
+    preheader: `Detectamos um login na sua conta em ${quando}, a partir de ${local}.`,
+    title: 'Detectamos um novo login',
+    iconEmoji: '🔐',
+    iconColor: ORANGE,
+    bodyParagraphs: [
+      `Olá ${name}, alguém acessou sua conta LaranjaPay em <strong>${quando}</strong>.`,
+      `Local aproximado: <strong>${local}</strong>${opts.ip ? ` · IP: ${opts.ip}` : ''}${opts.userAgent ? ` · ${opts.userAgent}` : ''}.`,
+      'Se foi você, pode ignorar este email. Se não reconhece este acesso, troque sua senha imediatamente e ative a autenticação em duas etapas.',
+    ],
+    ctaLabel: 'Revisar segurança da conta →',
+    ctaUrl: `${appUrl}/app/config/seguranca`,
+  });
+  const text = `Detectamos um novo login na sua conta em ${quando}, a partir de ${local}${opts.ip ? ` (IP: ${opts.ip})` : ''}. Se não foi você, troque sua senha: ${appUrl}/app/config/seguranca`;
+  return { subject, html, text };
+}
+
 export function kycRejectedEmail(name: string, contestUrl: string): EmailContent {
   const subject = '⚠️ Verificação não aprovada — LaranjaPay';
   const html = contentShell({

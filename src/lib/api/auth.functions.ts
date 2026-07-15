@@ -101,7 +101,46 @@ export const loginFn = createServerFn({ method: "POST" })
     }
     if (!u) return { ok: false as const };
     await setSession(u.id);
+
+    // Alerta de login por email (segurança) — geolocalização via ipinfo, best-effort:
+    // nunca pode atrasar/quebrar o login se a API externa ou o SMTP falharem.
+    try {
+      const { lookupGeo } = await import("@/lib/geo/ipinfo");
+      const { sendLoginAlertEmail } = await import("@/lib/email/send");
+      const geo = await lookupGeo(ip !== "unknown" ? ip : null);
+      const nome = u.fullName ?? u.username ?? u.email.split("@")[0];
+      await sendLoginAlertEmail(u.email, nome, {
+        ip: ip !== "unknown" ? ip : null,
+        country: geo?.country ?? null,
+        countryCode: geo?.countryCode ?? null,
+        userAgent: userAgent || null,
+        when: new Date(),
+      });
+    } catch (err) {
+      console.error('[login] sendLoginAlertEmail falhou', String(err));
+    }
+
     return { ok: true as const, userId: u.id };
+  });
+
+/** Feedback em tempo real no cadastro: força da senha + já vazou em algum
+ *  banco de dados conhecido (Pwned Passwords). Rate-limitado por IP pra não
+ *  virar oráculo de força-bruta contra a API externa. */
+export const avaliarSenhaFn = createServerFn({ method: "POST" })
+  .inputValidator(z.object({ password: z.string().min(1).max(200) }))
+  .handler(async ({ data }) => {
+    const { getRequestHeaders } = await import("@tanstack/react-start/server");
+    const { checkRateLimit, clientIpFrom } = await import("@/lib/server/rate-limit");
+    const ip = clientIpFrom(getRequestHeaders());
+    if (!checkRateLimit(`avaliar-senha:${ip}`, { limit: 20, windowMs: 60_000 })) {
+      return { forca: "media" as const, vazada: false };
+    }
+    const { avaliarForcaSenha, isPasswordPwned } = await import("@/lib/security/pwned-passwords");
+    const [forca, vazada] = await Promise.all([
+      Promise.resolve(avaliarForcaSenha(data.password)),
+      isPasswordPwned(data.password),
+    ]);
+    return { forca, vazada };
   });
 
 export const logoutFn = createServerFn({ method: "POST" }).handler(async () => {

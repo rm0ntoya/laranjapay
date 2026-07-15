@@ -108,7 +108,46 @@ export const getCheckoutFn = createServerFn({ method: 'GET' })
   .handler(async ({ data }) => {
     const { getDb } = await import('@/lib/server/db.server');
     const { getCheckoutView } = await import('@/services/payment-link');
-    return getCheckoutView(getDb(), data.slug);
+    const db = getDb();
+    const view = await getCheckoutView(db, data.slug);
+
+    // Registro de clique (analytics de origem do link) — best-effort, nunca
+    // pode derrubar o carregamento do checkout se falhar.
+    if (view) {
+      try {
+        const { getRequestHeaders } = await import('@tanstack/react-start/server');
+        const { clientIpFrom } = await import('@/lib/server/rate-limit');
+        const { lookupGeo } = await import('@/lib/geo/ipinfo');
+        const { recordPaymentLinkClick } = await import('@/services/payment-link-clicks');
+        const headers = getRequestHeaders();
+        const ip = clientIpFrom(headers);
+        const userAgent = String((headers as unknown as Record<string, string | undefined>)['user-agent'] ?? '');
+        const referrer = String((headers as unknown as Record<string, string | undefined>)['referer'] ?? '');
+        const geo = await lookupGeo(ip);
+        await recordPaymentLinkClick(db, {
+          linkId: view.linkId,
+          ip: ip !== 'unknown' ? ip : null,
+          userAgent,
+          referrer,
+          geo,
+        });
+      } catch (err) {
+        console.error('[checkout] falha ao registrar clique', String(err));
+      }
+    }
+
+    return view;
+  });
+
+/** Resumo de cliques do link (total, visitantes únicos, por país, recentes) —
+ *  só o dono do link vê. */
+export const resumoCliquesLinkFn = createServerFn({ method: 'GET' })
+  .middleware([authMiddleware])
+  .inputValidator(z.object({ linkId: z.string().uuid() }))
+  .handler(async ({ context, data }) => {
+    const { getDb } = await import('@/lib/server/db.server');
+    const { resumoCliquesLink } = await import('@/services/payment-link-clicks');
+    return resumoCliquesLink(getDb(), context.userId, data.linkId);
   });
 
 export const criarCheckoutCobrancaFn = createServerFn({ method: 'POST' })

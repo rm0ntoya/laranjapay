@@ -70,6 +70,17 @@ export async function signup(db: DB, input: z.infer<typeof signupSchema>): Promi
     .where(or(eq(users.email, email), eq(users.cpf, cpf), eq(users.username, username)));
   if (existing.length > 0) throw new ConflictError('email, CPF ou nome de usuário já cadastrado');
 
+  // Verifica se a senha já apareceu em vazamentos conhecidos (API k-anônima
+  // Pwned Passwords) — bloqueia o cadastro com senhas comprometidas. Fail-open:
+  // se a API externa falhar, isPasswordPwned já retorna false e não bloqueia.
+  const { isPasswordPwned } = await import('@/lib/security/pwned-passwords');
+  if (await isPasswordPwned(parsed.password)) {
+    throw new DomainError(
+      'Esta senha já apareceu em vazamentos de dados conhecidos. Escolha uma senha diferente.',
+      'PASSWORD_PWNED',
+    );
+  }
+
   const passwordHash = await hashPassword(parsed.password);
   const user = await (async () => {
     try {

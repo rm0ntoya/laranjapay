@@ -31,6 +31,17 @@ export async function sendWelcomeEmail(to: string, name: string): Promise<void> 
   await deliver(to, welcomeEmail(name));
 }
 
+export async function sendLoginAlertEmail(to: string, name: string, opts: {
+  ip: string | null;
+  country: string | null;
+  countryCode: string | null;
+  userAgent: string | null;
+  when: Date;
+}): Promise<void> {
+  const { loginAlertEmail } = await import('./templates');
+  await deliver(to, loginAlertEmail(name, opts));
+}
+
 export async function sendTransferReceivedEmail(
   to: string,
   name: string,
