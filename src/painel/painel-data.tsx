@@ -1,11 +1,15 @@
 import { createContext, useContext, type ReactNode } from 'react'
 import type { getDashboardFn } from '@/lib/api/dashboard.functions'
 import type { listarVendedoresDestaquePublicoFn } from '@/lib/api/vendedores-destaque-public.functions'
+import type { listarLinksFn } from '@/lib/api/payment-link.functions'
+import type { statusSegurancaFn } from '@/lib/api/seguranca.functions'
 import type { AutoWithdrawView } from '@/adapters/auto-withdraw'
 import type { Notificacao, PrimeiroPasso, Transacao, TrendPoint, Vendedor } from './painel-mock'
 
 type DashboardResult = Awaited<ReturnType<typeof getDashboardFn>>
 type VendedoresResult = Awaited<ReturnType<typeof listarVendedoresDestaquePublicoFn>>
+type LinksResult = Awaited<ReturnType<typeof listarLinksFn>>
+type SegurancaResult = Awaited<ReturnType<typeof statusSegurancaFn>>
 
 /** Shape idêntico ao `painelMock`, porém alimentado com dados reais do backend. */
 export type PainelData = {
@@ -13,6 +17,8 @@ export type PainelData = {
     nome: string
     primeiroNome: string
     kycStatus: 'pending' | 'approved'
+    /** KYC exigido pela plataforma (toggle do admin). Se false, verificação não se aplica. */
+    kycRequired: boolean
     iniciais: string
   }
   saldoReais: number
@@ -28,6 +34,10 @@ export type PainelData = {
   notificacoes: Notificacao[]
   primeirosPassos: PrimeiroPasso[]
   topVendedores: Vendedor[]
+  /** Conta já passou pela verificação (ou verificação está desativada na plataforma). */
+  contaVerificada: boolean
+  /** Usuário já tem WhatsApp cadastrado no perfil. */
+  whatsappCadastrado: boolean
 }
 
 function iniciaisDe(nome: string): string {
@@ -38,17 +48,24 @@ function iniciaisDe(nome: string): string {
   return (first + last).toUpperCase()
 }
 
-/** Converte o retorno de `getDashboardFn` (+ ranking de vendedores) pro shape do mock. */
+/** Converte o retorno de `getDashboardFn` (+ links, segurança, ranking de vendedores) pro shape do mock. */
 export function mapDashboardToPainelData(
   dash: DashboardResult,
   vendedores: VendedoresResult = [],
+  links: LinksResult = [],
+  seguranca: SegurancaResult | null = null,
 ): PainelData {
   const aw = dash.autoWithdraw
+  // Verificação não se aplica se o KYC estiver desativado na plataforma (toggle do admin).
+  const contaVerificada = !dash.user.kycRequired || dash.user.kycStatus === 'approved'
+  const whatsappCadastrado = !!seguranca?.whatsapp
+  const temLinks = links.length > 0
   return {
     user: {
       nome: dash.user.nome,
       primeiroNome: dash.user.primeiroNome,
       kycStatus: dash.user.kycStatus === 'approved' ? 'approved' : 'pending',
+      kycRequired: dash.user.kycRequired,
       iniciais: iniciaisDe(dash.user.nome),
     },
     saldoReais: dash.user.saldo,
@@ -80,11 +97,11 @@ export function mapDashboardToPainelData(
     autoWithdrawRaw: aw,
     // Notificações reais são geridas pelo shell (topbar). O dashboard não as consome.
     notificacoes: [],
-    // Primeiros passos: `done` real onde há fonte limpa; demais ficam falsos (sem fabricar).
+    // Primeiros passos: todos os 4 com `done` real (sem fabricar nada).
     primeirosPassos: [
-      { id: 'p1', label: 'Verificar conta', done: dash.user.kycStatus === 'approved' },
-      { id: 'p2', label: 'Conectar WhatsApp', done: false },
-      { id: 'p3', label: 'Criar primeiro link', done: false },
+      { id: 'p1', label: 'Verificar conta', done: contaVerificada },
+      { id: 'p2', label: 'Conectar WhatsApp', done: whatsappCadastrado },
+      { id: 'p3', label: 'Criar primeiro link', done: temLinks },
       { id: 'p4', label: 'Configurar saque automático', done: aw?.enabled ?? false },
     ],
     topVendedores: vendedores.map((v, i): Vendedor => ({
@@ -92,6 +109,8 @@ export function mapDashboardToPainelData(
       nome: v.nomeExibicao,
       valor: v.valorAtualCents / 100,
     })),
+    contaVerificada,
+    whatsappCadastrado,
   }
 }
 

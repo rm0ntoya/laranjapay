@@ -3,6 +3,8 @@ import { useState } from "react";
 import { ShieldCheck, Smartphone, RefreshCcw } from "lucide-react";
 import { getDashboardFn } from "@/lib/api/dashboard.functions";
 import { listarVendedoresDestaquePublicoFn } from "@/lib/api/vendedores-destaque-public.functions";
+import { listarLinksFn } from "@/lib/api/payment-link.functions";
+import { statusSegurancaFn } from "@/lib/api/seguranca.functions";
 import { PainelDataProvider, mapDashboardToPainelData } from "@/painel/painel-data";
 import SaldoCard from "@/painel/components/SaldoCard";
 import AcoesRapidas from "@/painel/components/AcoesRapidas";
@@ -21,11 +23,13 @@ import { SkeletonBlock, SkeletonCard, SkeletonText } from "@/components/ui-pro/S
 export const Route = createFileRoute("/app/")({
   head: () => ({ meta: [{ title: "Início — LaranjaPay" }] }),
   loader: async () => {
-    const [dashboard, vendedores] = await Promise.all([
+    const [dashboard, vendedores, links, seguranca] = await Promise.all([
       getDashboardFn(),
       listarVendedoresDestaquePublicoFn().catch(() => []),
+      listarLinksFn().catch(() => []),
+      statusSegurancaFn().catch(() => null),
     ]);
-    return { dashboard, vendedores };
+    return { dashboard, vendedores, links, seguranca };
   },
   component: Dashboard,
   pendingComponent: DashboardSkeleton,
@@ -33,8 +37,8 @@ export const Route = createFileRoute("/app/")({
 });
 
 function Dashboard() {
-  const { dashboard, vendedores } = Route.useLoaderData();
-  const data = mapDashboardToPainelData(dashboard, vendedores);
+  const { dashboard, vendedores, links, seguranca } = Route.useLoaderData();
+  const data = mapDashboardToPainelData(dashboard, vendedores, links, seguranca);
   const [sacarOpen, setSacarOpen] = useState(false);
 
   return (
@@ -45,12 +49,14 @@ function Dashboard() {
           <h2 className="mt-1.5 text-3xl font-medium tracking-tight text-balance">Olá, {data.user.primeiroNome} 👋</h2>
         </div>
 
-        <BannerAlerta
-          icon={ShieldCheck}
-          titulo="Verifique sua conta"
-          texto="Confirme seus dados pra liberar saques sem limite."
-          cta="Verificar"
-        />
+        {!data.contaVerificada && (
+          <BannerAlerta
+            icon={ShieldCheck}
+            titulo="Verifique sua conta"
+            texto="Confirme seus dados pra liberar saques sem limite."
+            cta="Verificar"
+          />
+        )}
 
         <PrimeirosPassos />
         <SaldoCard />
@@ -69,12 +75,14 @@ function Dashboard() {
 
         <EliteBanner />
 
-        <BannerAlerta
-          icon={Smartphone}
-          titulo="Conecte seu WhatsApp"
-          texto="Cobre clientes e receba confirmações direto no WhatsApp."
-          cta="Conectar"
-        />
+        {!data.whatsappCadastrado && (
+          <BannerAlerta
+            icon={Smartphone}
+            titulo="Conecte seu WhatsApp"
+            texto="Cobre clientes e receba confirmações direto no WhatsApp."
+            cta="Conectar"
+          />
+        )}
       </div>
 
       {data.autoWithdrawRaw && (
