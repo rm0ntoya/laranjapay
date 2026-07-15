@@ -13,11 +13,11 @@ type Acao = {
 }
 
 export default function AcoesRapidas({ onSacar, sacarDisabled }: { onSacar?: () => void; sacarDisabled?: boolean }) {
-  const { openSend, openReceive } = useTransfer()
+  const { openReceive } = useTransfer()
 
   const acoes: Acao[] = [
     { label: 'Receber', icon: ArrowDownLeft, tint: 'bg-emerald-500/15 text-emerald-400', onClick: openReceive },
-    { label: 'Enviar', icon: ArrowUpRight, tint: 'btn-brand text-white', onClick: openSend },
+    { label: 'Enviar', icon: ArrowUpRight, tint: 'btn-brand text-white', to: '/app/enviar' },
     { label: 'Cobrar', icon: Receipt, tint: 'bg-[#ff6a00]/15 text-[#ff8a3d]', to: '/app/cobrar-email' },
     { label: 'Link', icon: Link2, tint: 'bg-[#ffb566]/15 text-[#ffb566]', to: '/app/links' },
     { label: 'Sacar agora', icon: ArrowDownRight, tint: 'bg-emerald-500/15 text-emerald-400', onClick: onSacar, disabled: sacarDisabled },
