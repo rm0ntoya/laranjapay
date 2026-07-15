@@ -1,7 +1,6 @@
 "use client";
 
 import React, { useState } from "react";
-import { motion } from "framer-motion";
 import { ArrowRight } from "lucide-react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { cn } from "@/lib/utils";
@@ -11,6 +10,8 @@ import { setRememberMe } from "@/hooks/useIdleTimeout";
 import { loginFn } from "@/lib/api/auth.functions";
 import { requestPasswordResetFn, confirmPasswordResetFn } from "@/lib/api/verification.functions";
 import RegisterWizard from "@/components/auth/RegisterWizard";
+import GradientBlinds from "@/landing/components/GradientBlinds";
+import ClientOnly from "@/landing/ClientOnly";
 
 type Mode = "login" | "register";
 
@@ -29,44 +30,31 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
 }
 
 /* ------------------------------------------------------------------ */
-/* Left cinematic brand panel (pure CSS — no WebGL dependency)         */
+/* Left cinematic brand panel — GradientBlinds real (WebGL/ogl),       */
+/* idêntico ao siteclonaddo. SSR-guarded via ClientOnly.               */
 /* ------------------------------------------------------------------ */
 
 function BrandPanel() {
   return (
     <div className="relative hidden overflow-hidden bg-[#050505] md:block">
-      {/* base gradient */}
-      <div
-        className="absolute inset-0"
-        style={{
-          background:
-            "linear-gradient(15deg, #7a2f00 0%, #ff6a00 45%, #ffb566 75%, #ff8a3d 100%)",
-        }}
-      />
-      {/* animated blinds overlay */}
-      <motion.div
-        aria-hidden
-        className="absolute inset-0 mix-blend-overlay"
-        style={{
-          backgroundImage:
-            "repeating-linear-gradient(90deg, rgba(0,0,0,0.28) 0px, rgba(0,0,0,0.28) 2px, transparent 2px, transparent 54px)",
-        }}
-        animate={{ backgroundPositionX: ["0px", "54px"] }}
-        transition={{ duration: 9, repeat: Infinity, ease: "linear" }}
-      />
-      {/* drifting spotlight */}
-      <motion.div
-        aria-hidden
-        className="absolute inset-0 mix-blend-lighten"
-        animate={{
-          background: [
-            "radial-gradient(600px circle at 30% 30%, rgba(255,180,120,0.55), transparent 60%)",
-            "radial-gradient(600px circle at 70% 60%, rgba(255,180,120,0.55), transparent 60%)",
-            "radial-gradient(600px circle at 30% 30%, rgba(255,180,120,0.55), transparent 60%)",
-          ],
-        }}
-        transition={{ duration: 12, repeat: Infinity, ease: "easeInOut" }}
-      />
+      <div className="absolute inset-0">
+        <ClientOnly>
+          <GradientBlinds
+            gradientColors={["#7a2f00", "#ff6a00", "#ffb566", "#ff8a3d"]}
+            angle={15}
+            noise={0.25}
+            blindCount={14}
+            blindMinWidth={50}
+            spotlightRadius={0.6}
+            spotlightSoftness={1.2}
+            spotlightOpacity={0.9}
+            mouseDampening={0.18}
+            distortAmount={0.4}
+            shineDirection="left"
+            mixBlendMode="lighten"
+          />
+        </ClientOnly>
+      </div>
       {/* grain / vignette */}
       <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-black/30" />
 
