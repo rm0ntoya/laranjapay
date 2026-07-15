@@ -24,13 +24,11 @@ function formatQuando(iso: string | Date): string {
 }
 
 function CliquesLink({ linkId }: { linkId: string }) {
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, isError, error } = useQuery({
     queryKey: ["link-cliques", linkId],
     queryFn: () => resumoCliquesLinkFn({ data: { linkId } }),
+    retry: false,
   });
-
-  if (isLoading) return null;
-  if (!data) return null;
 
   return (
     <div className="mt-6 rounded-3xl border border-white/[0.08] bg-black/40 p-6 backdrop-blur-xl">
@@ -38,6 +36,17 @@ function CliquesLink({ linkId }: { linkId: string }) {
         <MousePointerClick className="h-4 w-4 text-[#ff8a3d]" />
         <h3 className="text-sm font-semibold text-white">Cliques no link</h3>
       </div>
+
+      {isLoading && <p className="text-[13px] text-white/40">Carregando…</p>}
+
+      {isError && (
+        <p className="text-[13px] text-red-400">
+          Não foi possível carregar os cliques: {(error as { message?: string })?.message ?? "erro desconhecido"}
+        </p>
+      )}
+
+      {data && (
+        <>
 
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
         <div className="rounded-2xl border border-white/[0.08] bg-black/30 px-4 py-3.5">
@@ -95,6 +104,8 @@ function CliquesLink({ linkId }: { linkId: string }) {
         </div>
       ) : (
         <p className="mt-5 text-[13px] text-white/40">Nenhum clique registrado ainda.</p>
+      )}
+        </>
       )}
     </div>
   );
