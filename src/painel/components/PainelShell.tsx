@@ -5,7 +5,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { AnimatePresence, motion } from 'motion/react'
 import {
   Home, ArrowDownLeft, ArrowUpRight, ArrowLeftRight, Zap, Link2, Mail,
-  MessageCircle, Package, Workflow, Receipt, BarChart3, Users, Trophy, Gift,
+  MessageCircle, Package, Workflow, Bot, Receipt, BarChart3, Users, Trophy, Gift,
   Code2, BellRing, Smartphone, ShieldCheck, HelpCircle, Headset, LogOut,
   PanelLeftClose, PanelLeftOpen, Bell, MoreHorizontal, Camera, ChevronDown,
   Sparkles,
@@ -39,6 +39,7 @@ const NAV: NavGroup[] = [
       { label: 'Cobrar por WhatsApp', icon: MessageCircle, to: '/app/cobrar-whatsapp' },
       { label: 'Produtos', icon: Package, to: '/app/produtos' },
       { label: 'Meus Fluxos', icon: Workflow, to: '/app/meus-fluxos' },
+      { label: 'Meus Bots', icon: Bot, to: '/app/bots' },
       { label: 'Extrato', icon: Receipt, to: '/app/extrato' },
       { label: 'Relatórios', icon: BarChart3, to: '/app/relatorios' },
       { label: 'Inscritos', icon: Users, to: '/app/inscritos' },
@@ -75,6 +76,7 @@ const PAGE_TITLES: Record<string, string> = {
   '/app/cobrar-whatsapp': 'Cobrar por WhatsApp',
   '/app/produtos': 'Produtos',
   '/app/meus-fluxos': 'Meus Fluxos',
+  '/app/bots': 'Meus Bots',
   '/app/extrato': 'Extrato',
   '/app/relatorios': 'Relatórios',
   '/app/inscritos': 'Inscritos',
