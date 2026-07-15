@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { MousePointerClick, Users, Globe2 } from "lucide-react";
+import { MousePointerClick, Users, Globe2, MapPin } from "lucide-react";
 import { LinkEditor } from "@/components/app/LinkEditor";
 import { getLinkFn, resumoCliquesLinkFn } from "@/lib/api/payment-link.functions";
 import { centsToReais } from "@/adapters/money";
@@ -17,6 +17,45 @@ function flagEmoji(countryCode: string | null): string {
   if (!countryCode || countryCode.length !== 2) return "🏳️";
   const codePoints = countryCode.toUpperCase().split("").map((c) => 127397 + c.charCodeAt(0));
   return String.fromCodePoint(...codePoints);
+}
+
+/** Bandeira circular do estado (repositório pierrelapalu/icones-bandeiras-br-uf,
+ *  dist/circle/png-800) — mesmo mapeamento UF->arquivo usado no backend. */
+const UF_FLAG_FILE: Record<string, string> = {
+  AC: "02-acre-circle@4x.png", AL: "03-alagoas-circle@4x.png", AP: "04-amapa-circle@4x.png",
+  AM: "05-amazonas-circle@4x.png", BA: "06-bahia-circle@4x.png", CE: "07-ceara-circle@4x.png",
+  DF: "08-distrito-federal-circle@4x.png", ES: "09-espirito-santo-circle@4x.png", GO: "10-goias-circle@4x.png",
+  MA: "11-maranhao-circle@4x.png", MT: "12-mato-grosso-circle@4x.png", MS: "13-mato-grosso-do-sul-circle@4x.png",
+  MG: "14-minas-gerais-circle@4x.png", PA: "15-para-circle@4x.png", PB: "16-paraiba-circle@4x.png",
+  PR: "17-parana-circle@4x.png", PE: "18-pernambuco-circle@4x.png", PI: "19-piaui-circle@4x.png",
+  RJ: "20-rio-de-janeiro-circle@4x.png", RN: "21-rio-grande-do-norte-circle@4x.png", RS: "22-rio-grande-do-sul-circle@4x.png",
+  RO: "23-rondonia-circle@4x.png", RR: "24-roraima-circle@4x.png", SC: "25-santa-catarina-circle@4x.png",
+  SP: "26-sao-paulo-circle@4x.png", SE: "27-sergipe-circle@4x.png", TO: "28-tocantins-circle@4x.png",
+};
+const FLAG_BASE_URL = "https://raw.githubusercontent.com/pierrelapalu/icones-bandeiras-br-uf/master/dist/circle/png-800/";
+function ufFlagUrl(ufCode: string | null): string | null {
+  if (!ufCode) return null;
+  const file = UF_FLAG_FILE[ufCode.toUpperCase()];
+  return file ? `${FLAG_BASE_URL}${file}` : null;
+}
+
+/** Ícone de origem: bandeira do estado (imagem) quando temos UF (BR); senão
+ *  cai pro emoji de bandeira do país. */
+function OrigemFlag({ countryCode, regionCode, size = 18 }: { countryCode: string | null; regionCode?: string | null; size?: number }) {
+  const uf = ufFlagUrl(regionCode ?? null);
+  if (uf) {
+    return (
+      <img
+        src={uf}
+        alt={regionCode ?? ""}
+        width={size}
+        height={size}
+        className="inline-block shrink-0 rounded-full object-cover"
+        style={{ width: size, height: size }}
+      />
+    );
+  }
+  return <span className="leading-none" style={{ fontSize: size * 0.85 }}>{flagEmoji(countryCode)}</span>;
 }
 
 function formatQuando(iso: string | Date): string {
@@ -78,8 +117,28 @@ function CliquesLink({ linkId }: { linkId: string }) {
                 key={p.countryCode ?? "desconhecido"}
                 className="flex items-center gap-1.5 rounded-full border border-white/[0.08] bg-white/[0.03] px-3 py-1.5 text-[13px] text-white/80"
               >
-                <span className="text-base leading-none">{flagEmoji(p.countryCode)}</span>
+                <OrigemFlag countryCode={p.countryCode} size={16} />
                 {p.country ?? "Desconhecido"}
+                <span className="font-mono text-[11px] text-white/40">{p.total}</span>
+              </span>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {data.porEstado.length > 0 && (
+        <div className="mt-4">
+          <p className="mb-2 flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-[0.1em] text-white/40">
+            <MapPin className="h-3 w-3" /> Cliques por estado (Brasil)
+          </p>
+          <div className="flex flex-wrap gap-2">
+            {data.porEstado.map((p) => (
+              <span
+                key={p.regionCode ?? "desconhecido"}
+                className="flex items-center gap-1.5 rounded-full border border-white/[0.08] bg-white/[0.03] px-3 py-1.5 text-[13px] text-white/80"
+              >
+                <OrigemFlag countryCode="BR" regionCode={p.regionCode} size={16} />
+                {p.regionName ?? p.regionCode ?? "Desconhecido"}
                 <span className="font-mono text-[11px] text-white/40">{p.total}</span>
               </span>
             ))}
@@ -93,9 +152,11 @@ function CliquesLink({ linkId }: { linkId: string }) {
           <div className="divide-y divide-white/[0.05]">
             {data.recentes.map((c) => (
               <div key={c.id} className="flex items-center gap-3 py-2.5">
-                <span className="text-lg leading-none">{flagEmoji(c.countryCode)}</span>
+                <OrigemFlag countryCode={c.countryCode} regionCode={c.regionCode} size={22} />
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-[13px] text-white/80">{c.country ?? "Origem desconhecida"}</p>
+                  <p className="truncate text-[13px] text-white/80">
+                    {c.regionName ? `${c.regionName}, ${c.country ?? "Brasil"}` : c.country ?? "Origem desconhecida"}
+                  </p>
                   <p className="truncate text-[11.5px] text-white/40">{formatQuando(c.createdAt)}</p>
                 </div>
               </div>

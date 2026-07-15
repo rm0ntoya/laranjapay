@@ -561,6 +561,13 @@
       "when": 1783807700000,
       "tag": "0079_payment_link_clicks",
       "breakpoints": true
+    },
+    {
+      "idx": 80,
+      "version": "7",
+      "when": 1783807800000,
+      "tag": "0080_payment_link_clicks_region",
+      "breakpoints": true
     }
   ]
 }

@@ -118,18 +118,23 @@ export const getCheckoutFn = createServerFn({ method: 'GET' })
         const { getRequestHeaders } = await import('@tanstack/react-start/server');
         const { clientIpFrom } = await import('@/lib/server/rate-limit');
         const { lookupGeo } = await import('@/lib/geo/ipinfo');
+        const { lookupBrazilState } = await import('@/lib/geo/br-state');
         const { recordPaymentLinkClick } = await import('@/services/payment-link-clicks');
         const headers = getRequestHeaders();
         const ip = clientIpFrom(headers);
         const userAgent = String((headers as unknown as Record<string, string | undefined>)['user-agent'] ?? '');
         const referrer = String((headers as unknown as Record<string, string | undefined>)['referer'] ?? '');
         const geo = await lookupGeo(ip);
+        // Estado (UF) só faz sentido — e só consultamos a 2ª API — pra tráfego
+        // brasileiro (ipinfo Lite não cobre região; complementa via ip-api.com).
+        const brState = geo?.countryCode === 'BR' ? await lookupBrazilState(ip) : null;
         await recordPaymentLinkClick(db, {
           linkId: view.linkId,
           ip: ip !== 'unknown' ? ip : null,
           userAgent,
           referrer,
           geo,
+          brState,
         });
       } catch (err) {
         console.error('[checkout] falha ao registrar clique', String(err));

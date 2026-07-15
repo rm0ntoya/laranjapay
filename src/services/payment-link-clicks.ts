@@ -3,6 +3,7 @@ import { and, desc, eq, sql } from 'drizzle-orm';
 import type { DB } from '@/db/client';
 import { paymentLinkClicks, paymentLinks } from '@/db/schema';
 import type { GeoInfo } from '@/lib/geo/ipinfo';
+import type { BrStateInfo } from '@/lib/geo/br-state';
 
 /** Hash do IP (nunca guardamos o IP em claro) — só pra permitir contagem de
  *  visitantes únicos sem reter dado pessoal identificável diretamente. */
@@ -16,6 +17,7 @@ export interface RecordClickInput {
   userAgent?: string | null;
   referrer?: string | null;
   geo?: GeoInfo | null;
+  brState?: BrStateInfo | null;
 }
 
 /** Registra um clique/carregamento da página pública de checkout. Best-effort
@@ -27,6 +29,8 @@ export async function recordPaymentLinkClick(db: DB, input: RecordClickInput): P
     ipHash: input.ip ? hashIp(input.ip) : null,
     country: input.geo?.country ?? null,
     countryCode: input.geo?.countryCode ?? null,
+    regionCode: input.brState?.code ?? null,
+    regionName: input.brState?.name ?? null,
     userAgent: input.userAgent ?? null,
     referrer: input.referrer ?? null,
   });
@@ -36,6 +40,8 @@ export interface CliqueView {
   id: string;
   country: string | null;
   countryCode: string | null;
+  regionCode: string | null;
+  regionName: string | null;
   userAgent: string | null;
   referrer: string | null;
   createdAt: Date;
@@ -45,6 +51,7 @@ export interface ResumoCliques {
   total: number;
   visitantesUnicos: number;
   porPais: { countryCode: string | null; country: string | null; total: number }[];
+  porEstado: { regionCode: string | null; regionName: string | null; total: number }[];
   recentes: CliqueView[];
 }
 
@@ -54,7 +61,7 @@ export async function resumoCliquesLink(db: DB, userId: string, linkId: string):
   const [owned] = await db.select({ id: paymentLinks.id })
     .from(paymentLinks)
     .where(and(eq(paymentLinks.id, linkId), eq(paymentLinks.userId, userId)));
-  if (!owned) return { total: 0, visitantesUnicos: 0, porPais: [], recentes: [] };
+  if (!owned) return { total: 0, visitantesUnicos: 0, porPais: [], porEstado: [], recentes: [] };
 
   const [totais] = await db.select({
     total: sql<number>`count(*)`,
@@ -70,10 +77,21 @@ export async function resumoCliquesLink(db: DB, userId: string, linkId: string):
     .groupBy(paymentLinkClicks.countryCode, paymentLinkClicks.country)
     .orderBy(desc(sql`count(*)`));
 
+  const porEstadoRaw = await db.select({
+    regionCode: paymentLinkClicks.regionCode,
+    regionName: paymentLinkClicks.regionName,
+    total: sql<number>`count(*)`,
+  }).from(paymentLinkClicks)
+    .where(and(eq(paymentLinkClicks.linkId, linkId), sql`${paymentLinkClicks.regionCode} is not null`))
+    .groupBy(paymentLinkClicks.regionCode, paymentLinkClicks.regionName)
+    .orderBy(desc(sql`count(*)`));
+
   const recentes = await db.select({
     id: paymentLinkClicks.id,
     country: paymentLinkClicks.country,
     countryCode: paymentLinkClicks.countryCode,
+    regionCode: paymentLinkClicks.regionCode,
+    regionName: paymentLinkClicks.regionName,
     userAgent: paymentLinkClicks.userAgent,
     referrer: paymentLinkClicks.referrer,
     createdAt: paymentLinkClicks.createdAt,
@@ -86,6 +104,7 @@ export async function resumoCliquesLink(db: DB, userId: string, linkId: string):
     total: Number(totais?.total ?? 0),
     visitantesUnicos: Number(totais?.unicos ?? 0),
     porPais: porPais.map((p) => ({ ...p, total: Number(p.total) })),
+    porEstado: porEstadoRaw.map((p) => ({ ...p, total: Number(p.total) })),
     recentes,
   };
 }

@@ -11,6 +11,10 @@ export const paymentLinkClicks = pgTable('payment_link_clicks', {
   ipHash: text('ip_hash'),
   country: text('country'),
   countryCode: text('country_code'),
+  /** Estado (UF) — só preenchido quando countryCode = 'BR' (fonte: ip-api.com,
+   *  o ipinfo Lite usado pro país não cobre região/estado). */
+  regionCode: text('region_code'),
+  regionName: text('region_name'),
   userAgent: text('user_agent'),
   referrer: text('referrer'),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
