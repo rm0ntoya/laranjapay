@@ -107,7 +107,7 @@ function WalletCard({
         "flex flex-1 items-center gap-3 rounded-2xl border-2 p-4 text-left transition-all",
         selected
           ? `${theme.border} ${theme.bg}`
-          : "border-border bg-card hover:border-muted-foreground/40",
+          : "border-white/[0.08] bg-black/40 hover:border-white/20",
       )}
     >
       <span
@@ -120,8 +120,8 @@ function WalletCard({
         <Icon className="h-5 w-5" />
       </span>
       <div>
-        <p className="text-sm font-semibold text-foreground">{label}</p>
-        <p className="text-xs text-muted-foreground">mín. {formatBRL(minReais)}</p>
+        <p className="text-sm font-semibold text-white">{label}</p>
+        <p className="text-xs text-white/50">mín. {formatBRL(minReais)}</p>
       </div>
     </button>
   );
@@ -145,7 +145,7 @@ function PseudoQR({ seed }: { seed: string }) {
   const isFinder = (r: number, c: number) =>
     (r < 7 && c < 7) || (r < 7 && c >= size - 7) || (r >= size - 7 && c < 7);
   return (
-    <div className="rounded-2xl border border-border bg-white p-4">
+    <div className="rounded-2xl border border-white/[0.08] bg-white p-4">
       <div
         className="grid gap-px"
         style={{ gridTemplateColumns: `repeat(${size}, minmax(0, 1fr))`, width: 220, height: 220 }}
@@ -197,14 +197,14 @@ function ResumoCobranca({
   return (
     <div className="hidden gap-4 lg:sticky lg:top-6 lg:flex lg:flex-col">
       {feeLoading ? (
-        <div className="space-y-3 rounded-3xl border border-border bg-card p-5">
+        <div className="space-y-3 rounded-3xl border border-white/[0.08] bg-black/40 p-5">
           <SkeletonBlock variant="line" width="45%" height="0.75rem" />
           <SkeletonBlock variant="line" width="75%" height="1.75rem" />
           <SkeletonBlock variant="line" width="60%" height="0.75rem" />
         </div>
       ) : feeError ? (
-        <div className="rounded-3xl border border-border bg-card p-5 text-center">
-          <p className="text-sm text-muted-foreground">
+        <div className="rounded-3xl border border-white/[0.08] bg-black/40 p-5 text-center">
+          <p className="text-sm text-white/50">
             Não foi possível calcular a prévia das taxas agora.
           </p>
           <button
@@ -229,15 +229,15 @@ function ResumoCobranca({
         />
       )}
 
-      <div className="rounded-3xl border border-border bg-card p-5">
-        <p className="mb-3 text-sm font-semibold text-foreground">Sobre as carteiras</p>
-        <div className="space-y-3 text-xs text-muted-foreground">
+      <div className="rounded-3xl border border-white/[0.08] bg-black/40 p-5">
+        <p className="mb-3 text-sm font-semibold text-white">Sobre as carteiras</p>
+        <div className="space-y-3 text-xs text-white/50">
           <div className="flex items-start gap-2.5">
             <span className="mt-0.5 grid h-6 w-6 shrink-0 place-items-center rounded-lg bg-lp-orange/15 text-lp-orange">
               <Zap className="h-3.5 w-3.5" />
             </span>
             <p>
-              <span className="font-semibold text-foreground">{WALLET_LABEL.onlyup}</span> — pagador
+              <span className="font-semibold text-white">{WALLET_LABEL.onlyup}</span> — pagador
               pode ficar anônimo (nome e CPF/CNPJ opcionais).
             </p>
           </div>
@@ -246,7 +246,7 @@ function ResumoCobranca({
               <Gem className="h-3.5 w-3.5" />
             </span>
             <p>
-              <span className="font-semibold text-foreground">{WALLET_LABEL.ggpix}</span> — exige
+              <span className="font-semibold text-white">{WALLET_LABEL.ggpix}</span> — exige
               identificação do pagador (nome e CPF/CNPJ).
             </p>
           </div>
@@ -255,7 +255,7 @@ function ResumoCobranca({
               <Landmark className="h-3.5 w-3.5" />
             </span>
             <p>
-              <span className="font-semibold text-foreground">{WALLET_LABEL.asaas}</span> — carteira
+              <span className="font-semibold text-white">{WALLET_LABEL.asaas}</span> — carteira
               principal; identificação do pagador conforme Cliente Fixo configurado.
             </p>
           </div>
@@ -287,7 +287,7 @@ function CountdownRing({
   const progress = totalSeconds > 0 ? Math.min(1, Math.max(0, remainingSeconds / totalSeconds)) : 0;
   const expired = remainingSeconds <= 0;
   const urgent = !expired && remainingSeconds <= 60;
-  const ringColor = expired ? "var(--destructive)" : urgent ? "var(--warning)" : "var(--lp-orange)";
+  const ringColor = expired ? "#f87171" : urgent ? "var(--warning)" : "var(--lp-orange)";
   const minutes = Math.floor(Math.max(0, remainingSeconds) / 60);
   const seconds = Math.max(0, remainingSeconds) % 60;
 
@@ -325,7 +325,7 @@ function CountdownRing({
         <span
           className={cn(
             "text-2xl font-bold tabular-nums tracking-tight",
-            expired ? "text-destructive" : urgent ? "text-warning" : "text-foreground",
+            expired ? "text-red-400" : urgent ? "text-warning" : "text-white",
           )}
         >
           {String(minutes).padStart(2, "0")}:{String(seconds).padStart(2, "0")}
@@ -343,9 +343,9 @@ function CountdownRing({
 function ChaveTemporariaInfo() {
   return (
     <div className="hidden gap-4 lg:sticky lg:top-6 lg:flex lg:flex-col">
-      <div className="rounded-3xl border border-border bg-card p-5">
-        <p className="mb-3 text-sm font-semibold text-foreground">Como funciona</p>
-        <div className="space-y-3 text-xs text-muted-foreground">
+      <div className="rounded-3xl border border-white/[0.08] bg-black/40 p-5">
+        <p className="mb-3 text-sm font-semibold text-white">Como funciona</p>
+        <div className="space-y-3 text-xs text-white/50">
           <div className="flex items-start gap-2.5">
             <span className="mt-0.5 grid h-6 w-6 shrink-0 place-items-center rounded-lg bg-lp-orange/15 text-lp-orange">
               <KeyRound className="h-3.5 w-3.5" />
@@ -415,7 +415,7 @@ function ChaveTemporariaPanel({
 
   if (isLoading) {
     return (
-      <div className="space-y-4 rounded-3xl border border-border bg-card p-6">
+      <div className="space-y-4 rounded-3xl border border-white/[0.08] bg-black/40 p-6">
         <div className="flex justify-center">
           <SkeletonBlock variant="circle" width="8.25rem" height="8.25rem" />
         </div>
@@ -427,8 +427,8 @@ function ChaveTemporariaPanel({
 
   if (isError) {
     return (
-      <div className="rounded-3xl border border-border bg-card p-6 text-center">
-        <p className="text-sm text-muted-foreground">
+      <div className="rounded-3xl border border-white/[0.08] bg-black/40 p-6 text-center">
+        <p className="text-sm text-white/50">
           Não foi possível carregar sua chave temporária agora.
         </p>
         <button
@@ -479,10 +479,10 @@ function ChaveTemporariaPanel({
       className={cn(
         "rounded-3xl border p-6 transition-colors",
         expired
-          ? "border-destructive/40 bg-destructive/5"
+          ? "border-red-500/40 bg-red-500/10"
           : urgent
             ? "border-warning/40 bg-warning/5"
-            : "border-border bg-card",
+            : "border-white/[0.08] bg-black/40",
       )}
     >
       <div className="mb-5 flex items-center gap-3">
@@ -490,7 +490,7 @@ function ChaveTemporariaPanel({
           className={cn(
             "grid h-11 w-11 shrink-0 place-items-center rounded-xl",
             expired
-              ? "bg-destructive/15 text-destructive"
+              ? "bg-red-500/15 text-red-400"
               : urgent
                 ? "bg-warning/15 text-warning"
                 : "bg-lp-orange/15 text-lp-orange",
@@ -499,8 +499,8 @@ function ChaveTemporariaPanel({
           <KeyRound className="h-5 w-5" />
         </span>
         <div className="min-w-0">
-          <h2 className="text-lg font-semibold text-foreground">Chave temporária ativa</h2>
-          <p className="text-xs text-muted-foreground">
+          <h2 className="text-lg font-semibold text-white">Chave temporária ativa</h2>
+          <p className="text-xs text-white/50">
             {expired ? "Encerrando…" : urgent ? "Expirando em breve" : "Válida por tempo limitado"}
           </p>
         </div>
@@ -508,21 +508,21 @@ function ChaveTemporariaPanel({
 
       <div className="flex flex-col items-center gap-3 py-2 text-center">
         <CountdownRing remainingSeconds={countdown} totalSeconds={countdownTotal} />
-        <p className="text-xs text-muted-foreground">
+        <p className="text-xs text-white/50">
           {expired ? "Chave expirada — atualizando…" : "Expira em"}
         </p>
       </div>
 
       <div className="mt-4">
-        <p className="mb-1.5 text-sm font-medium text-foreground">Chave Pix</p>
+        <p className="mb-1.5 text-sm font-medium text-white">Chave Pix</p>
         {preparing ? (
-          <div className="flex items-center gap-2 rounded-xl border border-border bg-muted/30 px-4 py-3.5 text-sm text-muted-foreground">
+          <div className="flex items-center gap-2 rounded-xl border border-white/[0.08] bg-white/[0.03] px-4 py-3.5 text-sm text-white/50">
             <Loader2 className="h-4 w-4 animate-spin motion-reduce:animate-none" /> Preparando sua
             chave…
           </div>
         ) : (
           <div className="flex items-stretch gap-2">
-            <p className="min-w-0 flex-1 break-all rounded-xl border border-border bg-muted/30 px-4 py-3.5 font-mono text-sm tracking-wide text-foreground">
+            <p className="min-w-0 flex-1 break-all rounded-xl border border-white/[0.08] bg-white/[0.03] px-4 py-3.5 font-mono text-sm tracking-wide text-white">
               {data.key}
             </p>
             <button
@@ -547,7 +547,7 @@ function ChaveTemporariaPanel({
         type="button"
         onClick={onEncerrar}
         disabled={encerrarPending || expired}
-        className="mt-4 inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl border border-border text-sm font-semibold text-muted-foreground transition-colors hover:border-destructive/40 hover:text-destructive disabled:opacity-60"
+        className="mt-4 inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl border border-white/[0.08] text-sm font-semibold text-white/50 transition-colors hover:border-red-500/40 hover:text-red-400 disabled:opacity-60"
       >
         {encerrarPending ? (
           <>
@@ -790,14 +790,14 @@ function Receber() {
   if (step === "charge") {
     return (
       <div className="mx-auto max-w-md space-y-5">
-        <div className="rounded-3xl border border-border bg-card p-6 text-center">
+        <div className="rounded-3xl border border-white/[0.08] bg-black/40 p-6 text-center">
           {paid ? (
             <div className="space-y-3 py-6">
               <CheckCircle2 className="mx-auto h-14 w-14 text-success" />
-              <h2 className="text-xl font-bold text-foreground">Pagamento recebido!</h2>
-              <p className="text-sm text-muted-foreground">
+              <h2 className="text-xl font-bold text-white">Pagamento recebido!</h2>
+              <p className="text-sm text-white/50">
                 Você recebeu{" "}
-                <span className="font-semibold text-foreground">{formatBRL(numericValor)}</span>.
+                <span className="font-semibold text-white">{formatBRL(numericValor)}</span>.
               </p>
               <Link
                 to="/app"
@@ -808,14 +808,14 @@ function Receber() {
             </div>
           ) : (
             <>
-              <p className="text-sm text-muted-foreground">Valor a receber</p>
-              <p className="text-3xl font-bold tabular-nums text-foreground">
+              <p className="text-sm text-white/50">Valor a receber</p>
+              <p className="text-3xl font-bold tabular-nums text-white">
                 {formatBRL(numericValor)}
               </p>
-              {descricao && <p className="mt-1 text-sm text-muted-foreground">{descricao}</p>}
+              {descricao && <p className="mt-1 text-sm text-white/50">{descricao}</p>}
               <div className="mt-5 flex justify-center">
                 {qrImage ? (
-                  <div className="rounded-2xl border border-border bg-white p-4">
+                  <div className="rounded-2xl border border-white/[0.08] bg-white p-4">
                     <img src={qrImage} alt="QR Code PIX" width={220} height={220} />
                   </div>
                 ) : (
@@ -823,9 +823,9 @@ function Receber() {
                 )}
               </div>
               <div className="mt-5 text-left">
-                <p className="mb-1.5 text-sm font-medium text-foreground">Código copia e cola</p>
+                <p className="mb-1.5 text-sm font-medium text-white">Código copia e cola</p>
                 <div className="flex items-stretch gap-2">
-                  <p className="min-w-0 flex-1 truncate rounded-xl border border-border bg-muted/50 px-3 py-2.5 text-xs text-muted-foreground">
+                  <p className="min-w-0 flex-1 truncate rounded-xl border border-white/[0.08] bg-white/[0.04] px-3 py-2.5 text-xs text-white/50">
                     {qrCode}
                   </p>
                   <button
@@ -849,7 +849,7 @@ function Receber() {
         {!paid && (
           <button
             onClick={() => setStep("form")}
-            className="mx-auto block text-sm font-medium text-muted-foreground hover:text-foreground"
+            className="mx-auto block text-sm font-medium text-white/50 hover:text-white"
           >
             Cancelar cobrança
           </button>
@@ -881,7 +881,7 @@ function Receber() {
 
         <TabsContent value="cobranca" className="mt-6">
           {walletsLoading ? (
-            <div className="space-y-3 rounded-3xl border border-border bg-card p-6">
+            <div className="space-y-3 rounded-3xl border border-white/[0.08] bg-black/40 p-6">
               <SkeletonBlock variant="line" width="40%" height="1rem" />
               <SkeletonBlock variant="line" width="100%" height="3.5rem" />
               <SkeletonBlock variant="line" width="70%" height="1rem" />
@@ -893,16 +893,16 @@ function Receber() {
             />
           ) : (
             <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px] lg:items-start">
-              <div className="mx-auto w-full max-w-md rounded-3xl border border-border bg-card p-6 lg:mx-0 lg:max-w-none">
+              <div className="mx-auto w-full max-w-md rounded-3xl border border-white/[0.08] bg-black/40 p-6 lg:mx-0 lg:max-w-none">
                 <div className="mb-5 flex items-center gap-3">
                   <span className="grid h-11 w-11 place-items-center rounded-xl bg-success/15 text-success">
                     <QrCode className="h-5 w-5" />
                   </span>
-                  <h2 className="text-lg font-semibold text-foreground">Detalhes da cobrança</h2>
+                  <h2 className="text-lg font-semibold text-white">Detalhes da cobrança</h2>
                 </div>
 
                 {/* Wallet selector */}
-                <p className="mb-2 text-sm font-medium text-foreground">Carteira de recebimento</p>
+                <p className="mb-2 text-sm font-medium text-white">Carteira de recebimento</p>
                 <div className="mb-5 flex flex-wrap gap-3">
                   {activeWallets.map((w) => (
                     <WalletCard
@@ -916,9 +916,9 @@ function Receber() {
                   ))}
                 </div>
 
-                <label className="mb-1.5 block text-sm font-medium text-foreground">Valor</label>
+                <label className="mb-1.5 block text-sm font-medium text-white">Valor</label>
                 <div className="relative">
-                  <span className="absolute left-4 top-1/2 -translate-y-1/2 text-lg font-semibold text-muted-foreground">
+                  <span className="absolute left-4 top-1/2 -translate-y-1/2 text-lg font-semibold text-white/50">
                     R$
                   </span>
                   <input
@@ -926,25 +926,25 @@ function Receber() {
                     value={valor}
                     onChange={(e) => handleValorChange(e.target.value)}
                     placeholder="0,00"
-                    className="h-14 w-full rounded-xl border border-border bg-background pl-12 pr-4 text-2xl font-bold tabular-nums text-foreground outline-none focus:border-lp-orange-light focus:ring-2 focus:ring-lp-orange-light/40"
+                    className="h-14 w-full rounded-xl border border-white/[0.08] bg-white/[0.03] pl-12 pr-4 text-2xl font-bold tabular-nums text-white outline-none focus:border-[#ff6a00]/50"
                   />
                 </div>
                 {!error && (
-                  <p className="mt-1.5 text-xs text-muted-foreground">
+                  <p className="mt-1.5 text-xs text-white/50">
                     Valor mínimo: {formatBRL(WALLET_MIN_REAIS[wallet])}
                   </p>
                 )}
                 {error && (
-                  <p role="alert" className="mt-1.5 text-sm text-destructive">
+                  <p role="alert" className="mt-1.5 text-sm text-red-400">
                     {error}
                   </p>
                 )}
 
                 {/* Fee mode toggle */}
-                <div className="mt-4 flex items-center justify-between rounded-xl border border-border bg-muted/30 px-4 py-3">
+                <div className="mt-4 flex items-center justify-between rounded-xl border border-white/[0.08] bg-white/[0.03] px-4 py-3">
                   <div>
-                    <p className="text-sm font-medium text-foreground">Repassar taxas ao pagador</p>
-                    <p className="text-xs text-muted-foreground">
+                    <p className="text-sm font-medium text-white">Repassar taxas ao pagador</p>
+                    <p className="text-xs text-white/50">
                       {feeMode === "pass"
                         ? "Você recebe o valor digitado; pagador paga as taxas."
                         : "Pagador paga o valor digitado; taxas descontadas do que você recebe."}
@@ -957,7 +957,7 @@ function Receber() {
                     onClick={() => setFeeMode(feeMode === "pass" ? "absorb" : "pass")}
                     className={cn(
                       "relative ml-4 h-6 w-11 shrink-0 rounded-full transition-colors",
-                      feeMode === "pass" ? "bg-lp-orange" : "bg-muted",
+                      feeMode === "pass" ? "bg-lp-orange" : "bg-white/[0.06]",
                     )}
                   >
                     <span
@@ -972,7 +972,7 @@ function Receber() {
                 {/* Fee preview */}
                 {numericValor >= WALLET_MIN_REAIS[wallet] &&
                   (feePreview || feeLoading || feeError) && (
-                    <div className="mt-3 rounded-xl border border-border bg-muted/20 px-4 py-3 text-sm">
+                    <div className="mt-3 rounded-xl border border-white/[0.08] bg-white/[0.02] px-4 py-3 text-sm">
                       {feeLoading ? (
                         <div className="space-y-1.5">
                           <SkeletonBlock variant="line" width="55%" height="0.8rem" />
@@ -981,7 +981,7 @@ function Receber() {
                         </div>
                       ) : feeError ? (
                         <div className="flex items-center justify-between gap-2">
-                          <span className="text-muted-foreground">
+                          <span className="text-white/50">
                             Não foi possível calcular as taxas.
                           </span>
                           <button
@@ -995,19 +995,19 @@ function Receber() {
                       ) : feePreview ? (
                         <div className="space-y-1.5">
                           <div className="flex items-center justify-between">
-                            <span className="text-muted-foreground">Pagador paga</span>
-                            <span className="font-semibold tabular-nums text-foreground">
+                            <span className="text-white/50">Pagador paga</span>
+                            <span className="font-semibold tabular-nums text-white">
                               {formatBRL(feePreview.payerPaysReais)}
                             </span>
                           </div>
                           <div className="flex items-center justify-between">
-                            <span className="text-muted-foreground">Taxa da plataforma</span>
-                            <span className="tabular-nums text-muted-foreground">
+                            <span className="text-white/50">Taxa da plataforma</span>
+                            <span className="tabular-nums text-white/50">
                               − {formatBRL(feePreview.feeReais)}
                             </span>
                           </div>
-                          <div className="flex items-center justify-between border-t border-border pt-1.5">
-                            <span className="font-medium text-foreground">Você recebe</span>
+                          <div className="flex items-center justify-between border-t border-white/[0.08] pt-1.5">
+                            <span className="font-medium text-white">Você recebe</span>
                             <span className="font-bold tabular-nums text-success">
                               {formatBRL(feePreview.netCreditReais)}
                             </span>
@@ -1022,23 +1022,23 @@ function Receber() {
               há nada a coletar aqui. */}
                 {!(wallet === "asaas" && walletMeta?.clienteFixo === true) && (
                   <>
-                    <label className="mb-1.5 mt-4 block text-sm font-medium text-foreground">
+                    <label className="mb-1.5 mt-4 block text-sm font-medium text-white">
                       Nome do pagador
                       {wallet === "onlyup" && (
-                        <span className="font-normal text-muted-foreground"> (opcional)</span>
+                        <span className="font-normal text-white/50"> (opcional)</span>
                       )}
                     </label>
                     <input
                       value={payerNome}
                       onChange={(e) => setPayerNome(e.target.value)}
                       placeholder="Ex.: João Silva"
-                      className="h-11 w-full rounded-xl border border-border bg-background px-4 text-sm text-foreground outline-none focus:border-lp-orange-light focus:ring-2 focus:ring-lp-orange-light/40"
+                      className="h-11 w-full rounded-xl border border-white/[0.08] bg-white/[0.03] px-4 text-sm text-white outline-none focus:border-[#ff6a00]/50"
                     />
 
-                    <label className="mb-1.5 mt-4 block text-sm font-medium text-foreground">
+                    <label className="mb-1.5 mt-4 block text-sm font-medium text-white">
                       CPF/CNPJ do pagador
                       {wallet === "onlyup" && (
-                        <span className="font-normal text-muted-foreground"> (opcional)</span>
+                        <span className="font-normal text-white/50"> (opcional)</span>
                       )}
                     </label>
                     <input
@@ -1046,48 +1046,48 @@ function Receber() {
                       value={payerDoc}
                       onChange={(e) => setPayerDoc(e.target.value)}
                       placeholder="Ex.: 000.000.000-00"
-                      className="h-11 w-full rounded-xl border border-border bg-background px-4 text-sm text-foreground outline-none focus:border-lp-orange-light focus:ring-2 focus:ring-lp-orange-light/40"
+                      className="h-11 w-full rounded-xl border border-white/[0.08] bg-white/[0.03] px-4 text-sm text-white outline-none focus:border-[#ff6a00]/50"
                     />
 
                     {asaasRequiresPayer && (
                       <>
-                        <label className="mb-1.5 mt-4 block text-sm font-medium text-foreground">
+                        <label className="mb-1.5 mt-4 block text-sm font-medium text-white">
                           Email do pagador
-                          <span className="font-normal text-muted-foreground"> (opcional)</span>
+                          <span className="font-normal text-white/50"> (opcional)</span>
                         </label>
                         <input
                           type="email"
                           value={payerEmail}
                           onChange={(e) => setPayerEmail(e.target.value)}
                           placeholder="Ex.: pagador@email.com"
-                          className="h-11 w-full rounded-xl border border-border bg-background px-4 text-sm text-foreground outline-none focus:border-lp-orange-light focus:ring-2 focus:ring-lp-orange-light/40"
+                          className="h-11 w-full rounded-xl border border-white/[0.08] bg-white/[0.03] px-4 text-sm text-white outline-none focus:border-[#ff6a00]/50"
                         />
 
-                        <label className="mb-1.5 mt-4 block text-sm font-medium text-foreground">
+                        <label className="mb-1.5 mt-4 block text-sm font-medium text-white">
                           Telefone do pagador
-                          <span className="font-normal text-muted-foreground"> (opcional)</span>
+                          <span className="font-normal text-white/50"> (opcional)</span>
                         </label>
                         <input
                           value={payerPhone}
                           onChange={(e) => setPayerPhone(e.target.value)}
                           placeholder="Ex.: (11) 91234-5678"
-                          className="h-11 w-full rounded-xl border border-border bg-background px-4 text-sm text-foreground outline-none focus:border-lp-orange-light focus:ring-2 focus:ring-lp-orange-light/40"
+                          className="h-11 w-full rounded-xl border border-white/[0.08] bg-white/[0.03] px-4 text-sm text-white outline-none focus:border-[#ff6a00]/50"
                         />
                       </>
                     )}
                   </>
                 )}
 
-                <label className="mb-1.5 mt-4 block text-sm font-medium text-foreground">
+                <label className="mb-1.5 mt-4 block text-sm font-medium text-white">
                   Descrição
                 </label>
                 <input
                   value={descricao}
                   onChange={(e) => setDescricao(e.target.value)}
                   placeholder="Ex.: Pedido #123"
-                  className="h-11 w-full rounded-xl border border-border bg-background px-4 text-sm text-foreground outline-none focus:border-lp-orange-light focus:ring-2 focus:ring-lp-orange-light/40"
+                  className="h-11 w-full rounded-xl border border-white/[0.08] bg-white/[0.03] px-4 text-sm text-white outline-none focus:border-[#ff6a00]/50"
                 />
-                <p className="mt-1 text-xs text-muted-foreground">
+                <p className="mt-1 text-xs text-white/50">
                   Opcional — ajuda você a identificar esse recebimento depois.
                 </p>
 

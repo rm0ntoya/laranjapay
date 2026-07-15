@@ -106,11 +106,11 @@ function Modal({
   return createPortal(
     <div className="fixed inset-0 z-[100] flex items-end justify-center p-0 sm:items-center sm:p-4">
       <div
-        className="absolute inset-0 bg-foreground/50 backdrop-blur-sm animate-in fade-in"
+        className="absolute inset-0 bg-black/50 backdrop-blur-sm animate-in fade-in"
         onClick={onClose}
       />
       <div className="relative w-full max-w-md animate-in fade-in slide-in-from-bottom-4 sm:zoom-in-95">
-        <div className="max-h-[90dvh] overflow-y-auto rounded-t-3xl border border-border bg-card p-6 shadow-elevated sm:rounded-3xl">
+        <div className="max-h-[90dvh] overflow-y-auto rounded-t-3xl border border-white/[0.08] bg-black/40 p-6 shadow-elevated sm:rounded-3xl">
           {children}
         </div>
       </div>
@@ -140,7 +140,7 @@ function ModalHeader({
         <button
           onClick={onBack}
           aria-label="Voltar"
-          className="relative grid h-9 w-9 place-items-center rounded-lg text-foreground after:absolute after:-inset-0.5 hover:bg-muted"
+          className="relative grid h-9 w-9 place-items-center rounded-lg text-white after:absolute after:-inset-0.5 hover:bg-white/[0.06]"
         >
           <ChevronLeft className="h-5 w-5" />
         </button>
@@ -148,13 +148,13 @@ function ModalHeader({
         <span className={cn("grid h-11 w-11 place-items-center rounded-xl", tint)}>{icon}</span>
       )}
       <div className="flex-1">
-        <h2 className="text-lg font-semibold text-foreground">{title}</h2>
-        {subtitle && <p className="text-xs text-muted-foreground">{subtitle}</p>}
+        <h2 className="text-lg font-semibold text-white">{title}</h2>
+        {subtitle && <p className="text-xs text-white/50">{subtitle}</p>}
       </div>
       <button
         onClick={onClose}
         aria-label="Fechar"
-        className="relative grid h-9 w-9 place-items-center rounded-lg text-muted-foreground after:absolute after:-inset-0.5 hover:bg-muted hover:text-foreground"
+        className="relative grid h-9 w-9 place-items-center rounded-lg text-white/50 after:absolute after:-inset-0.5 hover:bg-white/[0.06] hover:text-white"
       >
         <X className="h-5 w-5" />
       </button>
@@ -178,8 +178,8 @@ function SuccessAnim({
         <span className="absolute inset-2 rounded-full bg-success/15" />
         <CheckCircle2 className="relative h-16 w-16 text-success animate-pop" />
       </div>
-      <h2 className="mt-4 text-xl font-bold text-balance text-foreground">{title}</h2>
-      <p className="mt-1 text-sm text-muted-foreground">{description}</p>
+      <h2 className="mt-4 text-xl font-bold text-balance text-white">{title}</h2>
+      <p className="mt-1 text-sm text-white/50">{description}</p>
       <button
         onClick={onClose}
         className="mt-6 h-12 w-full rounded-xl bg-gradient-brand text-sm font-semibold text-primary-foreground transition-transform active:scale-[0.96]"
@@ -191,7 +191,7 @@ function SuccessAnim({
 }
 
 function inputCls() {
-  return "h-11 w-full rounded-xl border border-border bg-background px-4 text-[16px] text-foreground outline-none focus:border-lp-orange-light focus:ring-2 focus:ring-lp-orange-light/40 sm:text-sm";
+  return "h-11 w-full rounded-xl border border-white/[0.08] bg-white/[0.03] px-4 text-[16px] text-white outline-none focus:border-[#ff6a00]/50 sm:text-sm";
 }
 
 /* ----------------------------- Send modal ----------------------------- */
@@ -415,11 +415,11 @@ function SendModal({ open, onClose }: { open: boolean; onClose: () => void }) {
           />
           {walletsLoading ? (
             <div className="grid grid-cols-2 gap-3">
-              <div className="h-[3.75rem] animate-pulse rounded-2xl bg-muted/40" />
-              <div className="h-[3.75rem] animate-pulse rounded-2xl bg-muted/40" />
+              <div className="h-[3.75rem] animate-pulse rounded-2xl bg-white/[0.04]" />
+              <div className="h-[3.75rem] animate-pulse rounded-2xl bg-white/[0.04]" />
             </div>
           ) : activeWallets.length === 0 ? (
-            <p className="rounded-2xl border border-border bg-muted/20 p-4 text-sm text-muted-foreground">
+            <p className="rounded-2xl border border-white/[0.08] bg-white/[0.02] p-4 text-sm text-white/50">
               Nenhuma carteira de envio está ativa no momento.
             </p>
           ) : (
@@ -432,12 +432,12 @@ function SendModal({ open, onClose }: { open: boolean; onClose: () => void }) {
                     key={w}
                     type="button"
                     onClick={() => { setWallet(w); setStep("details"); }}
-                    className="relative flex flex-col gap-1.5 rounded-2xl border-2 border-border bg-card p-3 text-left transition-[border-color,background-color,transform] hover:border-muted-foreground/30 active:scale-[0.96]"
+                    className="relative flex flex-col gap-1.5 rounded-2xl border-2 border-white/[0.08] bg-black/40 p-3 text-left transition-[border-color,background-color,transform] hover:border-white/20 active:scale-[0.96]"
                   >
                     <m.Icon className="h-5 w-5" />
-                    <p className="text-sm font-bold text-foreground">{m.label}</p>
+                    <p className="text-sm font-bold text-white">{m.label}</p>
                     {aw.enabled === false && (
-                      <span className="absolute right-2 top-2 rounded-full bg-muted px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider text-muted-foreground">
+                      <span className="absolute right-2 top-2 rounded-full bg-white/[0.06] px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider text-white/50">
                         Só saque
                       </span>
                     )}
@@ -461,7 +461,7 @@ function SendModal({ open, onClose }: { open: boolean; onClose: () => void }) {
           />
           <div className="space-y-4">
             <div>
-              <label className="mb-1.5 block text-sm font-medium text-foreground">
+              <label className="mb-1.5 block text-sm font-medium text-white">
                 Chave PIX do destinatário
               </label>
               <input
@@ -471,13 +471,13 @@ function SendModal({ open, onClose }: { open: boolean; onClose: () => void }) {
                 className={inputCls()}
               />
               {chave.trim() && !chaveAmbigua && (
-                <p className="mt-1 text-xs text-muted-foreground">
+                <p className="mt-1 text-xs text-white/50">
                   Tipo detectado: {pixKeyTypeLabel(tipoChave)}
                 </p>
               )}
               {chaveAmbigua && (
                 <div className="mt-2">
-                  <p className="text-xs font-medium text-foreground">Essa chave é um telefone ou um CPF?</p>
+                  <p className="text-xs font-medium text-white">Essa chave é um telefone ou um CPF?</p>
                   <div className="mt-1.5 flex gap-2">
                     {([["PHONE", "Telefone"], ["CPF", "CPF"]] as const).map(([t, label]) => (
                       <button
@@ -488,7 +488,7 @@ function SendModal({ open, onClose }: { open: boolean; onClose: () => void }) {
                           "h-9 flex-1 rounded-xl border text-xs font-semibold transition-colors",
                           tipoEscolhido === t
                             ? "border-lp-orange bg-lp-orange/10 text-lp-orange"
-                            : "border-border bg-background text-muted-foreground hover:border-lp-orange-light/60",
+                            : "border-white/[0.08] bg-white/[0.03] text-white/50 hover:border-lp-orange-light/60",
                         )}
                       >
                         {label}
@@ -498,7 +498,7 @@ function SendModal({ open, onClose }: { open: boolean; onClose: () => void }) {
                 </div>
               )}
               {dictResult?.found === false && (
-                <p className="mt-1 text-xs font-medium text-destructive">
+                <p className="mt-1 text-xs font-medium text-red-400">
                   Chave Pix não encontrada — confira e tente novamente.
                 </p>
               )}
@@ -526,14 +526,14 @@ function SendModal({ open, onClose }: { open: boolean; onClose: () => void }) {
           />
           <div className="space-y-4">
             {dictResult?.found === true ? (
-              <div className="rounded-2xl border border-border bg-muted/40 p-4">
+              <div className="rounded-2xl border border-white/[0.08] bg-white/[0.04] p-4">
                 <div className="flex items-center justify-between gap-2">
-                  <p className="text-sm font-semibold text-foreground">{dictResult.ownerName}</p>
+                  <p className="text-sm font-semibold text-white">{dictResult.ownerName}</p>
                   <span className="shrink-0 rounded-full bg-lp-orange/10 px-2.5 py-0.5 text-[11px] font-semibold text-lp-orange">
                     {pixKeyTypeLabel(tipoChave)}
                   </span>
                 </div>
-                <div className="mt-2 space-y-1 text-xs text-muted-foreground">
+                <div className="mt-2 space-y-1 text-xs text-white/50">
                   {dictResult.ownerDocument && <p>Documento: {dictResult.ownerDocument}</p>}
                   {dictResult.bankName && <p>Banco: {dictResult.bankName}</p>}
                   <p className="truncate">Chave: {chave}</p>
@@ -549,7 +549,7 @@ function SendModal({ open, onClose }: { open: boolean; onClose: () => void }) {
                   </p>
                 </div>
                 <div>
-                  <label className="mb-1.5 block text-sm font-medium text-foreground">
+                  <label className="mb-1.5 block text-sm font-medium text-white">
                     Nome completo do destinatário
                   </label>
                   <input
@@ -562,7 +562,7 @@ function SendModal({ open, onClose }: { open: boolean; onClose: () => void }) {
               </>
             )}
             <div>
-              <label className="mb-2 block text-sm font-medium text-foreground">Valor</label>
+              <label className="mb-2 block text-sm font-medium text-white">Valor</label>
               <div className="grid grid-cols-3 gap-2">
                 {PRESETS.map((v) => (
                   <button
@@ -575,14 +575,14 @@ function SendModal({ open, onClose }: { open: boolean; onClose: () => void }) {
                       "h-11 rounded-xl border text-sm font-semibold tabular-nums transition-colors",
                       valor === v && !custom
                         ? "border-transparent bg-gradient-brand text-primary-foreground"
-                        : "border-border bg-background text-foreground hover:bg-muted",
+                        : "border-white/[0.08] bg-white/[0.03] text-white hover:bg-white/[0.06]",
                     )}
                   >
                     {formatBRL(v)}
                   </button>
                 ))}
                 <div className="relative col-span-3">
-                  <span className="absolute left-4 top-1/2 -translate-y-1/2 text-sm font-semibold text-muted-foreground">
+                  <span className="absolute left-4 top-1/2 -translate-y-1/2 text-sm font-semibold text-white/50">
                     R$
                   </span>
                   <input
@@ -596,21 +596,21 @@ function SendModal({ open, onClose }: { open: boolean; onClose: () => void }) {
                     }
                     onChange={(e) => handleCustom(e.target.value)}
                     placeholder="Outro valor"
-                    className="h-11 w-full rounded-xl border border-border bg-background pl-11 pr-4 text-[16px] font-semibold tabular-nums text-foreground outline-none focus:border-lp-orange-light focus:ring-2 focus:ring-lp-orange-light/40 sm:text-sm"
+                    className="h-11 w-full rounded-xl border border-white/[0.08] bg-white/[0.03] pl-11 pr-4 text-[16px] font-semibold tabular-nums text-white outline-none focus:border-[#ff6a00]/50 sm:text-sm"
                   />
                 </div>
               </div>
             </div>
-            <div className="space-y-1.5 rounded-xl bg-muted/50 p-3 text-sm">
-              <div className="flex justify-between text-muted-foreground">
+            <div className="space-y-1.5 rounded-xl bg-white/[0.04] p-3 text-sm">
+              <div className="flex justify-between text-white/50">
                 <span>Valor</span>
-                <span className="tabular-nums text-foreground">{formatBRL(valor)}</span>
+                <span className="tabular-nums text-white">{formatBRL(valor)}</span>
               </div>
-              <div className="flex justify-between text-muted-foreground">
+              <div className="flex justify-between text-white/50">
                 <span>Taxa</span>
-                <span className="tabular-nums text-foreground">{formatBRL(FEE)}</span>
+                <span className="tabular-nums text-white">{formatBRL(FEE)}</span>
               </div>
-              <div className="flex justify-between border-t border-border pt-1.5 font-semibold text-foreground">
+              <div className="flex justify-between border-t border-white/[0.08] pt-1.5 font-semibold text-white">
                 <span>Total</span>
                 <span className="tabular-nums">{formatBRL(total)}</span>
               </div>
@@ -638,9 +638,9 @@ function SendModal({ open, onClose }: { open: boolean; onClose: () => void }) {
           />
           <div className="space-y-4">
             {dictResult?.found === true && (
-              <div className="rounded-2xl border border-border bg-muted/40 p-4">
-                <p className="text-sm font-semibold text-foreground">{dictResult.ownerName}</p>
-                <p className="mt-0.5 text-xs text-muted-foreground">
+              <div className="rounded-2xl border border-white/[0.08] bg-white/[0.04] p-4">
+                <p className="text-sm font-semibold text-white">{dictResult.ownerName}</p>
+                <p className="mt-0.5 text-xs text-white/50">
                   {dictResult.bankName}
                   {dictResult.ownerDocument ? ` · ${dictResult.ownerDocument}` : ""}
                 </p>
@@ -655,26 +655,26 @@ function SendModal({ open, onClose }: { open: boolean; onClose: () => void }) {
                 </p>
               </div>
             )}
-            <div className="rounded-2xl border border-border bg-muted/40 p-4">
+            <div className="rounded-2xl border border-white/[0.08] bg-white/[0.04] p-4">
               <div className="flex items-center justify-between text-sm">
-                <span className="text-muted-foreground">Destinatário</span>
-                <span className="font-semibold text-foreground">{nome}</span>
+                <span className="text-white/50">Destinatário</span>
+                <span className="font-semibold text-white">{nome}</span>
               </div>
               <div className="mt-2.5 flex items-center justify-between gap-3 text-sm">
-                <span className="text-muted-foreground">Chave PIX</span>
-                <span className="truncate font-medium text-foreground">{chave}</span>
+                <span className="text-white/50">Chave PIX</span>
+                <span className="truncate font-medium text-white">{chave}</span>
               </div>
               <div className="mt-2.5 flex items-center justify-between text-sm">
-                <span className="text-muted-foreground">Valor</span>
-                <span className="tabular-nums text-foreground">{formatBRL(valor)}</span>
+                <span className="text-white/50">Valor</span>
+                <span className="tabular-nums text-white">{formatBRL(valor)}</span>
               </div>
               <div className="mt-2 flex items-center justify-between text-sm">
-                <span className="text-muted-foreground">Taxa</span>
-                <span className="tabular-nums text-foreground">{formatBRL(FEE)}</span>
+                <span className="text-white/50">Taxa</span>
+                <span className="tabular-nums text-white">{formatBRL(FEE)}</span>
               </div>
-              <div className="mt-2.5 flex items-center justify-between border-t border-border pt-2.5">
-                <span className="text-sm text-muted-foreground">Total debitado</span>
-                <span className="text-xl font-bold tabular-nums text-foreground">
+              <div className="mt-2.5 flex items-center justify-between border-t border-white/[0.08] pt-2.5">
+                <span className="text-sm text-white/50">Total debitado</span>
+                <span className="text-xl font-bold tabular-nums text-white">
                   {formatBRL(total)}
                 </span>
               </div>
@@ -700,7 +700,7 @@ function SendModal({ open, onClose }: { open: boolean; onClose: () => void }) {
             tint="bg-gradient-brand"
           />
           <div className="space-y-4">
-            <p className="text-center text-xs text-muted-foreground">
+            <p className="text-center text-xs text-white/50">
               Enviando {formatBRL(total)} para {nome}.
             </p>
             <SecurityKeypad onComplete={onPinComplete} error={error || null} />
@@ -732,10 +732,10 @@ function SendModal({ open, onClose }: { open: boolean; onClose: () => void }) {
                 setError("");
               }}
               placeholder="000000"
-              className="h-14 w-full rounded-xl border border-border bg-background text-center text-2xl tracking-[0.4em] tabular-nums text-foreground outline-none focus:border-lp-orange-light focus:ring-2 focus:ring-lp-orange-light/40"
+              className="h-14 w-full rounded-xl border border-white/[0.08] bg-white/[0.03] text-center text-2xl tracking-[0.4em] tabular-nums text-white outline-none focus:border-[#ff6a00]/50"
             />
             {error && (
-              <p role="alert" className="text-sm text-destructive">
+              <p role="alert" className="text-sm text-red-400">
                 {error}
               </p>
             )}
@@ -758,26 +758,26 @@ function SendModal({ open, onClose }: { open: boolean; onClose: () => void }) {
       {step === "loading" && (
         <div className="grid place-items-center gap-4 py-12 text-center">
           <Loader2 className="h-12 w-12 animate-spin text-lp-orange-light" />
-          <p className="text-sm font-medium text-foreground">Processando transferência…</p>
+          <p className="text-sm font-medium text-white">Processando transferência…</p>
         </div>
       )}
 
       {step === "success" && resultado && (
         <div>
           {/* Comprovante */}
-          <div className="rounded-2xl border border-border bg-card">
-            <div className="flex flex-col items-center gap-2 border-b border-border px-6 pb-5 pt-6 text-center">
+          <div className="rounded-2xl border border-white/[0.08] bg-black/40">
+            <div className="flex flex-col items-center gap-2 border-b border-white/[0.08] px-6 pb-5 pt-6 text-center">
               <img src={logoUrl} alt="LaranjaPay" className="h-7 w-auto" />
               <div className="mt-1 grid h-12 w-12 place-items-center rounded-full bg-success/15">
                 <CheckCircle2 className="h-7 w-7 text-success" />
               </div>
-              <h2 className="text-base font-bold text-foreground">
+              <h2 className="text-base font-bold text-white">
                 Comprovante de transferência PIX
               </h2>
-              <p className="text-3xl font-bold tabular-nums text-foreground">
+              <p className="text-3xl font-bold tabular-nums text-white">
                 {formatBRL(resultado.valor)}
               </p>
-              <p className="text-xs text-muted-foreground">
+              <p className="text-xs text-white/50">
                 {new Intl.DateTimeFormat("pt-BR", {
                   dateStyle: "short",
                   timeStyle: "short",
@@ -795,8 +795,8 @@ function SendModal({ open, onClose }: { open: boolean; onClose: () => void }) {
                 ["ID da transação", resultado.transacaoId],
               ].map(([k, v]) => (
                 <div key={k} className="flex items-start justify-between gap-3">
-                  <dt className="text-muted-foreground">{k}</dt>
-                  <dd className="max-w-[60%] break-all text-right font-medium text-foreground">
+                  <dt className="text-white/50">{k}</dt>
+                  <dd className="max-w-[60%] break-all text-right font-medium text-white">
                     {v}
                   </dd>
                 </div>
@@ -807,7 +807,7 @@ function SendModal({ open, onClose }: { open: boolean; onClose: () => void }) {
             <button
               onClick={baixarPdf}
               disabled={baixando}
-              className="flex h-12 flex-1 items-center justify-center gap-2 rounded-xl border border-border bg-background text-sm font-semibold text-foreground hover:bg-muted disabled:opacity-60"
+              className="flex h-12 flex-1 items-center justify-center gap-2 rounded-xl border border-white/[0.08] bg-white/[0.03] text-sm font-semibold text-white hover:bg-white/[0.06] disabled:opacity-60"
             >
               {baixando ? (
                 <Loader2 className="h-4 w-4 animate-spin" />
@@ -845,7 +845,7 @@ function PseudoQR({ seed }: { seed: string }) {
   const isFinder = (r: number, c: number) =>
     (r < 7 && c < 7) || (r < 7 && c >= size - 7) || (r >= size - 7 && c < 7);
   return (
-    <div className="rounded-2xl border border-border bg-white p-4">
+    <div className="rounded-2xl border border-white/[0.08] bg-white p-4">
       <div
         className="grid gap-px"
         style={{ gridTemplateColumns: `repeat(${size}, minmax(0, 1fr))`, width: 200, height: 200 }}
@@ -1111,11 +1111,11 @@ function ReceiveModal({ open, onClose }: { open: boolean; onClose: () => void })
                 <ArrowDownLeft className="h-5 w-5 text-success" />
               </div>
               <div>
-                <h2 className="text-lg font-bold tracking-tight text-foreground">Receber via PIX</h2>
-                <p className="text-xs text-muted-foreground">De qual carteira?</p>
+                <h2 className="text-lg font-bold tracking-tight text-white">Receber via PIX</h2>
+                <p className="text-xs text-white/50">De qual carteira?</p>
               </div>
             </div>
-            <button onClick={close} className="grid h-8 w-8 place-items-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground transition-colors">
+            <button onClick={close} className="grid h-8 w-8 place-items-center rounded-lg text-white/50 hover:bg-white/[0.06] hover:text-white transition-colors">
               <X className="h-4 w-4" />
             </button>
           </div>
@@ -1123,11 +1123,11 @@ function ReceiveModal({ open, onClose }: { open: boolean; onClose: () => void })
           <div className="p-5">
             {walletsLoading ? (
               <div className="grid grid-cols-2 gap-3">
-                <div className="h-[4.75rem] animate-pulse rounded-2xl bg-muted/40" />
-                <div className="h-[4.75rem] animate-pulse rounded-2xl bg-muted/40" />
+                <div className="h-[4.75rem] animate-pulse rounded-2xl bg-white/[0.04]" />
+                <div className="h-[4.75rem] animate-pulse rounded-2xl bg-white/[0.04]" />
               </div>
             ) : activeWallets.length === 0 ? (
-              <p className="rounded-2xl border border-border bg-muted/20 p-4 text-sm text-muted-foreground">
+              <p className="rounded-2xl border border-white/[0.08] bg-white/[0.02] p-4 text-sm text-white/50">
                 Nenhuma carteira de recebimento está ativa no momento.
               </p>
             ) : (
@@ -1141,12 +1141,12 @@ function ReceiveModal({ open, onClose }: { open: boolean; onClose: () => void })
                       key={w}
                       type="button"
                       onClick={() => { setWallet(w); setError(""); setFeePreview(null); setStep("amount"); }}
-                      className="relative flex flex-col gap-2 rounded-2xl border-2 border-border bg-card p-4 text-left transition-[border-color,background-color,transform] hover:border-muted-foreground/30 active:scale-[0.96]"
+                      className="relative flex flex-col gap-2 rounded-2xl border-2 border-white/[0.08] bg-black/40 p-4 text-left transition-[border-color,background-color,transform] hover:border-white/20 active:scale-[0.96]"
                     >
                       <m.Icon className="h-6 w-6" />
                       <div>
-                        <p className="text-sm font-bold text-foreground">{m.label}</p>
-                        <p className="text-xs text-muted-foreground">{feeStr ?? `mín. ${formatBRL(m.minReais)}`}</p>
+                        <p className="text-sm font-bold text-white">{m.label}</p>
+                        <p className="text-xs text-white/50">{feeStr ?? `mín. ${formatBRL(m.minReais)}`}</p>
                       </div>
                     </button>
                   );
@@ -1165,7 +1165,7 @@ function ReceiveModal({ open, onClose }: { open: boolean; onClose: () => void })
                 <button
                   onClick={() => setStep("wallet")}
                   aria-label="Voltar"
-                  className="relative grid h-10 w-10 place-items-center rounded-xl text-foreground hover:bg-muted"
+                  className="relative grid h-10 w-10 place-items-center rounded-xl text-white hover:bg-white/[0.06]"
                 >
                   <ChevronLeft className="h-5 w-5" />
                 </button>
@@ -1175,33 +1175,33 @@ function ReceiveModal({ open, onClose }: { open: boolean; onClose: () => void })
                 </div>
               )}
               <div>
-                <h2 className="text-lg font-bold tracking-tight text-foreground">Receber via PIX</h2>
-                <p className="text-xs text-muted-foreground">{WALLET_META[wallet].label}</p>
+                <h2 className="text-lg font-bold tracking-tight text-white">Receber via PIX</h2>
+                <p className="text-xs text-white/50">{WALLET_META[wallet].label}</p>
               </div>
             </div>
-            <button onClick={close} className="grid h-8 w-8 place-items-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground transition-colors">
+            <button onClick={close} className="grid h-8 w-8 place-items-center rounded-lg text-white/50 hover:bg-white/[0.06] hover:text-white transition-colors">
               <X className="h-4 w-4" />
             </button>
           </div>
 
           <div className="space-y-5 p-5">
-            <div className="rounded-2xl border border-border bg-muted/20 p-4 space-y-4">
+            <div className="rounded-2xl border border-white/[0.08] bg-white/[0.02] p-4 space-y-4">
               <div>
-                <label className="mb-2 block text-xs font-semibold uppercase tracking-wider text-muted-foreground">Valor a cobrar</label>
+                <label className="mb-2 block text-xs font-semibold uppercase tracking-wider text-white/50">Valor a cobrar</label>
                 <div className="flex min-w-0 items-baseline gap-2">
-                  <span className="shrink-0 text-2xl font-bold text-muted-foreground">R$</span>
+                  <span className="shrink-0 text-2xl font-bold text-white/50">R$</span>
                   <input
                     inputMode="numeric"
                     value={valor}
                     onChange={(e) => handleValor(e.target.value)}
                     placeholder="0,00"
-                    className="min-w-0 flex-1 bg-transparent text-4xl font-black tabular-nums text-foreground outline-none placeholder:text-muted-foreground/30"
+                    className="min-w-0 flex-1 bg-transparent text-4xl font-black tabular-nums text-white outline-none placeholder:text-white/50/30"
                   />
                 </div>
-                {error && <p role="alert" className="mt-1 text-xs text-destructive">{error}</p>}
+                {error && <p role="alert" className="mt-1 text-xs text-red-400">{error}</p>}
               </div>
 
-              <div className="grid grid-cols-3 gap-2 border-t border-border/50 pt-4">
+              <div className="grid grid-cols-3 gap-2 border-t border-white/[0.08]/50 pt-4">
                 {PRESETS.map((v) => {
                   const active = numericValor === v;
                   return (
@@ -1213,7 +1213,7 @@ function ReceiveModal({ open, onClose }: { open: boolean; onClose: () => void })
                         "h-9 rounded-xl border text-xs font-semibold tabular-nums transition-colors",
                         active
                           ? "border-transparent bg-gradient-brand text-primary-foreground"
-                          : "border-border bg-background text-foreground hover:bg-muted",
+                          : "border-white/[0.08] bg-white/[0.03] text-white hover:bg-white/[0.06]",
                       )}
                     >
                       {formatBRL(v)}
@@ -1222,10 +1222,10 @@ function ReceiveModal({ open, onClose }: { open: boolean; onClose: () => void })
                 })}
               </div>
 
-              <div className="flex items-center justify-between border-t border-border/50 pt-3">
+              <div className="flex items-center justify-between border-t border-white/[0.08]/50 pt-3">
                 <div className="min-w-0">
-                  <p className="text-sm font-medium text-foreground">Repassar taxa ao pagador</p>
-                  <p className="text-xs text-muted-foreground">
+                  <p className="text-sm font-medium text-white">Repassar taxa ao pagador</p>
+                  <p className="text-xs text-white/50">
                     {feeMode === "pass" ? "Pagador paga a mais; você recebe o valor exato." : "Taxa sai do valor que você recebe."}
                   </p>
                 </div>
@@ -1234,31 +1234,31 @@ function ReceiveModal({ open, onClose }: { open: boolean; onClose: () => void })
                   role="switch"
                   aria-checked={feeMode === "pass"}
                   onClick={() => setFeeMode(feeMode === "pass" ? "absorb" : "pass")}
-                  className={cn("relative ml-4 h-6 w-11 shrink-0 rounded-full transition-colors", feeMode === "pass" ? "bg-lp-orange" : "bg-muted")}
+                  className={cn("relative ml-4 h-6 w-11 shrink-0 rounded-full transition-colors", feeMode === "pass" ? "bg-lp-orange" : "bg-white/[0.06]")}
                 >
                   <span className={cn("absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-all", feeMode === "pass" ? "left-[calc(100%-1.375rem)]" : "left-0.5")} />
                 </button>
               </div>
 
               {(feePreview || feeLoading) && numericValor >= WALLET_META[wallet].minReais && (
-                <div className="rounded-xl bg-background border border-border/60 px-3 py-2.5">
+                <div className="rounded-xl bg-white/[0.03] border border-white/[0.08]/60 px-3 py-2.5">
                   {feeLoading ? (
-                    <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                    <div className="flex items-center gap-2 text-xs text-white/50">
                       <Loader2 className="h-3 w-3 animate-spin" />
                       <span>Calculando...</span>
                     </div>
                   ) : feePreview ? (
                     <div className="space-y-1 text-xs">
-                      <div className="flex justify-between text-muted-foreground">
+                      <div className="flex justify-between text-white/50">
                         <span>Pagador paga</span>
-                        <span className="tabular-nums font-medium text-foreground">{formatBRL(feePreview.payerPaysReais)}</span>
+                        <span className="tabular-nums font-medium text-white">{formatBRL(feePreview.payerPaysReais)}</span>
                       </div>
-                      <div className="flex justify-between text-muted-foreground">
+                      <div className="flex justify-between text-white/50">
                         <span>Taxa plataforma</span>
                         <span className="tabular-nums">− {formatBRL(feePreview.feeReais)}</span>
                       </div>
-                      <div className="flex justify-between border-t border-border pt-1 font-semibold">
-                        <span className="text-foreground">Você recebe</span>
+                      <div className="flex justify-between border-t border-white/[0.08] pt-1 font-semibold">
+                        <span className="text-white">Você recebe</span>
                         <span className="tabular-nums text-success">{formatBRL(feePreview.netCreditReais)}</span>
                       </div>
                     </div>
@@ -1292,16 +1292,16 @@ function ReceiveModal({ open, onClose }: { open: boolean; onClose: () => void })
               <button
                 onClick={() => setStep("amount")}
                 aria-label="Voltar"
-                className="relative grid h-10 w-10 place-items-center rounded-xl text-foreground hover:bg-muted"
+                className="relative grid h-10 w-10 place-items-center rounded-xl text-white hover:bg-white/[0.06]"
               >
                 <ChevronLeft className="h-5 w-5" />
               </button>
               <div>
-                <h2 className="text-lg font-bold tracking-tight text-foreground">Receber via PIX</h2>
-                <p className="text-xs text-muted-foreground">{formatBRL(numericValor)}</p>
+                <h2 className="text-lg font-bold tracking-tight text-white">Receber via PIX</h2>
+                <p className="text-xs text-white/50">{formatBRL(numericValor)}</p>
               </div>
             </div>
-            <button onClick={close} className="grid h-8 w-8 place-items-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground transition-colors">
+            <button onClick={close} className="grid h-8 w-8 place-items-center rounded-lg text-white/50 hover:bg-white/[0.06] hover:text-white transition-colors">
               <X className="h-4 w-4" />
             </button>
           </div>
@@ -1310,21 +1310,21 @@ function ReceiveModal({ open, onClose }: { open: boolean; onClose: () => void })
             {/* Dados do pagador — ocultos quando Asaas está com Cliente Fixo ligado: a
                 cobrança usa o próprio usuário como cliente, não há nada a coletar. */}
             {asaasHidesPayer ? (
-              <div className="flex items-start gap-2.5 rounded-2xl border border-border bg-muted/20 p-4">
-                <Info className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
-                <p className="text-xs text-muted-foreground">
+              <div className="flex items-start gap-2.5 rounded-2xl border border-white/[0.08] bg-white/[0.02] p-4">
+                <Info className="mt-0.5 h-4 w-4 shrink-0 text-white/50" />
+                <p className="text-xs text-white/50">
                   Cliente Fixo está ativo pra essa carteira — a cobrança usa seus próprios dados
                   como cliente, sem precisar identificar o pagador.
                 </p>
               </div>
             ) : (
               <div className="space-y-3">
-                <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                <p className="text-xs font-semibold uppercase tracking-wider text-white/50">
                   Dados do pagador
                   {!requerPagador && <span className="normal-case font-normal"> (opcional)</span>}
                 </p>
                 <div>
-                  <label className="mb-1 block text-xs font-medium text-muted-foreground">Nome completo</label>
+                  <label className="mb-1 block text-xs font-medium text-white/50">Nome completo</label>
                   <input
                     value={payerNome}
                     onChange={(e) => setPayerNome(e.target.value)}
@@ -1333,7 +1333,7 @@ function ReceiveModal({ open, onClose }: { open: boolean; onClose: () => void })
                   />
                 </div>
                 <div>
-                  <label className="mb-1 block text-xs font-medium text-muted-foreground">CPF ou CNPJ</label>
+                  <label className="mb-1 block text-xs font-medium text-white/50">CPF ou CNPJ</label>
                   <input
                     inputMode="numeric"
                     value={payerDoc}
@@ -1345,7 +1345,7 @@ function ReceiveModal({ open, onClose }: { open: boolean; onClose: () => void })
                 {asaasRequiresPayer && (
                   <div className="grid grid-cols-2 gap-3">
                     <div>
-                      <label className="mb-1 block text-xs font-medium text-muted-foreground">
+                      <label className="mb-1 block text-xs font-medium text-white/50">
                         Email <span className="font-normal">(opcional)</span>
                       </label>
                       <input
@@ -1357,7 +1357,7 @@ function ReceiveModal({ open, onClose }: { open: boolean; onClose: () => void })
                       />
                     </div>
                     <div>
-                      <label className="mb-1 block text-xs font-medium text-muted-foreground">
+                      <label className="mb-1 block text-xs font-medium text-white/50">
                         Telefone <span className="font-normal">(opcional)</span>
                       </label>
                       <input
@@ -1373,7 +1373,7 @@ function ReceiveModal({ open, onClose }: { open: boolean; onClose: () => void })
             )}
 
             <div>
-              <label className="mb-1 block text-xs font-medium text-muted-foreground">
+              <label className="mb-1 block text-xs font-medium text-white/50">
                 Descrição <span className="font-normal">(opcional)</span>
               </label>
               <input
@@ -1384,7 +1384,7 @@ function ReceiveModal({ open, onClose }: { open: boolean; onClose: () => void })
               />
             </div>
 
-            {error && <p role="alert" className="text-xs text-destructive">{error}</p>}
+            {error && <p role="alert" className="text-xs text-red-400">{error}</p>}
 
             <button
               onClick={gerar}
@@ -1412,10 +1412,10 @@ function ReceiveModal({ open, onClose }: { open: boolean; onClose: () => void })
             tint="bg-success/15"
           />
           <div className="text-center">
-            {descricao && <p className="mb-3 text-sm text-muted-foreground">{descricao}</p>}
+            {descricao && <p className="mb-3 text-sm text-white/50">{descricao}</p>}
             <div className="flex justify-center">
               {qrImage ? (
-                <div className="rounded-2xl border border-border bg-white p-4">
+                <div className="rounded-2xl border border-white/[0.08] bg-white p-4">
                   <img src={qrImage} alt="QR Code PIX" width={200} height={200} />
                 </div>
               ) : (
@@ -1423,9 +1423,9 @@ function ReceiveModal({ open, onClose }: { open: boolean; onClose: () => void })
               )}
             </div>
             <div className="mt-4 text-left">
-              <p className="mb-1.5 text-sm font-medium text-foreground">Código copia e cola</p>
+              <p className="mb-1.5 text-sm font-medium text-white">Código copia e cola</p>
               <div className="flex items-stretch gap-2">
-                <p className="min-w-0 flex-1 truncate rounded-xl border border-border bg-muted/50 px-3 py-2.5 text-xs text-muted-foreground">
+                <p className="min-w-0 flex-1 truncate rounded-xl border border-white/[0.08] bg-white/[0.04] px-3 py-2.5 text-xs text-white/50">
                   {qrCode}
                 </p>
                 <button
@@ -1462,7 +1462,7 @@ function ReceiveModal({ open, onClose }: { open: boolean; onClose: () => void })
           description={
             <>
               Você recebeu{" "}
-              <span className="font-semibold text-foreground">{formatBRL(numericValor)}</span>
+              <span className="font-semibold text-white">{formatBRL(numericValor)}</span>
             </>
           }
           onClose={close}

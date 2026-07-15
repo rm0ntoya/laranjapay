@@ -61,7 +61,7 @@ function Stepper({ step }: { step: number }) {
                   "grid h-8 w-8 shrink-0 place-items-center rounded-full text-xs font-bold transition-colors",
                   isActive || isDone
                     ? "bg-gradient-brand text-primary-foreground"
-                    : "border border-border bg-card text-muted-foreground",
+                    : "border border-white/[0.08] bg-black/40 text-white/50",
                 )}
               >
                 {isDone ? <Check className="h-4 w-4" /> : n}
@@ -69,14 +69,14 @@ function Stepper({ step }: { step: number }) {
               <span
                 className={cn(
                   "whitespace-nowrap text-[11px] font-medium",
-                  isActive ? "text-foreground" : "text-muted-foreground",
+                  isActive ? "text-white" : "text-white/50",
                 )}
               >
                 {label}
               </span>
             </div>
             {n < STEPS.length && (
-              <div className={cn("mx-2 h-0.5 flex-1 rounded-full", isDone ? "bg-gradient-brand" : "bg-muted")} />
+              <div className={cn("mx-2 h-0.5 flex-1 rounded-full", isDone ? "bg-gradient-brand" : "bg-white/[0.06]")} />
             )}
           </div>
         );
@@ -95,19 +95,19 @@ const WALLET_ICON: Record<WalletId, typeof Zap> = {
  *  `saldoCents` por carteira), sem fetch adicional. */
 function CarteiraBalanceCard({ walletLabel, saldoCents }: { walletLabel: string; saldoCents: number }) {
   return (
-    <div className="mb-5 flex items-center justify-between rounded-2xl border border-border bg-lp-orange/5 px-4 py-3">
+    <div className="mb-5 flex items-center justify-between rounded-2xl border border-white/[0.08] bg-lp-orange/5 px-4 py-3">
       <div className="flex items-center gap-2.5">
         <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-lp-orange/15 text-lp-orange">
           <Zap className="h-4 w-4" />
         </span>
         <div>
-          <p className="text-xs text-muted-foreground">Enviando de</p>
-          <p className="text-sm font-semibold text-foreground">{walletLabel}</p>
+          <p className="text-xs text-white/50">Enviando de</p>
+          <p className="text-sm font-semibold text-white">{walletLabel}</p>
         </div>
       </div>
       <div className="text-right">
-        <p className="text-xs text-muted-foreground">Saldo disponível</p>
-        <p className="text-sm font-bold tabular-nums text-foreground">{formatBRL(saldoCents / 100)}</p>
+        <p className="text-xs text-white/50">Saldo disponível</p>
+        <p className="text-sm font-bold tabular-nums text-white">{formatBRL(saldoCents / 100)}</p>
       </div>
     </div>
   );
@@ -127,7 +127,7 @@ function WalletSelector({
 }) {
   return (
     <div className="mb-4">
-      <p className="mb-2 text-sm font-medium text-foreground">Carteira de envio</p>
+      <p className="mb-2 text-sm font-medium text-white">Carteira de envio</p>
       <div className="flex flex-wrap gap-2">
         {wallets.map((w) => {
           const Icon = WALLET_ICON[w.id];
@@ -140,14 +140,14 @@ function WalletSelector({
               className={cn(
                 "flex items-center gap-2 rounded-xl border-2 px-3 py-2 text-sm font-medium transition-colors",
                 isSelected
-                  ? "border-lp-orange bg-lp-orange/5 text-foreground"
-                  : "border-border bg-card text-muted-foreground hover:border-muted-foreground/40",
+                  ? "border-lp-orange bg-lp-orange/5 text-white"
+                  : "border-white/[0.08] bg-black/40 text-white/50 hover:border-white/20",
               )}
             >
               <Icon className="h-4 w-4" />
               {w.label}
               {w.enabled === false && (
-                <span className="rounded-full bg-muted px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+                <span className="rounded-full bg-white/[0.06] px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-white/50">
                   Só saque
                 </span>
               )}
@@ -177,45 +177,45 @@ function ResumoSidebar({
   const total = numericValor > 0 ? numericValor + TAXA_ESTIMADA : 0;
   return (
     <div className="hidden lg:block">
-      <div className="sticky top-6 rounded-3xl border border-border bg-card p-6">
-        <p className="mb-4 text-sm font-semibold text-foreground">Resumo do envio</p>
+      <div className="sticky top-6 rounded-3xl border border-white/[0.08] bg-black/40 p-6">
+        <p className="mb-4 text-sm font-semibold text-white">Resumo do envio</p>
         <div className="space-y-3 text-sm">
           <div className="flex items-center justify-between">
-            <span className="text-muted-foreground">Carteira</span>
-            <span className="font-medium text-foreground">{walletLabel}</span>
+            <span className="text-white/50">Carteira</span>
+            <span className="font-medium text-white">{walletLabel}</span>
           </div>
           <div className="flex items-center justify-between gap-2">
-            <span className="text-muted-foreground">Destinatário</span>
-            <span className="truncate font-medium text-foreground">{nome || "—"}</span>
+            <span className="text-white/50">Destinatário</span>
+            <span className="truncate font-medium text-white">{nome || "—"}</span>
           </div>
           <div className="flex items-center justify-between gap-2">
-            <span className="text-muted-foreground">Chave PIX</span>
+            <span className="text-white/50">Chave PIX</span>
             {chave.trim() ? (
               <span className="flex items-center gap-1.5 truncate">
-                <span className="truncate font-medium text-foreground">{chave}</span>
+                <span className="truncate font-medium text-white">{chave}</span>
                 <span className="shrink-0 rounded-full bg-lp-orange/10 px-1.5 py-0.5 text-[10px] font-semibold text-lp-orange">
                   {PIX_KEY_TYPE_LABEL[tipoChave]}
                 </span>
               </span>
             ) : (
-              <span className="text-muted-foreground">—</span>
+              <span className="text-white/50">—</span>
             )}
           </div>
-          <div className="flex items-center justify-between border-t border-border pt-3">
-            <span className="text-muted-foreground">Valor</span>
-            <span className="tabular-nums font-medium text-foreground">
+          <div className="flex items-center justify-between border-t border-white/[0.08] pt-3">
+            <span className="text-white/50">Valor</span>
+            <span className="tabular-nums font-medium text-white">
               {numericValor > 0 ? formatBRL(numericValor) : "—"}
             </span>
           </div>
           <div className="flex items-center justify-between">
-            <span className="text-muted-foreground">Taxa estimada</span>
-            <span className="tabular-nums text-foreground">
+            <span className="text-white/50">Taxa estimada</span>
+            <span className="tabular-nums text-white">
               {numericValor > 0 ? formatBRL(TAXA_ESTIMADA) : "—"}
             </span>
           </div>
-          <div className="flex items-center justify-between border-t border-border pt-3">
-            <span className="font-medium text-foreground">Total a debitar</span>
-            <span className="text-lg font-bold tabular-nums text-foreground">
+          <div className="flex items-center justify-between border-t border-white/[0.08] pt-3">
+            <span className="font-medium text-white">Total a debitar</span>
+            <span className="text-lg font-bold tabular-nums text-white">
               {total > 0 ? formatBRL(total) : "—"}
             </span>
           </div>
@@ -394,7 +394,7 @@ function Enviar() {
     return (
       <div className="mx-auto max-w-4xl">
         <PageHeader title="Enviar via PIX" subtitle="Transferência instantânea." />
-        <div className="mt-6 space-y-3 rounded-3xl border border-border bg-card p-6">
+        <div className="mt-6 space-y-3 rounded-3xl border border-white/[0.08] bg-black/40 p-6">
           <SkeletonBlock variant="line" width="40%" height="1rem" />
           <SkeletonBlock variant="line" width="100%" height="3rem" />
           <SkeletonBlock variant="line" width="70%" height="1rem" />
@@ -420,17 +420,17 @@ function Enviar() {
   if (done) {
     return (
       <div className="mx-auto max-w-md">
-        <div className="rounded-3xl border border-border bg-card p-6 text-center">
+        <div className="rounded-3xl border border-white/[0.08] bg-black/40 p-6 text-center">
           <CheckCircle2 className="mx-auto h-14 w-14 text-success" />
-          <h2 className="mt-3 text-xl font-bold text-foreground">PIX enviado com sucesso!</h2>
-          <p className="mt-1 text-sm text-muted-foreground">
+          <h2 className="mt-3 text-xl font-bold text-white">PIX enviado com sucesso!</h2>
+          <p className="mt-1 text-sm text-white/50">
             {formatBRL(numericValor)} para {nome}
           </p>
           <div className="mt-6 flex flex-col gap-2">
             <Link to="/app/extrato" className="flex h-11 items-center justify-center rounded-xl bg-gradient-brand text-sm font-semibold text-primary-foreground">
               Ver no extrato
             </Link>
-            <Link to="/app" className="flex h-11 items-center justify-center rounded-xl border border-border text-sm font-semibold text-foreground hover:bg-muted">
+            <Link to="/app" className="flex h-11 items-center justify-center rounded-xl border border-white/[0.08] text-sm font-semibold text-white hover:bg-white/[0.06]">
               Voltar ao início
             </Link>
           </div>
@@ -445,10 +445,10 @@ function Enviar() {
 
       <div className="mt-6 grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px] lg:items-start">
         <div className="mx-auto w-full max-w-md lg:mx-0 lg:max-w-none">
-          <div className="rounded-3xl border border-border bg-card p-6">
+          <div className="rounded-3xl border border-white/[0.08] bg-black/40 p-6">
             <div className="mb-5 flex items-center gap-3">
               {step > 1 ? (
-                <button onClick={() => { setStep(step - 1); setError(""); }} aria-label="Voltar" className="grid h-9 w-9 place-items-center rounded-lg hover:bg-muted">
+                <button onClick={() => { setStep(step - 1); setError(""); }} aria-label="Voltar" className="grid h-9 w-9 place-items-center rounded-lg hover:bg-white/[0.06]">
                   <ArrowLeft className="h-5 w-5" />
                 </button>
               ) : (
@@ -457,8 +457,8 @@ function Enviar() {
                 </span>
               )}
               <div>
-                <h2 className="text-lg font-semibold text-foreground">Enviar via PIX</h2>
-                <p className="text-xs text-muted-foreground">Transferência instantânea</p>
+                <h2 className="text-lg font-semibold text-white">Enviar via PIX</h2>
+                <p className="text-xs text-white/50">Transferência instantânea</p>
               </div>
             </div>
 
@@ -473,12 +473,12 @@ function Enviar() {
               <div className="space-y-4">
                 <WalletSelector wallets={activeWallets} selected={wallet} onSelect={setWallet} />
                 <div>
-                  <label className="mb-1.5 block text-sm font-medium text-foreground">Chave PIX</label>
+                  <label className="mb-1.5 block text-sm font-medium text-white">Chave PIX</label>
                   <input
                     value={chave}
                     onChange={(e) => { setChave(e.target.value); setDictResult(null); setTipoEscolhido(null); }}
                     placeholder="CPF, e-mail, telefone..."
-                    className="h-11 w-full rounded-xl border border-border bg-background px-4 text-sm text-foreground outline-none focus:border-lp-orange-light focus:ring-2 focus:ring-lp-orange-light/40"
+                    className="h-11 w-full rounded-xl border border-white/[0.08] bg-white/[0.03] px-4 text-sm text-white outline-none focus:border-[#ff6a00]/50"
                   />
                   {chave.trim() ? (
                     !chaveAmbigua && (
@@ -487,11 +487,11 @@ function Enviar() {
                       </span>
                     )
                   ) : (
-                    <p className="mt-1 text-xs text-muted-foreground">CPF, CNPJ, e-mail, telefone ou chave aleatória</p>
+                    <p className="mt-1 text-xs text-white/50">CPF, CNPJ, e-mail, telefone ou chave aleatória</p>
                   )}
                   {chaveAmbigua && (
                     <div className="mt-2">
-                      <p className="text-xs font-medium text-foreground">Essa chave é um telefone ou um CPF?</p>
+                      <p className="text-xs font-medium text-white">Essa chave é um telefone ou um CPF?</p>
                       <div className="mt-1.5 flex gap-2">
                         {([['PHONE', 'Telefone'], ['CPF', 'CPF']] as const).map(([t, label]) => (
                           <button
@@ -501,7 +501,7 @@ function Enviar() {
                             className={`h-9 flex-1 rounded-xl border text-xs font-semibold transition-colors ${
                               tipoEscolhido === t
                                 ? 'border-lp-orange bg-lp-orange/10 text-lp-orange'
-                                : 'border-border bg-background text-muted-foreground hover:border-lp-orange-light/60'
+                                : 'border-white/[0.08] bg-white/[0.03] text-white/50 hover:border-lp-orange-light/60'
                             }`}
                           >
                             {label}
@@ -511,7 +511,7 @@ function Enviar() {
                     </div>
                   )}
                   {dictResult?.found === false && (
-                    <p role="alert" className="mt-1 text-xs font-medium text-destructive">
+                    <p role="alert" className="mt-1 text-xs font-medium text-red-400">
                       Chave Pix não encontrada — confira e tente novamente.
                     </p>
                   )}
@@ -529,14 +529,14 @@ function Enviar() {
             {step === 2 && (
               <div className="space-y-4">
                 {dictResult?.found === true ? (
-                  <div className="rounded-xl border border-border bg-muted/40 p-4 text-sm">
+                  <div className="rounded-xl border border-white/[0.08] bg-white/[0.04] p-4 text-sm">
                     <div className="flex items-center justify-between gap-2">
-                      <p className="font-semibold text-foreground">{dictResult.ownerName}</p>
+                      <p className="font-semibold text-white">{dictResult.ownerName}</p>
                       <span className="shrink-0 rounded-full bg-lp-orange/10 px-2.5 py-0.5 text-[11px] font-semibold text-lp-orange">
                         {PIX_KEY_TYPE_LABEL[tipoChave]}
                       </span>
                     </div>
-                    <div className="mt-2 space-y-1 text-xs text-muted-foreground">
+                    <div className="mt-2 space-y-1 text-xs text-white/50">
                       {dictResult.ownerDocument && <p>Documento: {dictResult.ownerDocument}</p>}
                       {dictResult.bankName && <p>Banco: {dictResult.bankName}</p>}
                       <p className="truncate">Chave: {chave}</p>
@@ -552,40 +552,40 @@ function Enviar() {
                       </p>
                     </div>
                     <div>
-                      <label className="mb-1.5 block text-sm font-medium text-foreground">Nome completo do destinatário</label>
+                      <label className="mb-1.5 block text-sm font-medium text-white">Nome completo do destinatário</label>
                       <input
                         value={nome}
                         onChange={(e) => setNome(e.target.value)}
                         placeholder="Ex.: Carlos Mendes Silva"
-                        className="h-11 w-full rounded-xl border border-border bg-background px-4 text-sm text-foreground outline-none focus:border-lp-orange-light focus:ring-2 focus:ring-lp-orange-light/40"
+                        className="h-11 w-full rounded-xl border border-white/[0.08] bg-white/[0.03] px-4 text-sm text-white outline-none focus:border-[#ff6a00]/50"
                       />
                     </div>
                   </>
                 )}
                 <div>
-                  <label className="mb-1.5 block text-sm font-medium text-foreground">Valor</label>
+                  <label className="mb-1.5 block text-sm font-medium text-white">Valor</label>
                   <div className="relative">
-                    <span className="absolute left-4 top-1/2 -translate-y-1/2 text-lg font-semibold text-muted-foreground">R$</span>
+                    <span className="absolute left-4 top-1/2 -translate-y-1/2 text-lg font-semibold text-white/50">R$</span>
                     <input
                       inputMode="numeric"
                       value={valor}
                       onChange={(e) => handleValor(e.target.value)}
                       placeholder="0,00"
-                      className="h-14 w-full rounded-xl border border-border bg-background pl-12 pr-4 text-2xl font-bold tabular-nums text-foreground outline-none focus:border-lp-orange-light focus:ring-2 focus:ring-lp-orange-light/40"
+                      className="h-14 w-full rounded-xl border border-white/[0.08] bg-white/[0.03] pl-12 pr-4 text-2xl font-bold tabular-nums text-white outline-none focus:border-[#ff6a00]/50"
                     />
                   </div>
-                  <p className="mt-1 text-xs text-muted-foreground">Saldo disponível: {formatBRL(saldoDisponivel)}</p>
+                  <p className="mt-1 text-xs text-white/50">Saldo disponível: {formatBRL(saldoDisponivel)}</p>
                   {numericValor > saldoDisponivel && (
-                    <p role="alert" className="mt-1 text-sm text-destructive">Saldo insuficiente para esta transferência.</p>
+                    <p role="alert" className="mt-1 text-sm text-red-400">Saldo insuficiente para esta transferência.</p>
                   )}
                 </div>
                 <div>
-                  <label className="mb-1.5 block text-sm font-medium text-foreground">Mensagem</label>
+                  <label className="mb-1.5 block text-sm font-medium text-white">Mensagem</label>
                   <input
                     value={mensagem}
                     onChange={(e) => setMensagem(e.target.value)}
                     placeholder="Opcional"
-                    className="h-11 w-full rounded-xl border border-border bg-background px-4 text-sm text-foreground outline-none focus:border-lp-orange-light focus:ring-2 focus:ring-lp-orange-light/40"
+                    className="h-11 w-full rounded-xl border border-white/[0.08] bg-white/[0.03] px-4 text-sm text-white outline-none focus:border-[#ff6a00]/50"
                   />
                 </div>
                 <button
@@ -607,9 +607,9 @@ function Enviar() {
             {step === 3 && (
               <div className="space-y-4">
                 {dictResult?.found === true && (
-                  <div className="rounded-2xl border border-border bg-muted/40 p-4">
-                    <p className="text-sm font-semibold text-foreground">{dictResult.ownerName}</p>
-                    <p className="mt-0.5 text-xs text-muted-foreground">
+                  <div className="rounded-2xl border border-white/[0.08] bg-white/[0.04] p-4">
+                    <p className="text-sm font-semibold text-white">{dictResult.ownerName}</p>
+                    <p className="mt-0.5 text-xs text-white/50">
                       {dictResult.bankName}
                       {dictResult.ownerDocument ? ` · ${dictResult.ownerDocument}` : ""}
                     </p>
@@ -624,14 +624,14 @@ function Enviar() {
                     </p>
                   </div>
                 )}
-                <div className="rounded-2xl border border-border bg-muted/40 p-4">
+                <div className="rounded-2xl border border-white/[0.08] bg-white/[0.04] p-4">
                   <div className="flex items-center justify-between text-sm">
-                    <span className="text-muted-foreground">Para</span>
-                    <span className="font-semibold text-foreground">{nome}</span>
+                    <span className="text-white/50">Para</span>
+                    <span className="font-semibold text-white">{nome}</span>
                   </div>
                   <div className="mt-2 flex items-center justify-between text-sm">
-                    <span className="text-muted-foreground">Chave PIX</span>
-                    <span className="flex items-center gap-1.5 truncate font-medium text-foreground">
+                    <span className="text-white/50">Chave PIX</span>
+                    <span className="flex items-center gap-1.5 truncate font-medium text-white">
                       <span className="truncate">{chave}</span>
                       <span className="shrink-0 rounded-full bg-lp-orange/10 px-2 py-0.5 text-[10px] font-semibold text-lp-orange">
                         {PIX_KEY_TYPE_LABEL[tipoChave]}
@@ -640,21 +640,21 @@ function Enviar() {
                   </div>
                   {mensagem && (
                     <div className="mt-2 flex items-center justify-between text-sm">
-                      <span className="text-muted-foreground">Mensagem</span>
-                      <span className="text-foreground">{mensagem}</span>
+                      <span className="text-white/50">Mensagem</span>
+                      <span className="text-white">{mensagem}</span>
                     </div>
                   )}
                   <div className="mt-2 flex items-center justify-between">
-                    <span className="text-sm text-muted-foreground">Valor</span>
-                    <span className="text-xl font-bold tabular-nums text-foreground">{formatBRL(numericValor)}</span>
+                    <span className="text-sm text-white/50">Valor</span>
+                    <span className="text-xl font-bold tabular-nums text-white">{formatBRL(numericValor)}</span>
                   </div>
                   <div className="mt-2 flex items-center justify-between text-sm">
-                    <span className="text-muted-foreground">Taxa estimada</span>
-                    <span className="tabular-nums text-foreground">{formatBRL(TAXA_ESTIMADA)}</span>
+                    <span className="text-white/50">Taxa estimada</span>
+                    <span className="tabular-nums text-white">{formatBRL(TAXA_ESTIMADA)}</span>
                   </div>
-                  <div className="mt-2 flex items-center justify-between border-t border-border pt-2">
-                    <span className="text-sm font-medium text-foreground">Total a debitar</span>
-                    <span className="text-lg font-bold tabular-nums text-foreground">{formatBRL(numericValor + TAXA_ESTIMADA)}</span>
+                  <div className="mt-2 flex items-center justify-between border-t border-white/[0.08] pt-2">
+                    <span className="text-sm font-medium text-white">Total a debitar</span>
+                    <span className="text-lg font-bold tabular-nums text-white">{formatBRL(numericValor + TAXA_ESTIMADA)}</span>
                   </div>
                   <button onClick={() => setStep(2)} className="mt-3 text-xs font-medium text-lp-orange hover:underline">
                     Revisar
@@ -664,12 +664,12 @@ function Enviar() {
                 {loading ? (
                   <div className="grid place-items-center gap-3 py-8 text-center">
                     <Loader2 className="h-10 w-10 animate-spin text-lp-orange-light" />
-                    <p className="text-sm font-medium text-foreground">Processando envio…</p>
+                    <p className="text-sm font-medium text-white">Processando envio…</p>
                   </div>
                 ) : (
                   <div>
-                    <label className="mb-1.5 block text-center text-sm font-medium text-foreground">Chave de segurança</label>
-                    <p className="mb-3 text-center text-xs text-muted-foreground">
+                    <label className="mb-1.5 block text-center text-sm font-medium text-white">Chave de segurança</label>
+                    <p className="mb-3 text-center text-xs text-white/50">
                       Senha de 6 dígitos definida nas configurações de segurança.
                     </p>
                     <SecurityKeypad onComplete={onPinComplete} error={error || null} />
@@ -685,14 +685,14 @@ function Enviar() {
                     <ShieldCheck className="h-5 w-5" />
                   </span>
                   <div>
-                    <p className="text-sm font-semibold text-foreground">Autenticação em duas etapas</p>
-                    <p className="text-xs text-muted-foreground">Código do seu aplicativo autenticador</p>
+                    <p className="text-sm font-semibold text-white">Autenticação em duas etapas</p>
+                    <p className="text-xs text-white/50">Código do seu aplicativo autenticador</p>
                   </div>
                 </div>
                 {loading ? (
                   <div className="grid place-items-center gap-3 py-8 text-center">
                     <Loader2 className="h-10 w-10 animate-spin text-lp-orange-light" />
-                    <p className="text-sm font-medium text-foreground">Processando envio…</p>
+                    <p className="text-sm font-medium text-white">Processando envio…</p>
                   </div>
                 ) : (
                   <>
@@ -703,9 +703,9 @@ function Enviar() {
                       maxLength={6}
                       onChange={(e) => { setTotp(e.target.value.replace(/\D/g, "").slice(0, 6)); setError(""); }}
                       placeholder="000000"
-                      className="h-14 w-full rounded-xl border border-border bg-background text-center text-2xl tracking-[0.4em] tabular-nums text-foreground outline-none focus:border-lp-orange-light focus:ring-2 focus:ring-lp-orange-light/40"
+                      className="h-14 w-full rounded-xl border border-white/[0.08] bg-white/[0.03] text-center text-2xl tracking-[0.4em] tabular-nums text-white outline-none focus:border-[#ff6a00]/50"
                     />
-                    {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+                    {error && <p role="alert" className="text-sm text-red-400">{error}</p>}
                     <button
                       onClick={() => {
                         if (totp.length < 6) { setError("Informe o código de 6 dígitos."); return; }
@@ -733,14 +733,14 @@ function Enviar() {
 
       {confirmOpen && (
         <div className="fixed inset-0 z-50 grid place-items-center p-4">
-          <div className="absolute inset-0 bg-foreground/40" onClick={() => setConfirmOpen(false)} />
-          <div className="relative w-full max-w-sm rounded-2xl border border-border bg-card p-6 shadow-elevated">
-            <h3 className="text-lg font-semibold text-foreground">Confirmar envio?</h3>
-            <p className="mt-2 text-sm text-muted-foreground">
-              Enviar <span className="font-semibold text-foreground">{formatBRL(numericValor)}</span> para {nome}? Esta ação não pode ser desfeita.
+          <div className="absolute inset-0 bg-black/60" onClick={() => setConfirmOpen(false)} />
+          <div className="relative w-full max-w-sm rounded-2xl border border-white/[0.08] bg-black/40 p-6 shadow-elevated">
+            <h3 className="text-lg font-semibold text-white">Confirmar envio?</h3>
+            <p className="mt-2 text-sm text-white/50">
+              Enviar <span className="font-semibold text-white">{formatBRL(numericValor)}</span> para {nome}? Esta ação não pode ser desfeita.
             </p>
             <div className="mt-5 flex gap-2">
-              <button onClick={() => setConfirmOpen(false)} className="h-11 flex-1 rounded-xl border border-border text-sm font-semibold text-foreground hover:bg-muted">
+              <button onClick={() => setConfirmOpen(false)} className="h-11 flex-1 rounded-xl border border-white/[0.08] text-sm font-semibold text-white hover:bg-white/[0.06]">
                 Cancelar
               </button>
               <button onClick={handleConfirmar} className="h-11 flex-1 rounded-xl bg-gradient-brand text-sm font-semibold text-primary-foreground">
