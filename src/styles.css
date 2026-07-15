@@ -412,3 +412,55 @@
 }
 
 .lp2-cv { content-visibility: auto; contain-intrinsic-size: auto 800px; }
+
+/* ============================================================
+ * Landing principal (portada de siteclonaddo) — tokens de tema
+ * e classes utilitárias que as seções da landing usam.
+ * ============================================================ */
+@theme {
+  --animate-marquee: marquee 30s linear infinite;
+  --animate-marquee-reverse: marquee-reverse 34s linear infinite;
+}
+
+@keyframes marquee {
+  from { transform: translateX(0); }
+  to { transform: translateX(-50%); }
+}
+@keyframes marquee-reverse {
+  from { transform: translateX(-50%); }
+  to { transform: translateX(0); }
+}
+
+/* marquee vertical (colunas de depoimentos) */
+@keyframes marquee-y {
+  from { transform: translateY(0); }
+  to { transform: translateY(-50%); }
+}
+@keyframes marquee-y-reverse {
+  from { transform: translateY(-50%); }
+  to { transform: translateY(0); }
+}
+.marquee-y { animation: marquee-y 38s linear infinite; }
+.marquee-y-reverse { animation: marquee-y-reverse 44s linear infinite; }
+.marquee-pause:hover .marquee-y,
+.marquee-pause:hover .marquee-y-reverse,
+.marquee-pause:hover [class*='animate-marquee'] {
+  animation-play-state: paused;
+}
+
+/* nav mono links */
+.nav-link {
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.6);
+  transition: color 0.2s ease;
+}
+.nav-link:hover { color: #fff; }
+
+.glass-card {
+  background: rgba(255, 255, 255, 0.02);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  backdrop-filter: blur(6px);
+}

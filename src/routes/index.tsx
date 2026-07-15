@@ -1,5 +1,17 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { LandingV2 } from "@/components/landing-v2/LandingV2";
+import Navbar from "@/landing/sections/Navbar";
+import Hero from "@/landing/sections/Hero";
+import WhatsInside from "@/landing/sections/WhatsInside";
+import FeatureBento from "@/landing/sections/FeatureBento";
+import Testimonials from "@/landing/sections/Testimonials";
+import Showcase from "@/landing/sections/Showcase";
+import GetStarted from "@/landing/sections/GetStarted";
+import FeeComparison from "@/landing/sections/FeeComparison";
+import Jester from "@/landing/sections/Jester";
+import Partnership from "@/landing/sections/Partnership";
+import BoldStatement from "@/landing/sections/BoldStatement";
+import FinalCTA from "@/landing/sections/FinalCTA";
+import Footer from "@/landing/sections/Footer";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -36,5 +48,21 @@ export const Route = createFileRoute("/")({
 });
 
 function Index() {
-  return <LandingV2 />;
+  return (
+    <main className="lp-cinematic min-h-screen bg-[#050505]">
+      <Navbar />
+      <Hero />
+      <WhatsInside />
+      <FeatureBento />
+      <Testimonials />
+      <Showcase />
+      <GetStarted />
+      <FeeComparison />
+      <Jester />
+      <Partnership />
+      <BoldStatement />
+      <FinalCTA />
+      <Footer />
+    </main>
+  );
 }
