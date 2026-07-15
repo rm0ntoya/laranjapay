@@ -1,5 +1,5 @@
 import { createFileRoute, Outlet, redirect } from "@tanstack/react-router";
-import { AppShell } from "@/components/app/AppShell";
+import PainelShell from "@/painel/components/PainelShell";
 import { getUserIdFn } from "@/lib/api/auth.functions";
 
 export const Route = createFileRoute("/app")({
@@ -9,8 +9,8 @@ export const Route = createFileRoute("/app")({
     // KYC/email não bloqueiam mais a entrada — viram "primeiros passos" e gate de ações.
   },
   component: () => (
-    <AppShell>
+    <PainelShell>
       <Outlet />
-    </AppShell>
+    </PainelShell>
   ),
 });
