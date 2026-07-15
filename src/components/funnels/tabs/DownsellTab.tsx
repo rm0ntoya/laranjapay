@@ -39,13 +39,13 @@ export function DownsellTab({
         onToggle={(enabled) => set({ enabled })}
       >
         <div className="space-y-4">
-          <div className="flex gap-1 rounded-xl border border-border p-1">
+          <div className="flex gap-1 rounded-xl border border-white/[0.08] p-1">
             <button
               onClick={() => setSubTab("general")}
               className={
                 subTab === "general"
                   ? "rounded-lg bg-primary px-3 py-2 text-sm font-medium text-primary-foreground"
-                  : "rounded-lg px-3 py-2 text-sm text-muted-foreground hover:bg-muted"
+                  : "rounded-lg px-3 py-2 text-sm text-white/50 hover:bg-white/[0.05]"
               }
             >
               Geral
@@ -55,7 +55,7 @@ export function DownsellTab({
               className={
                 subTab === "pixGenerated"
                   ? "rounded-lg bg-primary px-3 py-2 text-sm font-medium text-primary-foreground"
-                  : "rounded-lg px-3 py-2 text-sm text-muted-foreground hover:bg-muted"
+                  : "rounded-lg px-3 py-2 text-sm text-white/50 hover:bg-white/[0.05]"
               }
             >
               PIX Gerado

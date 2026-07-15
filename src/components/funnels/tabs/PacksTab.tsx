@@ -44,7 +44,7 @@ export function PacksTab({
         onToggle={(enabled) => setPacks({ enabled })}
       >
         {packs.items.map((p, i) => (
-          <div key={p.id} className="rounded-2xl border border-border bg-card p-5 space-y-3">
+          <div key={p.id} className="rounded-2xl border border-white/[0.08] bg-black/40 p-5 space-y-3">
             <div className="flex items-center justify-between">
               <p className="font-medium">Pack {i + 1}</p>
               <Button

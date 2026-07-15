@@ -46,12 +46,12 @@ function FluxosPage() {
         subtitle="Automações visuais do seu bot. Crie um fluxo e edite no construtor."
       />
 
-      <div className="rounded-2xl border border-border bg-card p-5">
+      <div className="rounded-2xl border border-white/[0.08] bg-black/40 p-5">
         <div className="grid gap-4 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
           <Field label="Bot" htmlFor="flow-bot">
             <select
               id="flow-bot"
-              className="h-10 rounded-lg border border-border bg-background px-3"
+              className="h-10 rounded-lg border border-white/[0.08] bg-white/[0.03] px-3"
               value={selectedBot}
               onChange={(e) => setSelectedBot(e.target.value)}
             >
@@ -82,7 +82,7 @@ function FluxosPage() {
 
       {isLoading ? (
         <div className="flex justify-center p-10">
-          <Loader2 className="size-6 animate-spin text-muted-foreground" />
+          <Loader2 className="size-6 animate-spin text-white/50" />
         </div>
       ) : flows.length === 0 ? (
         <EmptyState
@@ -97,15 +97,15 @@ function FluxosPage() {
               <Link
                 to="/app/fluxos/$flowId"
                 params={{ flowId: f.id }}
-                className="rounded-2xl border border-border bg-card p-4 flex items-center justify-between hover:border-primary/50 transition"
+                className="rounded-2xl border border-white/[0.08] bg-black/40 p-4 flex items-center justify-between hover:border-primary/50 transition"
               >
                 <div>
                   <p className="font-medium flex items-center gap-2">
                     <Workflow className="size-4" /> {f.name}
                   </p>
-                  <p className="text-sm text-muted-foreground">{f.status}</p>
+                  <p className="text-sm text-white/50">{f.status}</p>
                 </div>
-                <ChevronRight className="size-4 text-muted-foreground" />
+                <ChevronRight className="size-4 text-white/50" />
               </Link>
             </li>
           ))}

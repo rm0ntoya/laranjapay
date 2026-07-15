@@ -22,7 +22,7 @@ export function OfferSequenceEditor({
 }) {
   const s = sequence;
   return (
-    <div className="rounded-2xl border border-border bg-card p-5 space-y-3">
+    <div className="rounded-2xl border border-white/[0.08] bg-black/40 p-5 space-y-3">
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2">
           <Switch checked={s.enabled} onCheckedChange={(enabled) => onChange({ enabled })} />
@@ -64,7 +64,7 @@ export function OfferSequenceEditor({
       <div className="grid grid-cols-2 gap-2">
         <Field label="Tipo de desconto" htmlFor="">
           <select
-            className="h-10 w-full rounded-lg border border-border bg-background px-3 text-sm"
+            className="h-10 w-full rounded-lg border border-white/[0.08] bg-white/[0.03] px-3 text-sm"
             value={s.discountType}
             onChange={(e) =>
               onChange({ discountType: e.target.value as OfferSequenceConfig["discountType"] })
@@ -93,7 +93,7 @@ export function OfferSequenceEditor({
             return (
               <label
                 key={p.id}
-                className="flex items-center gap-1.5 rounded-lg border border-border px-2.5 py-1.5 text-sm"
+                className="flex items-center gap-1.5 rounded-lg border border-white/[0.08] px-2.5 py-1.5 text-sm"
               >
                 <input
                   type="checkbox"
@@ -111,7 +111,7 @@ export function OfferSequenceEditor({
             );
           })}
           {plans.length === 0 && (
-            <p className="text-sm text-muted-foreground">Nenhum plano cadastrado.</p>
+            <p className="text-sm text-white/50">Nenhum plano cadastrado.</p>
           )}
         </div>
       </div>
@@ -130,7 +130,7 @@ export function OfferSequenceEditor({
           />
         </Field>
       </div>
-      <div className="flex items-center justify-between rounded-lg border border-border p-3">
+      <div className="flex items-center justify-between rounded-lg border border-white/[0.08] p-3">
         <p className="text-sm">Ocultar botão de recusa</p>
         <Switch
           checked={s.hideRefuseButton}

@@ -18,7 +18,7 @@ const ACTIONS: { value: CustomButtonAction; label: string }[] = [
   { value: "renew_subscription", label: "Renovar assinatura" },
   { value: "check_payment_status", label: "Verificar status do pagamento" },
 ];
-const selectCls = "h-10 w-full rounded-lg border border-border bg-background px-3 text-sm";
+const selectCls = "h-10 w-full rounded-lg border border-white/[0.08] bg-white/[0.03] px-3 text-sm";
 
 function newButton(): CustomButtonConfig {
   return { id: nanoid(8), enabled: true, text: "", action: "show_plans", url: null };
@@ -39,7 +39,7 @@ export function ButtonsTab({
   return (
     <div className="space-y-4">
       {buttons.map((b, i) => (
-        <div key={b.id} className="rounded-2xl border border-border bg-card p-5 space-y-3">
+        <div key={b.id} className="rounded-2xl border border-white/[0.08] bg-black/40 p-5 space-y-3">
           <div className="flex items-center justify-between gap-4">
             <p className="font-medium">Botão {i + 1}</p>
             <div className="flex items-center gap-3">

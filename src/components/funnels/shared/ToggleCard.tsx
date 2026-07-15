@@ -15,11 +15,11 @@ export function ToggleCard({
   children?: ReactNode;
 }) {
   return (
-    <div className="rounded-2xl border border-border bg-card p-5">
+    <div className="rounded-2xl border border-white/[0.08] bg-black/40 p-5">
       <div className="flex items-start justify-between gap-4">
         <div>
-          <p className="font-medium text-foreground">{title}</p>
-          {description && <p className="text-sm text-muted-foreground">{description}</p>}
+          <p className="font-medium text-white">{title}</p>
+          {description && <p className="text-sm text-white/50">{description}</p>}
         </div>
         <button
           type="button"
@@ -28,7 +28,7 @@ export function ToggleCard({
           onClick={() => onToggle(!enabled)}
           className={cn(
             "relative h-6 w-11 shrink-0 rounded-full transition-colors",
-            enabled ? "bg-gradient-brand" : "bg-muted-foreground/30",
+            enabled ? "bg-gradient-brand" : "bg-white/[0.06]-foreground/30",
           )}
         >
           <span

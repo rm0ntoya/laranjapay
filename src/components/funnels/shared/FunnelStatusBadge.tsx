@@ -16,11 +16,11 @@ export function FunnelStatusBadge({ status }: { status: string }) {
     <span
       className={cn(
         "inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold",
-        isActive ? "bg-success/15 text-success" : "bg-muted text-muted-foreground",
+        isActive ? "bg-emerald-500/15 text-emerald-400" : "bg-white/[0.06] text-white/50",
       )}
     >
       <span
-        className={cn("h-1.5 w-1.5 rounded-full", isActive ? "bg-success" : "bg-muted-foreground")}
+        className={cn("h-1.5 w-1.5 rounded-full", isActive ? "bg-emerald-500" : "bg-white/[0.06]-foreground")}
       />
       {STATUS_LABEL[status] ?? status}
     </span>

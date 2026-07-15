@@ -18,7 +18,7 @@ const LAYOUTS: { value: PaymentGeneratedTemplate["layout"]; label: string }[] = 
   { value: "plan_confirmation", label: "Confirmação do plano" },
   { value: "pix_code_only", label: "Apenas código PIX" },
 ];
-const selectCls = "h-10 w-full rounded-lg border border-border bg-background px-3 text-sm";
+const selectCls = "h-10 w-full rounded-lg border border-white/[0.08] bg-white/[0.03] px-3 text-sm";
 
 function ToggleRow({
   label,
@@ -30,7 +30,7 @@ function ToggleRow({
   onCheckedChange: (v: boolean) => void;
 }) {
   return (
-    <div className="flex items-center justify-between gap-4 rounded-lg border border-border bg-background px-3 py-2.5">
+    <div className="flex items-center justify-between gap-4 rounded-lg border border-white/[0.08] bg-white/[0.03] px-3 py-2.5">
       <p className="text-sm font-medium">{label}</p>
       <Switch checked={checked} onCheckedChange={onCheckedChange} />
     </div>
@@ -68,14 +68,14 @@ export function PaymentTab({
   return (
     <div className="grid gap-4 lg:grid-cols-2">
       <div className="space-y-4">
-        <div className="flex gap-1 rounded-xl border border-border p-1">
+        <div className="flex gap-1 rounded-xl border border-white/[0.08] p-1">
           <button
             type="button"
             onClick={() => setSection("generated")}
             className={
               section === "generated"
                 ? "flex-1 rounded-lg bg-primary px-3 py-2 text-sm font-medium text-primary-foreground"
-                : "flex-1 rounded-lg px-3 py-2 text-sm text-muted-foreground hover:bg-muted"
+                : "flex-1 rounded-lg px-3 py-2 text-sm text-white/50 hover:bg-white/[0.05]"
             }
           >
             PIX gerado
@@ -86,7 +86,7 @@ export function PaymentTab({
             className={
               section === "approved"
                 ? "flex-1 rounded-lg bg-primary px-3 py-2 text-sm font-medium text-primary-foreground"
-                : "flex-1 rounded-lg px-3 py-2 text-sm text-muted-foreground hover:bg-muted"
+                : "flex-1 rounded-lg px-3 py-2 text-sm text-white/50 hover:bg-white/[0.05]"
             }
           >
             Pagamento aprovado
@@ -94,7 +94,7 @@ export function PaymentTab({
         </div>
 
         {section === "generated" && (
-          <div className="rounded-2xl border border-border bg-card p-5 space-y-3">
+          <div className="rounded-2xl border border-white/[0.08] bg-black/40 p-5 space-y-3">
             <Field label="Layout" htmlFor="">
               <select
                 className={selectCls}
@@ -167,7 +167,7 @@ export function PaymentTab({
         )}
 
         {section === "approved" && (
-          <div className="rounded-2xl border border-border bg-card p-5 space-y-3">
+          <div className="rounded-2xl border border-white/[0.08] bg-black/40 p-5 space-y-3">
             <Field label="Mensagem" htmlFor="">
               <RichTextEditor value={a.message} onChange={(message) => setApproved({ message })} />
             </Field>

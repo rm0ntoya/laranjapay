@@ -16,7 +16,7 @@ const PERIODS: { value: RankingConfig["period"]; label: string }[] = [
   { value: "all_time", label: "Todo o período" },
 ];
 const LIMITS: RankingConfig["limit"][] = [3, 5, 10];
-const selectCls = "h-10 w-full rounded-lg border border-border bg-background px-3 text-sm";
+const selectCls = "h-10 w-full rounded-lg border border-white/[0.08] bg-white/[0.03] px-3 text-sm";
 
 export function RankingTab({
   config,
@@ -84,8 +84,8 @@ export function RankingTab({
             value={ranking.messageTemplate}
             onChange={(messageTemplate) => set({ messageTemplate })}
           />
-          <p className="mt-1.5 text-xs text-muted-foreground">
-            Use <code className="rounded bg-muted px-1">{"{ranking}"}</code> para inserir a lista
+          <p className="mt-1.5 text-xs text-white/50">
+            Use <code className="rounded bg-white/[0.06] px-1">{"{ranking}"}</code> para inserir a lista
             numerada gerada automaticamente.
           </p>
         </Field>

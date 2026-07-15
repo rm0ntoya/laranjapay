@@ -27,7 +27,7 @@ export function MediaUploader({
       {value.map((m, i) => (
         <div key={m.id} className="flex gap-2">
           <select
-            className="h-10 w-36 shrink-0 rounded-lg border border-border bg-background px-2 text-sm"
+            className="h-10 w-36 shrink-0 rounded-lg border border-white/[0.08] bg-white/[0.03] px-2 text-sm"
             value={m.type}
             onChange={(e) =>
               onChange(

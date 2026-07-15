@@ -18,7 +18,7 @@ export function VariablePicker({ onInsert }: { onInsert: (token: string) => void
           key={v}
           type="button"
           onClick={() => onInsert(v)}
-          className="rounded-md border border-border bg-background px-2 py-1 text-xs text-muted-foreground hover:bg-muted"
+          className="rounded-md border border-white/[0.08] bg-white/[0.03] px-2 py-1 text-xs text-white/50 hover:bg-white/[0.05]"
         >
           {v}
         </button>

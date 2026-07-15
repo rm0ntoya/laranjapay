@@ -36,7 +36,7 @@ export function DeliverySelector({
   return (
     <div className="space-y-2">
       <select
-        className="h-10 w-full rounded-lg border border-border bg-background px-3 text-sm"
+        className="h-10 w-full rounded-lg border border-white/[0.08] bg-white/[0.03] px-3 text-sm"
         value={value.type}
         onChange={(e) => onChange({ ...value, type: e.target.value as DeliveryConfig["type"] })}
       >
@@ -75,8 +75,8 @@ export function DeliverySelector({
                 <p
                   className={
                     testar.data.isAdmin
-                      ? "flex items-center gap-1 text-xs text-success"
-                      : "flex items-center gap-1 text-xs text-destructive"
+                      ? "flex items-center gap-1 text-xs text-emerald-400"
+                      : "flex items-center gap-1 text-xs text-red-400"
                   }
                 >
                   {testar.data.isAdmin

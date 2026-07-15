@@ -50,7 +50,7 @@ export function FunnelTabs({
   onChange: (k: FunnelTabKey) => void;
 }) {
   return (
-    <div className="flex flex-wrap gap-1 overflow-x-auto rounded-xl border border-border bg-card p-1">
+    <div className="flex flex-wrap gap-1 overflow-x-auto rounded-xl border border-white/[0.08] bg-black/40 p-1">
       {TABS.map((t) => {
         const Icon = t.icon;
         const isActive = active === t.key;
@@ -62,7 +62,7 @@ export function FunnelTabs({
               "flex items-center gap-1.5 whitespace-nowrap rounded-lg px-3 py-2 text-sm font-medium transition-colors",
               isActive
                 ? "bg-gradient-brand text-primary-foreground shadow-soft"
-                : "text-muted-foreground hover:bg-muted",
+                : "text-white/50 hover:bg-white/[0.05]",
             )}
           >
             <Icon className="h-4 w-4" />

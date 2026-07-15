@@ -110,7 +110,7 @@ export function OrderBumpTab({
         onChange={(patch) => setOffer("initial", patch)}
       />
 
-      <div className="rounded-2xl border border-border bg-card p-5 space-y-3">
+      <div className="rounded-2xl border border-white/[0.08] bg-black/40 p-5 space-y-3">
         <p className="font-medium">Reutilizar oferta inicial em</p>
         <div className="flex flex-wrap gap-4">
           <label className="flex items-center gap-2 text-sm">

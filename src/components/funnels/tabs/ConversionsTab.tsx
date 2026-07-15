@@ -27,10 +27,10 @@ function formatPct(rate: number): string {
 
 function MetricCard({ label, value, hint }: { label: string; value: string; hint?: string }) {
   return (
-    <div className="rounded-2xl border border-border bg-card p-5">
-      <p className="text-sm text-muted-foreground">{label}</p>
+    <div className="rounded-2xl border border-white/[0.08] bg-black/40 p-5">
+      <p className="text-sm text-white/50">{label}</p>
       <p className="mt-1 text-2xl font-semibold tabular-nums">{value}</p>
-      {hint && <p className="mt-1 text-xs text-muted-foreground">{hint}</p>}
+      {hint && <p className="mt-1 text-xs text-white/50">{hint}</p>}
     </div>
   );
 }
@@ -82,7 +82,7 @@ export function ConversionsTab({ funnelId }: { funnelId: string }) {
             onChange={(e) => setFrom(e.target.value)}
             className="w-auto"
           />
-          <span className="text-sm text-muted-foreground">até</span>
+          <span className="text-sm text-white/50">até</span>
           <Input
             type="date"
             value={to}
@@ -93,7 +93,7 @@ export function ConversionsTab({ funnelId }: { funnelId: string }) {
       )}
 
       {!customReady && (
-        <p className="text-sm text-muted-foreground">
+        <p className="text-sm text-white/50">
           Selecione as datas de início e fim para visualizar os dados.
         </p>
       )}
@@ -105,7 +105,7 @@ export function ConversionsTab({ funnelId }: { funnelId: string }) {
       )}
 
       {customReady && isError && (
-        <p className="text-sm text-destructive">
+        <p className="text-sm text-red-400">
           Falha ao carregar métricas{error instanceof Error ? `: ${error.message}` : "."}
         </p>
       )}
@@ -131,29 +131,29 @@ export function ConversionsTab({ funnelId }: { funnelId: string }) {
             value={data.expiredSubscriptions.toLocaleString("pt-BR")}
           />
 
-          <div className="rounded-2xl border border-border bg-card p-5 sm:col-span-2 lg:col-span-3">
-            <p className="text-sm text-muted-foreground">Receita por Origem</p>
+          <div className="rounded-2xl border border-white/[0.08] bg-black/40 p-5 sm:col-span-2 lg:col-span-3">
+            <p className="text-sm text-white/50">Receita por Origem</p>
             <div className="mt-3 grid grid-cols-2 gap-4 sm:grid-cols-4">
               <div>
-                <p className="text-xs text-muted-foreground">Order Bump</p>
+                <p className="text-xs text-white/50">Order Bump</p>
                 <p className="text-lg font-semibold tabular-nums">
                   {formatBRL(data.orderBumpRevenueCents)}
                 </p>
               </div>
               <div>
-                <p className="text-xs text-muted-foreground">Upsell</p>
+                <p className="text-xs text-white/50">Upsell</p>
                 <p className="text-lg font-semibold tabular-nums">
                   {formatBRL(data.upsellRevenueCents)}
                 </p>
               </div>
               <div>
-                <p className="text-xs text-muted-foreground">Downsell</p>
+                <p className="text-xs text-white/50">Downsell</p>
                 <p className="text-lg font-semibold tabular-nums">
                   {formatBRL(data.downsellRevenueCents)}
                 </p>
               </div>
               <div>
-                <p className="text-xs text-muted-foreground">Pack</p>
+                <p className="text-xs text-white/50">Pack</p>
                 <p className="text-lg font-semibold tabular-nums">
                   {formatBRL(data.packRevenueCents)}
                 </p>

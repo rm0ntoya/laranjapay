@@ -70,9 +70,9 @@ export function UpsellTab({
           )}
         </div>
       </ToggleCard>
-      <div className="rounded-2xl border border-border bg-card p-5">
+      <div className="rounded-2xl border border-white/[0.08] bg-black/40 p-5">
         <p className="mb-1 font-medium">Planos exclusivos de upsell</p>
-        <p className="mb-4 text-sm text-muted-foreground">
+        <p className="mb-4 text-sm text-white/50">
           Nunca aparecem em "Escolha seu plano" — só oferecidos aqui, via sequência.
         </p>
         <PlanEditorList

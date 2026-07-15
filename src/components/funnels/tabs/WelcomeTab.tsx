@@ -20,7 +20,7 @@ export function WelcomeTab({
   return (
     <div className="grid gap-4 lg:grid-cols-2">
       <div className="space-y-4">
-        <div className="rounded-2xl border border-border bg-card p-5 space-y-3">
+        <div className="rounded-2xl border border-white/[0.08] bg-black/40 p-5 space-y-3">
           <Field label="Mídias (até 3)" htmlFor="">
             <MediaUploader value={w.media} onChange={(media) => set({ media })} max={3} />
           </Field>
@@ -47,7 +47,7 @@ export function WelcomeTab({
             <Input value={w.ctaText} onChange={(e) => set({ ctaText: e.target.value })} />
           </Field>
         </ToggleCard>
-        <div className="rounded-2xl border border-border bg-card p-5 space-y-2">
+        <div className="rounded-2xl border border-white/[0.08] bg-black/40 p-5 space-y-2">
           <p className="font-medium">Botões redirect (até 3)</p>
           {w.redirectButtons.map((b, i) => (
             <div key={b.id} className="flex gap-2">

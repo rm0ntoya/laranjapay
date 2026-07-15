@@ -36,10 +36,10 @@ function DashboardPage() {
       <PageHeader title="Dashboard do bot" subtitle="Visão geral de leads, execuções e vendas." />
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {cards.map((c) => (
-          <div key={c.label} className="rounded-2xl border border-border bg-card p-5">
+          <div key={c.label} className="rounded-2xl border border-white/[0.08] bg-black/40 p-5">
             <c.icon className="size-5 text-primary mb-2" />
             <p className="text-2xl font-semibold">{c.value}</p>
-            <p className="text-sm text-muted-foreground">{c.label}</p>
+            <p className="text-sm text-white/50">{c.label}</p>
           </div>
         ))}
       </div>

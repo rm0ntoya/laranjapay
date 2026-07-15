@@ -48,7 +48,7 @@ export function PlanEditorList({
   return (
     <div className="space-y-4">
       {plans.map((p, i) => (
-        <div key={p.id} className="rounded-2xl border border-border bg-card p-5 space-y-3">
+        <div key={p.id} className="rounded-2xl border border-white/[0.08] bg-black/40 p-5 space-y-3">
           <div className="flex items-center justify-between">
             <p className="font-medium">Plano {i + 1}</p>
             <Button
@@ -70,7 +70,7 @@ export function PlanEditorList({
           </Field>
           <Field label="Duração" htmlFor="">
             <select
-              className="h-10 w-full rounded-lg border border-border bg-background px-3 text-sm"
+              className="h-10 w-full rounded-lg border border-white/[0.08] bg-white/[0.03] px-3 text-sm"
               value={p.duration}
               onChange={(e) => setPlan(i, { duration: e.target.value as PlanConfig["duration"] })}
             >
@@ -117,7 +117,7 @@ export function PlanEditorList({
               />
             </Field>
             <select
-              className="h-10 w-full rounded-lg border border-border bg-background px-3 text-sm"
+              className="h-10 w-full rounded-lg border border-white/[0.08] bg-white/[0.03] px-3 text-sm"
               value={p.priceVariation.direction}
               onChange={(e) =>
                 setPlan(i, {

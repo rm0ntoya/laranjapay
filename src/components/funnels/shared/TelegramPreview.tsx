@@ -6,7 +6,7 @@ export function TelegramPreview({
   buttons?: { label: string }[];
 }) {
   return (
-    <div className="rounded-2xl border border-border bg-[#0B0F14] p-4">
+    <div className="rounded-2xl border border-white/[0.08] bg-[#0B0F14] p-4">
       <div className="max-w-xs rounded-2xl rounded-bl-sm bg-[#182533] p-3 text-sm text-white whitespace-pre-wrap">
         {text || "Prévia da mensagem…"}
       </div>
