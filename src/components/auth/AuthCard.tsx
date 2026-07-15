@@ -15,6 +15,13 @@ import ClientOnly from "@/landing/ClientOnly";
 
 type Mode = "login" | "register";
 
+// Referência estável — se fosse um array literal inline dentro de BrandPanel,
+// seria recriado a cada re-render do AuthCard (ex.: a cada tecla digitada nos
+// campos de usuário/senha), e como o useEffect do GradientBlinds depende desse
+// array, isso destruiria e recriaria o canvas WebGL inteiro a cada tecla —
+// causando o "piscar" da tela.
+const BRAND_GRADIENT_COLORS = ["#7a2f00", "#ff6a00", "#ffb566", "#ff8a3d"];
+
 const inputCls =
   "w-full rounded-xl border border-white/[0.1] bg-white/[0.03] px-4 py-3 text-[16px] text-white placeholder-white/25 outline-none transition-colors focus:border-[#ff6a00]/50 sm:text-[14.5px]";
 
@@ -40,7 +47,7 @@ function BrandPanel() {
       <div className="absolute inset-0">
         <ClientOnly>
           <GradientBlinds
-            gradientColors={["#7a2f00", "#ff6a00", "#ffb566", "#ff8a3d"]}
+            gradientColors={BRAND_GRADIENT_COLORS}
             angle={15}
             noise={0.25}
             blindCount={14}
