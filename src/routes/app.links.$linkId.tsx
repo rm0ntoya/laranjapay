@@ -174,45 +174,47 @@ function CliquesLink({ linkId }: { linkId: string }) {
 
 function EditarLink() {
   const { linkId } = Route.useParams();
-  const { data: link, isLoading } = useQuery({ queryKey: ["payment-link", linkId], queryFn: () => getLinkFn({ data: { id: linkId } }) });
+  const { data, isLoading } = useQuery({ queryKey: ["payment-link", linkId], queryFn: () => getLinkFn({ data: { id: linkId } }) });
   if (isLoading) return <p className="text-sm text-white/50">Carregando...</p>;
-  if (!link) return <p className="text-sm text-white/50">Link não encontrado.</p>;
+  if (!data) return <p className="text-sm text-white/50">Link não encontrado.</p>;
+  const { link, planos } = data;
   return (
     <>
       <LinkEditor
-      mode="editar"
-      initial={{
-        id: link.id,
-        slug: link.slug,
-        title: link.title,
-        description: link.description ?? "",
-        priceMode: link.priceMode,
-        offerId: link.offerId,
-        amountReais: link.amountCents ? String(centsToReais(link.amountCents)) : "",
-        minReais: link.minAmountCents ? String(centsToReais(link.minAmountCents)) : "",
-        maxReais: link.maxAmountCents ? String(centsToReais(link.maxAmountCents)) : "",
-        feeMode: link.feeMode,
-        wallet: link.wallet as WalletId,
-        acceptsBoleto: link.acceptsBoleto ?? false,
-        acceptsCard: link.acceptsCard ?? false,
-        maxInstallments: link.maxInstallments ?? 1,
-        maxInstallmentsNoInterest: link.maxInstallmentsNoInterest ?? 1,
-        bannerAssetId: link.bannerAssetId,
-        primaryColor: link.primaryColor,
-        accentColor: link.accentColor,
-        nameFieldMode: link.nameFieldMode,
-        emailFieldMode: link.emailFieldMode,
-        cpfFieldMode: link.cpfFieldMode,
-        expiresAt: link.expiresAt ? new Date(link.expiresAt).toISOString().slice(0, 10) : "",
-        maxUses: link.maxUses != null ? String(link.maxUses) : "",
-        checkoutTemplate: link.checkoutTemplate ?? "simples",
-        creatorPacksJson: link.creatorPacksJson,
-        previewAssetIdsJson: link.previewAssetIdsJson,
-        hasDelivery: link.hasDelivery ?? false,
-        deliveryContent: link.deliveryContent,
-        deliveryEmailSubject: link.deliveryEmailSubject,
-        deliveryEmailBody: link.deliveryEmailBody,
-      }}
+        linkId={link.id}
+        slug={link.slug}
+        initial={{
+          title: link.title,
+          description: link.description ?? "",
+          checkoutTemplate: link.checkoutTemplate ?? "simples",
+          chargeType: planos.length > 1 ? "multi_plan" : "single",
+          planCount: planos.length,
+          planos: planos.map((p) => ({
+            name: p.name,
+            priceMode: p.priceMode,
+            amountReais: p.amountCents ? String(centsToReais(p.amountCents)) : "",
+            minReais: p.minAmountCents ? String(centsToReais(p.minAmountCents)) : "",
+            maxReais: p.maxAmountCents ? String(centsToReais(p.maxAmountCents)) : "",
+            deliveryType: p.deliveryType,
+            deliveryContent: p.deliveryContent ?? "",
+            deliveryEmailSubject: p.deliveryEmailSubject ?? "",
+            deliveryEmailBody: p.deliveryEmailBody ?? "",
+          })),
+          feeMode: link.feeMode,
+          wallet: link.wallet as WalletId,
+          acceptsBoleto: link.acceptsBoleto ?? false,
+          acceptsCard: link.acceptsCard ?? false,
+          maxInstallments: link.maxInstallments ?? 1,
+          maxInstallmentsNoInterest: link.maxInstallmentsNoInterest ?? 1,
+          bannerAssetId: link.bannerAssetId,
+          primaryColor: link.primaryColor,
+          accentColor: link.accentColor,
+          nameFieldMode: link.nameFieldMode,
+          emailFieldMode: link.emailFieldMode,
+          cpfFieldMode: link.cpfFieldMode,
+          expiresAt: link.expiresAt ? new Date(link.expiresAt).toISOString().slice(0, 10) : "",
+          maxUses: link.maxUses != null ? String(link.maxUses) : "",
+        }}
       />
       <CliquesLink linkId={linkId} />
     </>

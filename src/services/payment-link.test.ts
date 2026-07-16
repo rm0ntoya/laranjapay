@@ -126,9 +126,9 @@ describe("payment-link service (CRUD + view)", () => {
       planos: [{ name: null, priceMode: "fixed", amountCents: 500, deliveryType: "none" }],
     });
     await pausarLink(testDb, { userId: user.id, id: l.id });
-    expect((await getLinkById(testDb, { userId: user.id, id: l.id }))!.status).toBe("paused");
+    expect((await getLinkById(testDb, { userId: user.id, id: l.id }))!.link.status).toBe("paused");
     await ativarLink(testDb, { userId: user.id, id: l.id });
-    expect((await getLinkById(testDb, { userId: user.id, id: l.id }))!.status).toBe("active");
+    expect((await getLinkById(testDb, { userId: user.id, id: l.id }))!.link.status).toBe("active");
   });
 
   it("cria link com acceptsCard + maxInstallments", async () => {

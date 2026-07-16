@@ -201,7 +201,7 @@ export async function listarLinks(db: DB, userId: string): Promise<PaymentLink[]
     .orderBy(desc(paymentLinks.createdAt));
 }
 
-export async function getLinkById(
+async function getLinkRow(
   db: DB,
   args: { userId: string; id: string },
 ): Promise<PaymentLink | null> {
@@ -210,6 +210,19 @@ export async function getLinkById(
     .from(paymentLinks)
     .where(and(eq(paymentLinks.id, args.id), eq(paymentLinks.userId, args.userId)));
   return row ?? null;
+}
+
+/** Retorna o link junto com seus planos (`link_plans`) — o editor pós-criação (Task 9)
+ *  precisa dos planos pra montar o `WizardState['planos']`; sem isso o front não teria
+ *  como pré-preencher preço/entrega por plano na edição. */
+export async function getLinkById(
+  db: DB,
+  args: { userId: string; id: string },
+): Promise<{ link: PaymentLink; planos: LinkPlan[] } | null> {
+  const link = await getLinkRow(db, args);
+  if (!link) return null;
+  const planos = await listarPlanos(db, link.id);
+  return { link, planos };
 }
 
 export interface AtualizarLinkArgs extends Partial<Omit<CriarLinkArgs, "planos">> {
@@ -222,7 +235,7 @@ export async function atualizarLink(
   db: DB,
   args: AtualizarLinkArgs,
 ): Promise<{ link: PaymentLink; planos: LinkPlan[] }> {
-  const existing = await getLinkById(db, { userId: args.userId, id: args.id });
+  const existing = await getLinkRow(db, { userId: args.userId, id: args.id });
   if (!existing) throw new NotFoundError("link não encontrado");
   validateColors(args);
 
