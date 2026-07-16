@@ -12,9 +12,14 @@ beforeEach(async () => {
 describe('funilLink', () => {
   it('retorna zeros pra link sem nenhum clique/pagamento', async () => {
     const [u] = await testDb.insert(users).values({ email: 'a@a.com', cpf: '11144477735', passwordHash: 'x', username: 'ana' }).returning({ id: users.id });
-    const { link } = await criarLink(testDb, { userId: u.id, title: 'L', planos: [{ name: null, priceMode: 'fixed', amountCents: 1000, deliveryType: 'none' }] });
+    const { link, planos } = await criarLink(testDb, { userId: u.id, title: 'L', planos: [{ name: null, priceMode: 'fixed', amountCents: 1000, deliveryType: 'none' }] });
     const r = await funilLink(testDb, u.id, link.id);
-    expect(r).toEqual({ cliques: 0, checkoutsIniciados: 0, pagos: 0, receitaPorPlano: [] });
+    expect(r).toEqual({
+      cliques: 0,
+      checkoutsIniciados: 0,
+      pagos: 0,
+      receitaPorPlano: [{ planId: planos[0].id, planoNome: null, receitaCents: 0, pagamentos: 0 }],
+    });
   });
 
   it('link de outro usuário não retorna dados (isolamento)', async () => {

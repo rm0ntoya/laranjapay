@@ -13,9 +13,9 @@ export interface FunilLinkView {
  *  plano. Escopado ao dono do link (retorna zeros se o link não existir ou pertencer a
  *  outro usuário — mesmo padrão de isolamento de `resumoCliquesLink`).
  *
- *  `receitaPorPlano` só lista planos com PELO MENOS um pagamento `paid` (join com
- *  HAVING count > 0) — planos nunca pagos não aparecem na quebra, ficando implícitos
- *  no "sem dados ainda" da UI em vez de poluir a lista com zeros. */
+ *  `receitaPorPlano` lista TODOS os planos do link (LEFT JOIN), inclusive os que nunca
+ *  tiveram pagamento — aparecem com receitaCents:0/pagamentos:0. Isso deixa visível pro
+ *  vendedor que aquele plano ainda não vendeu, em vez de sumir da lista silenciosamente. */
 export async function funilLink(db: DB, userId: string, linkId: string): Promise<FunilLinkView> {
   const [owned] = await db.select({ id: paymentLinks.id }).from(paymentLinks)
     .where(and(eq(paymentLinks.id, linkId), eq(paymentLinks.userId, userId)));
@@ -39,8 +39,7 @@ export async function funilLink(db: DB, userId: string, linkId: string): Promise
       eq(linkPayments.status, 'paid'),
     ))
     .where(eq(linkPlans.linkId, linkId))
-    .groupBy(linkPlans.id, linkPlans.name)
-    .having(sql`count(${linkPayments.id}) > 0`);
+    .groupBy(linkPlans.id, linkPlans.name);
 
   return {
     cliques: Number(cliquesRow?.total ?? 0),
