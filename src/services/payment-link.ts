@@ -14,6 +14,7 @@ import {
   linkSubscribers,
   type PaymentLink,
   type CreatorPack,
+  type LinkPlan,
 } from "@/db/schema";
 import {
   generateSlug,
@@ -26,6 +27,7 @@ import { validateCoupon } from "@/services/coupon";
 import { DomainError, NotFoundError } from "@/lib/errors";
 import { resolveCheckoutBySlug } from "@/services/checkout-resolver";
 import { criarBoleto } from "@/services/boleto";
+import { criarPlano, substituirPlanos, validarPlanos, listarPlanos } from "@/services/link-plans";
 import {
   effectiveFieldModes,
   validateCheckoutFields,
@@ -33,15 +35,23 @@ import {
   type FieldMode,
 } from "@/domain/checkout-fields";
 
+export interface PlanoInput {
+  name: string | null;
+  priceMode: "fixed" | "open";
+  amountCents?: number | null;
+  minAmountCents?: number | null;
+  maxAmountCents?: number | null;
+  deliveryType: "none" | "email_content";
+  deliveryContent?: string | null;
+  deliveryEmailSubject?: string | null;
+  deliveryEmailBody?: string | null;
+}
+
 export interface CriarLinkArgs {
   userId: string;
   title: string;
   description?: string;
-  priceMode: PriceMode;
-  offerId?: string | null;
-  amountCents?: number | null;
-  minAmountCents?: number | null;
-  maxAmountCents?: number | null;
+  planos: PlanoInput[];
   feeMode?: "absorb" | "pass";
   wallet?: WalletId;
   bannerAssetId?: string | null;
@@ -53,38 +63,11 @@ export interface CriarLinkArgs {
   expiresAt?: Date | null;
   maxUses?: number | null;
   checkoutTemplate?: "simples" | "creator" | "formal" | "completo";
-  creatorPacksJson?: string | null;
   previewAssetIdsJson?: string | null;
-  hasDelivery?: boolean;
-  deliveryContent?: string | null;
-  deliveryEmailSubject?: string | null;
-  deliveryEmailBody?: string | null;
   acceptsBoleto?: boolean;
   acceptsCard?: boolean;
   maxInstallments?: number;
   maxInstallmentsNoInterest?: number;
-}
-
-function validatePricing(args: CriarLinkArgs): void {
-  if (args.priceMode === "fixed") {
-    if (!args.amountCents || args.amountCents < MIN_PIX_CENTS) {
-      throw new DomainError(
-        `valor mínimo é R$ ${(MIN_PIX_CENTS / 100).toFixed(2).replace(".", ",")}`,
-        "INVALID_AMOUNT",
-      );
-    }
-  } else if (args.priceMode === "offer") {
-    if (!args.offerId) throw new DomainError("selecione uma oferta", "OFFER_REQUIRED");
-  } else {
-    const min = args.minAmountCents ?? 0;
-    const max = args.maxAmountCents ?? 0;
-    if (min < MIN_PIX_CENTS || max < MIN_PIX_CENTS || min > max) {
-      throw new DomainError(
-        `faixa de valores inválida (mínimo R$ ${(MIN_PIX_CENTS / 100).toFixed(2).replace(".", ",")})`,
-        "INVALID_RANGE",
-      );
-    }
-  }
 }
 
 function validateColors(args: { primaryColor?: string; accentColor?: string }): void {
@@ -115,21 +98,52 @@ function validateMaxInstallments(maxInstallments?: number, maxNoInterest?: numbe
   }
 }
 
-export async function criarLink(db: DB, args: CriarLinkArgs): Promise<PaymentLink> {
+/** Monta os valores de plano para inserção/substituição a partir do array bruto de
+ *  `PlanoInput`: quando só há 1 plano ele é o default (sem nome — preço único do link);
+ *  quando há vários, cada um carrega seu próprio `name` e `sortOrder` = índice. */
+function buildPlanoRows(planos: PlanoInput[]): Omit<CriarPlanoArgsSemLink, never>[] {
+  const isSingle = planos.length === 1;
+  return planos.map((p, i) => ({
+    name: isSingle ? null : p.name,
+    priceMode: p.priceMode,
+    amountCents: p.amountCents,
+    minAmountCents: p.minAmountCents,
+    maxAmountCents: p.maxAmountCents,
+    isDefault: isSingle,
+    sortOrder: i,
+    deliveryType: p.deliveryType,
+    deliveryContent: p.deliveryContent,
+    deliveryEmailSubject: p.deliveryEmailSubject,
+    deliveryEmailBody: p.deliveryEmailBody,
+  }));
+}
+
+type CriarPlanoArgsSemLink = {
+  name: string | null;
+  priceMode: "fixed" | "open";
+  amountCents?: number | null;
+  minAmountCents?: number | null;
+  maxAmountCents?: number | null;
+  isDefault: boolean;
+  sortOrder: number;
+  deliveryType: "none" | "email_content";
+  deliveryContent?: string | null;
+  deliveryEmailSubject?: string | null;
+  deliveryEmailBody?: string | null;
+};
+
+export async function criarLink(
+  db: DB,
+  args: CriarLinkArgs,
+): Promise<{ link: PaymentLink; planos: LinkPlan[] }> {
   if (!args.title.trim()) throw new DomainError("título obrigatório", "INVALID_TITLE");
-  validatePricing(args);
+  validarPlanos(args.checkoutTemplate ?? "simples", args.planos);
   validateColors(args);
   validateAcceptsBoleto(args);
   validateMaxInstallments(args.maxInstallments, args.maxInstallmentsNoInterest);
-  if (args.priceMode === "offer" && args.offerId) {
-    const [o] = await db
-      .select({ id: offers.id })
-      .from(offers)
-      .innerJoin(products, eq(offers.productId, products.id))
-      .where(and(eq(offers.id, args.offerId), eq(products.userId, args.userId)));
-    if (!o) throw new NotFoundError("oferta não encontrada");
-  }
+
   // retry de slug em colisão (unique)
+  let link: PaymentLink | undefined;
   for (let attempt = 0; attempt < 5; attempt++) {
     try {
       const [row] = await db
@@ -139,11 +153,6 @@ export async function criarLink(db: DB, args: CriarLinkArgs): Promise<PaymentLin
           slug: generateSlug(),
           title: args.title.trim(),
           description: args.description,
-          priceMode: args.priceMode,
-          offerId: args.offerId ?? null,
-          amountCents: args.amountCents ?? null,
-          minAmountCents: args.minAmountCents ?? null,
-          maxAmountCents: args.maxAmountCents ?? null,
           feeMode: args.feeMode ?? "absorb",
           wallet: args.wallet ?? "onlyup",
           bannerAssetId: args.bannerAssetId ?? null,
@@ -155,19 +164,17 @@ export async function criarLink(db: DB, args: CriarLinkArgs): Promise<PaymentLin
           expiresAt: args.expiresAt ?? null,
           maxUses: args.maxUses ?? null,
           checkoutTemplate: args.checkoutTemplate ?? "simples",
-          creatorPacksJson: args.creatorPacksJson ?? null,
           previewAssetIdsJson: args.previewAssetIdsJson ?? null,
-          hasDelivery: args.hasDelivery ?? false,
-          deliveryContent: args.deliveryContent ?? null,
-          deliveryEmailSubject: args.deliveryEmailSubject ?? null,
-          deliveryEmailBody: args.deliveryEmailBody ?? null,
-          acceptsBoleto: args.acceptsBoleto ?? false,
+          acceptsBoleto: args.acceptsBoleto === true && (args.wallet ?? "onlyup") === "asaas",
           acceptsCard: args.acceptsCard ?? false,
-          maxInstallments: args.maxInstallments ?? 1,
-          maxInstallmentsNoInterest: args.maxInstallmentsNoInterest ?? 1,
+          maxInstallments: args.acceptsCard ? (args.maxInstallments ?? 1) : 1,
+          maxInstallmentsNoInterest: args.acceptsCard
+            ? Math.min(args.maxInstallmentsNoInterest ?? 1, args.maxInstallments ?? 1)
+            : 1,
         })
         .returning();
-      return row;
+      link = row;
+      break;
     } catch (err) {
       if (
         err instanceof Error &&
@@ -179,7 +186,14 @@ export async function criarLink(db: DB, args: CriarLinkArgs): Promise<PaymentLin
       throw err;
     }
   }
-  throw new DomainError("falha ao gerar link", "SLUG_COLLISION");
+  if (!link) throw new DomainError("falha ao gerar link", "SLUG_COLLISION");
+
+  const planoRows = buildPlanoRows(args.planos);
+  const planos: LinkPlan[] = [];
+  for (const p of planoRows) {
+    planos.push(await criarPlano(db, { linkId: link.id, userId: args.userId, ...p }));
+  }
+  return { link, planos };
 }
 
 export async function listarLinks(db: DB, userId: string): Promise<PaymentLink[]> {
@@ -201,31 +215,42 @@ export async function getLinkById(
   return row ?? null;
 }
 
-export interface AtualizarLinkArgs extends Partial<CriarLinkArgs> {
+export interface AtualizarLinkArgs extends Partial<Omit<CriarLinkArgs, "planos">> {
   userId: string;
   id: string;
+  planos?: PlanoInput[];
 }
 
-export async function atualizarLink(db: DB, args: AtualizarLinkArgs): Promise<PaymentLink> {
+export async function atualizarLink(
+  db: DB,
+  args: AtualizarLinkArgs,
+): Promise<{ link: PaymentLink; planos: LinkPlan[] }> {
   const existing = await getLinkById(db, { userId: args.userId, id: args.id });
   if (!existing) throw new NotFoundError("link não encontrado");
   validateColors(args);
-  const merged = { ...existing, ...args } as CriarLinkArgs;
-  validatePricing(merged);
-  validateAcceptsBoleto(merged);
-  validateMaxInstallments(merged.maxInstallments, merged.maxInstallmentsNoInterest);
+
+  const effectiveWallet = (args.wallet ?? existing.wallet) as WalletId;
+  const effectiveAcceptsCard = args.acceptsCard ?? existing.acceptsCard;
+  const effectiveMaxInstallments = effectiveAcceptsCard
+    ? (args.maxInstallments ?? existing.maxInstallments)
+    : 1;
+  const effectiveMaxInstallmentsNoInterest = effectiveAcceptsCard
+    ? Math.min(args.maxInstallmentsNoInterest ?? existing.maxInstallmentsNoInterest, effectiveMaxInstallments)
+    : 1;
+  const effectiveAcceptsBoleto =
+    (args.acceptsBoleto ?? existing.acceptsBoleto) && effectiveWallet === "asaas";
+
+  validateAcceptsBoleto({ acceptsBoleto: args.acceptsBoleto ?? existing.acceptsBoleto, wallet: effectiveWallet });
+  validateMaxInstallments(effectiveMaxInstallments, effectiveMaxInstallmentsNoInterest);
+
+  const template = args.checkoutTemplate ?? existing.checkoutTemplate;
+  if (args.planos) validarPlanos(template, args.planos);
+
   const [row] = await db
     .update(paymentLinks)
     .set({
       title: args.title?.trim() ?? existing.title,
       description: args.description ?? existing.description,
-      priceMode: args.priceMode ?? existing.priceMode,
-      offerId: args.offerId === undefined ? existing.offerId : args.offerId,
-      amountCents: args.amountCents === undefined ? existing.amountCents : args.amountCents,
-      minAmountCents:
-        args.minAmountCents === undefined ? existing.minAmountCents : args.minAmountCents,
-      maxAmountCents:
-        args.maxAmountCents === undefined ? existing.maxAmountCents : args.maxAmountCents,
       feeMode: args.feeMode ?? existing.feeMode,
       wallet: args.wallet ?? existing.wallet,
       bannerAssetId: args.bannerAssetId === undefined ? existing.bannerAssetId : args.bannerAssetId,
@@ -237,21 +262,22 @@ export async function atualizarLink(db: DB, args: AtualizarLinkArgs): Promise<Pa
       expiresAt: args.expiresAt === undefined ? existing.expiresAt : args.expiresAt,
       maxUses: args.maxUses === undefined ? existing.maxUses : args.maxUses,
       checkoutTemplate: args.checkoutTemplate ?? existing.checkoutTemplate,
-      creatorPacksJson: args.creatorPacksJson === undefined ? existing.creatorPacksJson : args.creatorPacksJson,
       previewAssetIdsJson: args.previewAssetIdsJson === undefined ? existing.previewAssetIdsJson : args.previewAssetIdsJson,
-      hasDelivery: args.hasDelivery !== undefined ? args.hasDelivery : existing.hasDelivery,
-      deliveryContent: args.deliveryContent === undefined ? existing.deliveryContent : args.deliveryContent,
-      deliveryEmailSubject: args.deliveryEmailSubject === undefined ? existing.deliveryEmailSubject : args.deliveryEmailSubject,
-      deliveryEmailBody: args.deliveryEmailBody === undefined ? existing.deliveryEmailBody : args.deliveryEmailBody,
-      acceptsBoleto: args.acceptsBoleto === undefined ? existing.acceptsBoleto : args.acceptsBoleto,
-      acceptsCard: args.acceptsCard === undefined ? existing.acceptsCard : args.acceptsCard,
-      maxInstallments: args.maxInstallments === undefined ? existing.maxInstallments : args.maxInstallments,
-      maxInstallmentsNoInterest: args.maxInstallmentsNoInterest === undefined ? existing.maxInstallmentsNoInterest : args.maxInstallmentsNoInterest,
+      acceptsBoleto: effectiveAcceptsBoleto,
+      acceptsCard: effectiveAcceptsCard,
+      maxInstallments: effectiveMaxInstallments,
+      maxInstallmentsNoInterest: effectiveMaxInstallmentsNoInterest,
       updatedAt: new Date(),
     })
     .where(eq(paymentLinks.id, args.id))
     .returning();
-  return row;
+
+  let planos = await listarPlanos(db, args.id);
+  if (args.planos) {
+    const planoRows = buildPlanoRows(args.planos);
+    planos = await substituirPlanos(db, { linkId: args.id, userId: args.userId, planos: planoRows });
+  }
+  return { link: row, planos };
 }
 
 export async function pausarLink(db: DB, args: { userId: string; id: string }): Promise<void> {

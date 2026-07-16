@@ -9,7 +9,6 @@ import {
   getLinkById,
   pausarLink,
   ativarLink,
-  getCheckoutView,
 } from "./payment-link";
 
 describe("payment-link service (CRUD + view)", () => {
@@ -22,14 +21,67 @@ describe("payment-link service (CRUD + view)", () => {
 
   it("cria link fixed e gera slug", async () => {
     const { user } = await createUser({});
-    const l = await criarLink(testDb, {
+    const { link: l } = await criarLink(testDb, {
       userId: user.id,
       title: "Doação",
-      priceMode: "fixed",
-      amountCents: 5000,
+      planos: [{ name: null, priceMode: "fixed", amountCents: 5000, deliveryType: "none" }],
     });
     expect(l.slug).toMatch(/^[0-9a-zA-Z]{12}$/);
-    expect(l.amountCents).toBe(5000);
+  });
+
+  it("cria link com 1 plano default (preço único) quando só 1 plano é passado", async () => {
+    const { user } = await createUser({});
+    const { link, planos } = await criarLink(testDb, {
+      userId: user.id,
+      title: "Consultoria",
+      checkoutTemplate: "simples",
+      planos: [{ name: null, priceMode: "fixed", amountCents: 15000, deliveryType: "none" }],
+    });
+    expect(link.slug).toMatch(/^[0-9a-zA-Z]{12}$/);
+    expect(planos).toHaveLength(1);
+    expect(planos[0].isDefault).toBe(true);
+    expect(planos[0].name).toBeNull();
+  });
+
+  it("rejeita link Vitrine (creator) com 1 plano só", async () => {
+    const { user } = await createUser({});
+    await expect(
+      criarLink(testDb, {
+        userId: user.id,
+        title: "Pack",
+        checkoutTemplate: "creator",
+        planos: [{ name: "Único", priceMode: "fixed", amountCents: 5000, deliveryType: "none" }],
+      }),
+    ).rejects.toMatchObject({ code: "VITRINE_REQUER_MULTIPLOS_PLANOS" });
+  });
+
+  it("cria link Vitrine com 3 planos nomeados, cada um com sua própria entrega", async () => {
+    const { user } = await createUser({});
+    const { planos } = await criarLink(testDb, {
+      userId: user.id,
+      title: "Conteúdo",
+      checkoutTemplate: "creator",
+      planos: [
+        { name: "Básico", priceMode: "fixed", amountCents: 2900, deliveryType: "none" },
+        {
+          name: "Premium",
+          priceMode: "fixed",
+          amountCents: 5900,
+          deliveryType: "email_content",
+          deliveryContent: "Link do grupo VIP",
+        },
+        {
+          name: "VIP",
+          priceMode: "fixed",
+          amountCents: 9900,
+          deliveryType: "email_content",
+          deliveryContent: "Acesso total + chat",
+        },
+      ],
+    });
+    expect(planos).toHaveLength(3);
+    expect(planos.find((p) => p.name === "Premium")?.deliveryType).toBe("email_content");
+    expect(planos.find((p) => p.name === "Básico")?.deliveryType).toBe("none");
   });
 
   it("rejeita cor inválida", async () => {
@@ -38,8 +90,7 @@ describe("payment-link service (CRUD + view)", () => {
       criarLink(testDb, {
         userId: user.id,
         title: "x",
-        priceMode: "fixed",
-        amountCents: 100,
+        planos: [{ name: null, priceMode: "fixed", amountCents: 100, deliveryType: "none" }],
         primaryColor: "red",
       }),
     ).rejects.toThrow();
@@ -48,24 +99,31 @@ describe("payment-link service (CRUD + view)", () => {
   it("rejeita fixed sem amount", async () => {
     const { user } = await createUser({});
     await expect(
-      criarLink(testDb, { userId: user.id, title: "x", priceMode: "fixed" }),
+      criarLink(testDb, {
+        userId: user.id,
+        title: "x",
+        planos: [{ name: null, priceMode: "fixed", deliveryType: "none" }],
+      }),
     ).rejects.toThrow();
   });
 
   it("listar só do dono", async () => {
     const { user: a } = await createUser({});
     const { user: b } = await createUser({});
-    await criarLink(testDb, { userId: a.id, title: "A", priceMode: "fixed", amountCents: 500 });
+    await criarLink(testDb, {
+      userId: a.id,
+      title: "A",
+      planos: [{ name: null, priceMode: "fixed", amountCents: 500, deliveryType: "none" }],
+    });
     expect(await listarLinks(testDb, b.id)).toHaveLength(0);
   });
 
   it("pausar/ativar", async () => {
     const { user } = await createUser({});
-    const l = await criarLink(testDb, {
+    const { link: l } = await criarLink(testDb, {
       userId: user.id,
       title: "A",
-      priceMode: "fixed",
-      amountCents: 500,
+      planos: [{ name: null, priceMode: "fixed", amountCents: 500, deliveryType: "none" }],
     });
     await pausarLink(testDb, { userId: user.id, id: l.id });
     expect((await getLinkById(testDb, { userId: user.id, id: l.id }))!.status).toBe("paused");
@@ -73,57 +131,17 @@ describe("payment-link service (CRUD + view)", () => {
     expect((await getLinkById(testDb, { userId: user.id, id: l.id }))!.status).toBe("active");
   });
 
-  it("getCheckoutView retorna dados públicos e flags", async () => {
+  it("cria link com acceptsCard + maxInstallments", async () => {
     const { user } = await createUser({});
-    const l = await criarLink(testDb, {
-      userId: user.id,
-      title: "Produto X",
-      priceMode: "fixed",
-      amountCents: 5000,
-    });
-    const v = await getCheckoutView(testDb, l.slug);
-    expect(v).not.toBeNull();
-    expect(v!.title).toBe("Produto X");
-    expect(v!.priceMode).toBe("fixed");
-    expect(v!.amountCents).toBe(5000);
-    expect(v!.expired).toBe(false);
-    expect(v!.paused).toBe(false);
-    expect(v!.exhausted).toBe(false);
-    // não vaza userId
-    expect((v as unknown as Record<string, unknown>).userId).toBeUndefined();
-  });
-
-  it("getCheckoutView marca expired", async () => {
-    const { user } = await createUser({});
-    const l = await criarLink(testDb, {
-      userId: user.id,
-      title: "X",
-      priceMode: "fixed",
-      amountCents: 500,
-      expiresAt: new Date(Date.now() - 1000),
-    });
-    expect((await getCheckoutView(testDb, l.slug))!.expired).toBe(true);
-  });
-
-  it("getCheckoutView null para slug inexistente", async () => {
-    expect(await getCheckoutView(testDb, "naoexiste00")).toBeNull();
-  });
-
-  it("cria link com acceptsCard + maxInstallments e expõe no getCheckoutView", async () => {
-    const { user } = await createUser({});
-    const l = await criarLink(testDb, {
+    const { link: l } = await criarLink(testDb, {
       userId: user.id,
       title: "Cartão",
-      priceMode: "fixed",
-      amountCents: 5000,
+      planos: [{ name: null, priceMode: "fixed", amountCents: 5000, deliveryType: "none" }],
       acceptsCard: true,
       maxInstallments: 6,
     });
     expect(l.acceptsCard).toBe(true);
     expect(l.maxInstallments).toBe(6);
-    const v = await getCheckoutView(testDb, l.slug);
-    expect(v!.acceptsCard).toBe(true);
-    expect(v!.maxInstallments).toBe(6);
   });
 
   it("rejeita maxInstallments fora do intervalo 1-12", async () => {
@@ -132,8 +150,7 @@ describe("payment-link service (CRUD + view)", () => {
       criarLink(testDb, {
         userId: user.id,
         title: "Cartão",
-        priceMode: "fixed",
-        amountCents: 5000,
+        planos: [{ name: null, priceMode: "fixed", amountCents: 5000, deliveryType: "none" }],
         acceptsCard: true,
         maxInstallments: 13,
       }),
@@ -142,34 +159,18 @@ describe("payment-link service (CRUD + view)", () => {
 
   it('criarLink persiste maxInstallmentsNoInterest e rejeita > maxInstallments', async () => {
     const { user } = await createUser({ saldo: 0 });
-    const link = await criarLink(testDb, {
-      userId: user.id, title: 'Cartão', priceMode: 'fixed', amountCents: 10000,
+    const { link } = await criarLink(testDb, {
+      userId: user.id, title: 'Cartão',
+      planos: [{ name: null, priceMode: 'fixed', amountCents: 10000, deliveryType: 'none' }],
       wallet: 'asaas', acceptsCard: true, maxInstallments: 6, maxInstallmentsNoInterest: 3,
     });
     expect(link.maxInstallmentsNoInterest).toBe(3);
 
     await expect(criarLink(testDb, {
-      userId: user.id, title: 'Cartão', priceMode: 'fixed', amountCents: 10000,
+      userId: user.id, title: 'Cartão',
+      planos: [{ name: null, priceMode: 'fixed', amountCents: 10000, deliveryType: 'none' }],
       wallet: 'asaas', acceptsCard: true, maxInstallments: 6, maxInstallmentsNoInterest: 9,
     })).rejects.toMatchObject({ code: 'INVALID_NO_INTEREST' });
-  });
-
-  it('previewCardInstallments: até o limite noInterest=true (buyer paga face); acima paga a mais', async () => {
-    const { user } = await createUser({ saldo: 0 });
-    const link = await criarLink(testDb, {
-      userId: user.id, title: 'Cartão', priceMode: 'fixed', amountCents: 10000,
-      wallet: 'asaas', acceptsCard: true, maxInstallments: 12, maxInstallmentsNoInterest: 3,
-    });
-    const { previewCardInstallments } = await import('@/services/payment-link');
-    const rows = await previewCardInstallments(testDb, { slug: link.slug });
-    expect(rows).toHaveLength(12);
-    const p1 = rows.find(r => r.installments === 1)!;
-    expect(p1.noInterest).toBe(true);
-    expect(p1.buyerTotalCents).toBe(10000); // absorve → comprador paga face
-    const p9 = rows.find(r => r.installments === 9)!;
-    expect(p9.noInterest).toBe(false);
-    expect(p9.buyerTotalCents).toBeGreaterThan(10000); // repassa → comprador paga a mais
-    expect(p9.perInstallmentCents).toBe(Math.round(p9.buyerTotalCents / 9));
   });
 
   // ── regressão: migration 0078 (backfill fee_mode='absorb' pré-existente) ───────────────────
@@ -189,15 +190,17 @@ describe("payment-link service (CRUD + view)", () => {
 
     // Simula o estado pós-0077/pré-0078: link absorb criado ANTES desta feature, já com
     // max_installments_no_interest=1 (o default que a 0077 backfilled).
-    const absorbLink = await criarLink(testDb, {
-      userId: user.id, title: 'Cartão Absorb', priceMode: 'fixed', amountCents: 10000,
+    const { link: absorbLink } = await criarLink(testDb, {
+      userId: user.id, title: 'Cartão Absorb',
+      planos: [{ name: null, priceMode: 'fixed', amountCents: 10000, deliveryType: 'none' }],
       wallet: 'asaas', acceptsCard: true, maxInstallments: 6, maxInstallmentsNoInterest: 1,
     });
     await testDb.execute(sql`UPDATE payment_links SET fee_mode = 'absorb' WHERE id = ${absorbLink.id}`);
 
     // Link fee_mode=pass, mesmo cenário — não deve ser tocado pelo backfill.
-    const passLink = await criarLink(testDb, {
-      userId: user.id, title: 'Cartão Pass', priceMode: 'fixed', amountCents: 10000,
+    const { link: passLink } = await criarLink(testDb, {
+      userId: user.id, title: 'Cartão Pass',
+      planos: [{ name: null, priceMode: 'fixed', amountCents: 10000, deliveryType: 'none' }],
       wallet: 'asaas', acceptsCard: true, maxInstallments: 6, maxInstallmentsNoInterest: 1,
     });
     await testDb.execute(sql`UPDATE payment_links SET fee_mode = 'pass' WHERE id = ${passLink.id}`);
