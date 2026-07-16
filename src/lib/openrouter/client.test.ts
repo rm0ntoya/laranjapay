@@ -1,0 +1,47 @@
+import { describe, it, expect, vi, afterEach } from 'vitest';
+import { chatCompletion, validateApiKey } from './client';
+
+describe('openrouter client', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('chatCompletion monta request OpenAI-compatible e retorna texto + tool_calls', async () => {
+    const mockFetch = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        choices: [{ message: { role: 'assistant', content: 'Oi!', tool_calls: [
+          { id: 'call_1', function: { name: 'list_plans', arguments: '{}' } },
+        ] } }],
+      }),
+    });
+    vi.stubGlobal('fetch', mockFetch);
+
+    const r = await chatCompletion('sk-or-fake', {
+      model: 'qwen/qwen3-coder:free',
+      system: 'Seja simpática.',
+      messages: [{ role: 'user', content: 'oi' }],
+      tools: [{ name: 'list_plans', description: 'lista planos', parameters: { type: 'object', properties: {} } }],
+    });
+
+    expect(r.text).toBe('Oi!');
+    expect(r.toolCalls).toEqual([{ id: 'call_1', name: 'list_plans', arguments: {} }]);
+    const [url, opts] = mockFetch.mock.calls[0];
+    expect(url).toBe('https://openrouter.ai/api/v1/chat/completions');
+    expect(opts.headers.Authorization).toBe('Bearer sk-or-fake');
+    const body = JSON.parse(opts.body);
+    expect(body.model).toBe('qwen/qwen3-coder:free');
+    expect(body.messages[0]).toEqual({ role: 'system', content: 'Seja simpática.' });
+  });
+
+  it('chatCompletion lança erro tipado em resposta não-ok', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false, status: 401, text: async () => 'invalid key' }));
+    await expect(chatCompletion('sk-bad', { model: 'x', system: '', messages: [], tools: [] }))
+      .rejects.toMatchObject({ status: 401 });
+  });
+
+  it('validateApiKey retorna true/false sem gastar tokens de modelo pago', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, json: async () => ({ data: { limit: 10 } }) }));
+    expect(await validateApiKey('sk-or-good')).toBe(true);
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false, status: 401 }));
+    expect(await validateApiKey('sk-or-bad')).toBe(false);
+  });
+});
