@@ -17,6 +17,7 @@ import {
   ChevronDown,
   Check,
   Loader2,
+  Sparkles,
   type LucideIcon,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -37,6 +38,7 @@ import { PaymentTab } from "@/components/funnels/tabs/PaymentTab";
 import { SubscriptionTab } from "@/components/funnels/tabs/SubscriptionTab";
 import { ButtonsTab } from "@/components/funnels/tabs/ButtonsTab";
 import { ConversionsTab } from "@/components/funnels/tabs/ConversionsTab";
+import { AiModeTab } from "@/components/funnels/tabs/AiModeTab";
 import type { FunnelTabKey } from "@/components/funnels/FunnelTabs";
 import type { FunnelConfig } from "@/domain/funnel/config-types";
 import { normalizeFunnelConfig } from "@/domain/funnel/config-schema";
@@ -66,6 +68,7 @@ const TABS: { key: FunnelTabKey; label: string; icon: LucideIcon }[] = [
   { key: "subscription", label: "Assinatura", icon: RefreshCw },
   { key: "ranking", label: "Top Assinantes", icon: Trophy },
   { key: "buttons", label: "Botões", icon: MousePointerClick },
+  { key: "aiMode", label: "Modo IA", icon: Sparkles },
   { key: "conversions", label: "Conversões", icon: LineChart },
 ];
 
@@ -211,6 +214,16 @@ function FunnelEditor() {
         )}
         {tab === "ranking" && <RankingTab config={current} onChange={onChange} />}
         {tab === "buttons" && <ButtonsTab config={current} onChange={onChange} />}
+        {tab === "aiMode" && (
+          <AiModeTab
+            funnelId={funnelId}
+            config={current}
+            onChange={onChange}
+            aiModeEnabled={!!data.aiModeEnabled}
+            aiApiKeyConfigured={!!data.aiApiKeyConfigured}
+            onRemoteChange={() => qc.invalidateQueries({ queryKey: ["funnel", funnelId] })}
+          />
+        )}
         {tab === "conversions" && <ConversionsTab funnelId={funnelId} />}
       </div>
     </div>

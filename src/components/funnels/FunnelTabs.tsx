@@ -11,6 +11,7 @@ import {
   Trophy,
   BarChart3,
   MousePointerClick,
+  Sparkles,
   type LucideIcon,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -26,6 +27,7 @@ export type FunnelTabKey =
   | "payment"
   | "subscription"
   | "ranking"
+  | "aiMode"
   | "conversions"
   | "buttons";
 const TABS: { key: FunnelTabKey; label: string; icon: LucideIcon }[] = [
@@ -39,6 +41,7 @@ const TABS: { key: FunnelTabKey; label: string; icon: LucideIcon }[] = [
   { key: "payment", label: "Pagamentos", icon: QrCode },
   { key: "subscription", label: "Assinatura", icon: Repeat },
   { key: "ranking", label: "Top Assinantes", icon: Trophy },
+  { key: "aiMode", label: "Modo IA", icon: Sparkles },
   { key: "conversions", label: "Conversões", icon: BarChart3 },
   { key: "buttons", label: "Botões", icon: MousePointerClick },
 ];
