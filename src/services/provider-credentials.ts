@@ -23,6 +23,12 @@ export const ENV_VAR_MAP: Record<Provider, Record<string, string>> = {
     API_KEY_SANDBOX: 'ASAAS_API_KEY_SANDBOX',
     BASE_URL_SANDBOX: 'ASAAS_BASE_URL_SANDBOX',
     WEBHOOK_TOKEN_SANDBOX: 'ASAAS_WEBHOOK_TOKEN_SANDBOX',
+    // Webhook DISTINTO do de pagamentos — "Mecanismo de validação de saque via webhooks"
+    // (Menu Asaas > Integrações > Mecanismos de segurança). Chamado de forma SÍNCRONA
+    // ~5s após criar uma transferência/operação crítica; precisa responder
+    // {"status":"APPROVED"|"REFUSED"} no corpo da MESMA resposta (ver critical-action-handler.ts).
+    WEBHOOK_TOKEN_CRITICAL: 'ASAAS_WEBHOOK_TOKEN_CRITICAL',
+    WEBHOOK_TOKEN_CRITICAL_SANDBOX: 'ASAAS_WEBHOOK_TOKEN_CRITICAL_SANDBOX',
   },
   ggpix: {
     API_KEY: 'GGPIXAPI_API_KEY',
