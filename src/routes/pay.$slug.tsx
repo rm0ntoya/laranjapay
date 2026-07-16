@@ -71,21 +71,32 @@ function PlanSelector({ planos, selectedId, onSelect, accent, variant = "dark" }
   if (planos.length <= 1) return null;
   const isLight = variant === "light";
   return (
-    <div style={{ display: "grid", gap: 8, marginBottom: 16 }}>
+    <div style={{ display: "grid", gap: 10, marginBottom: 18 }}>
+      <style>{`
+        .plan-opt { transition-property: box-shadow, border-color, transform; transition-duration: 150ms; transition-timing-function: ease-out; }
+        .plan-opt:hover { box-shadow: 0 4px 14px -6px rgba(0,0,0,0.18); }
+        .plan-opt:active { transform: scale(0.98); }
+      `}</style>
       {planos.map((p) => (
         <button
           key={p.id}
           type="button"
+          className="plan-opt"
           onClick={() => onSelect(p.id)}
           style={{
             display: "flex", justifyContent: "space-between", alignItems: "center",
-            padding: "12px 16px", borderRadius: 10, textAlign: "left", cursor: "pointer",
-            border: `2px solid ${selectedId === p.id ? accent : isLight ? "rgba(13,13,13,0.12)" : "rgba(255,255,255,.08)"}`,
+            padding: "13px 16px", borderRadius: 10, textAlign: "left", cursor: "pointer",
+            border: `1.5px solid ${selectedId === p.id ? accent : isLight ? "rgba(13,13,13,0.1)" : "rgba(255,255,255,.08)"}`,
             background: selectedId === p.id ? `${accent}12` : isLight ? "#fff" : "#141414",
+            boxShadow: selectedId === p.id
+              ? `0 0 0 1px ${accent}33`
+              : isLight
+                ? "0px 0px 0px 1px rgba(0,0,0,0.05), 0px 1px 2px -1px rgba(0,0,0,0.06), 0px 2px 4px 0px rgba(0,0,0,0.04)"
+                : "0 0 0 1px rgba(255,255,255,0.05)",
           }}
         >
           <span style={{ fontSize: 13, fontWeight: 600, color: isLight ? "#0D0D0D" : "#fff" }}>{p.name ?? "Padrão"}</span>
-          <span style={{ fontSize: 14, fontWeight: 700, color: accent }}>
+          <span style={{ fontSize: 14, fontWeight: 700, color: accent, fontVariantNumeric: "tabular-nums" }}>
             {p.priceMode === "fixed" && p.amountCents
               ? new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(p.amountCents / 100)
               : "Você escolhe"}
@@ -674,9 +685,19 @@ function FormalCheckout({ view }: { view: CheckoutView }) {
     ...(view.acceptsBoleto ? [{ id: "boleto" as const, Icon: FileText, label: "Boleto" }] : []),
   ];
 
+  const cardShadow = isDark
+    ? "0 0 0 1px rgba(255,255,255,0.06)"
+    : "0px 0px 0px 1px rgba(0,0,0,0.05), 0px 1px 2px -1px rgba(0,0,0,0.06), 0px 2px 4px 0px rgba(0,0,0,0.04)";
+
   return (
     <div style={{ minHeight: "100dvh", background: pageBg, color: textColor, fontFamily: FONT }}>
-      <style>{`@keyframes pixBlink{0%,100%{opacity:1}50%{opacity:0}}`}</style>
+      <style>{`
+        @keyframes pixBlink{0%,100%{opacity:1}50%{opacity:0}}
+        .formal-tab, .trust-chip { transition-property: box-shadow, background, color; transition-duration: 150ms; transition-timing-function: ease-out; }
+        .formal-tab:hover:not([data-active="true"]) { box-shadow: 0 0 0 1px ${ink(0.1)}; }
+        .formal-submit:active, .formal-copy:active { transform: scale(0.96); }
+        .formal-submit, .formal-copy { transition-property: transform, opacity; transition-duration: 100ms; }
+      `}</style>
 
       {/* Top bar */}
       <div style={{ padding: "12px 20px", borderBottom: `1px solid ${ink(0.05)}`, display: "flex", alignItems: "center", justifyContent: "space-between", background: headerBg }}>
@@ -711,13 +732,13 @@ function FormalCheckout({ view }: { view: CheckoutView }) {
             <div style={{ textAlign: "center", paddingTop: 4 }}>
               <div style={{ fontSize: 13, color: mutedText, marginBottom: 12 }}>Escaneie com o app do seu banco</div>
               {qrImage && (
-                <div style={{ display: "inline-block", background: "#fff", padding: 12, borderRadius: 12, marginBottom: 12 }}>
+                <div style={{ display: "inline-block", background: "#fff", padding: 12, borderRadius: 12, marginBottom: 12, boxShadow: "0px 0px 0px 1px rgba(0,0,0,0.05), 0px 4px 12px -4px rgba(0,0,0,0.15)" }}>
                   <img src={qrImage} alt="QR Code PIX" width={130} height={130} />
                 </div>
               )}
-              <div style={{ background: cardBg, border: `1px solid ${ink(0.07)}`, borderRadius: 9, padding: "10px 13px", display: "flex", alignItems: "center", gap: 10, marginBottom: 10, textAlign: "left" }}>
+              <div style={{ background: cardBg, borderRadius: 9, padding: "10px 13px", display: "flex", alignItems: "center", gap: 10, marginBottom: 10, textAlign: "left", boxShadow: cardShadow }}>
                 <span style={{ fontFamily: "monospace", fontSize: 11, color: ink(0.3), flex: 1, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{result.qrCode}</span>
-                <button onClick={() => { navigator.clipboard?.writeText(result.qrCode); setCopied(true); setTimeout(() => setCopied(false), 1500); }} style={{ background: copied ? "#22c55e" : ACCENT, color: "#fff", borderRadius: 6, padding: "5px 11px", fontSize: 11, fontWeight: 600, cursor: "pointer", whiteSpace: "nowrap", flexShrink: 0, border: "none", fontFamily: FONT }}>
+                <button className="formal-copy" onClick={() => { navigator.clipboard?.writeText(result.qrCode); setCopied(true); setTimeout(() => setCopied(false), 1500); }} style={{ background: copied ? "#22c55e" : ACCENT, color: "#fff", borderRadius: 6, padding: "5px 11px", fontSize: 11, fontWeight: 600, cursor: "pointer", whiteSpace: "nowrap", flexShrink: 0, border: "none", fontFamily: FONT }}>
                   {copied ? "Copiado!" : "Copiar"}
                 </button>
               </div>
@@ -739,7 +760,7 @@ function FormalCheckout({ view }: { view: CheckoutView }) {
             </div>
           ) : (
             <>
-              <div style={{ fontWeight: 700, fontSize: 16, marginBottom: 16 }}>Informações de Pagamento</div>
+              <div style={{ fontWeight: 700, fontSize: 17, marginBottom: 18, textWrap: "balance" as const }}>Informações de Pagamento</div>
 
               <PlanSelector planos={view.planos} selectedId={selectedPlanId} onSelect={setSelectedPlanId} accent={ACCENT} variant={isDark ? "dark" : "light"} />
 
@@ -774,10 +795,16 @@ function FormalCheckout({ view }: { view: CheckoutView }) {
               )}
 
               {/* Method label + tabs */}
-              <div style={{ fontSize: 11, fontWeight: 500, color: mutedText, marginBottom: 7 }}>Método de Pagamento</div>
-              <div style={{ display: "flex", background: cardBg, borderRadius: 9, padding: 3, gap: 2, marginBottom: 14 }}>
+              <div style={{ fontSize: 11, fontWeight: 500, color: mutedText, marginBottom: 8 }}>Método de Pagamento</div>
+              <div style={{ display: "flex", background: cardBg, borderRadius: 10, padding: 3, gap: 2, marginBottom: 16, boxShadow: cardShadow }}>
                 {tabMethods.map(({ id, Icon, label }) => (
-                  <button key={id} onClick={() => setActiveMethod(id)} style={{ flex: 1, padding: "8px 4px", textAlign: "center", cursor: "pointer", fontSize: 12, fontWeight: 600, fontFamily: FONT, borderRadius: 7, transition: "all .15s", border: "none", background: activeMethod === id ? `${ACCENT}22` : "transparent", color: activeMethod === id ? ACCENT : mutedText, display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 5 }}>
+                  <button
+                    key={id}
+                    className="formal-tab"
+                    data-active={activeMethod === id}
+                    onClick={() => setActiveMethod(id)}
+                    style={{ flex: 1, padding: "8px 4px", textAlign: "center", cursor: "pointer", fontSize: 12, fontWeight: 600, fontFamily: FONT, borderRadius: 7, transitionProperty: "background, color, box-shadow", transitionDuration: "150ms", border: "none", background: activeMethod === id ? `${ACCENT}22` : "transparent", color: activeMethod === id ? ACCENT : mutedText, display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 5 }}
+                  >
                     <Icon style={{ width: 13, height: 13 }} /> {label}
                   </button>
                 ))}
@@ -815,7 +842,7 @@ function FormalCheckout({ view }: { view: CheckoutView }) {
               {activeMethod !== "card" && (
                 <div style={{ marginTop: 16 }}>
                   {criar.isError && <p style={{ fontSize: 13, color: "#f87171", marginBottom: 8 }}>{(criar.error as { message?: string })?.message ?? "Não foi possível gerar o pagamento."}</p>}
-                  <button onClick={() => criar.mutate()} disabled={criar.isPending || !nameOk || !cpfOk || !amountOk || !selectedPlanId} style={{ background: ACCENT, color: "#fff", borderRadius: 10, padding: 13, textAlign: "center", fontSize: 14, fontWeight: 700, cursor: "pointer", width: "100%", border: "none", opacity: (criar.isPending || !nameOk || !cpfOk || !amountOk || !selectedPlanId) ? 0.6 : 1, fontFamily: FONT }}>
+                  <button className="formal-submit" onClick={() => criar.mutate()} disabled={criar.isPending || !nameOk || !cpfOk || !amountOk || !selectedPlanId} style={{ background: ACCENT, color: "#fff", borderRadius: 10, padding: 13, textAlign: "center", fontSize: 14, fontWeight: 700, cursor: "pointer", width: "100%", border: "none", opacity: (criar.isPending || !nameOk || !cpfOk || !amountOk || !selectedPlanId) ? 0.6 : 1, fontFamily: FONT, fontVariantNumeric: "tabular-nums" }}>
                     {criar.isPending ? "Aguarde…" : activeMethod === "boleto" ? `Gerar boleto ${displayValue} →` : `Pagar ${displayValue} →`}
                   </button>
                   <div style={{ textAlign: "center", marginTop: 8, fontSize: 11, color: ink(0.22) }}><span style={{ display: "inline-flex", alignItems: "center", gap: 4 }}><Lock style={{ width: 11, height: 11 }} /> Pagamento seguro · PCI DSS · SSL 256-bit</span></div>
@@ -827,34 +854,34 @@ function FormalCheckout({ view }: { view: CheckoutView }) {
         </div>
 
         {/* Summary col */}
-        <div style={{ width: 192, flexShrink: 0, padding: "22px 16px", background: subBg, borderLeft: `1px solid ${ink(0.04)}` }}>
+        <div style={{ width: 200, flexShrink: 0, padding: "24px 18px", background: subBg, borderLeft: `1px solid ${ink(0.04)}` }}>
           {view.bannerImageUrl && (
             <img
               src={view.bannerImageUrl}
               alt=""
-              style={{ width: "100%", aspectRatio: "16/6", objectFit: "cover", borderRadius: 8, marginBottom: 14 }}
+              style={{ width: "100%", aspectRatio: "16/6", objectFit: "cover", borderRadius: 8, marginBottom: 16, outline: `1px solid ${isDark ? "rgba(255,255,255,0.1)" : "rgba(0,0,0,0.1)"}`, outlineOffset: -1 }}
             />
           )}
           <div style={{ fontWeight: 700, fontSize: 13, marginBottom: 14 }}>Resumo</div>
-          <div style={{ display: "flex", gap: 9, marginBottom: 14, paddingBottom: 12, borderBottom: `1px solid ${ink(0.05)}` }}>
+          <div style={{ display: "flex", gap: 9, marginBottom: 16, paddingBottom: 14, borderBottom: `1px solid ${ink(0.05)}` }}>
             <div>
-              <div style={{ fontWeight: 600, fontSize: 12, color: ink(0.85), lineHeight: 1.3 }}>{view.title}</div>
-              {view.description && <div style={{ fontSize: 11, color: ink(0.3), marginTop: 2 }}>{view.description.slice(0, 28)}{view.description.length > 28 ? "…" : ""}</div>}
+              <div style={{ fontWeight: 600, fontSize: 12, color: ink(0.85), lineHeight: 1.3, textWrap: "pretty" as const }}>{view.title}</div>
+              {view.description && <div style={{ fontSize: 11, color: ink(0.3), marginTop: 3 }}>{view.description.slice(0, 28)}{view.description.length > 28 ? "…" : ""}</div>}
             </div>
           </div>
 
           <label style={{ display: "block", fontSize: 10, fontWeight: 500, color: ink(0.3), marginBottom: 5 }}>Cupom de desconto</label>
-          <div style={{ display: "flex", gap: 4, marginBottom: 14 }}>
+          <div style={{ display: "flex", gap: 4, marginBottom: 16 }}>
             <input value={coupon} onChange={e => setCoupon(e.target.value.toUpperCase())} placeholder="PROMO10" style={{ flex: 1, minWidth: 0, background: cardBg, border: `1px solid ${ink(0.07)}`, borderRadius: 6, padding: "7px 9px", color: textColor, fontSize: 11, fontWeight: 500, outline: "none", fontFamily: FONT }} />
             <div style={{ background: chipBg, borderRadius: 6, padding: "7px 9px", fontSize: 11, fontWeight: 600, color: ink(0.6), cursor: "pointer", flexShrink: 0 }}>OK</div>
           </div>
 
-          <div style={{ fontSize: 11, marginBottom: 3, display: "flex", justifyContent: "space-between", color: mutedText }}><span>Subtotal</span><span>{displayValue}</span></div>
-          <div style={{ fontSize: 14, fontWeight: 700, display: "flex", justifyContent: "space-between", paddingTop: 10, borderTop: `1px solid ${ink(0.07)}` }}><span>Total</span><span>{displayValue}</span></div>
+          <div style={{ fontSize: 11, marginBottom: 4, display: "flex", justifyContent: "space-between", color: mutedText }}><span>Subtotal</span><span style={{ fontVariantNumeric: "tabular-nums" }}>{displayValue}</span></div>
+          <div style={{ fontSize: 14, fontWeight: 700, display: "flex", justifyContent: "space-between", paddingTop: 11, borderTop: `1px solid ${ink(0.07)}`, fontVariantNumeric: "tabular-nums" }}><span>Total</span><span>{displayValue}</span></div>
 
-          <div style={{ marginTop: 14, display: "grid", gridTemplateColumns: "1fr 1fr", gap: 4 }}>
+          <div style={{ marginTop: 16, display: "grid", gridTemplateColumns: "1fr 1fr", gap: 6 }}>
             {["SSL 256", "PCI DSS", "PIX", "Seguro"].map(t => (
-              <div key={t} style={{ background: cardBg, borderRadius: 5, padding: 5, textAlign: "center", fontSize: 9, fontWeight: 500, color: ink(0.3) }}>{t}</div>
+              <div key={t} style={{ background: cardBg, borderRadius: 5, padding: 6, textAlign: "center", fontSize: 9, fontWeight: 500, color: ink(0.3), boxShadow: cardShadow }}>{t}</div>
             ))}
           </div>
         </div>
@@ -939,28 +966,40 @@ function SimplesCheckout({ view }: { view: CheckoutView }) {
     fontSize: 14, fontFamily: FONT, outline: "none", boxSizing: "border-box",
   };
 
+  const cardShadow = isDark
+    ? "0 0 0 1px rgba(255,255,255,0.06)"
+    : "0px 0px 0px 1px rgba(0,0,0,0.05), 0px 1px 2px -1px rgba(0,0,0,0.06), 0px 2px 4px 0px rgba(0,0,0,0.04)";
+
   return (
     <div style={{ minHeight: "100dvh", background: pageBg, color: textColor, fontFamily: FONT, display: "flex", flexDirection: "column", alignItems: "center" }}>
-      <style>{`@keyframes pixBlink{0%,100%{opacity:1}50%{opacity:0}}`}</style>
+      <style>{`
+        @keyframes pixBlink{0%,100%{opacity:1}50%{opacity:0}}
+        .simples-shell { transition: box-shadow 150ms ease-out; }
+        @media (min-width: 640px) {
+          .simples-shell { margin: 40px auto; border-radius: 20px; overflow: hidden; box-shadow: 0 0 0 1px ${ink(0.06)}, 0 24px 60px -28px ${isDark ? "rgba(0,0,0,0.7)" : "rgba(0,0,0,0.18)"}; }
+        }
+        .simples-pay:active, .simples-copy:active { transform: scale(0.96); }
+        .simples-pay, .simples-copy { transition-property: transform, opacity; transition-duration: 100ms; }
+      `}</style>
 
-      <div style={{ width: "100%", maxWidth: 440 }}>
+      <div className="simples-shell" style={{ width: "100%", maxWidth: 440, background: pageBg }}>
         {/* Logo */}
         <div style={{ padding: 20, textAlign: "center", borderBottom: `1px solid ${ink(0.05)}` }}>
           <LaranjaPayLogo size={24} textSize={15} />
         </div>
 
         {/* Product section */}
-        <div style={{ padding: "24px 28px", background: subBg, borderBottom: `1px solid ${ink(0.05)}`, textAlign: "center" }}>
+        <div style={{ padding: "26px 28px", background: subBg, borderBottom: `1px solid ${ink(0.05)}`, textAlign: "center" }}>
           {view.bannerImageUrl && (
             <img
               src={view.bannerImageUrl}
               alt=""
-              style={{ width: "100%", aspectRatio: "16/6", objectFit: "cover", borderRadius: 16, marginBottom: 14 }}
+              style={{ width: "100%", aspectRatio: "16/6", objectFit: "cover", borderRadius: 16, marginBottom: 16, outline: `1px solid ${isDark ? "rgba(255,255,255,0.1)" : "rgba(0,0,0,0.1)"}`, outlineOffset: -1 }}
             />
           )}
-          <div style={{ fontWeight: 700, fontSize: 20, lineHeight: 1.2 }}>{view.title}</div>
-          {view.description && <div style={{ fontSize: 13, color: mutedText, marginTop: 4 }}>{view.description}</div>}
-          <div style={{ fontWeight: 800, fontSize: 36, lineHeight: 1.1, marginTop: 14 }}>{displayValue}</div>
+          <div style={{ fontWeight: 700, fontSize: 20, lineHeight: 1.2, textWrap: "balance" as const }}>{view.title}</div>
+          {view.description && <div style={{ fontSize: 13, color: mutedText, marginTop: 5, textWrap: "pretty" as const }}>{view.description}</div>}
+          <div style={{ fontWeight: 800, fontSize: 36, lineHeight: 1.1, marginTop: 16, fontVariantNumeric: "tabular-nums" }}>{displayValue}</div>
         </div>
 
         {/* Form */}
@@ -975,13 +1014,13 @@ function SimplesCheckout({ view }: { view: CheckoutView }) {
             <div>
               <div style={{ textAlign: "center", marginBottom: 16, fontSize: 13, color: mutedText }}>Escaneie com o app do seu banco</div>
               {qrImage && (
-                <div style={{ display: "flex", justifyContent: "center", marginBottom: 14 }}>
-                  <div style={{ background: "#fff", padding: 10, borderRadius: 10 }}>
+                <div style={{ display: "flex", justifyContent: "center", marginBottom: 16 }}>
+                  <div style={{ background: "#fff", padding: 10, borderRadius: 10, boxShadow: "0px 0px 0px 1px rgba(0,0,0,0.05), 0px 4px 12px -4px rgba(0,0,0,0.15)" }}>
                     <img src={qrImage} alt="QR Code PIX" width={160} height={160} />
                   </div>
                 </div>
               )}
-              <button onClick={() => { navigator.clipboard?.writeText(result.qrCode); setCopied(true); setTimeout(() => setCopied(false), 1500); }} style={{ background: copied ? "#22c55e" : ACCENT, color: "#fff", borderRadius: 10, padding: "14px 0", textAlign: "center", fontSize: 16, fontWeight: 800, cursor: "pointer", width: "100%", border: "none", fontFamily: FONT, marginBottom: 10, display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 6 }}>
+              <button className="simples-copy" onClick={() => { navigator.clipboard?.writeText(result.qrCode); setCopied(true); setTimeout(() => setCopied(false), 1500); }} style={{ background: copied ? "#22c55e" : ACCENT, color: "#fff", borderRadius: 10, padding: "14px 0", textAlign: "center", fontSize: 16, fontWeight: 800, cursor: "pointer", width: "100%", border: "none", fontFamily: FONT, marginBottom: 10, display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 6 }}>
                 {copied ? <><Check style={{ width: 16, height: 16 }} /> Copiado!</> : <><Zap style={{ width: 16, height: 16 }} /> Copiar código PIX</>}
               </button>
               <div style={{ display: "flex", justifyContent: "center" }}>
@@ -1051,7 +1090,7 @@ function SimplesCheckout({ view }: { view: CheckoutView }) {
                 </div>
               )}
               {criar.isError && <p style={{ fontSize: 13, color: "#f87171", marginBottom: 8 }}>{(criar.error as { message?: string })?.message ?? "Não foi possível gerar o pagamento."}</p>}
-              <button onClick={() => criar.mutate()} disabled={criar.isPending || !nameOk || !amountOk || !selectedPlanId || (view.fields.email === "required" && !payerEmail)} style={{ background: ACCENT, color: "#fff", borderRadius: 10, padding: "15px 0", textAlign: "center", fontSize: 16, fontWeight: 800, cursor: "pointer", width: "100%", border: "none", marginBottom: 12, opacity: (criar.isPending || !nameOk || !amountOk || !selectedPlanId || (view.fields.email === "required" && !payerEmail)) ? 0.6 : 1, fontFamily: FONT }}>
+              <button className="simples-pay" onClick={() => criar.mutate()} disabled={criar.isPending || !nameOk || !amountOk || !selectedPlanId || (view.fields.email === "required" && !payerEmail)} style={{ background: ACCENT, color: "#fff", borderRadius: 10, padding: "15px 0", textAlign: "center", fontSize: 16, fontWeight: 800, cursor: "pointer", width: "100%", border: "none", marginBottom: 12, opacity: (criar.isPending || !nameOk || !amountOk || !selectedPlanId || (view.fields.email === "required" && !payerEmail)) ? 0.6 : 1, fontFamily: FONT, fontVariantNumeric: "tabular-nums" }}>
                 {criar.isPending ? "Aguarde…" : `Pagar com PIX · ${displayValue}`}
               </button>
               <SecuritySeal color={mutedText} />
@@ -1168,9 +1207,19 @@ function CompletoCheckout({ view }: { view: CheckoutView }) {
     { id: "wallet" as const, Icon: Wallet, label: "Carteira" },
   ];
 
+  const cardShadow = isDark
+    ? "0 0 0 1px rgba(255,255,255,0.06)"
+    : "0px 0px 0px 1px rgba(0,0,0,0.05), 0px 1px 2px -1px rgba(0,0,0,0.06), 0px 2px 4px 0px rgba(0,0,0,0.04)";
+
   return (
     <div style={{ minHeight: "100dvh", background: pageBg, color: textColor, fontFamily: FONT }}>
-      <style>{`@keyframes pixBlink{0%,100%{opacity:1}50%{opacity:0}}`}</style>
+      <style>{`
+        @keyframes pixBlink{0%,100%{opacity:1}50%{opacity:0}}
+        .completo-method:hover:not([data-active="true"]) { box-shadow: 0 4px 14px -6px rgba(0,0,0,0.18); }
+        .completo-method, .completo-wallet { transition-property: box-shadow, border-color; transition-duration: 150ms; transition-timing-function: ease-out; }
+        .completo-submit:active, .completo-copy:active { transform: scale(0.96); }
+        .completo-submit, .completo-copy { transition-property: transform, opacity; transition-duration: 100ms; }
+      `}</style>
 
       {/* Banner */}
       {view.bannerImageUrl && (
@@ -1178,7 +1227,7 @@ function CompletoCheckout({ view }: { view: CheckoutView }) {
           <img
             src={view.bannerImageUrl}
             alt=""
-            style={{ width: "100%", aspectRatio: "16/6", objectFit: "cover", borderRadius: 10, marginBottom: 0 }}
+            style={{ width: "100%", aspectRatio: "16/6", objectFit: "cover", borderRadius: 10, marginBottom: 0, outline: `1px solid ${isDark ? "rgba(255,255,255,0.1)" : "rgba(0,0,0,0.1)"}`, outlineOffset: -1 }}
           />
         </div>
       )}
@@ -1232,13 +1281,13 @@ function CompletoCheckout({ view }: { view: CheckoutView }) {
           <div style={{ textAlign: "center", padding: "6px 0" }}>
             <div style={{ fontSize: 13, color: mutedText, marginBottom: 12 }}>Escaneie com o app do seu banco</div>
             {qrImage && (
-              <div style={{ display: "inline-block", background: "#fff", padding: 12, borderRadius: 12, marginBottom: 12 }}>
+              <div style={{ display: "inline-block", background: "#fff", padding: 12, borderRadius: 12, marginBottom: 12, boxShadow: "0px 0px 0px 1px rgba(0,0,0,0.05), 0px 4px 12px -4px rgba(0,0,0,0.15)" }}>
                 <img src={qrImage} alt="QR Code PIX" width={160} height={160} />
               </div>
             )}
-            <div style={{ background: cardBg, border: `1px solid ${ink(0.07)}`, borderRadius: 9, padding: "10px 13px", display: "flex", alignItems: "center", gap: 10, marginBottom: 10, textAlign: "left" }}>
+            <div style={{ background: cardBg, borderRadius: 9, padding: "10px 13px", display: "flex", alignItems: "center", gap: 10, marginBottom: 10, textAlign: "left", boxShadow: cardShadow }}>
               <span style={{ fontFamily: "monospace", fontSize: 11, color: ink(0.3), flex: 1, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{result.qrCode}</span>
-              <button onClick={() => { navigator.clipboard?.writeText(result.qrCode); setCopied(true); setTimeout(() => setCopied(false), 1500); }} style={{ background: copied ? "#22c55e" : ACCENT, color: "#fff", borderRadius: 6, padding: "5px 11px", fontSize: 11, fontWeight: 600, cursor: "pointer", whiteSpace: "nowrap", flexShrink: 0, border: "none", fontFamily: FONT }}>
+              <button className="completo-copy" onClick={() => { navigator.clipboard?.writeText(result.qrCode); setCopied(true); setTimeout(() => setCopied(false), 1500); }} style={{ background: copied ? "#22c55e" : ACCENT, color: "#fff", borderRadius: 6, padding: "5px 11px", fontSize: 11, fontWeight: 600, cursor: "pointer", whiteSpace: "nowrap", flexShrink: 0, border: "none", fontFamily: FONT }}>
                 {copied ? "Copiado!" : "Copiar"}
               </button>
             </div>
@@ -1260,15 +1309,25 @@ function CompletoCheckout({ view }: { view: CheckoutView }) {
           </div>
         ) : (
           <>
-            <div style={{ fontWeight: 700, fontSize: 15, marginBottom: 14 }}>Forma de Pagamento</div>
+            <div style={{ fontWeight: 700, fontSize: 16, marginBottom: 16, textWrap: "balance" as const }}>Forma de Pagamento</div>
 
             <PlanSelector planos={view.planos} selectedId={selectedPlanId} onSelect={setSelectedPlanId} accent={ACCENT} variant={isDark ? "dark" : "light"} />
 
             {/* Method grid */}
-            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr 1fr", gap: 8, marginBottom: 18 }}>
+            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr 1fr", gap: 8, marginBottom: 20 }}>
               {methods.map(({ id, Icon, label }) => (
-                <button key={id} onClick={() => setActiveTab(id)} style={{ padding: "12px 8px", border: `2px solid ${activeTab === id ? ACCENT : ink(0.08)}`, borderRadius: 10, cursor: "pointer", textAlign: "center", background: activeTab === id ? `${ACCENT}12` : cardBg, transition: "all .15s", fontFamily: FONT }}>
-                  <div style={{ display: "flex", justifyContent: "center", marginBottom: 5, color: activeTab === id ? ACCENT : ink(0.55) }}><Icon style={{ width: 20, height: 20 }} /></div>
+                <button
+                  key={id}
+                  className="completo-method"
+                  data-active={activeTab === id}
+                  onClick={() => setActiveTab(id)}
+                  style={{
+                    padding: "13px 8px", border: `1.5px solid ${activeTab === id ? ACCENT : ink(0.08)}`, borderRadius: 10,
+                    cursor: "pointer", textAlign: "center", background: activeTab === id ? `${ACCENT}12` : cardBg, fontFamily: FONT,
+                    boxShadow: activeTab === id ? `0 0 0 1px ${ACCENT}33` : cardShadow,
+                  }}
+                >
+                  <div style={{ display: "flex", justifyContent: "center", marginBottom: 6, color: activeTab === id ? ACCENT : ink(0.55) }}><Icon style={{ width: 20, height: 20 }} /></div>
                   <div style={{ fontSize: 11, fontWeight: 600, color: activeTab === id ? ACCENT : ink(0.55) }}>{label}</div>
                 </button>
               ))}
@@ -1364,7 +1423,7 @@ function CompletoCheckout({ view }: { view: CheckoutView }) {
                 <div style={{ fontSize: 13, color: mutedText, marginBottom: 12 }}>Selecione sua carteira digital</div>
                 <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 8 }}>
                   {["Google Pay", "Apple Pay", "PayPal"].map(w => (
-                    <div key={w} style={{ padding: "14px 8px", background: cardBg, border: `1.5px solid ${borderColor}`, borderRadius: 10, textAlign: "center", cursor: "default" }}>
+                    <div key={w} className="completo-wallet" style={{ padding: "14px 8px", background: cardBg, borderRadius: 10, textAlign: "center", cursor: "default", boxShadow: cardShadow }}>
                       <div style={{ fontSize: 13, fontWeight: 700, color: ink(0.7) }}>{w}</div>
                     </div>
                   ))}
@@ -1378,9 +1437,9 @@ function CompletoCheckout({ view }: { view: CheckoutView }) {
                 <input value={coupon} onChange={e => setCoupon(e.target.value.toUpperCase())} placeholder="Código de desconto" style={{ flex: 1, background: cardBg, border: `1px solid ${ink(0.07)}`, borderRadius: 8, padding: "9px 12px", color: textColor, fontSize: 12, fontWeight: 500, outline: "none", fontFamily: FONT }} />
                 <div style={{ background: chipBg, borderRadius: 8, padding: "9px 14px", fontSize: 12, fontWeight: 600, color: ink(0.6), cursor: "pointer", flexShrink: 0 }}>Aplicar</div>
               </div>
-              <div style={{ background: subBg, border: `1px solid ${ink(0.06)}`, borderRadius: 10, padding: "12px 14px", marginBottom: 14 }}>
-                <div style={{ display: "flex", justifyContent: "space-between", fontSize: 12, color: mutedText, marginBottom: 3 }}><span>Subtotal</span><span>{displayValue}</span></div>
-                <div style={{ display: "flex", justifyContent: "space-between", fontSize: 15, fontWeight: 700, paddingTop: 8, borderTop: `1px solid ${ink(0.06)}`, marginTop: 8 }}><span>Total</span><span>{displayValue}</span></div>
+              <div style={{ background: subBg, borderRadius: 10, padding: "13px 15px", marginBottom: 16, boxShadow: cardShadow }}>
+                <div style={{ display: "flex", justifyContent: "space-between", fontSize: 12, color: mutedText, marginBottom: 4 }}><span>Subtotal</span><span style={{ fontVariantNumeric: "tabular-nums" }}>{displayValue}</span></div>
+                <div style={{ display: "flex", justifyContent: "space-between", fontSize: 15, fontWeight: 700, paddingTop: 9, borderTop: `1px solid ${ink(0.06)}`, marginTop: 9, fontVariantNumeric: "tabular-nums" }}><span>Total</span><span>{displayValue}</span></div>
               </div>
 
               {activeTab !== "card" && (
@@ -1390,7 +1449,7 @@ function CompletoCheckout({ view }: { view: CheckoutView }) {
                   <div style={{ display: "flex", gap: 10 }}>
                     <div style={{ flexShrink: 0, border: `1.5px solid ${ink(0.1)}`, borderRadius: 10, padding: "12px 18px", fontSize: 14, fontWeight: 600, color: ink(0.5), cursor: "default" }}>← Voltar</div>
                     {activeTab === "pix" || activeTab === "boleto" ? (
-                      <button onClick={() => criar.mutate()} disabled={criar.isPending || !nameOk || !cpfOk || !amountOk || !selectedPlanId} style={{ flex: 1, background: ACCENT, color: "#fff", borderRadius: 10, padding: 12, textAlign: "center", fontSize: 14, fontWeight: 700, cursor: "pointer", border: "none", opacity: (criar.isPending || !nameOk || !cpfOk || !amountOk || !selectedPlanId) ? 0.6 : 1, fontFamily: FONT }}>
+                      <button className="completo-submit" onClick={() => criar.mutate()} disabled={criar.isPending || !nameOk || !cpfOk || !amountOk || !selectedPlanId} style={{ flex: 1, background: ACCENT, color: "#fff", borderRadius: 10, padding: 12, textAlign: "center", fontSize: 14, fontWeight: 700, cursor: "pointer", border: "none", opacity: (criar.isPending || !nameOk || !cpfOk || !amountOk || !selectedPlanId) ? 0.6 : 1, fontFamily: FONT }}>
                         {criar.isPending ? "Aguarde…" : activeTab === "boleto" ? "Gerar Boleto →" : "Confirmar Pagamento →"}
                       </button>
                     ) : (
@@ -1495,25 +1554,43 @@ function CreatorCheckout({
 
   return (
     <div style={{ minHeight: "100dvh", background: pageBg, color: textColor, fontFamily: FONT }}>
-      <style>{`@keyframes pixBlink{0%,100%{opacity:1}50%{opacity:0}}`}</style>
+      <style>{`
+        @keyframes pixBlink{0%,100%{opacity:1}50%{opacity:0}}
+        .creator-shell { transition: box-shadow 150ms ease-out; }
+        @media (min-width: 640px) {
+          .creator-shell {
+            max-width: 560px;
+            margin: 40px auto;
+            border-radius: 22px;
+            overflow: hidden;
+            box-shadow: 0 0 0 1px rgba(255,255,255,.08), 0 30px 70px -30px rgba(0,0,0,.6);
+          }
+        }
+        .preview-tile, .locked-tile, .pack-opt { transition-property: box-shadow, transform, border-color; transition-duration: 150ms; transition-timing-function: ease-out; }
+        .preview-tile:hover, .locked-tile:hover { transform: translateY(-2px); box-shadow: 0 10px 24px -12px rgba(0,0,0,.55); }
+        .pack-opt:hover:not([data-active="true"]) { box-shadow: 0 0 0 1px rgba(255,255,255,.14); }
+        .creator-unlock:active, .creator-follow:active, .creator-copy:active { transform: scale(0.96); }
+        .creator-unlock, .creator-follow, .creator-copy { transition-property: transform, opacity; transition-duration: 100ms; }
+      `}</style>
 
-      {/* Banner */}
-      {view.bannerImageUrl && (
-        <img src={view.bannerImageUrl} alt="" style={{ width: "100%", aspectRatio: "16/5", objectFit: "cover", display: "block" }} />
-      )}
+      <div className="creator-shell">
+        {/* Banner */}
+        {view.bannerImageUrl && (
+          <img src={view.bannerImageUrl} alt="" style={{ width: "100%", aspectRatio: "16/5", objectFit: "cover", display: "block" }} />
+        )}
 
-      {/* Creator header */}
-      <div style={{ padding: "18px 20px", background: "linear-gradient(160deg,#1a0f05,#0d0d0d)", borderBottom: "1px solid rgba(255,255,255,.06)", display: "flex", alignItems: "center", gap: 13, maxWidth: 520, margin: "0 auto" }}>
+        {/* Creator header */}
+        <div style={{ padding: "22px 22px", background: "linear-gradient(160deg,#1a0f05,#0d0d0d)", borderBottom: "1px solid rgba(255,255,255,.06)", display: "flex", alignItems: "center", gap: 14 }}>
         {view.avatarImageUrl ? (
-          <img src={view.avatarImageUrl} style={{ width: 52, height: 52, borderRadius: "50%", flexShrink: 0, border: `2px solid rgba(249,115,22,.25)`, objectFit: "cover" }} alt="avatar" />
+          <img src={view.avatarImageUrl} style={{ width: 56, height: 56, borderRadius: "50%", flexShrink: 0, border: `2px solid rgba(249,115,22,.25)`, objectFit: "cover", outline: "1px solid rgba(255,255,255,0.1)", outlineOffset: -1 }} alt="avatar" />
         ) : (
-          <div style={{ width: 52, height: 52, borderRadius: "50%", flexShrink: 0, background: "linear-gradient(135deg,#3a1f0a,#1a1030)", border: "2px solid rgba(249,115,22,.25)", display: "flex", alignItems: "center", justifyContent: "center" }}>
+          <div style={{ width: 56, height: 56, borderRadius: "50%", flexShrink: 0, background: "linear-gradient(135deg,#3a1f0a,#1a1030)", border: "2px solid rgba(249,115,22,.25)", display: "flex", alignItems: "center", justifyContent: "center" }}>
             <span style={{ fontWeight: 800, fontSize: 20, color: "rgba(249,155,22,.5)" }}>{((view.vitrineDisplayName || view.title)[0] ?? "C").toUpperCase()}</span>
           </div>
         )}
         <div style={{ flex: 1, minWidth: 0 }}>
-          <div style={{ fontWeight: 700, fontSize: 17 }}>{view.vitrineDisplayName || view.title}</div>
-          <div style={{ fontSize: 12, color: "rgba(255,255,255,.4)", marginTop: 2, display: "flex", alignItems: "center", gap: 4, flexWrap: "wrap" }}>
+          <div style={{ fontWeight: 700, fontSize: 17, textWrap: "balance" as const }}>{view.vitrineDisplayName || view.title}</div>
+          <div style={{ fontSize: 12, color: "rgba(255,255,255,.4)", marginTop: 3, display: "flex", alignItems: "center", gap: 4, flexWrap: "wrap" }}>
             {view.vitrineRatingLabel && (
               <span style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
                 <Star style={{ width: 11, height: 11 }} fill="currentColor" /> {view.vitrineRatingLabel}
@@ -1523,13 +1600,13 @@ function CreatorCheckout({
             {view.subscriberCount} seguidores
             {view.vitrineContentLabel && ` · ${view.vitrineContentLabel}`}
           </div>
-          {view.description && <div style={{ fontSize: 12, color: "rgba(255,255,255,.5)", marginTop: 4 }}>{view.description}</div>}
+          {view.description && <div style={{ fontSize: 12, color: "rgba(255,255,255,.5)", marginTop: 5, textWrap: "pretty" as const }}>{view.description}</div>}
         </div>
         <div style={{ flexShrink: 0 }}>
           {subscribed ? (
             <span style={{ border: "1px solid #22c55e", color: "#22c55e", borderRadius: 20, padding: "7px 15px", fontSize: 12, fontWeight: 600, display: "inline-flex", alignItems: "center", gap: 4 }}><Check style={{ width: 12, height: 12 }} /> Seguindo</span>
           ) : (
-            <button onClick={() => setShowSubscribeForm(true)} style={{ border: "1.5px solid rgba(255,255,255,.18)", borderRadius: 20, padding: "7px 15px", fontSize: 12, fontWeight: 600, cursor: "pointer", background: "transparent", color: "#fff", fontFamily: FONT }}>
+            <button className="creator-follow" onClick={() => setShowSubscribeForm(true)} style={{ border: "1.5px solid rgba(255,255,255,.18)", borderRadius: 20, padding: "7px 15px", fontSize: 12, fontWeight: 600, cursor: "pointer", background: "transparent", color: "#fff", fontFamily: FONT }}>
               + Seguir
             </button>
           )}
@@ -1561,16 +1638,16 @@ function CreatorCheckout({
         </div>
       )}
 
-      <div style={{ maxWidth: 520, margin: "0 auto" }}>
+      <div>
         {/* Free preview */}
         {freePreviewIds.length > 0 && (
-          <div style={{ padding: "14px 18px", borderBottom: "1px solid rgba(255,255,255,.06)" }}>
-            <div style={{ fontSize: 12, fontWeight: 600, color: "rgba(255,255,255,.5)", marginBottom: 10, display: "flex", alignItems: "center", gap: 7 }}>
+          <div style={{ padding: "18px 20px", borderBottom: "1px solid rgba(255,255,255,.06)" }}>
+            <div style={{ fontSize: 12, fontWeight: 600, color: "rgba(255,255,255,.5)", marginBottom: 11, display: "flex", alignItems: "center", gap: 7 }}>
               <Eye style={{ width: 13, height: 13 }} /> Prévia Gratuita <span style={{ fontSize: 11, fontWeight: 400, color: "rgba(255,255,255,.25)" }}>{freePreviewIds.length} de {previewIds.length} itens</span>
             </div>
-            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
+            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
               {freePreviewIds.map((id) => (
-                <div key={id} style={{ aspectRatio: "16/10", borderRadius: 10, overflow: "hidden" }}>
+                <div key={id} className="preview-tile" style={{ aspectRatio: "16/10", borderRadius: 10, overflow: "hidden", boxShadow: "0 0 0 1px rgba(255,255,255,.08)" }}>
                   <img src={id} alt="preview" style={{ width: "100%", height: "100%", objectFit: "cover" }} />
                 </div>
               ))}
@@ -1580,18 +1657,18 @@ function CreatorCheckout({
 
         {/* Locked grid */}
         {lockedIds.length > 0 && (
-          <div style={{ padding: "14px 18px", borderBottom: "1px solid rgba(255,255,255,.06)" }}>
-            <div style={{ fontSize: 12, fontWeight: 600, color: "rgba(255,255,255,.5)", marginBottom: 10, display: "flex", alignItems: "center", gap: 7 }}>
+          <div style={{ padding: "18px 20px", borderBottom: "1px solid rgba(255,255,255,.06)" }}>
+            <div style={{ fontSize: 12, fontWeight: 600, color: "rgba(255,255,255,.5)", marginBottom: 11, display: "flex", alignItems: "center", gap: 7 }}>
               <Lock style={{ width: 13, height: 13 }} /> Conteúdo Exclusivo <span style={{ fontSize: 11, fontWeight: 400, color: "rgba(255,255,255,.25)" }}>{lockedIds.length} itens bloqueados</span>
             </div>
-            <div style={{ display: "grid", gridTemplateColumns: `repeat(${Math.min(lockedIds.length, 5)},1fr)`, gap: 6 }}>
+            <div style={{ display: "grid", gridTemplateColumns: `repeat(${Math.min(lockedIds.length, 5)},1fr)`, gap: 8 }}>
               {lockedIds.map((url) => (
-                <div key={url} style={{ aspectRatio: "1", borderRadius: 7, overflow: "hidden", position: "relative" }}>
+                <div key={url} className="locked-tile" style={{ aspectRatio: "1", borderRadius: 10, overflow: "hidden", position: "relative", boxShadow: "0 0 0 1px rgba(255,255,255,.08)" }}>
                   <img src={url} alt="" style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover", filter: "blur(8px)", transform: "scale(1.15)" }} />
-                  <div style={{ position: "absolute", inset: 0, background: "rgba(0,0,0,.35)", display: "flex", alignItems: "center", justifyContent: "center" }}>
-                    <svg width="12" height="14" viewBox="0 0 12 14" fill="rgba(255,255,255,.6)">
+                  <div style={{ position: "absolute", inset: 0, background: "rgba(0,0,0,.4)", display: "flex", alignItems: "center", justifyContent: "center" }}>
+                    <svg width="14" height="16" viewBox="0 0 12 14" fill="rgba(255,255,255,.7)">
                       <rect x="1.5" y="6" width="9" height="8" rx="1.5" />
-                      <path d="M3.5 6V4.5a2.5 2.5 0 015 0V6" stroke="rgba(255,255,255,.6)" strokeWidth="1.3" fill="none" strokeLinecap="round" />
+                      <path d="M3.5 6V4.5a2.5 2.5 0 015 0V6" stroke="rgba(255,255,255,.7)" strokeWidth="1.3" fill="none" strokeLinecap="round" />
                     </svg>
                   </div>
                 </div>
@@ -1605,13 +1682,23 @@ function CreatorCheckout({
             por pack (`pack.description`) não existem mais em `LinkPlan`/`CheckoutViewPlano`
             — removidos aqui em vez de reinventar um substituto fora do escopo desta task. */}
         {planos.length > 1 && (
-          <div style={{ padding: "14px 18px", borderBottom: "1px solid rgba(255,255,255,.06)" }}>
-            <div style={{ fontWeight: 700, fontSize: 14, marginBottom: 12 }}>Escolha seu Pack</div>
-            <div style={{ display: "grid", gridTemplateColumns: `repeat(${Math.min(planos.length, 3)}, 1fr)`, gap: 8, marginBottom: 12 }}>
+          <div style={{ padding: "18px 20px", borderBottom: "1px solid rgba(255,255,255,.06)" }}>
+            <div style={{ fontWeight: 700, fontSize: 14, marginBottom: 13 }}>Escolha seu Pack</div>
+            <div style={{ display: "grid", gridTemplateColumns: `repeat(${Math.min(planos.length, 3)}, 1fr)`, gap: 9, marginBottom: 12 }}>
               {planos.map((plano, i) => (
-                <button key={plano.id} onClick={() => setSelectedPackIndex(i)} style={{ padding: "12px 8px", border: `2px solid ${selectedPackIndex === i ? ACCENT : "rgba(255,255,255,.08)"}`, borderRadius: 10, cursor: "pointer", textAlign: "center", transition: "all .15s", background: "transparent", position: "relative", fontFamily: FONT }}>
-                  <div style={{ fontSize: 12, fontWeight: 600, color: "rgba(255,255,255,.55)", marginBottom: 3 }}>{plano.name ?? "Padrão"}</div>
-                  <div style={{ fontWeight: 800, fontSize: 20, color: "#fff" }}>
+                <button
+                  key={plano.id}
+                  className="pack-opt"
+                  data-active={selectedPackIndex === i}
+                  onClick={() => setSelectedPackIndex(i)}
+                  style={{
+                    padding: "13px 8px", border: `1.5px solid ${selectedPackIndex === i ? ACCENT : "rgba(255,255,255,.08)"}`, borderRadius: 10,
+                    cursor: "pointer", textAlign: "center", background: selectedPackIndex === i ? `${ACCENT}12` : "transparent", position: "relative", fontFamily: FONT,
+                    boxShadow: selectedPackIndex === i ? `0 0 0 1px ${ACCENT}33` : "0 0 0 1px rgba(255,255,255,.05)",
+                  }}
+                >
+                  <div style={{ fontSize: 12, fontWeight: 600, color: "rgba(255,255,255,.55)", marginBottom: 4 }}>{plano.name ?? "Padrão"}</div>
+                  <div style={{ fontWeight: 800, fontSize: 20, color: "#fff", fontVariantNumeric: "tabular-nums" }}>
                     {plano.priceMode === "fixed" && plano.amountCents ? brl(plano.amountCents / 100) : "Você escolhe"}
                   </div>
                 </button>
@@ -1621,8 +1708,8 @@ function CreatorCheckout({
         )}
 
         {/* Payment section */}
-        <div style={{ padding: "14px 18px" }}>
-          <div style={{ fontWeight: 700, fontSize: 14, marginBottom: 11 }}>Pagamento</div>
+        <div style={{ padding: "18px 20px" }}>
+          <div style={{ fontWeight: 700, fontSize: 15, marginBottom: 13 }}>Pagamento</div>
 
           {paid ? (
             <div style={{ textAlign: "center", padding: "40px 0" }}>
@@ -1635,14 +1722,14 @@ function CreatorCheckout({
               <div style={{ textAlign: "center", marginBottom: 12, fontSize: 13, color: "rgba(255,255,255,.5)" }}>Escaneie o QR ou copie o código PIX</div>
               {qrImage && (
                 <div style={{ display: "flex", justifyContent: "center", marginBottom: 12 }}>
-                  <div style={{ background: "#fff", padding: 10, borderRadius: 10 }}>
+                  <div style={{ background: "#fff", padding: 10, borderRadius: 10, boxShadow: "0px 0px 0px 1px rgba(0,0,0,0.05), 0px 4px 12px -4px rgba(0,0,0,0.15)" }}>
                     <img src={qrImage} alt="QR Code PIX" width={160} height={160} />
                   </div>
                 </div>
               )}
-              <div style={{ background: "#141414", border: "1px solid rgba(255,255,255,.07)", borderRadius: 9, padding: "10px 13px", display: "flex", alignItems: "center", gap: 10, marginBottom: 10 }}>
+              <div style={{ background: "#141414", borderRadius: 9, padding: "10px 13px", display: "flex", alignItems: "center", gap: 10, marginBottom: 10, boxShadow: "0 0 0 1px rgba(255,255,255,.07)" }}>
                 <span style={{ fontFamily: "monospace", fontSize: 11, color: "rgba(255,255,255,.3)", flex: 1, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{result.qrCode}</span>
-                <button onClick={() => { navigator.clipboard?.writeText(result.qrCode); setCopied(true); setTimeout(() => setCopied(false), 1500); }} style={{ background: copied ? "#22c55e" : ACCENT, color: "#fff", borderRadius: 6, padding: "5px 11px", fontSize: 11, fontWeight: 600, cursor: "pointer", flexShrink: 0, border: "none", fontFamily: FONT }}>
+                <button className="creator-copy" onClick={() => { navigator.clipboard?.writeText(result.qrCode); setCopied(true); setTimeout(() => setCopied(false), 1500); }} style={{ background: copied ? "#22c55e" : ACCENT, color: "#fff", borderRadius: 6, padding: "5px 11px", fontSize: 11, fontWeight: 600, cursor: "pointer", flexShrink: 0, border: "none", fontFamily: FONT }}>
                   {copied ? "Copiado!" : "Copiar"}
                 </button>
               </div>
@@ -1703,7 +1790,7 @@ function CreatorCheckout({
                   {criar.isError && (
                     <p style={{ fontSize: 13, color: "#f87171", marginBottom: 8 }}>{(criar.error as { message?: string })?.message ?? "Não foi possível gerar o pagamento."}</p>
                   )}
-                  <button onClick={() => criar.mutate()} disabled={criar.isPending || !payerEmail || !nameOk || !selectedPlano} style={{ background: ACCENT, color: "#fff", borderRadius: 10, padding: "14px 0", textAlign: "center", fontSize: 15, fontWeight: 800, cursor: "pointer", width: "100%", border: "none", marginBottom: 8, opacity: (criar.isPending || !payerEmail || !nameOk || !selectedPlano) ? 0.6 : 1, fontFamily: FONT, display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 6 }}>
+                  <button className="creator-unlock" onClick={() => criar.mutate()} disabled={criar.isPending || !payerEmail || !nameOk || !selectedPlano} style={{ background: ACCENT, color: "#fff", borderRadius: 10, padding: "14px 0", textAlign: "center", fontSize: 15, fontWeight: 800, cursor: "pointer", width: "100%", border: "none", marginBottom: 8, opacity: (criar.isPending || !payerEmail || !nameOk || !selectedPlano) ? 0.6 : 1, fontFamily: FONT, display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 6, fontVariantNumeric: "tabular-nums" }}>
                     {criar.isPending ? "Aguarde…" : <><Unlock style={{ width: 15, height: 15 }} /> {`Desbloquear ${selectedPlano ? `${selectedPlano.name ?? "Padrão"} · ${packPrice}` : "agora"}`}</>}
                   </button>
                 </>
@@ -1714,6 +1801,7 @@ function CreatorCheckout({
             </>
           )}
         </div>
+      </div>
       </div>
     </div>
   );
