@@ -46,13 +46,18 @@ function LockIcon() {
  * Some quando há só 1 plano (link de preço único) — nesse caso o `selectedPlanId`
  * já foi inicializado com o único id e a mutation manda o `planId` de qualquer forma.
  */
-function PlanSelector({ planos, selectedId, onSelect, accent }: {
+function PlanSelector({ planos, selectedId, onSelect, accent, variant = "dark" }: {
   planos: CheckoutView["planos"];
   selectedId: string | null;
   onSelect: (id: string) => void;
   accent: string;
+  /** `CheckoutPage` (default template) usa fundo claro (#FAFAF8) — precisa de cartões
+   *  claros com borda em vez do escuro `#141414`/texto branco usado pelos outros
+   *  4 templates (Formal/Simples/Completo/Creator são todos dark-themed). */
+  variant?: "dark" | "light";
 }) {
   if (planos.length <= 1) return null;
+  const isLight = variant === "light";
   return (
     <div style={{ display: "grid", gap: 8, marginBottom: 16 }}>
       {planos.map((p) => (
@@ -63,11 +68,11 @@ function PlanSelector({ planos, selectedId, onSelect, accent }: {
           style={{
             display: "flex", justifyContent: "space-between", alignItems: "center",
             padding: "12px 16px", borderRadius: 10, textAlign: "left", cursor: "pointer",
-            border: `2px solid ${selectedId === p.id ? accent : "rgba(255,255,255,.08)"}`,
-            background: selectedId === p.id ? `${accent}12` : "#141414",
+            border: `2px solid ${selectedId === p.id ? accent : isLight ? "rgba(13,13,13,0.12)" : "rgba(255,255,255,.08)"}`,
+            background: selectedId === p.id ? `${accent}12` : isLight ? "#fff" : "#141414",
           }}
         >
-          <span style={{ fontSize: 13, fontWeight: 600, color: "#fff" }}>{p.name ?? "Padrão"}</span>
+          <span style={{ fontSize: 13, fontWeight: 600, color: isLight ? "#0D0D0D" : "#fff" }}>{p.name ?? "Padrão"}</span>
           <span style={{ fontSize: 14, fontWeight: 700, color: accent }}>
             {p.priceMode === "fixed" && p.amountCents
               ? new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(p.amountCents / 100)
@@ -196,7 +201,7 @@ function CardCheckoutForm({
   const numberValid = numberDigits.length >= 13 && luhnOk(numberDigits);
   const emailValid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(payerEmail);
   const canSubmit =
-    numberValid && expiryValid && cvvValid && holderName.trim().length >= 2 &&
+    !!planId && numberValid && expiryValid && cvvValid && holderName.trim().length >= 2 &&
     payerName.trim().length >= 3 && emailValid && isValidCPF(payerCpf) &&
     cep.replace(/\D/g, "").length >= 8 && addressNumber.trim().length > 0 &&
     phone.replace(/\D/g, "").length >= 10;
@@ -450,7 +455,7 @@ function CheckoutPage() {
               <p className="mt-3 text-lg font-semibold tracking-tight">{view.title}</p>
               {view.description && <p className="mt-1 text-sm" style={{ color: "rgba(13,13,13,0.5)" }}>{view.description}</p>}
             </div>
-            <PlanSelector planos={view.planos} selectedId={selectedPlanId} onSelect={setSelectedPlanId} accent={GREEN} />
+            <PlanSelector planos={view.planos} selectedId={selectedPlanId} onSelect={setSelectedPlanId} accent={GREEN} variant="light" />
             {view.acceptsBoleto || view.acceptsCard ? (
               <div className="flex gap-2">
                 <button type="button" onClick={() => setMetodo("pix")} className="flex flex-1 items-center justify-center gap-1.5 rounded-full px-3 py-2 text-xs font-semibold transition-all" style={{ background: metodo === "pix" ? `${GREEN}18` : "rgba(13,13,13,0.04)", color: metodo === "pix" ? GREEN : "rgba(13,13,13,0.4)", border: metodo === "pix" ? `1px solid ${GREEN}` : "1px solid transparent" }}>
@@ -474,6 +479,16 @@ function CheckoutPage() {
                 </div>
               </div>
             )}
+            {/* Task 10 fix: plano open-mode precisa do campo de valor mesmo com
+                "Cartão" selecionado — senão buyerAmountCents fica undefined e o
+                servidor rejeita com AMOUNT_BELOW_MIN. Renderiza fora do ternário
+                método-dependente, igual ao FormalCheckout. */}
+            {selectedPlano?.priceMode === "open" && (
+              <div className="border-b py-3" style={{ borderColor: "rgba(13,13,13,0.12)" }}>
+                <p className="mb-1 text-xs font-medium uppercase tracking-widest" style={{ color: "rgba(13,13,13,0.35)" }}>Valor</p>
+                <input id="checkout-amount" value={amount} onChange={(e) => setAmount(e.target.value)} inputMode="decimal" placeholder="R$ 0,00" className="w-full bg-transparent py-1 text-base font-medium outline-none placeholder:text-black/20" />
+              </div>
+            )}
             {metodo === "card" ? (
               <CardCheckoutForm
                 slug={slug}
@@ -490,12 +505,6 @@ function CheckoutPage() {
             ) : (
             <>
             <div className="space-y-0">
-              {selectedPlano?.priceMode === "open" && (
-                <div className="border-b py-3" style={{ borderColor: "rgba(13,13,13,0.12)" }}>
-                  <p className="mb-1 text-xs font-medium uppercase tracking-widest" style={{ color: "rgba(13,13,13,0.35)" }}>Valor</p>
-                  <input id="checkout-amount" value={amount} onChange={(e) => setAmount(e.target.value)} inputMode="decimal" placeholder="R$ 0,00" className="w-full bg-transparent py-1 text-base font-medium outline-none placeholder:text-black/20" />
-                </div>
-              )}
               {(view.fields.name !== "off" || metodo === "boleto") && (
                 <div className="border-b py-3" style={{ borderColor: "rgba(13,13,13,0.12)" }}>
                   <p className="mb-1 text-xs font-medium uppercase tracking-widest" style={{ color: "rgba(13,13,13,0.35)" }}>Nome {view.fields.name !== "required" && metodo !== "boleto" && <span className="normal-case tracking-normal text-black/30"> (opcional)</span>}</p>
@@ -919,6 +928,15 @@ function SimplesCheckout({ view }: { view: CheckoutView }) {
             </div>
           ) : mode === "card" ? (
             <>
+              {/* Task 10 fix: plano open-mode precisa do campo de valor mesmo com
+                  cartão selecionado — senão buyerAmountCents fica undefined e o
+                  servidor rejeita com AMOUNT_BELOW_MIN. */}
+              {selectedPlano?.priceMode === "open" && (
+                <div style={{ marginBottom: 12 }}>
+                  <label style={{ display: "block", fontSize: 12, fontWeight: 500, color: "rgba(255,255,255,.4)", marginBottom: 6 }}>Valor</label>
+                  <input value={amount} onChange={e => setAmount(e.target.value)} inputMode="decimal" placeholder="R$ 0,00" style={inp} />
+                </div>
+              )}
               <CardCheckoutForm
                 slug={slug}
                 planId={selectedPlanId!}
@@ -1205,16 +1223,27 @@ function CompletoCheckout({ view }: { view: CheckoutView }) {
 
             {/* Card form */}
             {activeTab === "card" && (
-              <CardCheckoutForm
-                slug={slug}
-                planId={selectedPlanId!}
-                maxInstallments={view.maxInstallments}
-                amountCents={selectedPlano?.priceMode === "open"
-                  ? (amount ? Math.round(parseFloat(amount.replace(",", ".")) * 100) : undefined)
-                  : selectedPlano?.amountCents ?? undefined}
-                couponCode={coupon}
-                inputStyle={inp}
-              />
+              <div>
+                {/* Task 10 fix: plano open-mode precisa do campo de valor mesmo com
+                    cartão selecionado — senão buyerAmountCents fica undefined e o
+                    servidor rejeita com AMOUNT_BELOW_MIN. */}
+                {selectedPlano?.priceMode === "open" && (
+                  <div style={{ marginBottom: 10 }}>
+                    <label style={{ display: "block", fontSize: 11, fontWeight: 500, color: "rgba(255,255,255,.4)", marginBottom: 5 }}>Valor</label>
+                    <input value={amount} onChange={e => setAmount(e.target.value)} inputMode="decimal" placeholder="R$ 0,00" style={inp} />
+                  </div>
+                )}
+                <CardCheckoutForm
+                  slug={slug}
+                  planId={selectedPlanId!}
+                  maxInstallments={view.maxInstallments}
+                  amountCents={selectedPlano?.priceMode === "open"
+                    ? (amount ? Math.round(parseFloat(amount.replace(",", ".")) * 100) : undefined)
+                    : selectedPlano?.amountCents ?? undefined}
+                  couponCode={coupon}
+                  inputStyle={inp}
+                />
+              </div>
             )}
 
             {/* Boleto */}
