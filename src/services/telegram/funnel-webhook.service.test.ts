@@ -2,11 +2,11 @@ import { describe, it, expect, beforeAll } from "vitest";
 import { eq } from "drizzle-orm";
 import { ensureMigrated, truncateAll, testDb } from "@/test/db";
 import { createUser } from "@/test/factories";
-import { telegramBots, funnelBots, telegramBotChats } from "@/db/schema";
+import { telegramBots, funnelBots, telegramBotChats, messageLogs } from "@/db/schema";
 import { encryptSecret } from "@/lib/crypto/secret-box";
 import { criarFunnel } from "@/services/funnels/funnel.service";
 import { atualizarStatus } from "@/services/funnels/funnel.service";
-import { handleFunnelWebhook } from "./funnel-webhook.service";
+import { handleFunnelWebhook, logOutboundMessage } from "./funnel-webhook.service";
 
 let botId: string;
 let userId: string;
@@ -110,5 +110,25 @@ describe("handleFunnelWebhook", () => {
       .where(eq(telegramBotChats.botId, bot.id));
     expect(chats.length).toBe(1);
     expect(chats[0].chatTitle).toBe("Canal X");
+  });
+});
+
+describe("logOutboundMessage", () => {
+  it("logOutboundMessage grava direction=out em message_logs", async () => {
+    // Limpar message_logs antes do teste para isolar
+    await testDb.delete(messageLogs);
+    await logOutboundMessage(testDb, {
+      botId,
+      chatId: "chat-1",
+      kind: "text",
+      contentJson: { text: "Oi!" },
+    });
+    const rows = await testDb
+      .select()
+      .from(messageLogs)
+      .where(eq(messageLogs.botId, botId));
+    expect(rows).toHaveLength(1);
+    expect(rows[0].direction).toBe("out");
+    expect(rows[0].contentJson).toEqual({ text: "Oi!" });
   });
 });

@@ -60,3 +60,16 @@ export async function handleFunnelWebhook(
   }
   return { status: 200 };
 }
+
+export async function logOutboundMessage(
+  db: DB,
+  input: { botId: string; chatId: string; kind: string; contentJson: Record<string, unknown> },
+): Promise<void> {
+  await db.insert(messageLogs).values({
+    botId: input.botId,
+    chatId: input.chatId,
+    direction: "out",
+    kind: input.kind,
+    contentJson: input.contentJson,
+  });
+}
