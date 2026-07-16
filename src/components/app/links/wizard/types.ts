@@ -28,7 +28,13 @@ export interface WizardState {
   acceptsCard: boolean;
   maxInstallments: number;
   maxInstallmentsNoInterest: number;
-  bannerAssetId: string | null;
+  bannerImageUrl: string | null;
+  avatarImageUrl: string | null;
+  previewImageUrls: string[];
+  checkoutTheme: "dark" | "light";
+  vitrineDisplayName: string;
+  vitrineRatingLabel: string;
+  vitrineContentLabel: string;
   primaryColor: string;
   accentColor: string;
   nameFieldMode: "off" | "optional" | "required";
@@ -47,7 +53,9 @@ export const INITIAL_WIZARD_STATE: WizardState = {
   title: "", description: "", checkoutTemplate: null, chargeType: null, planCount: 1,
   planos: [{ ...EMPTY_PLANO }],
   feeMode: "absorb", wallet: "onlyup", acceptsBoleto: false, acceptsCard: false,
-  maxInstallments: 1, maxInstallmentsNoInterest: 1, bannerAssetId: null,
+  maxInstallments: 1, maxInstallmentsNoInterest: 1,
+  bannerImageUrl: null, avatarImageUrl: null, previewImageUrls: [],
+  checkoutTheme: "dark", vitrineDisplayName: "", vitrineRatingLabel: "", vitrineContentLabel: "",
   primaryColor: "#ff6a00", accentColor: "#ffb566",
   nameFieldMode: "required", emailFieldMode: "off", cpfFieldMode: "off",
   expiresAt: "", maxUses: "",

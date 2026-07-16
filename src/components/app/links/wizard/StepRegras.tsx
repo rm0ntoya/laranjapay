@@ -1,7 +1,7 @@
 import { useRef, useState } from "react";
 import { toast } from "sonner";
 import { Upload, Loader2 } from "lucide-react";
-import { uploadAssetFn } from "@/lib/api/link-asset.functions";
+import { uploadImgbbAssetFn } from "@/lib/api/link-asset.functions";
 import type { WizardState } from "./types";
 import type { WalletId } from "@/lib/payments/types";
 
@@ -20,6 +20,57 @@ const BOLETO_TEMPLATES = ["formal", "completo"] as const;
 export function StepRegras({ state, patch }: { state: WizardState; patch: (p: Partial<WizardState>) => void }) {
   const [uploading, setUploading] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
+  const [uploadingAvatar, setUploadingAvatar] = useState(false);
+  const [uploadingPreview, setUploadingPreview] = useState(false);
+  const avatarFileRef = useRef<HTMLInputElement>(null);
+  const previewFileRef = useRef<HTMLInputElement>(null);
+
+  async function readFileAsBase64(file: File): Promise<string> {
+    return new Promise((res, rej) => {
+      const fr = new FileReader();
+      fr.onload = () => res((fr.result as string).split(",")[1]);
+      fr.onerror = rej;
+      fr.readAsDataURL(file);
+    });
+  }
+
+  function validateImageFile(file: File): string | null {
+    if (!["image/png", "image/jpeg", "image/webp"].includes(file.type)) return "Use PNG, JPEG ou WebP";
+    if (file.size > 1_048_576) return "Imagem acima de 1 MB";
+    return null;
+  }
+
+  const handleAvatarFile = async (file: File) => {
+    const err = validateImageFile(file);
+    if (err) { toast.error(err); return; }
+    setUploadingAvatar(true);
+    try {
+      const dataBase64 = await readFileAsBase64(file);
+      const r = await uploadImgbbAssetFn({ data: { dataBase64 } });
+      patch({ avatarImageUrl: r.url });
+      toast.success("Foto de perfil enviada");
+    } catch (e) {
+      toast.error((e as { message?: string })?.message ?? "Falha no upload");
+    } finally {
+      setUploadingAvatar(false);
+    }
+  };
+
+  const handlePreviewFile = async (file: File) => {
+    if (state.previewImageUrls.length >= 6) { toast.error("Máximo de 6 prévias"); return; }
+    const err = validateImageFile(file);
+    if (err) { toast.error(err); return; }
+    setUploadingPreview(true);
+    try {
+      const dataBase64 = await readFileAsBase64(file);
+      const r = await uploadImgbbAssetFn({ data: { dataBase64 } });
+      patch({ previewImageUrls: [...state.previewImageUrls, r.url] });
+    } catch (e) {
+      toast.error((e as { message?: string })?.message ?? "Falha no upload");
+    } finally {
+      setUploadingPreview(false);
+    }
+  };
 
   const templateSuportaBoleto = (BOLETO_TEMPLATES as readonly string[]).includes(state.checkoutTemplate ?? "");
   const boletoDisponivel = state.wallet === "asaas" && templateSuportaBoleto;
@@ -45,8 +96,8 @@ export function StepRegras({ state, patch }: { state: WizardState; patch: (p: Pa
         fr.onerror = rej;
         fr.readAsDataURL(file);
       });
-      const r = await uploadAssetFn({ data: { mime: file.type as "image/png", dataBase64 } });
-      patch({ bannerAssetId: r.id });
+      const r = await uploadImgbbAssetFn({ data: { dataBase64 } });
+      patch({ bannerImageUrl: r.url });
       toast.success("Banner enviado");
     } catch (e) {
       toast.error((e as { message?: string })?.message ?? "Falha no upload");
@@ -255,9 +306,30 @@ export function StepRegras({ state, patch }: { state: WizardState; patch: (p: Pa
             ) : (
               <Upload className="h-4 w-4" />
             )}{" "}
-            {state.bannerAssetId ? "Trocar banner" : "Enviar banner"}
+            {state.bannerImageUrl ? "Trocar banner" : "Enviar banner"}
           </button>
         </div>
+
+        <div>
+          <p className="text-sm font-medium text-white">Tema do checkout</p>
+          <div className="mt-2 flex gap-2">
+            {(["dark", "light"] as const).map((t) => (
+              <button
+                key={t}
+                type="button"
+                onClick={() => patch({ checkoutTheme: t })}
+                className={`rounded-lg border px-3.5 py-2 text-[13px] font-medium transition-colors ${
+                  state.checkoutTheme === t
+                    ? "border-[#ff6a00]/50 bg-[#ff6a00]/[0.06] text-white"
+                    : "border-white/[0.08] text-white/55 hover:border-white/20 hover:text-white"
+                }`}
+              >
+                {t === "dark" ? "Escuro" : "Claro"}
+              </button>
+            ))}
+          </div>
+        </div>
+
         <div className="grid grid-cols-2 gap-4">
           <label className="block">
             <span className="mb-1.5 block font-mono text-[11px] uppercase tracking-[0.1em] text-white/40">Cor primária</span>
@@ -278,6 +350,99 @@ export function StepRegras({ state, patch }: { state: WizardState; patch: (p: Pa
             />
           </label>
         </div>
+
+        {state.checkoutTemplate === "creator" && (
+          <div className="space-y-4 rounded-xl border border-white/[0.08] bg-white/[0.02] p-4">
+            <p className="font-mono text-[11px] uppercase tracking-[0.1em] text-white/40">Perfil da Vitrine</p>
+
+            <div>
+              <p className="text-sm font-medium text-white">Foto de perfil</p>
+              <input
+                ref={avatarFileRef}
+                type="file"
+                accept="image/png,image/jpeg,image/webp"
+                hidden
+                onChange={(e) => e.target.files?.[0] && handleAvatarFile(e.target.files[0])}
+              />
+              <button
+                type="button"
+                onClick={() => avatarFileRef.current?.click()}
+                disabled={uploadingAvatar}
+                className="mt-2 inline-flex items-center gap-2 rounded-xl border border-white/[0.08] bg-white/[0.02] px-4 py-2.5 text-sm text-white/80 transition-colors hover:border-white/20"
+              >
+                {uploadingAvatar ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />}{" "}
+                {state.avatarImageUrl ? "Trocar foto" : "Enviar foto"}
+              </button>
+            </div>
+
+            <div>
+              <p className="text-sm font-medium text-white">Prévias ({state.previewImageUrls.length}/6)</p>
+              <div className="mt-2 flex flex-wrap gap-2">
+                {state.previewImageUrls.map((url, i) => (
+                  <div key={url} className="relative h-16 w-16 overflow-hidden rounded-lg border border-white/[0.08]">
+                    <img src={url} alt="" className="h-full w-full object-cover" />
+                    <button
+                      type="button"
+                      onClick={() => patch({ previewImageUrls: state.previewImageUrls.filter((_, idx) => idx !== i) })}
+                      className="absolute right-0.5 top-0.5 rounded-full bg-black/70 px-1.5 text-[11px] text-white"
+                    >
+                      ×
+                    </button>
+                  </div>
+                ))}
+              </div>
+              {state.previewImageUrls.length < 6 && (
+                <>
+                  <input
+                    ref={previewFileRef}
+                    type="file"
+                    accept="image/png,image/jpeg,image/webp"
+                    hidden
+                    onChange={(e) => e.target.files?.[0] && handlePreviewFile(e.target.files[0])}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => previewFileRef.current?.click()}
+                    disabled={uploadingPreview}
+                    className="mt-2 inline-flex items-center gap-2 rounded-xl border border-white/[0.08] bg-white/[0.02] px-4 py-2.5 text-sm text-white/80 transition-colors hover:border-white/20"
+                  >
+                    {uploadingPreview ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />} Adicionar prévia
+                  </button>
+                </>
+              )}
+            </div>
+
+            <label className="block">
+              <span className="mb-1.5 block font-mono text-[11px] uppercase tracking-[0.1em] text-white/40">Nome de exibição</span>
+              <input
+                value={state.vitrineDisplayName}
+                onChange={(e) => patch({ vitrineDisplayName: e.target.value })}
+                placeholder={state.title || "Nome que aparece no topo do checkout"}
+                className="w-full rounded-xl border border-white/[0.08] bg-white/[0.03] px-4 py-2.5 text-sm text-white outline-none transition-colors focus:border-[#ff6a00]/50"
+              />
+            </label>
+            <div className="grid grid-cols-2 gap-3">
+              <label className="block">
+                <span className="mb-1.5 block font-mono text-[11px] uppercase tracking-[0.1em] text-white/40">Nota (opcional)</span>
+                <input
+                  value={state.vitrineRatingLabel}
+                  onChange={(e) => patch({ vitrineRatingLabel: e.target.value })}
+                  placeholder="Ex.: 4.9 ★"
+                  className="w-full rounded-xl border border-white/[0.08] bg-white/[0.03] px-4 py-2.5 text-sm text-white outline-none transition-colors focus:border-[#ff6a00]/50"
+                />
+              </label>
+              <label className="block">
+                <span className="mb-1.5 block font-mono text-[11px] uppercase tracking-[0.1em] text-white/40">Contagem (opcional)</span>
+                <input
+                  value={state.vitrineContentLabel}
+                  onChange={(e) => patch({ vitrineContentLabel: e.target.value })}
+                  placeholder="Ex.: 62 conteúdos"
+                  className="w-full rounded-xl border border-white/[0.08] bg-white/[0.03] px-4 py-2.5 text-sm text-white outline-none transition-colors focus:border-[#ff6a00]/50"
+                />
+              </label>
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );
