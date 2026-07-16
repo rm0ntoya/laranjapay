@@ -132,6 +132,43 @@ describe('ai-mode-runtime', () => {
     expect(spy).not.toHaveBeenCalled();
   });
 
+  // CRITICAL 1: generate_pix executa (venda + PIX + envio) e ENTÃO o follow-up
+  // falha. NÃO pode reprocessar com outro modelo (isso geraria uma SEGUNDA venda).
+  // Deve retornar sem lançar e deixar exatamente 1 venda.
+  it('follow-up falha após generate_pix: NÃO duplica a venda e não lança', async () => {
+    const { user } = await createUser();
+    const { bot, funnel } = await setupBotEFunil(user.id);
+    await atualizarConfig(testDb, user.id, funnel.id, { ...defaultFunnelConfig(), aiMode: { name: 'Bia', personality: '', model: 'deepseek/deepseek-v4-pro', autoRetryEnabled: true } });
+    const plans = [{
+      id: 'p1', name: 'Básico', priceCents: 1000, duration: 'monthly' as const, buttonColor: 'default' as const,
+      deliveryMode: 'default' as const, delivery: null, customOrderBump: null,
+      priceVariation: { enabled: false, amountCents: 0, direction: 'random' as const },
+    }];
+    await atualizarConfig(testDb, user.id, funnel.id, { ...defaultFunnelConfig(), plans, aiMode: { name: 'Bia', personality: '', model: 'deepseek/deepseek-v4-pro', autoRetryEnabled: true } });
+    await atualizarStatus(testDb, user.id, funnel.id, 'active');
+
+    const { OpenRouterError } = await import('@/lib/openrouter/client');
+    const pixToolCall = { text: '', toolCalls: [{ id: 'call_1', name: 'generate_pix', arguments: { planId: 'p1', includeOrderBump: false } }] };
+    vi.spyOn(openrouter, 'chatCompletion')
+      // 1ª chamada (inicial): modelo pede generate_pix
+      .mockResolvedValueOnce(pixToolCall)
+      // 2ª chamada (follow-up): FALHA
+      .mockRejectedValueOnce(new OpenRouterError('falhou no follow-up', 500))
+      // Qualquer retry com outro modelo pediria generate_pix DE NOVO -> 2ª venda.
+      // Com o fix, essas chamadas nunca acontecem (retornamos após o follow-up falhar).
+      .mockResolvedValue(pixToolCall);
+
+    await expect(handleAiModeEvent(testDb, {
+      botId: bot.id,
+      ev: msgEvent({ telegramUserId: 'u7', chatId: 'c7', text: 'quero o básico' }),
+    })).resolves.toBeUndefined();
+
+    const sales = await testDb.select().from(funnelSales);
+    expect(sales).toHaveLength(1); // NÃO duas
+    const [contact] = await testDb.select().from(telegramContacts).where(eq(telegramContacts.telegramUserId, 'u7'));
+    expect(contact.aiDegradedAt).toBeNull(); // efeitos já entregues; não degrada
+  });
+
   // 6º cenário: erro "esperado" de tool (planId inexistente) devolve string de erro,
   // NÃO cria venda, NÃO degrada o contato e NÃO cai pra outro modelo — o modelo
   // apenas recebe o erro e responde em texto normalmente.

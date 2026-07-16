@@ -92,9 +92,13 @@ async function executeTool(
 ): Promise<string> {
   const { funnel, cfg, botId, chatId, contactId, tg } = ctx;
 
+  const { logOutboundMessage } = await import("@/services/telegram/funnel-webhook.service");
+
   if (call.name === "list_plans") {
     const buttons = cfg.plans.map((p) => ({ label: `${p.name} — R$ ${(p.priceCents / 100).toFixed(2).replace(".", ",")}`, value: `plan:${p.id}` }));
-    await tg.sendMessage({ chatId, text: "Aqui estão nossos planos:", buttons });
+    const text = "Aqui estão nossos planos:";
+    await tg.sendMessage({ chatId, text, buttons });
+    await logOutboundMessage(db, { botId, chatId, kind: "text", contentJson: { text } });
     return JSON.stringify({ plans: cfg.plans.map((p) => ({ id: p.id, name: p.name, priceCents: p.priceCents })) });
   }
 
@@ -113,7 +117,9 @@ async function executeTool(
     const sale = await criarCarrinho(db, { userId: funnel.userId, funnelId: funnel.id, botId, contactId, source: "main_plan", planId, items });
     const withPix = await gerarPix(db, pix, sale.id);
     const total = `R$ ${(withPix.totalCents / 100).toFixed(2).replace(".", ",")}`;
-    await tg.sendMessage({ chatId, text: `Código PIX copia-e-cola:\n${withPix.pixCopyPaste ?? ""}\n\nTotal: ${total}` });
+    const text = `Código PIX copia-e-cola:\n${withPix.pixCopyPaste ?? ""}\n\nTotal: ${total}`;
+    await tg.sendMessage({ chatId, text });
+    await logOutboundMessage(db, { botId, chatId, kind: "text", contentJson: { text } });
     return JSON.stringify({ saleId: sale.id, totalCents: withPix.totalCents, pixCopyPaste: withPix.pixCopyPaste });
   }
 
@@ -121,7 +127,9 @@ async function executeTool(
     if (!cfg.packs.enabled) return JSON.stringify({ packs: [] });
     const enabled = cfg.packs.items.filter((p) => p.enabled);
     const buttons = enabled.map((p) => ({ label: `${p.name} — R$ ${(p.priceCents / 100).toFixed(2).replace(".", ",")}`, value: `pack:${p.id}` }));
-    await tg.sendMessage({ chatId, text: "Nossos packs:", buttons });
+    const text = "Nossos packs:";
+    await tg.sendMessage({ chatId, text, buttons });
+    await logOutboundMessage(db, { botId, chatId, kind: "text", contentJson: { text } });
     return JSON.stringify({ packs: enabled.map((p) => ({ id: p.id, name: p.name, priceCents: p.priceCents })) });
   }
 
@@ -134,7 +142,9 @@ async function executeTool(
     const pix = await getPix();
     const sale = await criarCarrinho(db, { userId: funnel.userId, funnelId: funnel.id, botId, contactId, source: "pack", packId: pack.id, items: [{ id: pack.id, type: "pack", name: pack.name, priceCents: pack.priceCents, quantity: 1 }] });
     const withPix = await gerarPix(db, pix, sale.id);
-    await tg.sendMessage({ chatId, text: `Código PIX copia-e-cola:\n${withPix.pixCopyPaste ?? ""}` });
+    const text = `Código PIX copia-e-cola:\n${withPix.pixCopyPaste ?? ""}`;
+    await tg.sendMessage({ chatId, text });
+    await logOutboundMessage(db, { botId, chatId, kind: "text", contentJson: { text } });
     return JSON.stringify({ saleId: sale.id, totalCents: withPix.totalCents });
   }
 
@@ -189,34 +199,66 @@ export async function handleAiModeEvent(db: DB, input: { botId: string; ev: Norm
     return;
   }
 
-  const { token } = await getBotDecryptedToken(db, botId);
-  const tg = telegramFor(token);
-  const history = await loadHistory(db, botId, ev.chatId);
-  const userText = ev.text ?? ev.callbackData ?? "";
-  history.push({ role: "user", content: userText });
-  // A mensagem recebida ("in") já foi logada por funnel-webhook.service.ts ANTES de
-  // despachar pra cá (ver Task 8) — só logamos "out" (nossa própria resposta) aqui,
-  // pra não duplicar a mesma mensagem duas vezes no histórico.
-
-  const system = buildSystemPrompt(cfg, cfg.aiMode.name, cfg.aiMode.personality);
-  const modelsToTry = [cfg.aiMode.model, ...(cfg.aiMode.autoRetryEnabled ? pickRetryModels([cfg.aiMode.model], MAX_RETRY_MODELS) : [])];
-
-  await tg.sendChatAction(ev.chatId, "typing");
+  // Infra de saída (token, cliente Telegram, histórico, "typing") ANTES do loop de
+  // tentativas. Se algo aqui falhar (blip de rede no sendChatAction, erro de DB no
+  // loadHistory), ainda não tentamos a IA de verdade — então NÃO degradamos o
+  // contato; apenas caímos pro motor clássico pra este evento. Degradar significa
+  // "a IA foi tentada e falhou", não "houve um soluço de infra antes de começar".
+  let tg: TelegramClient;
+  let history: ChatMessage[];
+  let system: string;
+  let modelsToTry: string[];
+  try {
+    const { token } = await getBotDecryptedToken(db, botId);
+    tg = telegramFor(token);
+    history = await loadHistory(db, botId, ev.chatId);
+    // A mensagem recebida ("in") já foi logada por funnel-webhook.service.ts ANTES
+    // de despachar pra cá (ver Task 8) e loadHistory já a inclui como último turno
+    // "user" — por isso NÃO fazemos push manual dela aqui (senão ela apareceria
+    // duplicada no contexto enviado ao modelo). Só logamos "out" (nossa resposta).
+    system = buildSystemPrompt(cfg, cfg.aiMode.name, cfg.aiMode.personality);
+    modelsToTry = [cfg.aiMode.model, ...(cfg.aiMode.autoRetryEnabled ? pickRetryModels([cfg.aiMode.model], MAX_RETRY_MODELS) : [])];
+    await tg.sendChatAction(ev.chatId, "typing");
+  } catch {
+    await handleFunnelEvent(db, { botId, ev });
+    return;
+  }
 
   for (const model of modelsToTry) {
+    // Se QUALQUER tool já foi executada nesta tentativa, os efeitos colaterais
+    // (venda/PIX gerado, mensagem enviada ao cliente) JÁ aconteceram e foram
+    // entregues. Uma falha na chamada de follow-up (que só busca o texto final do
+    // modelo) NÃO pode reprocessar a rodada com outro modelo — isso re-executaria
+    // generate_pix e geraria uma SEGUNDA cobrança pro mesmo plano. Por isso o
+    // follow-up tem try/catch próprio: se falhar após tool executada, apenas
+    // retornamos. Só falha na chamada INICIAL (antes de qualquer tool) cai pro
+    // próximo modelo.
+    let toolExecuted = false;
     try {
       const result = await chatCompletion(apiKey, { model, system, messages: history, tools: TOOLS });
       let finalText = result.text;
 
-      for (const call of result.toolCalls) {
-        const toolResult = await executeTool(db, { funnel, cfg, botId, chatId: ev.chatId, contactId: contact.id, tg }, call);
-        history.push({ role: "assistant", content: "", name: call.name });
-        history.push({ role: "tool", content: toolResult, toolCallId: call.id });
-      }
-
       if (result.toolCalls.length > 0) {
-        const followUp = await chatCompletion(apiKey, { model, system, messages: history, tools: TOOLS });
-        finalText = followUp.text;
+        history.push({
+          role: "assistant",
+          content: result.text ?? "",
+          toolCalls: result.toolCalls.map((c) => ({ id: c.id, name: c.name, arguments: c.arguments })),
+        });
+        for (const call of result.toolCalls) {
+          const toolResult = await executeTool(db, { funnel, cfg, botId, chatId: ev.chatId, contactId: contact.id, tg }, call);
+          history.push({ role: "tool", content: toolResult, toolCallId: call.id });
+        }
+        toolExecuted = true;
+
+        try {
+          const followUp = await chatCompletion(apiKey, { model, system, messages: history, tools: TOOLS });
+          finalText = followUp.text;
+        } catch {
+          // Follow-up falhou APÓS a tool já ter rodado e entregue seus efeitos ao
+          // cliente. Não há nada seguro a refazer — retornar evita o risco de PIX
+          // duplicado que um retry com outro modelo causaria.
+          return;
+        }
       }
 
       if (finalText) {
@@ -226,6 +268,9 @@ export async function handleAiModeEvent(db: DB, input: { botId: string; ev: Norm
       }
       return;
     } catch {
+      // Só chega aqui quando a falha ocorreu ANTES de qualquer tool executar
+      // (o follow-up tem catch próprio que retorna). Seguro tentar outro modelo.
+      if (toolExecuted) return;
       continue; // tenta o próximo modelo da lista — nenhum erro sobe pro webhook
     }
   }

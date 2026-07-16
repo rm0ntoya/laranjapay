@@ -32,6 +32,34 @@ describe('openrouter client', () => {
     expect(body.messages[0]).toEqual({ role: 'system', content: 'Seja simpática.' });
   });
 
+  it('mensagem assistant com toolCalls vira tool_calls no body OpenAI-compatible', async () => {
+    const mockFetch = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({ choices: [{ message: { role: 'assistant', content: 'ok', tool_calls: [] } }] }),
+    });
+    vi.stubGlobal('fetch', mockFetch);
+
+    await chatCompletion('sk-or-fake', {
+      model: 'x',
+      system: 'sys',
+      messages: [
+        { role: 'user', content: 'quero o básico' },
+        { role: 'assistant', content: '', toolCalls: [{ id: 'call_1', name: 'generate_pix', arguments: { planId: 'p1' } }] },
+        { role: 'tool', content: '{"saleId":"s1"}', toolCallId: 'call_1' },
+      ],
+      tools: [],
+    });
+
+    const body = JSON.parse(mockFetch.mock.calls[0][1].body);
+    // system(0) + user(1) + assistant(2) + tool(3)
+    const assistant = body.messages[2];
+    expect(assistant.tool_calls).toEqual([
+      { id: 'call_1', type: 'function', function: { name: 'generate_pix', arguments: JSON.stringify({ planId: 'p1' }) } },
+    ]);
+    // backward-compat: mensagem sem toolCalls não ganha a chave
+    expect(body.messages[1].tool_calls).toBeUndefined();
+  });
+
   it('chatCompletion lança erro tipado em resposta não-ok', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false, status: 401, text: async () => 'invalid key' }));
     await expect(chatCompletion('sk-bad', { model: 'x', system: '', messages: [], tools: [] }))

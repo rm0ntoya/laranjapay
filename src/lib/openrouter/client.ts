@@ -1,5 +1,11 @@
 export type ChatRole = "system" | "user" | "assistant" | "tool";
-export type ChatMessage = { role: ChatRole; content: string; toolCallId?: string; name?: string };
+export type ChatMessage = {
+  role: ChatRole;
+  content: string;
+  toolCallId?: string;
+  name?: string;
+  toolCalls?: { id: string; name: string; arguments: Record<string, unknown> }[];
+};
 export type Tool = { name: string; description: string; parameters: Record<string, unknown> };
 export type ToolCall = { id: string; name: string; arguments: Record<string, unknown> };
 export type ChatCompletionResult = { text: string; toolCalls: ToolCall[] };
@@ -26,6 +32,15 @@ export async function chatCompletion(
         content: m.content,
         ...(m.toolCallId ? { tool_call_id: m.toolCallId } : {}),
         ...(m.name ? { name: m.name } : {}),
+        ...(m.role === "assistant" && m.toolCalls && m.toolCalls.length > 0
+          ? {
+              tool_calls: m.toolCalls.map((tc) => ({
+                id: tc.id,
+                type: "function",
+                function: { name: tc.name, arguments: JSON.stringify(tc.arguments) },
+              })),
+            }
+          : {}),
       })),
     ],
     tools: input.tools.map((t) => ({
