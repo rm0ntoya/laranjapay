@@ -62,12 +62,21 @@ export async function listarPlanos(db: DB, linkId: string): Promise<LinkPlan[]> 
 /** Regra central da spec: template "creator" (Vitrine) exige 2+ planos — é o único
  *  template cuja identidade visual É a grade de planos. Os outros 3 aceitam 1 (preço
  *  único) ou N. */
-export function validarPlanos(template: 'simples' | 'formal' | 'completo' | 'creator', planos: unknown[]): void {
+export function validarPlanos(
+  template: 'simples' | 'formal' | 'completo' | 'creator',
+  planos: Array<{ priceMode?: 'fixed' | 'open' }>,
+): void {
   if (template === 'creator' && planos.length < 2) {
     throw new DomainError('o modelo Vitrine exige pelo menos 2 planos — escolha outro modelo para preço único', 'VITRINE_REQUER_MULTIPLOS_PLANOS');
   }
   if (planos.length < 1) throw new DomainError('link precisa de pelo menos 1 plano', 'SEM_PLANOS');
   if (planos.length > 5) throw new DomainError('máximo de 5 planos por link', 'MUITOS_PLANOS');
+  // O template Vitrine não tem UI de valor no checkout (só seleciona plano fixo) — um
+  // plano "open" aqui deixaria o comprador sem como digitar o valor, batendo em
+  // AMOUNT_BELOW_MIN sem chance de corrigir. Ver docs/superpowers/plans/2026-07-15-links-pagamento-v2.md.
+  if (template === 'creator' && planos.some((p) => p.priceMode === 'open')) {
+    throw new DomainError('o modelo Vitrine só aceita planos de preço fixo', 'VITRINE_SO_ACEITA_PRECO_FIXO');
+  }
 }
 
 export async function substituirPlanos(

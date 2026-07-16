@@ -45,6 +45,19 @@ describe('validarPlanos', () => {
     expect(() => validarPlanos('formal', [{}])).not.toThrow();
     expect(() => validarPlanos('completo', [{}])).not.toThrow();
   });
+  it('template vitrine rejeita plano com priceMode "open" (sem UI de valor no checkout)', () => {
+    expect(() =>
+      validarPlanos('creator', [{ priceMode: 'fixed' }, { priceMode: 'open' }]),
+    ).toThrow(DomainError);
+  });
+  it('template vitrine com todos planos fixed passa', () => {
+    expect(() =>
+      validarPlanos('creator', [{ priceMode: 'fixed' }, { priceMode: 'fixed' }]),
+    ).not.toThrow();
+  });
+  it('outros templates aceitam plano "open" normalmente', () => {
+    expect(() => validarPlanos('simples', [{ priceMode: 'open' }])).not.toThrow();
+  });
 });
 
 describe('criarPlano + listarPlanos', () => {
