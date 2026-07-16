@@ -2,8 +2,8 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { motion } from "framer-motion";
-import { Link2, Plus, Copy, Check, CheckCircle2, PauseCircle, PlayCircle, CreditCard, Search, Pencil } from "lucide-react";
-import { listarLinksFn, pausarLinkFn, ativarLinkFn } from "@/lib/api/payment-link.functions";
+import { Link2, Plus, Copy, Check, CheckCircle2, PauseCircle, PlayCircle, CreditCard, Search, Pencil, DollarSign, TrendingUp } from "lucide-react";
+import { listarLinksFn, pausarLinkFn, ativarLinkFn, resumoLinksFn } from "@/lib/api/payment-link.functions";
 import { centsToReais } from "@/adapters/money";
 import { GlassStat } from "@/components/ui-pro/glass/GlassStat";
 import { SectionLabel } from "@/components/ui-pro/glass/SectionLabel";
@@ -21,6 +21,7 @@ function LinksPage() {
   const [query, setQuery] = useState("");
   const [copied, setCopied] = useState<string | null>(null);
   const { data: links = [], isLoading } = useQuery({ queryKey: ["payment-links"], queryFn: () => listarLinksFn() });
+  const { data: resumo } = useQuery({ queryKey: ["links-resumo"], queryFn: () => resumoLinksFn() });
 
   const pausar = useMutation({ mutationFn: (id: string) => pausarLinkFn({ data: { id } }), onSuccess: () => qc.invalidateQueries({ queryKey: ["payment-links"] }) });
   const ativar = useMutation({ mutationFn: (id: string) => ativarLinkFn({ data: { id } }), onSuccess: () => qc.invalidateQueries({ queryKey: ["payment-links"] }) });
@@ -38,6 +39,12 @@ function LinksPage() {
     { label: "Total de links", value: String(links.length), icon: Link2 },
     { label: "Ativos", value: String(links.filter((l) => l.status === "active").length), icon: CheckCircle2 },
     { label: "Pagamentos", value: String(links.reduce((s, l) => s + l.usedCount, 0)), icon: CreditCard },
+    // Receita e conversão só aparecem quando o resumo real carrega — nunca mostramos
+    // zero/placeholder fabricado enquanto a query ainda está em voo.
+    ...(resumo ? [
+      { label: "Receita total", value: brl(resumo.receitaTotalCents), icon: DollarSign },
+      { label: "Conversão", value: `${resumo.taxaConversaoPct.toFixed(1)}%`, icon: TrendingUp },
+    ] : []),
   ];
 
   return (
@@ -56,7 +63,7 @@ function LinksPage() {
         </Link>
       </div>
 
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
         {stats.map((s) => (
           <GlassStat key={s.label} label={s.label} value={s.value} icon={<s.icon className="h-4 w-4" />} />
         ))}

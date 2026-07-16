@@ -57,6 +57,16 @@ export const listarLinksFn = createServerFn({ method: 'GET' })
     return listarLinks(getDb(), context.userId);
   });
 
+/** Estatísticas agregadas dos links do usuário (receita, taxa de conversão) —
+ *  ver Task 11 / src/services/payment-link-stats.ts. */
+export const resumoLinksFn = createServerFn({ method: 'GET' })
+  .middleware([authMiddleware])
+  .handler(async ({ context }) => {
+    const { getDb } = await import('@/lib/server/db.server');
+    const { resumoLinks } = await import('@/services/payment-link-stats');
+    return resumoLinks(getDb(), context.userId);
+  });
+
 export const getLinkFn = createServerFn({ method: 'GET' })
   .middleware([authMiddleware])
   .inputValidator(z.object({ id: z.string().uuid() }))
