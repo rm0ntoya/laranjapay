@@ -28,7 +28,7 @@ BEGIN
         (pack->>'priceCents')::bigint,
         false,
         idx,
-        CASE WHEN link_row.has_delivery THEN 'email_content' ELSE 'none' END,
+        (CASE WHEN link_row.has_delivery THEN 'email_content' ELSE 'none' END)::plan_delivery_type,
         link_row.delivery_content,
         link_row.delivery_email_subject,
         link_row.delivery_email_body

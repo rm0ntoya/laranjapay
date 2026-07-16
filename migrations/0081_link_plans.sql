@@ -28,13 +28,13 @@ CREATE INDEX "link_plans_link_idx" ON "link_plans" USING btree ("link_id","sort_
 INSERT INTO "link_plans" ("link_id", "price_mode", "amount_cents", "min_amount_cents", "max_amount_cents", "is_default", "sort_order", "delivery_type", "delivery_content", "delivery_email_subject", "delivery_email_body")
 SELECT
   "id",
-  CASE WHEN "price_mode" = 'open' THEN 'open' ELSE 'fixed' END,
+  (CASE WHEN "price_mode" = 'open' THEN 'open' ELSE 'fixed' END)::plan_price_mode,
   "amount_cents",
   "min_amount_cents",
   "max_amount_cents",
   true,
   0,
-  CASE WHEN "has_delivery" THEN 'email_content' ELSE 'none' END,
+  (CASE WHEN "has_delivery" THEN 'email_content' ELSE 'none' END)::plan_delivery_type,
   "delivery_content",
   "delivery_email_subject",
   "delivery_email_body"
