@@ -3,7 +3,7 @@ import type { DB } from '@/db/client';
 import { providerCredentials } from '@/db/schema';
 import { encryptSecret, decryptSecret, maskToken } from '@/lib/crypto/secret-box';
 
-export type Provider = 'asaas' | 'ggpix' | 'didit';
+export type Provider = 'asaas' | 'ggpix' | 'didit' | 'imgbb';
 
 export const ENV_VAR_MAP: Record<Provider, Record<string, string>> = {
   asaas: {
@@ -40,6 +40,9 @@ export const ENV_VAR_MAP: Record<Provider, Record<string, string>> = {
   didit: {
     API_KEY: 'DIDIT_API_KEY',
     WEBHOOK_SECRET: 'DIDIT_WEBHOOK_SECRET',
+  },
+  imgbb: {
+    API_KEY: 'IMGBB_API_KEY',
   },
 };
 
