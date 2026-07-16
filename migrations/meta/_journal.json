@@ -575,6 +575,20 @@
       "when": 1783807900000,
       "tag": "0081_link_plans",
       "breakpoints": true
+    },
+    {
+      "idx": 82,
+      "version": "7",
+      "when": 1783808000000,
+      "tag": "0082_link_plans_backfill_creator",
+      "breakpoints": true
+    },
+    {
+      "idx": 83,
+      "version": "7",
+      "when": 1783808100000,
+      "tag": "0083_payment_links_drop_pricing_cols",
+      "breakpoints": true
     }
   ]
 }

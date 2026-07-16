@@ -1,13 +1,11 @@
 import { pgTable, uuid, text, bigint, integer, boolean, timestamp, pgEnum, index, unique, check } from 'drizzle-orm/pg-core';
 import { sql } from 'drizzle-orm';
 import { users } from './users';
-import { offers } from './offers';
 import { linkAssets } from './link-assets';
 import { cobrancas } from './cobrancas';
 import { boletoCobrancas } from './boleto-cobrancas';
 import { cardCobrancas } from './card-cobrancas';
 
-export const priceMode = pgEnum('price_mode', ['fixed', 'open', 'offer']);
 export const feeMode = pgEnum('fee_mode', ['absorb', 'pass']);
 export const linkStatus = pgEnum('link_status', ['active', 'paused']);
 export const discountType = pgEnum('discount_type', ['percent', 'fixed']);
@@ -21,11 +19,6 @@ export const paymentLinks = pgTable('payment_links', {
   slug: text('slug').notNull().unique(),
   title: text('title').notNull(),
   description: text('description'),
-  priceMode: priceMode('price_mode').notNull(),
-  offerId: uuid('offer_id').references(() => offers.id),
-  amountCents: bigint('amount_cents', { mode: 'number' }),
-  minAmountCents: bigint('min_amount_cents', { mode: 'number' }),
-  maxAmountCents: bigint('max_amount_cents', { mode: 'number' }),
   feeMode: feeMode('fee_mode').notNull().default('absorb'),
   wallet: text('wallet').notNull().default('onlyup'),
   bannerAssetId: uuid('banner_asset_id').references(() => linkAssets.id),
@@ -39,12 +32,7 @@ export const paymentLinks = pgTable('payment_links', {
   usedCount: integer('used_count').notNull().default(0),
   status: linkStatus('status').notNull().default('active'),
   checkoutTemplate: checkoutTemplate('checkout_template').notNull().default('simples'),
-  creatorPacksJson: text('creator_packs_json'),
   previewAssetIdsJson: text('preview_asset_ids_json'),
-  hasDelivery: boolean('has_delivery').notNull().default(false),
-  deliveryContent: text('delivery_content'),
-  deliveryEmailSubject: text('delivery_email_subject'),
-  deliveryEmailBody: text('delivery_email_body'),
   acceptsBoleto: boolean('accepts_boleto').notNull().default(false),
   acceptsCard: boolean('accepts_card').notNull().default(false),
   maxInstallments: integer('max_installments').notNull().default(1),
