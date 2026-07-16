@@ -1,4 +1,4 @@
-import { pgTable, uuid, text, jsonb, timestamp, index, pgEnum } from 'drizzle-orm/pg-core';
+import { pgTable, uuid, text, jsonb, timestamp, index, pgEnum, boolean } from 'drizzle-orm/pg-core';
 import { users } from './users';
 import type { FunnelConfig } from '@/domain/funnel/config-types';
 
@@ -13,6 +13,8 @@ export const funnels = pgTable('funnels', {
   status: funnelStatus('status').notNull().default('draft'),
   country: funnelCountry('country').notNull().default('BR'),
   configJson: jsonb('config_json').$type<FunnelConfig>().notNull(),
+  aiModeEnabled: boolean('ai_mode_enabled').notNull().default(false),
+  aiApiKeyEncrypted: text('ai_api_key_encrypted'),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 }, (t) => ({

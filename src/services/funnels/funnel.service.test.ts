@@ -47,4 +47,10 @@ describe("funnel.service", () => {
     expect(dup.status).toBe("draft");
     expect(dup.configJson).toEqual(f.configJson);
   });
+  it('funil novo nasce com aiModeEnabled=false e aiApiKeyEncrypted=null', async () => {
+    const { user } = await createUser();
+    const f = await criarFunnel(testDb, { userId: user.id, name: 'Teste IA' });
+    expect(f.aiModeEnabled).toBe(false);
+    expect(f.aiApiKeyEncrypted).toBeNull();
+  });
 });

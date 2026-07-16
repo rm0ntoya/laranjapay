@@ -21,6 +21,7 @@ export const telegramContacts = pgTable('telegram_contacts', {
   tags: jsonb('tags').$type<string[]>().notNull().default([]),
   customFields: jsonb('custom_fields').$type<Record<string, unknown>>().notNull().default({}),
   lastMessageAt: timestamp('last_message_at', { withTimezone: true }),
+  aiDegradedAt: timestamp('ai_degraded_at', { withTimezone: true }),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 }, (t) => ({
