@@ -225,6 +225,13 @@ export const CustomButtonConfigSchema = z.object({
   url: z.string().nullable(),
 });
 
+export const AiModeConfigSchema = z.object({
+  name: z.string().max(60),
+  personality: z.string().max(2000),
+  model: z.string().max(120),
+  autoRetryEnabled: z.boolean(),
+});
+
 export const FunnelConfigSchema: z.ZodType<FunnelConfig> = z.object({
   version: z.literal(1),
   bots: FunnelBotsConfigSchema,
@@ -239,6 +246,7 @@ export const FunnelConfigSchema: z.ZodType<FunnelConfig> = z.object({
   subscription: SubscriptionConfigSchema,
   ranking: RankingConfigSchema,
   buttons: z.array(CustomButtonConfigSchema).max(50),
+  aiMode: AiModeConfigSchema,
 });
 
 function defaultOrderBumpOffer() {
@@ -343,6 +351,12 @@ export function defaultFunnelConfig(): FunnelConfig {
       messageTemplate: "🏆 Top Assinantes:\n{ranking}",
     },
     buttons: [],
+    aiMode: {
+      name: "",
+      personality: "",
+      model: "qwen/qwen3-coder:free",
+      autoRetryEnabled: false,
+    },
   };
 }
 

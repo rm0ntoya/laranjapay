@@ -180,3 +180,25 @@ describe("FunnelConfig schema", () => {
     }
   });
 });
+
+describe("AiModeConfig", () => {
+  it("default nasce desligado, com modelo grátis recomendado", () => {
+    const cfg = defaultFunnelConfig();
+    expect(cfg.aiMode).toEqual({
+      name: '', personality: '', model: 'qwen/qwen3-coder:free', autoRetryEnabled: false,
+    });
+  });
+
+  it("normalizeFunnelConfig preserva default de aiMode para config antiga sem essa chave", () => {
+    const antiga = { ...defaultFunnelConfig() } as Record<string, unknown>;
+    delete antiga.aiMode;
+    const normalizado = normalizeFunnelConfig(antiga);
+    expect(normalizado.aiMode.model).toBe('qwen/qwen3-coder:free');
+  });
+
+  it("validateFunnelConfig aceita aiMode customizado", () => {
+    const cfg = { ...defaultFunnelConfig(), aiMode: { name: 'Bia', personality: 'simpática', model: 'deepseek/deepseek-v4-flash', autoRetryEnabled: true } };
+    const r = validateFunnelConfig(cfg);
+    expect(r.ok).toBe(true);
+  });
+});

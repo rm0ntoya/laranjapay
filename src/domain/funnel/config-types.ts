@@ -221,6 +221,14 @@ export type CustomButtonConfig = {
   url: string | null;
 };
 
+// ---- Aba Modo IA
+export type AiModeConfig = {
+  name: string;
+  personality: string;
+  model: string;
+  autoRetryEnabled: boolean;
+};
+
 // ---- Raiz
 export type FunnelConfig = {
   version: 1;
@@ -236,4 +244,5 @@ export type FunnelConfig = {
   subscription: SubscriptionConfig;
   ranking: RankingConfig;
   buttons: CustomButtonConfig[];
+  aiMode: AiModeConfig;
 };
