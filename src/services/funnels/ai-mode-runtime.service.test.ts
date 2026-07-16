@@ -9,6 +9,7 @@ import { funnelBots, telegramBots, telegramContacts, messageLogs, funnelSales } 
 import { encryptSecret } from '@/lib/crypto/secret-box';
 import { eq } from 'drizzle-orm';
 import * as openrouter from '@/lib/openrouter/client';
+import * as funnelWebhook from '@/services/telegram/funnel-webhook.service';
 import { handleAiModeEvent } from './ai-mode-runtime.service';
 
 // Sem TELEGRAM_FAKE=1 o cliente do Telegram faria chamadas HTTP reais; forçamos
@@ -167,6 +168,43 @@ describe('ai-mode-runtime', () => {
     expect(sales).toHaveLength(1); // NÃO duas
     const [contact] = await testDb.select().from(telegramContacts).where(eq(telegramContacts.telegramUserId, 'u7'));
     expect(contact.aiDegradedAt).toBeNull(); // efeitos já entregues; não degrada
+  });
+
+  // CRITICAL 2: a falha acontece DENTRO da execução da tool, DEPOIS da venda já
+  // ter sido comitada e o PIX entregue ao cliente (generate_pix chama
+  // logOutboundMessage logo após tg.sendMessage). Um 500 intermitente do Neon
+  // nesse logOutboundMessage NÃO pode reprocessar com outro modelo — isso
+  // re-executaria generate_pix e geraria uma SEGUNDA venda/PIX. Deve retornar sem
+  // lançar, deixar exatamente 1 venda e NÃO degradar (efeitos já entregues).
+  it('falha durante a execução da tool (logOutboundMessage) NÃO duplica a venda e não lança', async () => {
+    const { user } = await createUser();
+    const { bot, funnel } = await setupBotEFunil(user.id);
+    const plans = [{
+      id: 'p1', name: 'Básico', priceCents: 1000, duration: 'monthly' as const, buttonColor: 'default' as const,
+      deliveryMode: 'default' as const, delivery: null, customOrderBump: null,
+      priceVariation: { enabled: false, amountCents: 0, direction: 'random' as const },
+    }];
+    await atualizarConfig(testDb, user.id, funnel.id, { ...defaultFunnelConfig(), plans, aiMode: { name: 'Bia', personality: '', model: 'deepseek/deepseek-v4-pro', autoRetryEnabled: true } });
+    await atualizarStatus(testDb, user.id, funnel.id, 'active');
+
+    const pixToolCall = { text: '', toolCalls: [{ id: 'call_1', name: 'generate_pix', arguments: { planId: 'p1', includeOrderBump: false } }] };
+    // Se, apesar do fix, o turno fosse reprocessado, essa chamada pediria
+    // generate_pix DE NOVO -> 2ª venda. Com o fix, nunca acontece.
+    vi.spyOn(openrouter, 'chatCompletion').mockResolvedValue(pixToolCall);
+
+    // Simula o 500 intermitente do Neon logo após a venda comitar e o PIX ser
+    // enviado: logOutboundMessage lança DENTRO do branch generate_pix.
+    vi.spyOn(funnelWebhook, 'logOutboundMessage').mockRejectedValue(new Error('Neon connection exhausted'));
+
+    await expect(handleAiModeEvent(testDb, {
+      botId: bot.id,
+      ev: msgEvent({ telegramUserId: 'u8', chatId: 'c8', text: 'quero o básico' }),
+    })).resolves.toBeUndefined();
+
+    const sales = await testDb.select().from(funnelSales);
+    expect(sales).toHaveLength(1); // NÃO duas
+    const [contact] = await testDb.select().from(telegramContacts).where(eq(telegramContacts.telegramUserId, 'u8'));
+    expect(contact.aiDegradedAt).toBeNull(); // parada segura, não "IA falhou por completo"
   });
 
   // 6º cenário: erro "esperado" de tool (planId inexistente) devolve string de erro,

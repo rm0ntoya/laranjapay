@@ -239,6 +239,18 @@ export async function handleAiModeEvent(db: DB, input: { botId: string; ev: Norm
       let finalText = result.text;
 
       if (result.toolCalls.length > 0) {
+        // O modelo decidiu chamar pelo menos uma tool. A PARTIR DAQUI o turno é
+        // considerado COMPROMETIDO: marcamos toolExecuted ANTES de executar
+        // qualquer tool, não depois do loop. Isso porque a própria execução da
+        // tool já entrega efeitos irreversíveis no meio do caminho (generate_pix
+        // comita a venda e faz tg.sendMessage do código PIX, e SÓ ENTÃO chama
+        // logOutboundMessage). Se qualquer coisa dentro do loop lançar — inclusive
+        // o logOutboundMessage pós-venda, plausível com os 500 intermitentes de
+        // esgotamento de conexão do Neon — o catch externo NÃO pode reprocessar
+        // com outro modelo, senão generate_pix rodaria de novo e geraria uma
+        // SEGUNDA cobrança/PIX pro mesmo pedido. Com o flag setado antes, o catch
+        // externo vê o turno como comprometido e retorna (parada segura).
+        toolExecuted = true;
         history.push({
           role: "assistant",
           content: result.text ?? "",
@@ -248,7 +260,6 @@ export async function handleAiModeEvent(db: DB, input: { botId: string; ev: Norm
           const toolResult = await executeTool(db, { funnel, cfg, botId, chatId: ev.chatId, contactId: contact.id, tg }, call);
           history.push({ role: "tool", content: toolResult, toolCallId: call.id });
         }
-        toolExecuted = true;
 
         try {
           const followUp = await chatCompletion(apiKey, { model, system, messages: history, tools: TOOLS });
@@ -268,8 +279,12 @@ export async function handleAiModeEvent(db: DB, input: { botId: string; ev: Norm
       }
       return;
     } catch {
-      // Só chega aqui quando a falha ocorreu ANTES de qualquer tool executar
-      // (o follow-up tem catch próprio que retorna). Seguro tentar outro modelo.
+      // Se o turno já foi comprometido (toolExecuted setado assim que o modelo
+      // decidiu chamar uma tool), a falha aconteceu DURANTE ou APÓS a execução
+      // da tool — efeitos irreversíveis já podem ter sido entregues. Parada
+      // segura: retornar, nunca reprocessar (evita PIX duplicado). Só quando a
+      // falha ocorreu ANTES de qualquer tool (chamada inicial do modelo) é
+      // seguro tentar o próximo modelo da lista.
       if (toolExecuted) return;
       continue; // tenta o próximo modelo da lista — nenhum erro sobe pro webhook
     }
