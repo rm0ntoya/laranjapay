@@ -224,6 +224,21 @@ describe('cobranca-envio', () => {
       expect(row.status).toBe('pending');
     });
 
+    it('whatsapp-service reporta restricted (463) — whatsappSent false, whatsappRestricted true, sem whatsappSentAt', async () => {
+      const { user } = await createUser({});
+      await verify(user.id);
+      vi.stubGlobal('fetch', mockFetchOnce(200, { ok: true, restricted: true, error: 'account_restricted' }));
+
+      const result = await criarCobrancaPorWhatsapp(testDb, user.id, {
+        valorReais: 100, recipientPhone: '11987654321', wallet: 'onlyup', remindersEnabled: true,
+      });
+
+      expect(result.whatsappSent).toBe(false);
+      expect(result.whatsappRestricted).toBe(true);
+      const [row] = await testDb.select().from(cobrancas).where(eq(cobrancas.id, result.id));
+      expect(row.whatsappSentAt).toBeNull();
+    });
+
     it('RATE_LIMITED — segunda cobrança por WhatsApp antes de 5min lança DomainError', async () => {
       const { user } = await createUser({});
       await verify(user.id);

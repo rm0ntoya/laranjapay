@@ -111,6 +111,19 @@ app.delete('/sessions/:sessionId', requireApiKey, async (req, res) => {
   }
 });
 
+// sendMessage() só confirma o relay pro servidor WhatsApp, não a entrega — erro 463
+// (conta restrita, sem tctoken pro contato) chega depois via ack e nunca rejeita essa
+// promise (ver sessions.js). Espera um pouco pelo ack antes de responder, pra não
+// devolver "ok" numa mensagem que na prática ficou barrada.
+const ACK_WAIT_MS = 4000;
+function waitForAck(entry, messageId) {
+  return new Promise((resolve) => {
+    const onAck = (info) => { clearTimeout(timer); resolve(info); };
+    const timer = setTimeout(() => { entry.events.off(`ack:${messageId}`, onAck); resolve(null); }, ACK_WAIT_MS);
+    entry.events.once(`ack:${messageId}`, onAck);
+  });
+}
+
 app.post('/send', requireApiKey, async (req, res) => {
   const { sessionId = DEFAULT_SESSION, phone, message, imageUrl, caption } = req.body || {};
   if (!phone) return res.status(400).json({ error: 'phone is required' });
@@ -122,10 +135,13 @@ app.post('/send', requireApiKey, async (req, res) => {
 
   try {
     const jid = await resolveJid(entry.sock, phone);
-    if (imageUrl) {
-      await entry.sock.sendMessage(jid, { image: { url: imageUrl }, caption: caption || message || '' });
-    } else {
-      await entry.sock.sendMessage(jid, { text: message || '' });
+    const sent = imageUrl
+      ? await entry.sock.sendMessage(jid, { image: { url: imageUrl }, caption: caption || message || '' })
+      : await entry.sock.sendMessage(jid, { text: message || '' });
+
+    const ack = sent?.key?.id ? await waitForAck(entry, sent.key.id) : null;
+    if (ack?.restricted) {
+      return res.json({ ok: true, restricted: true, error: 'account_restricted' });
     }
     res.json({ ok: true });
   } catch (err) {

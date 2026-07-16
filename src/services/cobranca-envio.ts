@@ -166,6 +166,10 @@ export interface CriarCobrancaPorWhatsappResult {
   status: Cobranca['status'];
   createdAt: Date;
   whatsappSent: boolean;
+  /** true = mensagem chegou ao servidor WhatsApp mas foi barrada (erro 463: conta
+   *  restrita/sem tctoken pro contato) — número recém-pareado, sem histórico de conversa
+   *  com o destinatário. Distinto de whatsappSent:false (falha de infra/rede). */
+  whatsappRestricted: boolean;
 }
 
 /** Cria a cobrança PIX e, best-effort, envia por WhatsApp (QR code + legenda). Resolve
@@ -207,6 +211,7 @@ export async function criarCobrancaPorWhatsapp(
   });
 
   let whatsappSent = false;
+  let whatsappRestricted = false;
   try {
     const appUrl = process.env.APP_URL ?? 'https://www.laranja.site';
     const qrCodeImageUrl = `${appUrl}/api/cobranca-email/${cob.id}/qrcode`;
@@ -257,8 +262,18 @@ export async function criarCobrancaPorWhatsapp(
       throw new Error(`whatsapp service respondeu ${res.status}: ${body}`);
     }
 
-    await db.update(cobrancas).set({ whatsappSentAt: new Date() }).where(eq(cobrancas.id, cob.id));
-    whatsappSent = true;
+    const resBody: { restricted?: boolean } = typeof res.json === 'function'
+      ? await res.json().catch(() => ({}))
+      : {};
+    if (resBody.restricted) {
+      // Servidor WhatsApp recebeu e barrou a mensagem (463) — não é envio bem-sucedido,
+      // mas também não é falha de infra: não marca whatsappSentAt.
+      whatsappRestricted = true;
+      console.warn('[cobranca-whatsapp] mensagem barrada pelo WhatsApp (463: conta restrita)', cob.id);
+    } else {
+      await db.update(cobrancas).set({ whatsappSentAt: new Date() }).where(eq(cobrancas.id, cob.id));
+      whatsappSent = true;
+    }
   } catch (err) {
     console.error('[cobranca-whatsapp] falha ao enviar mensagem da cobrança', cob.id, err);
   }
@@ -271,6 +286,7 @@ export async function criarCobrancaPorWhatsapp(
     status: cob.status,
     createdAt: cob.createdAt,
     whatsappSent,
+    whatsappRestricted,
   };
 }
 

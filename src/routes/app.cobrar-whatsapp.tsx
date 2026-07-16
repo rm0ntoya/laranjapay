@@ -48,7 +48,7 @@ function CobrarWhatsappPage() {
   const [descricao, setDescricao] = useState("");
   const [wallet, setWallet] = useState<"onlyup" | "ggpix">("onlyup");
   const [remindersEnabled, setRemindersEnabled] = useState(true);
-  const [result, setResult] = useState<{ valor: number; recipientPhone: string | null; whatsappSent: boolean } | null>(null);
+  const [result, setResult] = useState<{ valor: number; recipientPhone: string | null; whatsappSent: boolean; whatsappRestricted: boolean } | null>(null);
   const [error, setError] = useState("");
 
   const numericValor = Number(valor.replace(/\D/g, "")) / 100;
@@ -77,12 +77,14 @@ function CobrarWhatsappPage() {
         },
       }),
     onSuccess: (r) => {
-      setResult({ valor: r.valor, recipientPhone: r.recipientPhone, whatsappSent: r.whatsappSent });
+      setResult({ valor: r.valor, recipientPhone: r.recipientPhone, whatsappSent: r.whatsappSent, whatsappRestricted: r.whatsappRestricted });
       setValor("");
       setDescricao("");
       setRecipientPhone("");
       queryClient.invalidateQueries({ queryKey: ["cobrancas-whatsapp"] });
-      if (!r.whatsappSent) {
+      if (r.whatsappRestricted) {
+        toast.warning("Cobrança criada, mas esse número está com restrição no WhatsApp e não recebeu a mensagem. Compartilhe o link manualmente.");
+      } else if (!r.whatsappSent) {
         toast.warning("Cobrança criada, mas a mensagem de WhatsApp não pôde ser enviada. Tente reenviar ou compartilhe o link manualmente.");
       } else {
         toast.success("Cobrança enviada por WhatsApp!");
@@ -222,7 +224,11 @@ function CobrarWhatsappPage() {
               <p className="text-sm text-white/80">
                 Cobrança de <span className="font-semibold text-white">{formatBRL(result.valor)}</span> criada para{" "}
                 <span className="font-semibold text-white">{result.recipientPhone}</span>.{" "}
-                {result.whatsappSent ? "Mensagem enviada com sucesso." : "O envio da mensagem falhou — tente novamente."}
+                {result.whatsappRestricted
+                  ? "Esse número está com restrição no WhatsApp (conta nova, sem conversa anterior) e não recebeu a mensagem."
+                  : result.whatsappSent
+                    ? "Mensagem enviada com sucesso."
+                    : "O envio da mensagem falhou — tente novamente."}
               </p>
             </div>
           )}

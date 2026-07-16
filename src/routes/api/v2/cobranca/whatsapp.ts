@@ -72,6 +72,7 @@ export const Route = createFileRoute('/api/v2/cobranca/whatsapp')({
             status: result.status,
             created_at: result.createdAt,
             whatsapp_sent: result.whatsappSent,
+            whatsapp_restricted: result.whatsappRestricted,
           });
         } catch (err) {
           if (err instanceof DomainError) {

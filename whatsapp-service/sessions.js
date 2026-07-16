@@ -1,12 +1,20 @@
 // sessions.js — mapa sessionId -> { sock, status, latestQr }
-const { default: makeWASocket, useMultiFileAuthState, DisconnectReason } = require('baileys');
+const { default: makeWASocket, useMultiFileAuthState, DisconnectReason, WAMessageStatus } = require('baileys');
 const pino = require('pino');
 const fs = require('fs');
 const path = require('path');
+const { EventEmitter } = require('events');
 
 const AUTH_ROOT = process.env.AUTH_ROOT || './auth_sessions';
 const sessions = new Map();
 const logger = pino({ level: 'warn' });
+
+// Confirmação de envio no WhatsApp é assíncrona: sock.sendMessage() resolve assim que o
+// stanza é relayado, ANTES do servidor confirmar entrega. Erro 463 (conta restrita/sem
+// tctoken) chega depois via ack e é só logado internamente pelo Baileys (não rejeita a
+// promise) — por isso /send respondia "ok" pra mensagens que na prática nunca chegavam.
+// entry.events emite `ack:<messageId>` com { restricted, error } quando o ack chega.
+const RESTRICTION_ERROR_CODE = '463';
 
 async function startSession(sessionId) {
   // Registra um placeholder síncrono ANTES de qualquer `await`, pra que
@@ -15,7 +23,8 @@ async function startSession(sessionId) {
   // dois sockets Baileys apontando pra mesma pasta de credenciais.
   let entry = sessions.get(sessionId);
   if (!entry) {
-    entry = { sock: null, status: 'starting', latestQr: null };
+    entry = { sock: null, status: 'starting', latestQr: null, events: new EventEmitter() };
+    entry.events.setMaxListeners(50);
     sessions.set(sessionId, entry);
   }
 
@@ -26,6 +35,14 @@ async function startSession(sessionId) {
   entry.sock = sock;
   entry.status = 'connecting';
   sock.ev.on('creds.update', saveCreds);
+  sock.ev.on('messages.update', (updates) => {
+    for (const u of updates) {
+      const msgId = u.key?.id;
+      const params = u.update?.messageStubParameters;
+      if (!msgId || u.update?.status !== WAMessageStatus.ERROR || !params) continue;
+      entry.events.emit(`ack:${msgId}`, { restricted: params[0] === RESTRICTION_ERROR_CODE, error: params[0] });
+    }
+  });
   sock.ev.on('connection.update', (u) => {
     if (u.qr) { entry.latestQr = u.qr; entry.status = 'qr_pending'; }
     if (u.connection === 'open') { entry.latestQr = null; entry.status = 'connected'; }
