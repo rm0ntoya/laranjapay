@@ -1,4 +1,4 @@
-import { eq, and, desc, sql, count, type SQL } from "drizzle-orm";
+import { eq, and, desc, sql, count, inArray, type SQL } from "drizzle-orm";
 import type { DB, Tx } from "@/db/client";
 import type { PixProvider, WalletId } from "@/lib/payments/types";
 import type { AsaasBoletoClient } from "@/lib/payments/asaas/boleto";
@@ -193,12 +193,44 @@ export async function criarLink(
   return { link, planos };
 }
 
-export async function listarLinks(db: DB, userId: string): Promise<PaymentLink[]> {
-  return db
+export type LinkPlanoResumo = Pick<LinkPlan, "id" | "amountCents" | "priceMode" | "minAmountCents" | "maxAmountCents">;
+
+/** Lista os links do dono, cada um com um resumo (não os planos completos, o editor usa
+ *  `getLinkById` pra isso) dos seus `link_plans` — desde a Task 2, `amountCents` saiu do
+ *  link e passou a viver por plano; a listagem precisa disso pra exibir preço na UI
+ *  (`app.links.index.tsx`) sem herdar um preço que não existe mais no link. */
+export async function listarLinks(
+  db: DB,
+  userId: string,
+): Promise<Array<PaymentLink & { planos: LinkPlanoResumo[] }>> {
+  const links = await db
     .select()
     .from(paymentLinks)
     .where(eq(paymentLinks.userId, userId))
     .orderBy(desc(paymentLinks.createdAt));
+  if (links.length === 0) return [];
+
+  const plans = await db
+    .select({
+      linkId: linkPlans.linkId,
+      id: linkPlans.id,
+      amountCents: linkPlans.amountCents,
+      priceMode: linkPlans.priceMode,
+      minAmountCents: linkPlans.minAmountCents,
+      maxAmountCents: linkPlans.maxAmountCents,
+    })
+    .from(linkPlans)
+    .where(inArray(linkPlans.linkId, links.map((l) => l.id)))
+    .orderBy(linkPlans.sortOrder);
+
+  const byLink = new Map<string, LinkPlanoResumo[]>();
+  for (const p of plans) {
+    const list = byLink.get(p.linkId) ?? [];
+    list.push({ id: p.id, amountCents: p.amountCents, priceMode: p.priceMode, minAmountCents: p.minAmountCents, maxAmountCents: p.maxAmountCents });
+    byLink.set(p.linkId, list);
+  }
+
+  return links.map((l) => ({ ...l, planos: byLink.get(l.id) ?? [] }));
 }
 
 async function getLinkRow(

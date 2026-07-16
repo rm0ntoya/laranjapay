@@ -16,6 +16,24 @@ export const Route = createFileRoute("/app/links/")({
 
 const brl = (cents: number) => new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(centsToReais(cents));
 
+/** Preço a exibir na listagem, a partir dos `link_plans` do link (Task 2 tirou `amountCents`
+ *  do link — agora vive por plano). 1 plano fixed → preço direto; 1 plano open → faixa
+ *  min-max (ou "a partir de" se só min); 2+ planos → "a partir de" o menor preço definido. */
+function precoResumo(planos: { amountCents: number | null; priceMode: string; minAmountCents: number | null; maxAmountCents: number | null }[]): string | null {
+  if (planos.length === 0) return null;
+  if (planos.length === 1) {
+    const [p] = planos;
+    if (p.priceMode === "fixed") return p.amountCents != null ? brl(p.amountCents) : null;
+    if (p.minAmountCents != null) return `a partir de ${brl(p.minAmountCents)}`;
+    return null;
+  }
+  const valores = planos
+    .map((p) => (p.priceMode === "fixed" ? p.amountCents : p.minAmountCents))
+    .filter((v): v is number => v != null);
+  if (valores.length === 0) return null;
+  return `a partir de ${brl(Math.min(...valores))}`;
+}
+
 function LinksPage() {
   const qc = useQueryClient();
   const [query, setQuery] = useState("");
@@ -124,7 +142,10 @@ function LinksPage() {
                 </div>
                 <p className="mt-0.5 truncate font-mono text-[12px] text-white/40">{origin}/pay/{l.slug}</p>
                 <p className="mt-1.5 text-[13px] tabular-nums text-white/55">
-                  {l.usedCount} pagamento{l.usedCount === 1 ? "" : "s"}{l.amountCents ? ` · ${brl(l.amountCents)}` : ""}
+                  {l.usedCount} pagamento{l.usedCount === 1 ? "" : "s"}{(() => {
+                    const preco = precoResumo(l.planos);
+                    return preco ? ` · ${preco}` : "";
+                  })()}
                 </p>
               </div>
 
