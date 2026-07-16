@@ -51,7 +51,13 @@ export interface CriarLinkArgs {
   planos: PlanoInput[];
   feeMode?: "absorb" | "pass";
   wallet?: WalletId;
-  bannerAssetId?: string | null;
+  bannerImageUrl?: string | null;
+  avatarImageUrl?: string | null;
+  previewImageUrls?: string[];
+  checkoutTheme?: "dark" | "light";
+  vitrineDisplayName?: string | null;
+  vitrineRatingLabel?: string | null;
+  vitrineContentLabel?: string | null;
   primaryColor?: string;
   accentColor?: string;
   nameFieldMode?: FieldMode;
@@ -60,7 +66,6 @@ export interface CriarLinkArgs {
   expiresAt?: Date | null;
   maxUses?: number | null;
   checkoutTemplate?: "simples" | "creator" | "formal" | "completo";
-  previewAssetIdsJson?: string | null;
   acceptsBoleto?: boolean;
   acceptsCard?: boolean;
   maxInstallments?: number;
@@ -72,6 +77,12 @@ function validateColors(args: { primaryColor?: string; accentColor?: string }): 
     throw new DomainError("cor primária inválida", "INVALID_COLOR");
   if (args.accentColor && !isValidHexColor(args.accentColor))
     throw new DomainError("cor de destaque inválida", "INVALID_COLOR");
+}
+
+function validatePreviewImageUrls(urls?: string[]): void {
+  if (urls && urls.length > 6) {
+    throw new DomainError("MUITAS_PREVIAS", "MUITAS_PREVIAS");
+  }
 }
 
 /** Boleto no checkout do link só é possível na carteira Asaas (única que emite boleto). */
@@ -138,6 +149,7 @@ export async function criarLink(
   validateColors(args);
   validateAcceptsBoleto(args);
   validateMaxInstallments(args.maxInstallments, args.maxInstallmentsNoInterest);
+  validatePreviewImageUrls(args.previewImageUrls);
 
   // retry de slug em colisão (unique)
   let link: PaymentLink | undefined;
@@ -152,7 +164,13 @@ export async function criarLink(
           description: args.description,
           feeMode: args.feeMode ?? "absorb",
           wallet: args.wallet ?? "onlyup",
-          bannerAssetId: args.bannerAssetId ?? null,
+          bannerImageUrl: args.bannerImageUrl ?? null,
+          avatarImageUrl: args.avatarImageUrl ?? null,
+          previewImageUrlsJson: args.previewImageUrls ? JSON.stringify(args.previewImageUrls) : null,
+          checkoutTheme: args.checkoutTheme ?? "dark",
+          vitrineDisplayName: args.vitrineDisplayName ?? null,
+          vitrineRatingLabel: args.vitrineRatingLabel ?? null,
+          vitrineContentLabel: args.vitrineContentLabel ?? null,
           primaryColor: args.primaryColor ?? "#10b981",
           accentColor: args.accentColor ?? "#0ea5e9",
           nameFieldMode: args.nameFieldMode ?? "required",
@@ -161,7 +179,6 @@ export async function criarLink(
           expiresAt: args.expiresAt ?? null,
           maxUses: args.maxUses ?? null,
           checkoutTemplate: args.checkoutTemplate ?? "simples",
-          previewAssetIdsJson: args.previewAssetIdsJson ?? null,
           acceptsBoleto: args.acceptsBoleto === true && (args.wallet ?? "onlyup") === "asaas",
           acceptsCard: args.acceptsCard ?? false,
           maxInstallments: args.acceptsCard ? (args.maxInstallments ?? 1) : 1,
@@ -270,6 +287,7 @@ export async function atualizarLink(
   const existing = await getLinkRow(db, { userId: args.userId, id: args.id });
   if (!existing) throw new NotFoundError("link não encontrado");
   validateColors(args);
+  validatePreviewImageUrls(args.previewImageUrls);
 
   const effectiveWallet = (args.wallet ?? existing.wallet) as WalletId;
   const effectiveAcceptsCard = args.acceptsCard ?? existing.acceptsCard;
@@ -295,7 +313,15 @@ export async function atualizarLink(
       description: args.description ?? existing.description,
       feeMode: args.feeMode ?? existing.feeMode,
       wallet: args.wallet ?? existing.wallet,
-      bannerAssetId: args.bannerAssetId === undefined ? existing.bannerAssetId : args.bannerAssetId,
+      bannerImageUrl: args.bannerImageUrl === undefined ? existing.bannerImageUrl : args.bannerImageUrl,
+      avatarImageUrl: args.avatarImageUrl === undefined ? existing.avatarImageUrl : args.avatarImageUrl,
+      previewImageUrlsJson: args.previewImageUrls === undefined
+        ? existing.previewImageUrlsJson
+        : JSON.stringify(args.previewImageUrls),
+      checkoutTheme: args.checkoutTheme ?? existing.checkoutTheme,
+      vitrineDisplayName: args.vitrineDisplayName === undefined ? existing.vitrineDisplayName : args.vitrineDisplayName,
+      vitrineRatingLabel: args.vitrineRatingLabel === undefined ? existing.vitrineRatingLabel : args.vitrineRatingLabel,
+      vitrineContentLabel: args.vitrineContentLabel === undefined ? existing.vitrineContentLabel : args.vitrineContentLabel,
       primaryColor: args.primaryColor ?? existing.primaryColor,
       accentColor: args.accentColor ?? existing.accentColor,
       nameFieldMode: args.nameFieldMode ?? existing.nameFieldMode,
@@ -304,7 +330,6 @@ export async function atualizarLink(
       expiresAt: args.expiresAt === undefined ? existing.expiresAt : args.expiresAt,
       maxUses: args.maxUses === undefined ? existing.maxUses : args.maxUses,
       checkoutTemplate: args.checkoutTemplate ?? existing.checkoutTemplate,
-      previewAssetIdsJson: args.previewAssetIdsJson === undefined ? existing.previewAssetIdsJson : args.previewAssetIdsJson,
       acceptsBoleto: effectiveAcceptsBoleto,
       acceptsCard: effectiveAcceptsCard,
       maxInstallments: effectiveMaxInstallments,
@@ -356,7 +381,13 @@ export interface CheckoutView {
   description: string | null;
   planos: CheckoutViewPlano[];
   feeMode: "absorb" | "pass";
-  bannerAssetId: string | null;
+  bannerImageUrl: string | null;
+  avatarImageUrl: string | null;
+  previewImageUrls: string[];
+  checkoutTheme: "dark" | "light";
+  vitrineDisplayName: string | null;
+  vitrineRatingLabel: string | null;
+  vitrineContentLabel: string | null;
   primaryColor: string;
   accentColor: string;
   fields: { name: FieldMode; email: FieldMode; cpf: FieldMode };
@@ -364,8 +395,6 @@ export interface CheckoutView {
   paused: boolean;
   exhausted: boolean;
   checkoutTemplate: "simples" | "creator" | "formal" | "completo";
-  previewAssetIds: string[];
-  avatarAssetId: string | null;
   subscriberCount: number;
   acceptsBoleto: boolean;
   acceptsCard: boolean;
@@ -385,12 +414,6 @@ export async function getCheckoutView(db: DB, slug: string): Promise<CheckoutVie
     return null;
   }
   const { link: l } = resolved;
-
-  // Fetch avatar from users table
-  const [userRow] = await db
-    .select({ avatarAssetId: users.avatarAssetId })
-    .from(users)
-    .where(eq(users.id, l.userId));
 
   // Count subscribers for this link
   const [countRow] = await db
@@ -414,7 +437,13 @@ export async function getCheckoutView(db: DB, slug: string): Promise<CheckoutVie
       maxAmountCents: p.maxAmountCents,
     })),
     feeMode: l.feeMode,
-    bannerAssetId: l.bannerAssetId,
+    bannerImageUrl: l.bannerImageUrl,
+    avatarImageUrl: l.avatarImageUrl,
+    previewImageUrls: l.previewImageUrlsJson ? JSON.parse(l.previewImageUrlsJson) as string[] : [],
+    checkoutTheme: (l.checkoutTheme as "dark" | "light") ?? "dark",
+    vitrineDisplayName: l.vitrineDisplayName,
+    vitrineRatingLabel: l.vitrineRatingLabel,
+    vitrineContentLabel: l.vitrineContentLabel,
     primaryColor: l.primaryColor,
     accentColor: l.accentColor,
     fields: effectiveFieldModes({
@@ -427,8 +456,6 @@ export async function getCheckoutView(db: DB, slug: string): Promise<CheckoutVie
     paused: l.status === "paused",
     exhausted: l.maxUses != null && l.usedCount >= l.maxUses,
     checkoutTemplate: l.checkoutTemplate ?? "simples",
-    previewAssetIds: l.previewAssetIdsJson ? JSON.parse(l.previewAssetIdsJson) as string[] : [],
-    avatarAssetId: userRow?.avatarAssetId ?? null,
     subscriberCount: Number(countRow?.cnt ?? 0),
     acceptsBoleto: l.acceptsBoleto,
     acceptsCard: l.acceptsCard,

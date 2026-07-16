@@ -3,7 +3,7 @@ import { eq } from 'drizzle-orm';
 import { ensureMigrated, truncateAll, testDb } from '@/test/db';
 import { createUser } from '@/test/factories';
 import { createMockGgpix } from '@/lib/payments/ggpix/mock';
-import { criarLink, criarCheckoutCobranca, resolveCheckoutPricing, getCheckoutStatus, sendDeliveryIfEnabled } from './payment-link';
+import { criarLink, criarCheckoutCobranca, resolveCheckoutPricing, getCheckoutStatus, getCheckoutView, sendDeliveryIfEnabled } from './payment-link';
 import { criarCupom } from './coupon';
 import { cobrancas, linkPayments, paymentLinks } from '@/db/schema';
 
@@ -292,5 +292,26 @@ describe('sendDeliveryIfEnabled (entrega digital PIX pós-pagamento)', () => {
     await sendDeliveryIfEnabled(testDb, r.cobrancaId);
 
     expect(sendDeliveryEmail).not.toHaveBeenCalled();
+  });
+
+  it('getCheckoutView retorna os campos de personalização e nunca usa o avatar da CONTA', async () => {
+    const { user } = await createUser({});
+    const { link } = await criarLink(testDb, {
+      userId: user.id, title: 'Z', checkoutTemplate: 'creator',
+      planos: [
+        { name: 'A', priceMode: 'fixed', amountCents: 1000, deliveryType: 'none' },
+        { name: 'B', priceMode: 'fixed', amountCents: 2000, deliveryType: 'none' },
+      ],
+      avatarImageUrl: 'https://i.ibb.co/link-avatar.png',
+      previewImageUrls: ['https://i.ibb.co/p1.png'],
+      checkoutTheme: 'light',
+      vitrineDisplayName: 'Loja da Ana',
+    });
+    const view = await getCheckoutView(testDb, link.slug);
+    expect(view?.avatarImageUrl).toBe('https://i.ibb.co/link-avatar.png');
+    expect(view?.previewImageUrls).toEqual(['https://i.ibb.co/p1.png']);
+    expect(view?.checkoutTheme).toBe('light');
+    expect(view?.vitrineDisplayName).toBe('Loja da Ana');
+    expect(view?.vitrineRatingLabel).toBeNull();
   });
 });

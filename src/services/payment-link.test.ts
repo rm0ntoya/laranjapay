@@ -5,6 +5,7 @@ import { createUser } from "@/test/factories";
 import { paymentLinks } from "@/db/schema";
 import {
   criarLink,
+  atualizarLink,
   listarLinks,
   getLinkById,
   pausarLink,
@@ -216,5 +217,51 @@ describe("payment-link service (CRUD + view)", () => {
 
     const [passAfter] = await testDb.select().from(paymentLinks).where(eq(paymentLinks.id, passLink.id));
     expect(passAfter.maxInstallmentsNoInterest).toBe(1); // default original, não afetado
+  });
+
+  it('cria link com banner/avatar/prévias/tema/campos do Vitrine', async () => {
+    const { user } = await createUser({});
+    const { link } = await criarLink(testDb, {
+      userId: user.id, title: 'Vitrine', checkoutTemplate: 'creator',
+      planos: [
+        { name: 'A', priceMode: 'fixed', amountCents: 1000, deliveryType: 'none' },
+        { name: 'B', priceMode: 'fixed', amountCents: 2000, deliveryType: 'none' },
+      ],
+      bannerImageUrl: 'https://i.ibb.co/banner.png',
+      avatarImageUrl: 'https://i.ibb.co/avatar.png',
+      previewImageUrls: ['https://i.ibb.co/1.png', 'https://i.ibb.co/2.png'],
+      checkoutTheme: 'light',
+      vitrineDisplayName: 'Loja da Ana',
+      vitrineRatingLabel: '4.9 ★',
+      vitrineContentLabel: '62 conteúdos',
+    });
+    expect(link.bannerImageUrl).toBe('https://i.ibb.co/banner.png');
+    expect(link.avatarImageUrl).toBe('https://i.ibb.co/avatar.png');
+    expect(link.checkoutTheme).toBe('light');
+    expect(link.vitrineDisplayName).toBe('Loja da Ana');
+    expect(link.vitrineRatingLabel).toBe('4.9 ★');
+    expect(link.vitrineContentLabel).toBe('62 conteúdos');
+  });
+
+  it('rejeita mais de 6 imagens de prévia', async () => {
+    const { user } = await createUser({});
+    const seven = Array.from({ length: 7 }, (_, i) => `https://i.ibb.co/${i}.png`);
+    await expect(criarLink(testDb, {
+      userId: user.id, title: 'X', checkoutTemplate: 'simples',
+      planos: [{ name: null, priceMode: 'fixed', amountCents: 1000, deliveryType: 'none' }],
+      previewImageUrls: seven,
+    })).rejects.toThrow('MUITAS_PREVIAS');
+  });
+
+  it('atualizarLink preserva banner/tema existentes quando não enviados', async () => {
+    const { user } = await createUser({});
+    const { link } = await criarLink(testDb, {
+      userId: user.id, title: 'Y', checkoutTemplate: 'simples',
+      planos: [{ name: null, priceMode: 'fixed', amountCents: 1000, deliveryType: 'none' }],
+      bannerImageUrl: 'https://i.ibb.co/banner.png', checkoutTheme: 'light',
+    });
+    const { link: updated } = await atualizarLink(testDb, { userId: user.id, id: link.id, title: 'Y renomeado' });
+    expect(updated.bannerImageUrl).toBe('https://i.ibb.co/banner.png');
+    expect(updated.checkoutTheme).toBe('light');
   });
 });
