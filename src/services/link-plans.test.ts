@@ -13,7 +13,7 @@ async function seedUserAndLink() {
     email: 'a@a.com', cpf: '11144477735', passwordHash: 'x', username: 'ana',
   }).returning({ id: users.id });
   const [l] = await testDb.insert(paymentLinks).values({
-    userId: u.id, slug: 'abc123', title: 'Teste', wallet: 'onlyup', status: 'active', checkoutTemplate: 'simples',
+    userId: u.id, slug: 'abc123', title: 'Teste', wallet: 'onlyup', status: 'active', checkoutTemplate: 'simples', priceMode: 'fixed',
   }).returning({ id: paymentLinks.id });
   return { userId: u.id, linkId: l.id };
 }

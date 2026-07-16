@@ -1,14 +1,16 @@
+CREATE TYPE "public"."plan_price_mode" AS ENUM('fixed', 'open');--> statement-breakpoint
+CREATE TYPE "public"."plan_delivery_type" AS ENUM('none', 'email_content');--> statement-breakpoint
 CREATE TABLE "link_plans" (
 	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
 	"link_id" uuid NOT NULL,
 	"name" text,
-	"price_mode" text NOT NULL DEFAULT 'fixed',
+	"price_mode" "plan_price_mode" NOT NULL DEFAULT 'fixed',
 	"amount_cents" bigint,
 	"min_amount_cents" bigint,
 	"max_amount_cents" bigint,
 	"is_default" boolean NOT NULL DEFAULT false,
 	"sort_order" integer NOT NULL DEFAULT 0,
-	"delivery_type" text NOT NULL DEFAULT 'none',
+	"delivery_type" "plan_delivery_type" NOT NULL DEFAULT 'none',
 	"delivery_content" text,
 	"delivery_email_subject" text,
 	"delivery_email_body" text,
