@@ -33,7 +33,13 @@ export const baseLinkInput = {
   // serviço (criarLink: `args.wallet ?? "onlyup"`); no update, `args.wallet ?? existing.wallet`
   // preserva. Optional puro faz a chave sumir do parse quando omitida — que é o correto aqui.
   wallet: z.enum(['onlyup', 'ggpix', 'asaas']).optional(),
-  bannerAssetId: z.string().uuid().nullable().optional(),
+  bannerImageUrl: z.string().url().nullable().optional(),
+  avatarImageUrl: z.string().url().nullable().optional(),
+  previewImageUrls: z.array(z.string().url()).max(6).optional(),
+  checkoutTheme: z.enum(['dark', 'light']).optional(),
+  vitrineDisplayName: z.string().max(80).nullable().optional(),
+  vitrineRatingLabel: z.string().max(40).nullable().optional(),
+  vitrineContentLabel: z.string().max(40).nullable().optional(),
   primaryColor: z.string().optional(),
   accentColor: z.string().optional(),
   nameFieldMode: z.enum(['off', 'optional', 'required']).optional(),
@@ -42,7 +48,6 @@ export const baseLinkInput = {
   expiresAt: z.string().datetime().nullable().optional(),
   maxUses: z.number().int().nonnegative().nullable().optional(),
   checkoutTemplate: z.enum(['simples', 'creator', 'formal', 'completo']).optional(),
-  previewAssetIdsJson: z.string().nullable().optional(),
   acceptsBoleto: z.boolean().optional(),
   acceptsCard: z.boolean().optional(),
   maxInstallments: z.number().int().min(1).max(12).optional(),
