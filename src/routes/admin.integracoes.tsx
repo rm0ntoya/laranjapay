@@ -29,6 +29,8 @@ const FIELD_LABELS: Record<string, string> = {
   API_KEY_SANDBOX: 'API Key (sandbox)',
   BASE_URL_SANDBOX: 'Base URL (sandbox)',
   WEBHOOK_TOKEN_SANDBOX: 'Webhook Token (sandbox)',
+  WEBHOOK_TOKEN_CRITICAL: 'Webhook Token (autorização crítica)',
+  WEBHOOK_TOKEN_CRITICAL_SANDBOX: 'Webhook Token (autorização crítica, sandbox)',
 };
 
 function SourceBadge({ source }: { source: 'db' | 'env' | 'none' }) {
