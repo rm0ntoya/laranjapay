@@ -61,3 +61,4 @@ export * from './temporary-pix-key-receipts';
 export * from './tutorials';
 export * from './pix-dict-lookups';
 export * from './payment-link-clicks';
+export * from './link-plans';
