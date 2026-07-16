@@ -16,7 +16,7 @@ export const Route = createFileRoute('/admin/integracoes')({
   component: Integracoes,
 });
 
-const PROVIDER_LABELS = { asaas: 'Asaas', ggpix: 'GGPix', didit: 'Didit (KYC)' } as const;
+const PROVIDER_LABELS = { asaas: 'Asaas', ggpix: 'GGPix', didit: 'Didit (KYC)', imgbb: 'ImgBB (upload de imagens)' } as const;
 type Provider = keyof typeof PROVIDER_LABELS;
 
 const FIELD_LABELS: Record<string, string> = {

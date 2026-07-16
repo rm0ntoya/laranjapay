@@ -2,19 +2,20 @@ import { createServerFn } from '@tanstack/react-start';
 import { z } from 'zod';
 import { adminMiddleware } from './admin.functions';
 
-const providerSchema = z.enum(['asaas', 'ggpix', 'didit']);
+const providerSchema = z.enum(['asaas', 'ggpix', 'didit', 'imgbb']);
 
 export const getProviderCredentialsFn = createServerFn({ method: 'GET' }).middleware([adminMiddleware])
   .handler(async () => {
     const { getDb } = await import('@/lib/server/db.server');
     const { listCredentials } = await import('@/services/provider-credentials');
     const db = getDb();
-    const [asaas, ggpix, didit] = await Promise.all([
+    const [asaas, ggpix, didit, imgbb] = await Promise.all([
       listCredentials(db, 'asaas'),
       listCredentials(db, 'ggpix'),
       listCredentials(db, 'didit'),
+      listCredentials(db, 'imgbb'),
     ]);
-    return { asaas, ggpix, didit };
+    return { asaas, ggpix, didit, imgbb };
   });
 
 export const setProviderCredentialFn = createServerFn({ method: 'POST' }).middleware([adminMiddleware])
