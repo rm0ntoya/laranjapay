@@ -1,9 +1,10 @@
+import { useState } from 'react';
 import { createFileRoute } from '@tanstack/react-router';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
-import { ShieldCheck, Mail, Wallet, KeyRound } from 'lucide-react';
+import { ShieldCheck, Mail, Wallet, KeyRound, Trash2 } from 'lucide-react';
 import { getPlatformSettingsFn, setKycEnabledFn, setWalletSettingsFn, setTempPixKeyEnabledFn, sendKycFeeAnnouncementFn } from '@/lib/api/admin-platform.functions';
-import { getTempPixKeyPoolStatusFn } from '@/lib/api/admin-temp-pix-key.functions';
+import { getTempPixKeyPoolStatusFn, listTempPixKeysFn, deleteTempPixKeysFn, deleteAllTempPixKeysFn } from '@/lib/api/admin-temp-pix-key.functions';
 import { Switch } from '@/components/ui/switch';
 import { Badge } from '@/components/ui/badge';
 import type { WalletSettings } from '@/services/platform-settings';
@@ -79,6 +80,39 @@ function Configuracoes() {
     mutationFn: () => sendKycFeeAnnouncementFn(),
     onSuccess: (r) => toast.success(`Enviado para ${r.sent} de ${r.total} usuários${r.failed ? ` (${r.failed} falharam)` : ''}.`),
     onError: () => toast.error('Não foi possível enviar o comunicado.'),
+  });
+
+  const { data: tempPixKeys, isLoading: keysLoading } = useQuery({
+    queryKey: ['admin-temp-pix-keys-list'],
+    queryFn: () => listTempPixKeysFn(),
+  });
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const deletableKeys = (tempPixKeys ?? []).filter((k) => k.status !== 'DELETED' && k.status !== 'RETIRED');
+  const allSelected = deletableKeys.length > 0 && selectedIds.length === deletableKeys.length;
+
+  const invalidateKeysViews = () => {
+    qc.invalidateQueries({ queryKey: ['admin-temp-pix-keys-list'] });
+    qc.invalidateQueries({ queryKey: ['admin-temp-pix-key-pool'] });
+  };
+
+  const deleteSelected = useMutation({
+    mutationFn: () => deleteTempPixKeysFn({ data: { ids: selectedIds } }),
+    onSuccess: (r) => {
+      toast.success(`Exclusão solicitada: ${r.requested} chave(s)${r.failed ? `, ${r.failed} falharam` : ''}${r.skipped ? `, ${r.skipped} já excluídas` : ''}.`);
+      setSelectedIds([]);
+      invalidateKeysViews();
+    },
+    onError: () => toast.error('Não foi possível solicitar a exclusão das chaves selecionadas.'),
+  });
+
+  const deleteAll = useMutation({
+    mutationFn: () => deleteAllTempPixKeysFn(),
+    onSuccess: (r) => {
+      toast.success(`Exclusão solicitada: ${r.requested} chave(s)${r.failed ? `, ${r.failed} falharam` : ''}.`);
+      setSelectedIds([]);
+      invalidateKeysViews();
+    },
+    onError: () => toast.error('Não foi possível solicitar a exclusão de todas as chaves.'),
   });
 
   return (
@@ -225,6 +259,96 @@ function Configuracoes() {
             </>
           )}
         </div>
+      </div>
+
+      <div className="space-y-3 rounded-2xl border border-border bg-card p-5">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="flex items-start gap-3">
+            <span className="mt-0.5 grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-accent text-lp-orange">
+              <Trash2 className="h-5 w-5" />
+            </span>
+            <div>
+              <p className="font-semibold text-foreground">Deletar Chaves Pix Cadastradas</p>
+              <p className="mt-1 text-sm text-muted-foreground">
+                Solicita exclusão na Asaas — mesmo processo do ciclo automático. Chaves já excluídas
+                (Excluídas/Aposentadas) ficam de fora, mesmo que marcadas. Chave "Em uso" pode ser
+                excluída aqui mesmo assim; é uma ação manual do admin, não o ciclo natural.
+              </p>
+            </div>
+          </div>
+          <div className="flex shrink-0 gap-2">
+            <button
+              onClick={() => selectedIds.length > 0 && deleteSelected.mutate()}
+              disabled={selectedIds.length === 0 || deleteSelected.isPending || deleteAll.isPending}
+              className="rounded-xl border border-border px-3.5 py-2 text-sm font-semibold text-foreground disabled:opacity-40"
+            >
+              {deleteSelected.isPending ? 'Excluindo…' : `Deletar selecionadas (${selectedIds.length})`}
+            </button>
+            <button
+              onClick={() => {
+                if (deletableKeys.length === 0) return;
+                if (window.confirm(`Solicitar exclusão de TODAS as ${deletableKeys.length} chave(s) cadastradas? Não dá pra desfazer.`)) {
+                  deleteAll.mutate();
+                }
+              }}
+              disabled={deletableKeys.length === 0 || deleteSelected.isPending || deleteAll.isPending}
+              className="rounded-xl bg-destructive px-3.5 py-2 text-sm font-semibold text-destructive-foreground disabled:opacity-40"
+            >
+              {deleteAll.isPending ? 'Excluindo…' : 'Deletar todas'}
+            </button>
+          </div>
+        </div>
+
+        {keysLoading ? (
+          <p className="text-sm text-muted-foreground">Carregando…</p>
+        ) : deletableKeys.length === 0 ? (
+          <p className="text-sm text-muted-foreground">Nenhuma chave pra excluir no momento.</p>
+        ) : (
+          <div className="max-h-96 overflow-y-auto rounded-xl border border-border">
+            <table className="w-full text-sm">
+              <thead className="sticky top-0 bg-card">
+                <tr className="border-b border-border text-left text-xs uppercase tracking-wide text-muted-foreground">
+                  <th className="w-10 px-3 py-2">
+                    <input
+                      type="checkbox"
+                      checked={allSelected}
+                      onChange={(e) => setSelectedIds(e.target.checked ? deletableKeys.map((k) => k.id) : [])}
+                    />
+                  </th>
+                  <th className="px-3 py-2">Chave</th>
+                  <th className="px-3 py-2">Status</th>
+                  <th className="px-3 py-2">Criada em</th>
+                </tr>
+              </thead>
+              <tbody>
+                {deletableKeys.map((k) => (
+                  <tr key={k.id} className="border-b border-border last:border-0">
+                    <td className="px-3 py-2 align-top">
+                      <input
+                        type="checkbox"
+                        checked={selectedIds.includes(k.id)}
+                        onChange={(e) =>
+                          setSelectedIds((prev) => (e.target.checked ? [...prev, k.id] : prev.filter((id) => id !== k.id)))
+                        }
+                      />
+                    </td>
+                    <td className="max-w-[220px] truncate px-3 py-2 align-top font-mono text-xs text-foreground" title={k.pixKey ?? ''}>
+                      {k.pixKey ?? '—'}
+                    </td>
+                    <td className="px-3 py-2 align-top">
+                      <Badge variant={TEMP_PIX_KEY_BADGE_VARIANT[k.status] ?? 'neutral'}>
+                        {TEMP_PIX_KEY_STATUS_LABEL[k.status] ?? k.status}
+                      </Badge>
+                    </td>
+                    <td className="whitespace-nowrap px-3 py-2 align-top text-xs text-muted-foreground">
+                      {new Date(k.createdAt).toLocaleString('pt-BR')}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
       </div>
 
       <div className="flex items-start justify-between gap-4 rounded-2xl border border-border bg-card p-5">

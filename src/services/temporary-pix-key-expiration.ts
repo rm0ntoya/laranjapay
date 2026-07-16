@@ -65,6 +65,44 @@ export async function requestDeletionForExpiringKeys(
   return { requested, deniedRetry };
 }
 
+/** Mesma lógica de requestDeletionForExpiringKeys, mas por lista arbitrária de ids (uso
+ *  admin — "deletar chaves cadastradas" via painel, não pelo ciclo natural EXPIRING).
+ *  Chaves já DELETED/RETIRED são ignoradas (nada a fazer). Chaves ASSIGNED são incluídas
+ *  de propósito: é uma ação explícita do admin, não o ciclo automático — a sessão associada
+ *  (se houver) só fecha depois, quando pollDeletingKeys confirmar a exclusão na Asaas. */
+export async function requestDeletionForKeys(
+  db: DB, asaas: AsaasAddressKeysClient, ids: string[],
+): Promise<{ requested: number; skipped: number; failed: number }> {
+  if (ids.length === 0) return { requested: 0, skipped: 0, failed: 0 };
+  const rows = await db.select().from(temporaryPixKeys).where(inArray(temporaryPixKeys.id, ids));
+  let requested = 0;
+  let skipped = 0;
+  let failed = 0;
+
+  for (const row of rows) {
+    if (row.status === 'DELETED' || row.status === 'RETIRED') { skipped += 1; continue; }
+    if (!row.providerKeyId) { skipped += 1; continue; }
+    try {
+      const result = await asaas.delete(row.providerKeyId);
+      await db.update(temporaryPixKeys).set({
+        status: result.status === 'DELETED' ? 'DELETED' : 'DELETION_REQUESTED',
+        providerStatus: result.status,
+        deletionRequestedAt: new Date(),
+        deleteAttempts: row.deleteAttempts + 1,
+      }).where(eq(temporaryPixKeys.id, row.id));
+      requested += 1;
+    } catch (err) {
+      console.error('[temp-pix-key-expiration] falha ao solicitar exclusão (admin)', row.id, err);
+      await db.update(temporaryPixKeys).set({
+        deleteAttempts: row.deleteAttempts + 1,
+        lastErrorMessage: err instanceof Error ? err.message.slice(0, 500) : String(err),
+      }).where(eq(temporaryPixKeys.id, row.id));
+      failed += 1;
+    }
+  }
+  return { requested, skipped, failed };
+}
+
 export interface PollDeletingOpts {
   deletionTimeoutSeconds: number;
 }

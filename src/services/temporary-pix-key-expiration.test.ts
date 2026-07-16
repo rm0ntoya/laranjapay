@@ -2,7 +2,7 @@ import { describe, it, expect, beforeAll, beforeEach } from 'vitest';
 import { ensureMigrated, truncateAll, testDb } from '@/test/db';
 import { createUser } from '@/test/factories';
 import {
-  expireDueSessions, requestDeletionForExpiringKeys, pollDeletingKeys,
+  expireDueSessions, requestDeletionForExpiringKeys, requestDeletionForKeys, pollDeletingKeys,
 } from '@/services/temporary-pix-key-expiration';
 import { temporaryPixKeys, temporaryPixSessions } from '@/db/schema';
 import { eq } from 'drizzle-orm';
@@ -77,6 +77,63 @@ describe('temporary-pix-key-expiration', () => {
     const r = await requestDeletionForExpiringKeys(testDb, asaas);
     expect(r.deniedRetry).toBe(1);
     expect(called).toBe(false);
+  });
+
+  describe('requestDeletionForKeys (ação admin — lista arbitrária de ids)', () => {
+    it('solicita exclusão de uma chave ASSIGNED (admin pode forçar, fora do ciclo automático)', async () => {
+      const { user } = await createUser();
+      const { key } = await seedAssignedSession(user.id, false); // não expirada — só ASSIGNED
+      const asaas = createMockAsaasAddressKeys();
+
+      const r = await requestDeletionForKeys(testDb, asaas, [key.id]);
+      expect(r).toEqual({ requested: 1, skipped: 0, failed: 0 });
+
+      const [k] = await testDb.select().from(temporaryPixKeys).where(eq(temporaryPixKeys.id, key.id));
+      expect(k.status).toBe('DELETED');
+    });
+
+    it('ignora (skipped) chaves já DELETED/RETIRED, sem chamar a Asaas', async () => {
+      const [key] = await testDb.insert(temporaryPixKeys).values({
+        providerKeyId: 'addr_retired', pixKey: 'evp-retired', status: 'RETIRED',
+      }).returning();
+      const asaas = createMockAsaasAddressKeys();
+      let called = false;
+      asaas.delete = async () => { called = true; return { status: 'DELETED' }; };
+
+      const r = await requestDeletionForKeys(testDb, asaas, [key.id]);
+      expect(r).toEqual({ requested: 0, skipped: 1, failed: 0 });
+      expect(called).toBe(false);
+    });
+
+    it('registra failed e preserva a chave quando a Asaas recusa (não trava as outras)', async () => {
+      const [ok] = await testDb.insert(temporaryPixKeys).values({
+        providerKeyId: 'addr_ok', pixKey: 'evp-ok', status: 'EXPIRING',
+      }).returning();
+      const [bad] = await testDb.insert(temporaryPixKeys).values({
+        providerKeyId: 'addr_bad', pixKey: 'evp-bad', status: 'EXPIRING',
+      }).returning();
+
+      const asaas = createMockAsaasAddressKeys();
+      asaas.delete = async (id: string) => {
+        if (id === 'addr_bad') throw new Error('asaas: autorização crítica habilitada');
+        return { status: 'DELETED' };
+      };
+
+      const r = await requestDeletionForKeys(testDb, asaas, [ok.id, bad.id]);
+      expect(r).toEqual({ requested: 1, skipped: 0, failed: 1 });
+
+      const [okRow] = await testDb.select().from(temporaryPixKeys).where(eq(temporaryPixKeys.id, ok.id));
+      const [badRow] = await testDb.select().from(temporaryPixKeys).where(eq(temporaryPixKeys.id, bad.id));
+      expect(okRow.status).toBe('DELETED');
+      expect(badRow.status).toBe('EXPIRING');
+      expect(badRow.lastErrorMessage).toMatch(/autorização crítica/);
+    });
+
+    it('retorna zeros pra lista vazia sem tocar o banco', async () => {
+      const asaas = createMockAsaasAddressKeys();
+      const r = await requestDeletionForKeys(testDb, asaas, []);
+      expect(r).toEqual({ requested: 0, skipped: 0, failed: 0 });
+    });
   });
 
   it('pollDeletingKeys aposenta a chave (RETIRED) e fecha a sessão (CLOSED) quando a Asaas confirma DELETED', async () => {
