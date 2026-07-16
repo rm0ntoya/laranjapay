@@ -1,7 +1,6 @@
 import { pgTable, uuid, text, bigint, integer, boolean, timestamp, pgEnum, index, unique, check } from 'drizzle-orm/pg-core';
 import { sql } from 'drizzle-orm';
 import { users } from './users';
-import { linkAssets } from './link-assets';
 import { cobrancas } from './cobrancas';
 import { boletoCobrancas } from './boleto-cobrancas';
 import { cardCobrancas } from './card-cobrancas';
@@ -22,7 +21,13 @@ export const paymentLinks = pgTable('payment_links', {
   description: text('description'),
   feeMode: feeMode('fee_mode').notNull().default('absorb'),
   wallet: text('wallet').notNull().default('onlyup'),
-  bannerAssetId: uuid('banner_asset_id').references(() => linkAssets.id),
+  bannerImageUrl: text('banner_image_url'),
+  avatarImageUrl: text('avatar_image_url'),
+  previewImageUrlsJson: text('preview_image_urls_json'),
+  checkoutTheme: text('checkout_theme').notNull().default('dark'),
+  vitrineDisplayName: text('vitrine_display_name'),
+  vitrineRatingLabel: text('vitrine_rating_label'),
+  vitrineContentLabel: text('vitrine_content_label'),
   primaryColor: text('primary_color').notNull().default('#10b981'),
   accentColor: text('accent_color').notNull().default('#0ea5e9'),
   nameFieldMode: fieldMode('name_field_mode').notNull().default('required'),
@@ -33,7 +38,6 @@ export const paymentLinks = pgTable('payment_links', {
   usedCount: integer('used_count').notNull().default(0),
   status: linkStatus('status').notNull().default('active'),
   checkoutTemplate: checkoutTemplate('checkout_template').notNull().default('simples'),
-  previewAssetIdsJson: text('preview_asset_ids_json'),
   acceptsBoleto: boolean('accepts_boleto').notNull().default(false),
   acceptsCard: boolean('accepts_card').notNull().default(false),
   maxInstallments: integer('max_installments').notNull().default(1),
