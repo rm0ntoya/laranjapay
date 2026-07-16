@@ -41,6 +41,18 @@ function LockIcon() {
   );
 }
 
+/** Selo de confiança perto do botão de pagar — mesmo texto nos 5 templates. */
+function SecuritySeal({ color }: { color: string }) {
+  return (
+    <p style={{
+      display: "flex", alignItems: "center", justifyContent: "center", gap: 6,
+      fontSize: 12, color, opacity: 0.7, marginTop: 10, fontFamily: FONT,
+    }}>
+      <Lock style={{ width: 12, height: 12 }} /> Pagamento 100% seguro
+    </p>
+  );
+}
+
 /**
  * Seletor de plano compartilhado pelos templates default/Formal/Completo/Simples.
  * Some quando há só 1 plano (link de preço único) — nesse caso o `selectedPlanId`
@@ -390,42 +402,62 @@ function CheckoutPage() {
 
   const GREEN = "#22C55E";
 
+  // Task 7: paleta clara/escura derivada de `view.checkoutTheme` — o template Direto
+  // era sempre claro; `ink`/`inkBase` cobrem as ocorrências de opacidade variável
+  // (0.04 a 0.6) que não têm uma variável nomeada própria abaixo.
+  const isDark = view.checkoutTheme === "dark";
+  const pageBg = isDark ? "#0f0f0f" : "#FAFAF8";
+  const textColor = isDark ? "#fff" : "#0D0D0D";
+  const borderColor = isDark ? "rgba(255,255,255,.08)" : "rgba(13,13,13,0.06)";
+  const mutedText = isDark ? "rgba(255,255,255,.4)" : "rgba(13,13,13,0.35)";
+  const inkBase = isDark ? "255,255,255" : "13,13,13";
+  const ink = (o: number) => `rgba(${inkBase},${o})`;
+  const placeholderCls = isDark ? "placeholder:text-white/20" : "placeholder:text-black/20";
+  const optionalCls = isDark ? "text-white/30" : "text-black/30";
+
   return (
-    <div className="min-h-dvh" style={{ background: "#FAFAF8", fontFamily: "'Jost', sans-serif", color: "#0D0D0D" }}>
-      <div className="flex items-center justify-between px-6 py-4" style={{ borderBottom: "1px solid rgba(13,13,13,0.06)" }}>
-        <span className="text-sm font-semibold tracking-tight text-zinc-800">laranjapay</span>
-        <span className="flex items-center gap-1.5 text-xs font-medium" style={{ color: "rgba(13,13,13,0.35)" }}>
+    <div className="min-h-dvh" style={{ background: pageBg, fontFamily: "'Jost', sans-serif", color: textColor }}>
+      <div className="flex items-center justify-between px-6 py-4" style={{ borderBottom: `1px solid ${borderColor}` }}>
+        <span className="text-sm font-semibold tracking-tight" style={{ color: textColor }}>laranjapay</span>
+        <span className="flex items-center gap-1.5 text-xs font-medium" style={{ color: mutedText }}>
           <Lock className="h-3.5 w-3.5" style={{ color: GREEN }} /> PIX
         </span>
       </div>
       <div className="mx-auto max-w-md px-6 py-10">
+        {view.bannerImageUrl && (
+          <img
+            src={view.bannerImageUrl}
+            alt=""
+            style={{ width: "100%", aspectRatio: "16/6", objectFit: "cover", borderRadius: 16, marginBottom: 24 }}
+          />
+        )}
         {paid ? (
           <div className="grid place-items-center gap-4 py-16 text-center">
             <CheckCircle2 className="h-16 w-16" style={{ color: GREEN }} />
             <p className="text-2xl font-semibold" style={{ fontFamily: "'Bebas Neue', sans-serif", letterSpacing: "0.04em", fontSize: "clamp(1.5rem, 5vw, 2rem)" }}>PAGAMENTO CONFIRMADO!</p>
-            <p className="text-sm" style={{ color: "rgba(13,13,13,0.5)" }}>Obrigado. Você já pode fechar esta página.</p>
+            <p className="text-sm" style={{ color: ink(0.5) }}>Obrigado. Você já pode fechar esta página.</p>
           </div>
         ) : result ? (
           <div className="space-y-6">
             <div>
-              <p className="font-bold leading-none" style={{ fontSize: "clamp(3rem, 10vw, 5rem)", fontFamily: "'Bebas Neue', sans-serif", letterSpacing: "-0.02em", color: "#0D0D0D" }}>{brl(result.valor)}</p>
-              <div className="mt-1 h-px" style={{ background: "rgba(13,13,13,0.12)" }} />
+              <p className="font-bold leading-none" style={{ fontSize: "clamp(3rem, 10vw, 5rem)", fontFamily: "'Bebas Neue', sans-serif", letterSpacing: "-0.02em", color: textColor }}>{brl(result.valor)}</p>
+              <div className="mt-1 h-px" style={{ background: ink(0.12) }} />
               <p className="mt-2 text-base font-semibold">{view.title}</p>
             </div>
             <div className="space-y-3">
-              <p className="text-xs font-medium uppercase tracking-widest" style={{ color: "rgba(13,13,13,0.35)" }}>Escaneie ou copie o código PIX</p>
+              <p className="text-xs font-medium uppercase tracking-widest" style={{ color: mutedText }}>Escaneie ou copie o código PIX</p>
               {qrImage && (
                 <div className="grid place-items-center py-2">
-                  <img src={qrImage} alt="QR Code PIX" width={220} height={220} className="rounded-2xl bg-white p-3" style={{ border: "1px solid rgba(13,13,13,0.08)" }} />
+                  <img src={qrImage} alt="QR Code PIX" width={220} height={220} className="rounded-2xl bg-white p-3" style={{ border: `1px solid ${ink(0.08)}` }} />
                 </div>
               )}
-              <div className="rounded-xl p-4" style={{ background: "rgba(13,13,13,0.04)" }}>
-                <p className="break-all font-mono text-xs" style={{ color: "rgba(13,13,13,0.6)" }}>{result.qrCode}</p>
+              <div className="rounded-xl p-4" style={{ background: ink(0.04) }}>
+                <p className="break-all font-mono text-xs" style={{ color: ink(0.6) }}>{result.qrCode}</p>
               </div>
-              <button onClick={() => { navigator.clipboard?.writeText(result.qrCode); setCopied(true); setTimeout(() => setCopied(false), 1500); }} className="flex w-full items-center justify-center gap-2 rounded-xl py-4 text-sm font-bold transition-all" style={{ background: copied ? GREEN : "#0D0D0D", color: copied ? "#0D0D0D" : GREEN }}>
+              <button onClick={() => { navigator.clipboard?.writeText(result.qrCode); setCopied(true); setTimeout(() => setCopied(false), 1500); }} className="flex w-full items-center justify-center gap-2 rounded-xl py-4 text-sm font-bold transition-all" style={{ background: copied ? GREEN : textColor, color: copied ? textColor : GREEN }}>
                 {copied ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />} {copied ? "Copiado!" : "Copiar código PIX"}
               </button>
-              <p className="flex items-center justify-center gap-2 text-xs" style={{ color: "rgba(13,13,13,0.35)" }}>
+              <p className="flex items-center justify-center gap-2 text-xs" style={{ color: mutedText }}>
                 <Loader2 className="h-3 w-3 animate-spin" /> Aguardando pagamento
               </p>
             </div>
@@ -433,16 +465,16 @@ function CheckoutPage() {
         ) : boletoResult ? (
           <div className="space-y-6">
             <div>
-              <p className="font-bold leading-none" style={{ fontSize: "clamp(3rem, 10vw, 5rem)", fontFamily: "'Bebas Neue', sans-serif", letterSpacing: "-0.02em", color: "#0D0D0D" }}>{displayValue}</p>
-              <div className="mt-1 h-px" style={{ background: "rgba(13,13,13,0.12)" }} />
+              <p className="font-bold leading-none" style={{ fontSize: "clamp(3rem, 10vw, 5rem)", fontFamily: "'Bebas Neue', sans-serif", letterSpacing: "-0.02em", color: textColor }}>{displayValue}</p>
+              <div className="mt-1 h-px" style={{ background: ink(0.12) }} />
               <p className="mt-2 text-base font-semibold">{view.title}</p>
             </div>
             <div className="space-y-3">
-              <p className="text-xs font-medium uppercase tracking-widest" style={{ color: "rgba(13,13,13,0.35)" }}>Boleto gerado</p>
-              <a href={`/boleto/${boletoResult.boletoId}`} target="_blank" rel="noopener noreferrer" className="flex w-full items-center justify-center gap-2 rounded-xl py-4 text-sm font-bold transition-all" style={{ background: "#0D0D0D", color: GREEN }}>
+              <p className="text-xs font-medium uppercase tracking-widest" style={{ color: mutedText }}>Boleto gerado</p>
+              <a href={`/boleto/${boletoResult.boletoId}`} target="_blank" rel="noopener noreferrer" className="flex w-full items-center justify-center gap-2 rounded-xl py-4 text-sm font-bold transition-all" style={{ background: textColor, color: GREEN }}>
                 <FileText className="h-4 w-4" /> Baixar / ver boleto
               </a>
-              <p className="flex items-center justify-center gap-2 text-xs" style={{ color: "rgba(13,13,13,0.35)" }}>
+              <p className="flex items-center justify-center gap-2 text-xs" style={{ color: mutedText }}>
                 <Loader2 className="h-3 w-3 animate-spin" /> Aguardando pagamento do boleto
               </p>
             </div>
@@ -450,24 +482,24 @@ function CheckoutPage() {
         ) : (
           <div className="space-y-8">
             <div>
-              <p className="font-bold leading-none" style={{ fontSize: "clamp(3rem, 10vw, 5rem)", fontFamily: "'Bebas Neue', sans-serif", letterSpacing: "-0.02em", color: "#0D0D0D" }}>{displayValue}</p>
-              <div className="mt-2 h-px" style={{ background: "rgba(13,13,13,0.12)" }} />
+              <p className="font-bold leading-none" style={{ fontSize: "clamp(3rem, 10vw, 5rem)", fontFamily: "'Bebas Neue', sans-serif", letterSpacing: "-0.02em", color: textColor }}>{displayValue}</p>
+              <div className="mt-2 h-px" style={{ background: ink(0.12) }} />
               <p className="mt-3 text-lg font-semibold tracking-tight">{view.title}</p>
-              {view.description && <p className="mt-1 text-sm" style={{ color: "rgba(13,13,13,0.5)" }}>{view.description}</p>}
+              {view.description && <p className="mt-1 text-sm" style={{ color: ink(0.5) }}>{view.description}</p>}
             </div>
-            <PlanSelector planos={view.planos} selectedId={selectedPlanId} onSelect={setSelectedPlanId} accent={GREEN} variant="light" />
+            <PlanSelector planos={view.planos} selectedId={selectedPlanId} onSelect={setSelectedPlanId} accent={GREEN} variant={isDark ? "dark" : "light"} />
             {view.acceptsBoleto || view.acceptsCard ? (
               <div className="flex gap-2">
-                <button type="button" onClick={() => setMetodo("pix")} className="flex flex-1 items-center justify-center gap-1.5 rounded-full px-3 py-2 text-xs font-semibold transition-all" style={{ background: metodo === "pix" ? `${GREEN}18` : "rgba(13,13,13,0.04)", color: metodo === "pix" ? GREEN : "rgba(13,13,13,0.4)", border: metodo === "pix" ? `1px solid ${GREEN}` : "1px solid transparent" }}>
+                <button type="button" onClick={() => setMetodo("pix")} className="flex flex-1 items-center justify-center gap-1.5 rounded-full px-3 py-2 text-xs font-semibold transition-all" style={{ background: metodo === "pix" ? `${GREEN}18` : ink(0.04), color: metodo === "pix" ? GREEN : ink(0.4), border: metodo === "pix" ? `1px solid ${GREEN}` : "1px solid transparent" }}>
                   <QrCode className="h-3.5 w-3.5" /> PIX
                 </button>
                 {view.acceptsBoleto && (
-                  <button type="button" onClick={() => setMetodo("boleto")} className="flex flex-1 items-center justify-center gap-1.5 rounded-full px-3 py-2 text-xs font-semibold transition-all" style={{ background: metodo === "boleto" ? `${GREEN}18` : "rgba(13,13,13,0.04)", color: metodo === "boleto" ? GREEN : "rgba(13,13,13,0.4)", border: metodo === "boleto" ? `1px solid ${GREEN}` : "1px solid transparent" }}>
+                  <button type="button" onClick={() => setMetodo("boleto")} className="flex flex-1 items-center justify-center gap-1.5 rounded-full px-3 py-2 text-xs font-semibold transition-all" style={{ background: metodo === "boleto" ? `${GREEN}18` : ink(0.04), color: metodo === "boleto" ? GREEN : ink(0.4), border: metodo === "boleto" ? `1px solid ${GREEN}` : "1px solid transparent" }}>
                     <FileText className="h-3.5 w-3.5" /> Boleto
                   </button>
                 )}
                 {view.acceptsCard && (
-                  <button type="button" onClick={() => setMetodo("card")} className="flex flex-1 items-center justify-center gap-1.5 rounded-full px-3 py-2 text-xs font-semibold transition-all" style={{ background: metodo === "card" ? `${GREEN}18` : "rgba(13,13,13,0.04)", color: metodo === "card" ? GREEN : "rgba(13,13,13,0.4)", border: metodo === "card" ? `1px solid ${GREEN}` : "1px solid transparent" }}>
+                  <button type="button" onClick={() => setMetodo("card")} className="flex flex-1 items-center justify-center gap-1.5 rounded-full px-3 py-2 text-xs font-semibold transition-all" style={{ background: metodo === "card" ? `${GREEN}18` : ink(0.04), color: metodo === "card" ? GREEN : ink(0.4), border: metodo === "card" ? `1px solid ${GREEN}` : "1px solid transparent" }}>
                     <CreditCard className="h-3.5 w-3.5" /> Cartão
                   </button>
                 )}
@@ -484,9 +516,9 @@ function CheckoutPage() {
                 servidor rejeita com AMOUNT_BELOW_MIN. Renderiza fora do ternário
                 método-dependente, igual ao FormalCheckout. */}
             {selectedPlano?.priceMode === "open" && (
-              <div className="border-b py-3" style={{ borderColor: "rgba(13,13,13,0.12)" }}>
-                <p className="mb-1 text-xs font-medium uppercase tracking-widest" style={{ color: "rgba(13,13,13,0.35)" }}>Valor</p>
-                <input id="checkout-amount" value={amount} onChange={(e) => setAmount(e.target.value)} inputMode="decimal" placeholder="R$ 0,00" className="w-full bg-transparent py-1 text-base font-medium outline-none placeholder:text-black/20" />
+              <div className="border-b py-3" style={{ borderColor: ink(0.12) }}>
+                <p className="mb-1 text-xs font-medium uppercase tracking-widest" style={{ color: mutedText }}>Valor</p>
+                <input id="checkout-amount" value={amount} onChange={(e) => setAmount(e.target.value)} inputMode="decimal" placeholder="R$ 0,00" className={`w-full bg-transparent py-1 text-base font-medium outline-none ${placeholderCls}`} />
               </div>
             )}
             {metodo === "card" ? (
@@ -498,45 +530,46 @@ function CheckoutPage() {
                   ? (amount ? Math.round(parseFloat(amount.replace(",", ".")) * 100) : undefined)
                   : selectedPlano?.amountCents ?? undefined}
                 couponCode={coupon}
-                inputStyle={{ width: "100%", background: "transparent", border: "none", borderBottom: "1px solid rgba(13,13,13,0.12)", borderRadius: 0, padding: "6px 0", color: "#0D0D0D", fontWeight: 500, fontSize: 15, fontFamily: "'Jost', sans-serif", outline: "none" }}
-                labelStyle={{ display: "block", marginBottom: 4, fontSize: 11, fontWeight: 500, textTransform: "uppercase", letterSpacing: "0.05em", color: "rgba(13,13,13,0.35)" }}
+                inputStyle={{ width: "100%", background: "transparent", border: "none", borderBottom: `1px solid ${ink(0.12)}`, borderRadius: 0, padding: "6px 0", color: textColor, fontWeight: 500, fontSize: 15, fontFamily: "'Jost', sans-serif", outline: "none" }}
+                labelStyle={{ display: "block", marginBottom: 4, fontSize: 11, fontWeight: 500, textTransform: "uppercase", letterSpacing: "0.05em", color: mutedText }}
                 accent="#0D0D0D"
               />
             ) : (
             <>
             <div className="space-y-0">
               {(view.fields.name !== "off" || metodo === "boleto") && (
-                <div className="border-b py-3" style={{ borderColor: "rgba(13,13,13,0.12)" }}>
-                  <p className="mb-1 text-xs font-medium uppercase tracking-widest" style={{ color: "rgba(13,13,13,0.35)" }}>Nome {view.fields.name !== "required" && metodo !== "boleto" && <span className="normal-case tracking-normal text-black/30"> (opcional)</span>}</p>
-                  <input id="checkout-name" value={payerName} onChange={(e) => setPayerName(e.target.value)} placeholder="Seu nome completo" className="w-full bg-transparent py-1 text-base font-medium outline-none placeholder:text-black/20" />
+                <div className="border-b py-3" style={{ borderColor: ink(0.12) }}>
+                  <p className="mb-1 text-xs font-medium uppercase tracking-widest" style={{ color: mutedText }}>Nome {view.fields.name !== "required" && metodo !== "boleto" && <span className={`normal-case tracking-normal ${optionalCls}`}> (opcional)</span>}</p>
+                  <input id="checkout-name" value={payerName} onChange={(e) => setPayerName(e.target.value)} placeholder="Seu nome completo" className={`w-full bg-transparent py-1 text-base font-medium outline-none ${placeholderCls}`} />
                 </div>
               )}
               {view.fields.email !== "off" && (
-                <div className="border-b py-3" style={{ borderColor: "rgba(13,13,13,0.12)" }}>
-                  <p className="mb-1 text-xs font-medium uppercase tracking-widest" style={{ color: "rgba(13,13,13,0.35)" }}>Email {view.fields.email !== "required" && <span className="normal-case tracking-normal text-black/30"> (opcional)</span>}</p>
-                  <input id="checkout-email" value={payerEmail} onChange={(e) => setPayerEmail(e.target.value)} type="email" placeholder="seu@email.com" className="w-full bg-transparent py-1 text-base font-medium outline-none placeholder:text-black/20" />
+                <div className="border-b py-3" style={{ borderColor: ink(0.12) }}>
+                  <p className="mb-1 text-xs font-medium uppercase tracking-widest" style={{ color: mutedText }}>Email {view.fields.email !== "required" && <span className={`normal-case tracking-normal ${optionalCls}`}> (opcional)</span>}</p>
+                  <input id="checkout-email" value={payerEmail} onChange={(e) => setPayerEmail(e.target.value)} type="email" placeholder="seu@email.com" className={`w-full bg-transparent py-1 text-base font-medium outline-none ${placeholderCls}`} />
                 </div>
               )}
               {(view.fields.cpf !== "off" || metodo === "boleto") && (
-                <div className="border-b py-3" style={{ borderColor: "rgba(13,13,13,0.12)" }}>
-                  <p className="mb-1 text-xs font-medium uppercase tracking-widest" style={{ color: "rgba(13,13,13,0.35)" }}>CPF {view.fields.cpf !== "required" && metodo !== "boleto" && <span className="normal-case tracking-normal text-black/30"> (opcional)</span>}</p>
-                  <input id="checkout-cpf" value={payerCpf} onChange={(e) => setPayerCpf(e.target.value)} placeholder="000.000.000-00" className="w-full bg-transparent py-1 text-base font-medium outline-none placeholder:text-black/20" />
+                <div className="border-b py-3" style={{ borderColor: ink(0.12) }}>
+                  <p className="mb-1 text-xs font-medium uppercase tracking-widest" style={{ color: mutedText }}>CPF {view.fields.cpf !== "required" && metodo !== "boleto" && <span className={`normal-case tracking-normal ${optionalCls}`}> (opcional)</span>}</p>
+                  <input id="checkout-cpf" value={payerCpf} onChange={(e) => setPayerCpf(e.target.value)} placeholder="000.000.000-00" className={`w-full bg-transparent py-1 text-base font-medium outline-none ${placeholderCls}`} />
                 </div>
               )}
-              <div className="border-b py-3" style={{ borderColor: "rgba(13,13,13,0.12)" }}>
-                <p className="mb-1 text-xs font-medium uppercase tracking-widest" style={{ color: "rgba(13,13,13,0.35)" }}>Cupom <span className="normal-case tracking-normal text-black/30">(opcional)</span></p>
-                <input id="checkout-coupon" value={coupon} onChange={(e) => setCoupon(e.target.value.toUpperCase())} placeholder="CUPOM10" className="w-full bg-transparent py-1 text-base font-medium outline-none placeholder:text-black/20" />
+              <div className="border-b py-3" style={{ borderColor: ink(0.12) }}>
+                <p className="mb-1 text-xs font-medium uppercase tracking-widest" style={{ color: mutedText }}>Cupom <span className={`normal-case tracking-normal ${optionalCls}`}>(opcional)</span></p>
+                <input id="checkout-coupon" value={coupon} onChange={(e) => setCoupon(e.target.value.toUpperCase())} placeholder="CUPOM10" className={`w-full bg-transparent py-1 text-base font-medium outline-none ${placeholderCls}`} />
               </div>
             </div>
-            {view.feeMode === "pass" && <p className="text-xs" style={{ color: "rgba(13,13,13,0.4)" }}>A taxa de processamento será somada ao valor.</p>}
+            {view.feeMode === "pass" && <p className="text-xs" style={{ color: ink(0.4) }}>A taxa de processamento será somada ao valor.</p>}
             {criar.isError && <p className="text-sm text-red-500">{(criar.error as { message?: string })?.message ?? "Não foi possível gerar o pagamento."}</p>}
             <div className="space-y-3">
-              <button onClick={() => criar.mutate()} disabled={criar.isPending || !canSubmit} className="flex w-full items-center justify-center gap-2 rounded-xl py-4 text-sm font-bold tracking-wider uppercase transition-all disabled:opacity-50" style={{ background: "#0D0D0D", color: GREEN }}>
+              <button onClick={() => criar.mutate()} disabled={criar.isPending || !canSubmit} className="flex w-full items-center justify-center gap-2 rounded-xl py-4 text-sm font-bold tracking-wider uppercase transition-all disabled:opacity-50" style={{ background: textColor, color: GREEN }}>
                 {criar.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : metodo === "boleto" ? `Gerar boleto ${displayValue !== "Você escolhe" ? displayValue : ""}` : `Pagar ${displayValue !== "Você escolhe" ? displayValue : ""} com PIX`}
               </button>
-              <p className="flex items-center justify-center gap-1.5 text-xs" style={{ color: "rgba(13,13,13,0.3)" }}>
+              <p className="flex items-center justify-center gap-1.5 text-xs" style={{ color: ink(0.3) }}>
                 <Lock className="h-3 w-3" /> {metodo === "boleto" ? "Boleto bancário · Dados criptografados" : "PIX via Banco Central · Dados criptografados"}
               </p>
+              <SecuritySeal color={mutedText} />
             </div>
             </>
             )}

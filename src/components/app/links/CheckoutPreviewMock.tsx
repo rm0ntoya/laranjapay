@@ -12,7 +12,7 @@ export function CheckoutPreviewMock({
   description,
   primaryColor,
   accentColor,
-  bannerAssetId,
+  bannerImageUrl,
   hasDelivery,
 }: {
   template: "simples" | "creator" | "formal" | "completo";
@@ -20,11 +20,11 @@ export function CheckoutPreviewMock({
   description: string | null;
   primaryColor: string;
   accentColor: string;
-  bannerAssetId: string | null;
+  bannerImageUrl: string | null;
   hasDelivery: boolean;
 }) {
-  const banner = bannerAssetId
-    ? `center/cover url(/api/link-asset/${bannerAssetId})`
+  const banner = bannerImageUrl
+    ? `center/cover url(${bannerImageUrl})`
     : `linear-gradient(135deg, ${primaryColor}, ${accentColor})`;
 
   if (template === "creator") {
