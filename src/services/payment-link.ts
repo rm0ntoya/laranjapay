@@ -5,22 +5,19 @@ import type { AsaasBoletoClient } from "@/lib/payments/asaas/boleto";
 import type { AsaasCustomersClient } from "@/lib/payments/asaas/customers";
 import {
   paymentLinks,
-  products,
-  offers,
   cobrancas,
   boletoCobrancas,
   linkPayments,
   users,
   linkSubscribers,
+  linkPlans,
   type PaymentLink,
-  type CreatorPack,
   type LinkPlan,
 } from "@/db/schema";
 import {
   generateSlug,
   isValidHexColor,
-  resolveBasePriceCents,
-  type PriceMode,
+  resolvePlanPrice,
 } from "@/domain/payment-link";
 import { cashInFace, cashInNet, fee, MIN_PIX_CENTS } from "@/domain/fee/fee-engine";
 import { validateCoupon } from "@/services/coupon";
@@ -298,15 +295,21 @@ export async function ativarLink(db: DB, args: { userId: string; id: string }): 
   if (res.length === 0) throw new NotFoundError("link não encontrado");
 }
 
+export interface CheckoutViewPlano {
+  id: string;
+  name: string | null;
+  priceMode: "fixed" | "open";
+  amountCents: number | null;
+  minAmountCents: number | null;
+  maxAmountCents: number | null;
+}
+
 export interface CheckoutView {
   linkId: string;
   slug: string;
   title: string;
   description: string | null;
-  priceMode: PriceMode;
-  amountCents: number | null;
-  minAmountCents: number | null;
-  maxAmountCents: number | null;
+  planos: CheckoutViewPlano[];
   feeMode: "absorb" | "pass";
   bannerAssetId: string | null;
   primaryColor: string;
@@ -316,9 +319,7 @@ export interface CheckoutView {
   paused: boolean;
   exhausted: boolean;
   checkoutTemplate: "simples" | "creator" | "formal" | "completo";
-  creatorPacks: CreatorPack[] | null;
   previewAssetIds: string[];
-  hasDelivery: boolean;
   avatarAssetId: string | null;
   subscriberCount: number;
   acceptsBoleto: boolean;
@@ -327,7 +328,10 @@ export interface CheckoutView {
   maxInstallmentsNoInterest: number;
 }
 
-/** Dados públicos do checkout. NÃO expõe userId nem custo interno. */
+/** Dados públicos do checkout. NÃO expõe userId nem custo interno. Preço nunca é um valor
+ *  solto no topo — sempre a lista de planos (`link_plans`), servindo de base pra o front
+ *  sempre mandar `planId` explícito nas mutations de cobrança (fecha a vulnerabilidade de
+ *  preço manipulável do Creator antigo, ver `resolveCheckoutPricing`). */
 export async function getCheckoutView(db: DB, slug: string): Promise<CheckoutView | null> {
   let resolved;
   try {
@@ -335,7 +339,7 @@ export async function getCheckoutView(db: DB, slug: string): Promise<CheckoutVie
   } catch {
     return null;
   }
-  const { link: l, offer } = resolved;
+  const { link: l } = resolved;
 
   // Fetch avatar from users table
   const [userRow] = await db
@@ -349,16 +353,21 @@ export async function getCheckoutView(db: DB, slug: string): Promise<CheckoutVie
     .from(linkSubscribers)
     .where(eq(linkSubscribers.linkId, l.id));
 
-  const amountCents = l.priceMode === "offer" ? (offer?.priceCents ?? null) : l.amountCents;
+  const planos = await listarPlanos(db, l.id);
+
   return {
     linkId: l.id,
     slug: l.slug,
     title: l.title,
     description: l.description,
-    priceMode: l.priceMode,
-    amountCents,
-    minAmountCents: l.minAmountCents,
-    maxAmountCents: l.maxAmountCents,
+    planos: planos.map((p) => ({
+      id: p.id,
+      name: p.name,
+      priceMode: p.priceMode,
+      amountCents: p.amountCents,
+      minAmountCents: p.minAmountCents,
+      maxAmountCents: p.maxAmountCents,
+    })),
     feeMode: l.feeMode,
     bannerAssetId: l.bannerAssetId,
     primaryColor: l.primaryColor,
@@ -373,9 +382,7 @@ export async function getCheckoutView(db: DB, slug: string): Promise<CheckoutVie
     paused: l.status === "paused",
     exhausted: l.maxUses != null && l.usedCount >= l.maxUses,
     checkoutTemplate: l.checkoutTemplate ?? "simples",
-    creatorPacks: l.creatorPacksJson ? JSON.parse(l.creatorPacksJson) as CreatorPack[] : null,
     previewAssetIds: l.previewAssetIdsJson ? JSON.parse(l.previewAssetIdsJson) as string[] : [],
-    hasDelivery: l.hasDelivery ?? false,
     avatarAssetId: userRow?.avatarAssetId ?? null,
     subscriberCount: Number(countRow?.cnt ?? 0),
     acceptsBoleto: l.acceptsBoleto,
@@ -391,10 +398,11 @@ const COBRANCA_TTL_MS = 30 * 60 * 1000;
 
 export interface CriarCheckoutArgs {
   slug: string;
+  planId: string;
   payerName?: string;
   payerEmail?: string;
   payerCpf?: string;
-  amountCents?: number; // só modo open
+  amountCents?: number; // só usado de fato se o plano resolvido for priceMode='open'
   couponCode?: string;
   postbackUrl: string;
 }
@@ -405,31 +413,25 @@ export interface CheckoutResult {
   valorExibicaoCents: number; // o que o comprador paga
 }
 
-/** Pricing compartilhado do checkout (PIX/boleto/…): valida a oferta quando `priceMode`
- *  é 'offer', resolve o preço-base e aplica o cupom. Lança INVALID_AMOUNT se o valor
+/** Pricing compartilhado do checkout (PIX/boleto/cartão/…): SEMPRE resolve o preço a partir
+ *  de um `planId` explícito, escopado ao link (um `planId` de outro link é rejeitado com
+ *  PLAN_NOT_FOUND — sem isso, um atacante poderia apontar pro plano mais barato de OUTRO link
+ *  do mesmo lojista). `resolvePlanPrice` (Task 3) garante que planos `fixed` NUNCA aceitam
+ *  `buyerAmountCents` — é a correção estrutural da vulnerabilidade do Creator antigo, onde o
+ *  valor vinha solto do cliente. Aplica o cupom por cima e lança INVALID_AMOUNT se o valor
  *  final ficar <= 0. Roda dentro da transação de checkout do caller. */
 export async function resolveCheckoutPricing(
   tx: Tx,
   l: PaymentLink,
-  args: { amountCents?: number; couponCode?: string },
-): Promise<{ baseCents: number; discountCents: number; couponId: string | null }> {
-  let offerPriceCents: number | null = l.amountCents;
-  if (l.priceMode === "offer" && l.offerId) {
-    const [o] = await tx
-      .select({ price: offers.priceCents, isActive: offers.isActive })
-      .from(offers)
-      .where(eq(offers.id, l.offerId));
-    if (!o || !o.isActive) throw new DomainError("oferta indisponível", "OFFER_INACTIVE");
-    offerPriceCents = o.price ?? null;
-  }
-  const baseBefore = resolveBasePriceCents({
-    priceMode: l.priceMode,
-    amountCents: l.amountCents,
-    offerPriceCents,
-    buyerAmountCents: args.amountCents,
-    minAmountCents: l.minAmountCents,
-    maxAmountCents: l.maxAmountCents,
-  });
+  args: { planId: string; buyerAmountCents?: number; couponCode?: string },
+): Promise<{ baseCents: number; discountCents: number; couponId: string | null; planId: string }> {
+  const [plan] = await tx
+    .select()
+    .from(linkPlans)
+    .where(and(eq(linkPlans.id, args.planId), eq(linkPlans.linkId, l.id)));
+  if (!plan) throw new NotFoundError("PLAN_NOT_FOUND");
+
+  const baseBefore = resolvePlanPrice(plan, args.buyerAmountCents);
 
   let discountCents = 0;
   let couponId: string | null = null;
@@ -445,7 +447,7 @@ export async function resolveCheckoutPricing(
   }
   const baseCents = baseBefore - discountCents;
   if (baseCents <= 0) throw new DomainError("valor final inválido", "INVALID_AMOUNT");
-  return { baseCents, discountCents, couponId };
+  return { baseCents, discountCents, couponId, planId: plan.id };
 }
 
 /** Preview de parcelas do cartão para exibição ao comprador: para cada parcela de 1 até
@@ -453,11 +455,11 @@ export async function resolveCheckoutPricing(
  *  do limite "sem juros" (lojista absorve a taxa) ou se o repasse é aplicado ao comprador. */
 export async function previewCardInstallments(
   db: DB,
-  args: { slug: string; amountCents?: number; couponCode?: string },
+  args: { slug: string; planId: string; amountCents?: number; couponCode?: string },
 ): Promise<{ installments: number; buyerTotalCents: number; perInstallmentCents: number; noInterest: boolean }[]> {
   const { link: l } = await resolveCheckoutBySlug(db, args.slug);
   const { baseCents: base } = await db.transaction((tx) =>
-    resolveCheckoutPricing(tx, l, { amountCents: args.amountCents, couponCode: args.couponCode }),
+    resolveCheckoutPricing(tx, l, { planId: args.planId, buyerAmountCents: args.amountCents, couponCode: args.couponCode }),
   );
   const { resolveCardFee } = await import("@/services/card-fee");
 
@@ -500,7 +502,8 @@ export async function criarCheckoutCobranca(
     });
 
     const { baseCents: base, discountCents, couponId } = await resolveCheckoutPricing(tx, l, {
-      amountCents: args.amountCents,
+      planId: args.planId,
+      buyerAmountCents: args.amountCents,
       couponCode: args.couponCode,
     });
 
@@ -624,7 +627,8 @@ export async function criarBoletoCheckout(
     });
 
     const { baseCents: base, discountCents, couponId } = await resolveCheckoutPricing(tx, l, {
-      amountCents: args.amountCents,
+      planId: args.planId,
+      buyerAmountCents: args.amountCents,
       couponCode: args.couponCode,
     });
 

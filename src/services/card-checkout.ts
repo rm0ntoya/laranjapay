@@ -31,13 +31,14 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 
 export interface CriarCardCheckoutArgs {
   slug: string;
+  planId: string;
   payerName: string;
   payerEmail: string;
   payerCpf: string;
   postalCode: string;
   addressNumber: string;
   phone: string;
-  amountCents?: number; // só modo open
+  amountCents?: number; // só usado de fato se o plano resolvido for priceMode='open'
   couponCode?: string;
   installmentCount: number;
   remoteIp: string;
@@ -50,6 +51,7 @@ export type CardCheckoutResult =
 
 export interface CardCheckoutInput {
   slug: string;
+  planId: string;
   payerName: string;
   payerEmail: string;
   payerCpf: string;
@@ -100,6 +102,7 @@ export async function processarCheckoutCartao(
 
   return criarCardCheckout(db, cardClient, customersClient, {
     slug: data.slug,
+    planId: data.planId,
     payerName: data.payerName,
     payerEmail: data.payerEmail,
     payerCpf: data.payerCpf,
@@ -160,7 +163,8 @@ export async function criarCardCheckout(
     });
 
     const { baseCents: base, discountCents, couponId } = await resolveCheckoutPricing(tx, l, {
-      amountCents: args.amountCents,
+      planId: args.planId,
+      buyerAmountCents: args.amountCents,
       couponCode: args.couponCode,
     });
 

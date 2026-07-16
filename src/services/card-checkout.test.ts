@@ -91,11 +91,10 @@ async function createCardLink(
   userId: string,
   overrides: { acceptsCard?: boolean; maxInstallments?: number } = {},
 ) {
-  const l = await criarLink(testDb, {
+  const { link: l, planos } = await criarLink(testDb, {
     userId,
     title: 'Produto Cartão',
-    priceMode: 'fixed',
-    amountCents: 10000,
+    planos: [{ name: null, priceMode: 'fixed', amountCents: 10000, deliveryType: 'none' }],
     wallet: 'asaas',
   });
   await testDb
@@ -105,7 +104,7 @@ async function createCardLink(
       maxInstallments: overrides.maxInstallments ?? 12,
     })
     .where(eq(paymentLinks.id, l.id));
-  return l;
+  return { ...l, planId: planos[0].id };
 }
 
 const CARD = {
@@ -116,9 +115,10 @@ const CARD = {
   ccv: '842',
 };
 
-function baseArgs(slug: string) {
+function baseArgs(slug: string, planId: string) {
   return {
     slug,
+    planId,
     payerName: 'Comprador Teste',
     payerEmail: 'comprador@test.com',
     payerCpf: '123.456.789-09',
@@ -136,7 +136,7 @@ async function approvedCheckout(status = 'CONFIRMED') {
   const { user } = await createUser({ saldo: 0 });
   const link = await createCardLink(user.id);
   const cardClient = fakeCardClient({ status });
-  const res = await criarCardCheckout(testDb, cardClient, fakeCustomersClient(), baseArgs(link.slug));
+  const res = await criarCardCheckout(testDb, cardClient, fakeCustomersClient(), baseArgs(link.slug, link.planId));
   if (!res.ok) throw new Error('checkout deveria ter sido aprovado');
   return { user, link, cardCobrancaId: res.cardCobrancaId };
 }
@@ -156,7 +156,7 @@ describe('criarCardCheckout', () => {
     const link = await createCardLink(user.id, { acceptsCard: false });
 
     await expect(
-      criarCardCheckout(testDb, fakeCardClient(), fakeCustomersClient(), baseArgs(link.slug)),
+      criarCardCheckout(testDb, fakeCardClient(), fakeCustomersClient(), baseArgs(link.slug, link.planId)),
     ).rejects.toMatchObject({ code: 'CARD_NOT_ACCEPTED' });
   });
 
@@ -166,14 +166,14 @@ describe('criarCardCheckout', () => {
 
     await expect(
       criarCardCheckout(testDb, fakeCardClient(), fakeCustomersClient(), {
-        ...baseArgs(link.slug),
+        ...baseArgs(link.slug, link.planId),
         installmentCount: 6,
       }),
     ).rejects.toMatchObject({ code: 'INVALID_INSTALLMENTS' });
 
     await expect(
       criarCardCheckout(testDb, fakeCardClient(), fakeCustomersClient(), {
-        ...baseArgs(link.slug),
+        ...baseArgs(link.slug, link.planId),
         installmentCount: 0,
       }),
     ).rejects.toMatchObject({ code: 'INVALID_INSTALLMENTS' });
@@ -185,7 +185,7 @@ describe('criarCardCheckout', () => {
     const cardClient = fakeCardClient();
 
     const res = await criarCardCheckout(testDb, cardClient, fakeCustomersClient(), {
-      ...baseArgs(link.slug),
+      ...baseArgs(link.slug, link.planId),
       installmentCount: 3,
     });
 
@@ -239,7 +239,7 @@ describe('criarCardCheckout', () => {
     const { user } = await createUser({ saldo: 0 });
     const link = await createCardLink(user.id);
 
-    const res = await criarCardCheckout(testDb, fakeCardClient({ refuse: true }), fakeCustomersClient(), baseArgs(link.slug));
+    const res = await criarCardCheckout(testDb, fakeCardClient({ refuse: true }), fakeCustomersClient(), baseArgs(link.slug, link.planId));
 
     expect(res.ok).toBe(false);
     if (res.ok) return;
@@ -266,7 +266,7 @@ describe('criarCardCheckout', () => {
         testDb,
         fakeCardClient({ throwOnCharge: new Error('asaas indisponível') }),
         fakeCustomersClient(),
-        baseArgs(link.slug),
+        baseArgs(link.slug, link.planId),
       ),
     ).rejects.toThrow('asaas indisponível');
 
@@ -309,7 +309,7 @@ describe('criarCardCheckout', () => {
     await testDb.update(paymentLinks).set({ maxInstallmentsNoInterest: 1 }).where(eq(paymentLinks.id, link.id));
 
     const res = await criarCardCheckout(testDb, fakeCardClient(), fakeCustomersClient(), {
-      slug: link.slug, payerName: 'C', payerEmail: 'c@t.com', payerCpf: '11144477735',
+      slug: link.slug, planId: link.planId, payerName: 'C', payerEmail: 'c@t.com', payerCpf: '11144477735',
       postalCode: '01310100', addressNumber: '1', phone: '11999998888', installmentCount: 1,
       remoteIp: '203.0.113.1', card: { holderName: 'C', number: '4111111111111111', expiryMonth: '12', expiryYear: '2099', ccv: '123' },
     });
@@ -327,7 +327,7 @@ describe('criarCardCheckout', () => {
     await testDb.update(paymentLinks).set({ maxInstallmentsNoInterest: 6 }).where(eq(paymentLinks.id, link.id));
 
     const res = await criarCardCheckout(testDb, fakeCardClient(), fakeCustomersClient(), {
-      slug: link.slug, payerName: 'C', payerEmail: 'c@t.com', payerCpf: '11144477735',
+      slug: link.slug, planId: link.planId, payerName: 'C', payerEmail: 'c@t.com', payerCpf: '11144477735',
       postalCode: '01310100', addressNumber: '1', phone: '11999998888', installmentCount: 9,
       remoteIp: '203.0.113.1', card: { holderName: 'C', number: '4111111111111111', expiryMonth: '12', expiryYear: '2099', ccv: '123' },
     });
@@ -350,7 +350,7 @@ describe('criarCardCheckout', () => {
     ], marginPercentBps: 0, holdDays: 2, minAmountCents: 20000 });
 
     await expect(criarCardCheckout(testDb, fakeCardClient(), fakeCustomersClient(), {
-      slug: link.slug, payerName: 'C', payerEmail: 'c@t.com', payerCpf: '11144477735',
+      slug: link.slug, planId: link.planId, payerName: 'C', payerEmail: 'c@t.com', payerCpf: '11144477735',
       postalCode: '01310100', addressNumber: '1', phone: '11999998888', installmentCount: 1,
       remoteIp: '203.0.113.1', card: { holderName: 'C', number: '4111111111111111', expiryMonth: '12', expiryYear: '2099', ccv: '123' },
     })).rejects.toMatchObject({ code: 'AMOUNT_BELOW_MIN' });

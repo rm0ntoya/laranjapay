@@ -62,8 +62,7 @@ describe('payment-link + boleto (Task 13)', () => {
         criarLink(testDb, {
           userId: user.id,
           title: 'X',
-          priceMode: 'fixed',
-          amountCents: 5000,
+          planos: [{ name: null, priceMode: 'fixed', amountCents: 5000, deliveryType: 'none' }],
           acceptsBoleto: true,
         }),
       ).rejects.toMatchObject({ code: 'BOLETO_REQUIRES_ASAAS' });
@@ -75,8 +74,7 @@ describe('payment-link + boleto (Task 13)', () => {
         criarLink(testDb, {
           userId: user.id,
           title: 'X',
-          priceMode: 'fixed',
-          amountCents: 5000,
+          planos: [{ name: null, priceMode: 'fixed', amountCents: 5000, deliveryType: 'none' }],
           wallet: 'ggpix',
           acceptsBoleto: true,
         }),
@@ -85,11 +83,10 @@ describe('payment-link + boleto (Task 13)', () => {
 
     it('aceita criarLink com acceptsBoleto=true e wallet=asaas', async () => {
       const { user } = await createUser({});
-      const l = await criarLink(testDb, {
+      const { link: l } = await criarLink(testDb, {
         userId: user.id,
         title: 'X',
-        priceMode: 'fixed',
-        amountCents: 5000,
+        planos: [{ name: null, priceMode: 'fixed', amountCents: 5000, deliveryType: 'none' }],
         wallet: 'asaas',
         acceptsBoleto: true,
       });
@@ -99,11 +96,10 @@ describe('payment-link + boleto (Task 13)', () => {
 
     it('rejeita atualizarLink ligando acceptsBoleto num link com wallet onlyup', async () => {
       const { user } = await createUser({});
-      const l = await criarLink(testDb, {
+      const { link: l } = await criarLink(testDb, {
         userId: user.id,
         title: 'X',
-        priceMode: 'fixed',
-        amountCents: 5000,
+        planos: [{ name: null, priceMode: 'fixed', amountCents: 5000, deliveryType: 'none' }],
       });
       await expect(
         atualizarLink(testDb, { userId: user.id, id: l.id, acceptsBoleto: true }),
@@ -112,11 +108,10 @@ describe('payment-link + boleto (Task 13)', () => {
 
     it('permite atualizarLink ligando acceptsBoleto junto com wallet=asaas na mesma chamada', async () => {
       const { user } = await createUser({});
-      const l = await criarLink(testDb, {
+      const { link: l } = await criarLink(testDb, {
         userId: user.id,
         title: 'X',
-        priceMode: 'fixed',
-        amountCents: 5000,
+        planos: [{ name: null, priceMode: 'fixed', amountCents: 5000, deliveryType: 'none' }],
       });
       const updated = await atualizarLink(testDb, {
         userId: user.id,
@@ -124,8 +119,8 @@ describe('payment-link + boleto (Task 13)', () => {
         wallet: 'asaas',
         acceptsBoleto: true,
       });
-      expect(updated.wallet).toBe('asaas');
-      expect(updated.acceptsBoleto).toBe(true);
+      expect(updated.link.wallet).toBe('asaas');
+      expect(updated.link.acceptsBoleto).toBe(true);
     });
   });
 
@@ -134,8 +129,7 @@ describe('payment-link + boleto (Task 13)', () => {
       return criarLink(testDb, {
         userId,
         title: 'Produto Boleto',
-        priceMode: 'fixed',
-        amountCents: 10000,
+        planos: [{ name: null, priceMode: 'fixed', amountCents: 10000, deliveryType: 'none' }],
         wallet: 'asaas',
         acceptsBoleto: true,
         ...overrides,
@@ -144,12 +138,13 @@ describe('payment-link + boleto (Task 13)', () => {
 
     it('cria boleto_cobrancas + link_payments com boletoCobrancaId (não cobrancaId)', async () => {
       const { user } = await createUser({});
-      const l = await criarLinkComBoleto(user.id);
+      const { link: l, planos } = await criarLinkComBoleto(user.id);
       const boletoClient = fakeBoletoClient();
       const customersClient = fakeCustomersClient();
 
       const r = await criarBoletoCheckout(testDb, boletoClient, customersClient, {
         slug: l.slug,
+        planId: planos[0].id,
         payerName: 'Fulano Comprador',
         payerCpf: '529.982.247-25',
         postbackUrl: 'https://app.example/api/webhook/ggpix',
@@ -176,13 +171,14 @@ describe('payment-link + boleto (Task 13)', () => {
 
     it('rejeita checkout de boleto sem CPF do pagador', async () => {
       const { user } = await createUser({});
-      const l = await criarLinkComBoleto(user.id);
+      const { link: l, planos } = await criarLinkComBoleto(user.id);
       const boletoClient = fakeBoletoClient();
       const customersClient = fakeCustomersClient();
 
       await expect(
         criarBoletoCheckout(testDb, boletoClient, customersClient, {
           slug: l.slug,
+          planId: planos[0].id,
           payerName: 'Fulano Comprador',
           postbackUrl: 'https://app.example/api/webhook/ggpix',
         }),
@@ -192,13 +188,14 @@ describe('payment-link + boleto (Task 13)', () => {
 
     it('rejeita checkout de boleto sem nome do pagador', async () => {
       const { user } = await createUser({});
-      const l = await criarLinkComBoleto(user.id);
+      const { link: l, planos } = await criarLinkComBoleto(user.id);
       const boletoClient = fakeBoletoClient();
       const customersClient = fakeCustomersClient();
 
       await expect(
         criarBoletoCheckout(testDb, boletoClient, customersClient, {
           slug: l.slug,
+          planId: planos[0].id,
           payerCpf: '529.982.247-25',
           postbackUrl: 'https://app.example/api/webhook/ggpix',
         }),
@@ -207,11 +204,10 @@ describe('payment-link + boleto (Task 13)', () => {
 
     it('rejeita checkout de boleto quando o link não aceita boleto', async () => {
       const { user } = await createUser({});
-      const l = await criarLink(testDb, {
+      const { link: l, planos } = await criarLink(testDb, {
         userId: user.id,
         title: 'Só PIX',
-        priceMode: 'fixed',
-        amountCents: 10000,
+        planos: [{ name: null, priceMode: 'fixed', amountCents: 10000, deliveryType: 'none' }],
       });
       const boletoClient = fakeBoletoClient();
       const customersClient = fakeCustomersClient();
@@ -219,6 +215,7 @@ describe('payment-link + boleto (Task 13)', () => {
       await expect(
         criarBoletoCheckout(testDb, boletoClient, customersClient, {
           slug: l.slug,
+          planId: planos[0].id,
           payerName: 'Fulano',
           payerCpf: '529.982.247-25',
           postbackUrl: 'https://app.example/api/webhook/ggpix',
