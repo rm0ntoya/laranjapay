@@ -33,29 +33,35 @@ export async function chatCompletion(
       function: { name: t.name, description: t.description, parameters: t.parameters },
     })),
   };
-  const res = await fetch("https://openrouter.ai/api/v1/chat/completions", {
-    method: "POST",
-    headers: {
-      "content-type": "application/json",
-      Authorization: `Bearer ${apiKey}`,
-      "HTTP-Referer": "https://www.laranja.site",
-      "X-Title": "LaranjaPay Modo IA",
-    },
-    body: JSON.stringify(body),
-    signal: AbortSignal.timeout(30000),
-  });
-  if (!res.ok) {
-    const detail = await res.text().catch(() => "");
-    throw new OpenRouterError(`openrouter respondeu ${res.status}: ${detail}`, res.status);
+  try {
+    const res = await fetch("https://openrouter.ai/api/v1/chat/completions", {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        Authorization: `Bearer ${apiKey}`,
+        "HTTP-Referer": "https://www.laranja.site",
+        "X-Title": "LaranjaPay Modo IA",
+      },
+      body: JSON.stringify(body),
+      signal: AbortSignal.timeout(30000),
+    });
+    if (!res.ok) {
+      const detail = await res.text().catch(() => "");
+      throw new OpenRouterError(`openrouter respondeu ${res.status}: ${detail}`, res.status);
+    }
+    const json = await res.json();
+    const msg = json.choices?.[0]?.message ?? {};
+    const toolCalls: ToolCall[] = (msg.tool_calls ?? []).map((tc: { id: string; function: { name: string; arguments: string } }) => ({
+      id: tc.id,
+      name: tc.function.name,
+      arguments: JSON.parse(tc.function.arguments || "{}"),
+    }));
+    return { text: msg.content ?? "", toolCalls };
+  } catch (err) {
+    if (err instanceof OpenRouterError) throw err;
+    const message = err instanceof Error ? err.message : String(err);
+    throw new OpenRouterError(`openrouter falhou: ${message}`, 0);
   }
-  const json = await res.json();
-  const msg = json.choices?.[0]?.message ?? {};
-  const toolCalls: ToolCall[] = (msg.tool_calls ?? []).map((tc: { id: string; function: { name: string; arguments: string } }) => ({
-    id: tc.id,
-    name: tc.function.name,
-    arguments: JSON.parse(tc.function.arguments || "{}"),
-  }));
-  return { text: msg.content ?? "", toolCalls };
 }
 
 /** Valida a chave sem gastar tokens de modelo — usa o endpoint de créditos do OpenRouter. */

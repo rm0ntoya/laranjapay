@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { chatCompletion, validateApiKey } from './client';
+import { chatCompletion, validateApiKey, OpenRouterError } from './client';
 
 describe('openrouter client', () => {
   afterEach(() => vi.unstubAllGlobals());
@@ -36,6 +36,12 @@ describe('openrouter client', () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false, status: 401, text: async () => 'invalid key' }));
     await expect(chatCompletion('sk-bad', { model: 'x', system: '', messages: [], tools: [] }))
       .rejects.toMatchObject({ status: 401 });
+  });
+
+  it('chatCompletion lança OpenRouterError (não erro cru) quando fetch rejeita (timeout/rede)', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('network down')));
+    await expect(chatCompletion('sk-x', { model: 'x', system: '', messages: [], tools: [] }))
+      .rejects.toBeInstanceOf(OpenRouterError);
   });
 
   it('validateApiKey retorna true/false sem gastar tokens de modelo pago', async () => {
