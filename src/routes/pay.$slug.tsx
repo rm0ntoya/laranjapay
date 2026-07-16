@@ -2,7 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { generateQrWithLogoDataUrl } from "@/lib/qrcode-with-logo";
-import { Loader2, Copy, Check, CheckCircle2, ShieldCheck, QrCode, Store, Lock, Unlock, Eye, CreditCard, ChevronDown, Construction, Mail, FileText, Zap, Wallet, ShoppingCart, Star } from "lucide-react";
+import { Loader2, Copy, Check, CheckCircle2, ShieldCheck, QrCode, Store, Lock, Unlock, Eye, CreditCard, ChevronDown, Construction, FileText, Zap, Wallet, ShoppingCart, Star } from "lucide-react";
 import { getCheckoutFn, criarCheckoutCobrancaFn, getCheckoutStatusFn, criarCheckoutCartaoFn, previewCardInstallmentsFn } from "@/lib/api/payment-link.functions";
 import { subscribeLinkFn } from "@/lib/api/link-subscriber.functions";
 import { isValidCPF } from "@/domain/cpf";
@@ -41,6 +41,44 @@ function LockIcon() {
   );
 }
 
+/**
+ * Seletor de plano compartilhado pelos templates default/Formal/Completo/Simples.
+ * Some quando há só 1 plano (link de preço único) — nesse caso o `selectedPlanId`
+ * já foi inicializado com o único id e a mutation manda o `planId` de qualquer forma.
+ */
+function PlanSelector({ planos, selectedId, onSelect, accent }: {
+  planos: CheckoutView["planos"];
+  selectedId: string | null;
+  onSelect: (id: string) => void;
+  accent: string;
+}) {
+  if (planos.length <= 1) return null;
+  return (
+    <div style={{ display: "grid", gap: 8, marginBottom: 16 }}>
+      {planos.map((p) => (
+        <button
+          key={p.id}
+          type="button"
+          onClick={() => onSelect(p.id)}
+          style={{
+            display: "flex", justifyContent: "space-between", alignItems: "center",
+            padding: "12px 16px", borderRadius: 10, textAlign: "left", cursor: "pointer",
+            border: `2px solid ${selectedId === p.id ? accent : "rgba(255,255,255,.08)"}`,
+            background: selectedId === p.id ? `${accent}12` : "#141414",
+          }}
+        >
+          <span style={{ fontSize: 13, fontWeight: 600, color: "#fff" }}>{p.name ?? "Padrão"}</span>
+          <span style={{ fontSize: 14, fontWeight: 700, color: accent }}>
+            {p.priceMode === "fixed" && p.amountCents
+              ? new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(p.amountCents / 100)
+              : "Você escolhe"}
+          </span>
+        </button>
+      ))}
+    </div>
+  );
+}
+
 function EmBreveBtn() {
   return (
     <button disabled style={{ width: "100%", padding: "13px 0", background: "rgba(255,255,255,0.05)", color: "rgba(255,255,255,0.4)", border: "1px solid rgba(255,255,255,0.08)", borderRadius: 10, fontSize: 14, fontWeight: 700, cursor: "not-allowed", fontFamily: FONT, display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 6 }}>
@@ -63,6 +101,7 @@ function EmBreveBtn() {
  */
 function CardCheckoutForm({
   slug,
+  planId,
   maxInstallments,
   amountCents,
   couponCode,
@@ -71,11 +110,12 @@ function CardCheckoutForm({
   accent = ACCENT,
 }: {
   slug: string;
+  /** Plano explícito escolhido pelo comprador (Task 10) — o servidor resolve o preço
+   *  a partir dele (`resolveCheckoutPricing`), nunca de um valor solto do cliente. */
+  planId: string;
   maxInstallments: number;
-  /** Valor cobrado em centavos — usado tanto no cálculo de parcelas quanto enviado de
-   *  fato pro servidor. Obrigatório sempre que o preço não vem fixo do próprio link
-   *  (modo "open" ou pack do template Creator) — nesses casos o servidor não tem de
-   *  onde tirar o valor sozinho e cai no mínimo (0), rejeitando como AMOUNT_BELOW_MIN. */
+  /** Valor livre do comprador em centavos — só tem efeito se `planId` resolver pra um
+   *  plano priceMode='open' (buyerAmountCents no servidor); planos 'fixed' o ignoram. */
   amountCents?: number;
   couponCode?: string;
   inputStyle: React.CSSProperties;
@@ -101,9 +141,9 @@ function CardCheckoutForm({
   const numberDigits = number.replace(/\D/g, "");
 
   const { data: parcelas } = useQuery({
-    queryKey: ["card-installments", slug, amountCents, couponCode],
-    queryFn: () => previewCardInstallmentsFn({ data: { slug, amountCents, couponCode: couponCode || undefined } }),
-    enabled: maxInst > 1 && amountCents != null,
+    queryKey: ["card-installments", slug, planId, amountCents, couponCode],
+    queryFn: () => previewCardInstallmentsFn({ data: { slug, planId, buyerAmountCents: amountCents, couponCode: couponCode || undefined } }),
+    enabled: maxInst > 1,
   });
 
   const mutation = useMutation({
@@ -116,7 +156,8 @@ function CardCheckoutForm({
       addressNumber: addressNumber.trim(),
       phone: phone.replace(/\D/g, ""),
       installmentCount: installments,
-      amountCents,
+      planId,
+      buyerAmountCents: amountCents,
       couponCode: couponCode || undefined,
       card: {
         holderName: holderName.trim(),
@@ -256,6 +297,14 @@ function CheckoutPage() {
   const [metodo, setMetodo] = useState<"pix" | "boleto" | "card">("pix");
   const [boletoResult, setBoletoResult] = useState<{ boletoId: string; bankSlipUrl: string | null; invoiceUrl: string | null } | null>(null);
 
+  // Task 10: plano explícito escolhido pelo comprador — inicializa com o plano
+  // default (name === null, ver `buildPlanoRows`) ou o primeiro da lista.
+  const [selectedPlanId, setSelectedPlanId] = useState<string | null>(null);
+  useEffect(() => {
+    if (view && !selectedPlanId) setSelectedPlanId(view.planos.find((p) => p.name === null)?.id ?? view.planos[0]?.id ?? null);
+  }, [view, selectedPlanId]);
+  const selectedPlano = view?.planos.find((p) => p.id === selectedPlanId);
+
   useEffect(() => {
     if (!result?.qrCode) { setQrImage(""); return; }
     let active = true;
@@ -268,11 +317,12 @@ function CheckoutPage() {
   const criar = useMutation({
     mutationFn: () => criarCheckoutCobrancaFn({ data: {
       slug,
+      planId: selectedPlanId!,
       method: metodo === "boleto" ? "boleto" as const : "pix" as const,
       payerName: payerName || undefined,
       payerEmail: payerEmail || undefined,
       payerCpf: payerCpf || undefined,
-      amountCents: view?.priceMode === "open" && amount ? Math.round(parseFloat(amount.replace(",", ".")) * 100) : undefined,
+      buyerAmountCents: selectedPlano?.priceMode === "open" && amount ? Math.round(parseFloat(amount.replace(",", ".")) * 100) : undefined,
       couponCode: coupon || undefined,
     } }),
     onSuccess: (r) => {
@@ -291,11 +341,9 @@ function CheckoutPage() {
     setTimeout(() => clearInterval(iv), 30 * 60 * 1000);
   };
 
-  const [selectedPackIndex, setSelectedPackIndex] = useState(
-    () => (view?.creatorPacks?.findIndex((p) => p.featured) ?? 0) >= 0
-      ? (view?.creatorPacks?.findIndex((p) => p.featured) ?? 0)
-      : 0,
-  );
+  // Task 10: Creator não usa mais "packs" com destaque (`featured` não existe em
+  // `CheckoutViewPlano`) — o índice inicial é sempre o primeiro plano.
+  const [selectedPackIndex, setSelectedPackIndex] = useState(0);
   const [creatorPayMethod, setCreatorPayMethod] = useState<"pix" | "card">("pix");
 
   if (isLoading) return <div className="grid min-h-dvh place-items-center"><Loader2 className="h-8 w-8 animate-spin text-primary" /></div>;
@@ -326,16 +374,14 @@ function CheckoutPage() {
   const nameOk = metodo === "boleto" ? !!payerName.trim() : (view.fields.name !== "required" || !!payerName.trim());
   const emailOk = view.fields.email !== "required" ? (!payerEmail || EMAIL_RE.test(payerEmail)) : (!!payerEmail && EMAIL_RE.test(payerEmail));
   const cpfOk = metodo === "boleto" ? isValidCPF(payerCpf) : (view.fields.cpf !== "required" ? (!payerCpf || isValidCPF(payerCpf)) : (!!payerCpf && isValidCPF(payerCpf)));
-  const amountOk = view.priceMode !== "open" || !!amount;
-  const canSubmit = nameOk && emailOk && cpfOk && amountOk;
+  const amountOk = selectedPlano?.priceMode !== "open" || !!amount;
+  const canSubmit = nameOk && emailOk && cpfOk && amountOk && !!selectedPlanId;
 
-  const displayValue = view.priceMode === "fixed" && view.amountCents
-    ? brl(view.amountCents / 100)
-    : view.priceMode === "open"
+  const displayValue = selectedPlano?.priceMode === "fixed" && selectedPlano.amountCents
+    ? brl(selectedPlano.amountCents / 100)
+    : selectedPlano?.priceMode === "open"
       ? "Você escolhe"
-      : view.amountCents
-        ? brl(view.amountCents / 100)
-        : "";
+      : "";
 
   const GREEN = "#22C55E";
 
@@ -353,7 +399,6 @@ function CheckoutPage() {
             <CheckCircle2 className="h-16 w-16" style={{ color: GREEN }} />
             <p className="text-2xl font-semibold" style={{ fontFamily: "'Bebas Neue', sans-serif", letterSpacing: "0.04em", fontSize: "clamp(1.5rem, 5vw, 2rem)" }}>PAGAMENTO CONFIRMADO!</p>
             <p className="text-sm" style={{ color: "rgba(13,13,13,0.5)" }}>Obrigado. Você já pode fechar esta página.</p>
-            {view.hasDelivery && <p className="text-sm flex items-center gap-1.5" style={{ color: "rgba(13,13,13,0.5)" }}><Mail className="h-3.5 w-3.5" /> Seu acesso foi enviado por email.</p>}
           </div>
         ) : result ? (
           <div className="space-y-6">
@@ -405,6 +450,7 @@ function CheckoutPage() {
               <p className="mt-3 text-lg font-semibold tracking-tight">{view.title}</p>
               {view.description && <p className="mt-1 text-sm" style={{ color: "rgba(13,13,13,0.5)" }}>{view.description}</p>}
             </div>
+            <PlanSelector planos={view.planos} selectedId={selectedPlanId} onSelect={setSelectedPlanId} accent={GREEN} />
             {view.acceptsBoleto || view.acceptsCard ? (
               <div className="flex gap-2">
                 <button type="button" onClick={() => setMetodo("pix")} className="flex flex-1 items-center justify-center gap-1.5 rounded-full px-3 py-2 text-xs font-semibold transition-all" style={{ background: metodo === "pix" ? `${GREEN}18` : "rgba(13,13,13,0.04)", color: metodo === "pix" ? GREEN : "rgba(13,13,13,0.4)", border: metodo === "pix" ? `1px solid ${GREEN}` : "1px solid transparent" }}>
@@ -431,10 +477,11 @@ function CheckoutPage() {
             {metodo === "card" ? (
               <CardCheckoutForm
                 slug={slug}
+                planId={selectedPlanId!}
                 maxInstallments={view.maxInstallments}
-                amountCents={view.priceMode === "open"
+                amountCents={selectedPlano?.priceMode === "open"
                   ? (amount ? Math.round(parseFloat(amount.replace(",", ".")) * 100) : undefined)
-                  : view.amountCents ?? undefined}
+                  : selectedPlano?.amountCents ?? undefined}
                 couponCode={coupon}
                 inputStyle={{ width: "100%", background: "transparent", border: "none", borderBottom: "1px solid rgba(13,13,13,0.12)", borderRadius: 0, padding: "6px 0", color: "#0D0D0D", fontWeight: 500, fontSize: 15, fontFamily: "'Jost', sans-serif", outline: "none" }}
                 labelStyle={{ display: "block", marginBottom: 4, fontSize: 11, fontWeight: 500, textTransform: "uppercase", letterSpacing: "0.05em", color: "rgba(13,13,13,0.35)" }}
@@ -443,7 +490,7 @@ function CheckoutPage() {
             ) : (
             <>
             <div className="space-y-0">
-              {view.priceMode === "open" && (
+              {selectedPlano?.priceMode === "open" && (
                 <div className="border-b py-3" style={{ borderColor: "rgba(13,13,13,0.12)" }}>
                   <p className="mb-1 text-xs font-medium uppercase tracking-widest" style={{ color: "rgba(13,13,13,0.35)" }}>Valor</p>
                   <input id="checkout-amount" value={amount} onChange={(e) => setAmount(e.target.value)} inputMode="decimal" placeholder="R$ 0,00" className="w-full bg-transparent py-1 text-base font-medium outline-none placeholder:text-black/20" />
@@ -505,6 +552,14 @@ function FormalCheckout({ view }: { view: CheckoutView }) {
   const [paid, setPaid] = useState(false);
   const [copied, setCopied] = useState(false);
   const [boletoResult, setBoletoResult] = useState<{ boletoId: string; bankSlipUrl: string | null; invoiceUrl: string | null } | null>(null);
+  const [amount, setAmount] = useState("");
+
+  // Task 10: plano explícito escolhido pelo comprador.
+  const [selectedPlanId, setSelectedPlanId] = useState<string | null>(null);
+  useEffect(() => {
+    if (!selectedPlanId) setSelectedPlanId(view.planos.find((p) => p.name === null)?.id ?? view.planos[0]?.id ?? null);
+  }, [view, selectedPlanId]);
+  const selectedPlano = view.planos.find((p) => p.id === selectedPlanId);
 
   useEffect(() => {
     if (!result?.qrCode) { setQrImage(""); return; }
@@ -527,10 +582,12 @@ function FormalCheckout({ view }: { view: CheckoutView }) {
   const criar = useMutation({
     mutationFn: () => criarCheckoutCobrancaFn({ data: {
       slug,
+      planId: selectedPlanId!,
       method: activeMethod === "boleto" ? "boleto" as const : "pix" as const,
       payerName: payerName || undefined,
       payerEmail: payerEmail || undefined,
       payerCpf: payerCpf || undefined,
+      buyerAmountCents: selectedPlano?.priceMode === "open" && amount ? Math.round(parseFloat(amount.replace(",", ".")) * 100) : undefined,
       couponCode: coupon || undefined,
     } }),
     onSuccess: (r) => {
@@ -540,12 +597,15 @@ function FormalCheckout({ view }: { view: CheckoutView }) {
     },
   });
 
-  const displayValue = view.priceMode === "fixed" && view.amountCents
-    ? brl(view.amountCents / 100)
-    : view.amountCents ? brl(view.amountCents / 100) : "—";
+  const displayValue = selectedPlano?.priceMode === "fixed" && selectedPlano.amountCents
+    ? brl(selectedPlano.amountCents / 100)
+    : selectedPlano?.priceMode === "open"
+      ? "Você escolhe"
+      : "—";
 
   const nameOk = activeMethod === "boleto" ? !!payerName.trim() : (view.fields.name !== "required" || !!payerName.trim());
   const cpfOk = activeMethod === "boleto" ? isValidCPF(payerCpf) : true;
+  const amountOk = selectedPlano?.priceMode !== "open" || !!amount;
 
   const inp: React.CSSProperties = {
     width: "100%", background: "#141414", border: "1.5px solid rgba(255,255,255,.08)",
@@ -591,7 +651,6 @@ function FormalCheckout({ view }: { view: CheckoutView }) {
               <CheckCircle2 style={{ width: 56, height: 56, color: "#22c55e" }} />
               <p style={{ fontSize: 20, fontWeight: 700 }}>Pagamento confirmado!</p>
               <p style={{ fontSize: 13, color: "rgba(255,255,255,.4)" }}>Obrigado. Você já pode fechar esta página.</p>
-              {view.hasDelivery && <p style={{ fontSize: 13, color: "rgba(255,255,255,.4)", display: "flex", alignItems: "center", justifyContent: "center", gap: 6 }}><Mail style={{ width: 14, height: 14 }} /> Seu acesso foi enviado por email.</p>}
             </div>
           ) : result ? (
             <div style={{ textAlign: "center", paddingTop: 4 }}>
@@ -626,6 +685,15 @@ function FormalCheckout({ view }: { view: CheckoutView }) {
           ) : (
             <>
               <div style={{ fontWeight: 700, fontSize: 16, marginBottom: 16 }}>Informações de Pagamento</div>
+
+              <PlanSelector planos={view.planos} selectedId={selectedPlanId} onSelect={setSelectedPlanId} accent={ACCENT} />
+
+              {selectedPlano?.priceMode === "open" && (
+                <div style={{ marginBottom: 12 }}>
+                  <label style={{ display: "block", fontSize: 11, fontWeight: 500, color: "rgba(255,255,255,.4)", marginBottom: 5 }}>Valor</label>
+                  <input value={amount} onChange={e => setAmount(e.target.value)} inputMode="decimal" placeholder="R$ 0,00" style={inp} />
+                </div>
+              )}
 
               {/* Email + CPF grid */}
               <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10, marginBottom: 12 }}>
@@ -664,8 +732,11 @@ function FormalCheckout({ view }: { view: CheckoutView }) {
               {activeMethod === "card" && (
                 <CardCheckoutForm
                   slug={slug}
+                  planId={selectedPlanId!}
                   maxInstallments={view.maxInstallments}
-                  amountCents={view.amountCents ?? undefined}
+                  amountCents={selectedPlano?.priceMode === "open"
+                    ? (amount ? Math.round(parseFloat(amount.replace(",", ".")) * 100) : undefined)
+                    : selectedPlano?.amountCents ?? undefined}
                   couponCode={coupon}
                   inputStyle={inp}
                 />
@@ -689,7 +760,7 @@ function FormalCheckout({ view }: { view: CheckoutView }) {
               {activeMethod !== "card" && (
                 <div style={{ marginTop: 16 }}>
                   {criar.isError && <p style={{ fontSize: 13, color: "#f87171", marginBottom: 8 }}>{(criar.error as { message?: string })?.message ?? "Não foi possível gerar o pagamento."}</p>}
-                  <button onClick={() => criar.mutate()} disabled={criar.isPending || !nameOk || !cpfOk} style={{ background: ACCENT, color: "#fff", borderRadius: 10, padding: 13, textAlign: "center", fontSize: 14, fontWeight: 700, cursor: "pointer", width: "100%", border: "none", opacity: (criar.isPending || !nameOk || !cpfOk) ? 0.6 : 1, fontFamily: FONT }}>
+                  <button onClick={() => criar.mutate()} disabled={criar.isPending || !nameOk || !cpfOk || !amountOk || !selectedPlanId} style={{ background: ACCENT, color: "#fff", borderRadius: 10, padding: 13, textAlign: "center", fontSize: 14, fontWeight: 700, cursor: "pointer", width: "100%", border: "none", opacity: (criar.isPending || !nameOk || !cpfOk || !amountOk || !selectedPlanId) ? 0.6 : 1, fontFamily: FONT }}>
                     {criar.isPending ? "Aguarde…" : activeMethod === "boleto" ? `Gerar boleto ${displayValue} →` : `Pagar ${displayValue} →`}
                   </button>
                   <div style={{ textAlign: "center", marginTop: 8, fontSize: 11, color: "rgba(255,255,255,.22)" }}><span style={{ display: "inline-flex", alignItems: "center", gap: 4 }}><Lock style={{ width: 11, height: 11 }} /> Pagamento seguro · PCI DSS · SSL 256-bit</span></div>
@@ -742,6 +813,14 @@ function SimplesCheckout({ view }: { view: CheckoutView }) {
   const [qrImage, setQrImage] = useState("");
   const [paid, setPaid] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [amount, setAmount] = useState("");
+
+  // Task 10: plano explícito escolhido pelo comprador.
+  const [selectedPlanId, setSelectedPlanId] = useState<string | null>(null);
+  useEffect(() => {
+    if (!selectedPlanId) setSelectedPlanId(view.planos.find((p) => p.name === null)?.id ?? view.planos[0]?.id ?? null);
+  }, [view, selectedPlanId]);
+  const selectedPlano = view.planos.find((p) => p.id === selectedPlanId);
 
   useEffect(() => {
     if (!result?.qrCode) { setQrImage(""); return; }
@@ -764,15 +843,22 @@ function SimplesCheckout({ view }: { view: CheckoutView }) {
   const criar = useMutation({
     mutationFn: () => criarCheckoutCobrancaFn({ data: {
       slug,
+      planId: selectedPlanId!,
       payerName: payerName || undefined,
       payerEmail: payerEmail || undefined,
       payerCpf: payerCpf || undefined,
+      buyerAmountCents: selectedPlano?.priceMode === "open" && amount ? Math.round(parseFloat(amount.replace(",", ".")) * 100) : undefined,
     } }),
     onSuccess: (r) => { if (r.method === "boleto") return; setResult({ cobrancaId: r.cobrancaId, qrCode: r.qrCode, valor: r.valorExibicao }); pollStatus(r.cobrancaId); },
   });
 
-  const displayValue = view.amountCents ? brl(view.amountCents / 100) : "—";
+  const displayValue = selectedPlano?.priceMode === "fixed" && selectedPlano.amountCents
+    ? brl(selectedPlano.amountCents / 100)
+    : selectedPlano?.priceMode === "open"
+      ? "Você escolhe"
+      : "—";
   const nameOk = view.fields.name !== "required" || !!payerName.trim();
+  const amountOk = selectedPlano?.priceMode !== "open" || !!amount;
 
   const inp: React.CSSProperties = {
     width: "100%", background: "#141414", border: "1.5px solid rgba(255,255,255,.08)",
@@ -810,7 +896,6 @@ function SimplesCheckout({ view }: { view: CheckoutView }) {
               <CheckCircle2 style={{ width: 56, height: 56, color: ACCENT, margin: "0 auto 16px" }} />
               <p style={{ fontSize: 20, fontWeight: 700, marginBottom: 8 }}>Pagamento confirmado!</p>
               <p style={{ fontSize: 13, color: "rgba(255,255,255,.4)" }}>Obrigado. Você já pode fechar esta página.</p>
-              {view.hasDelivery && <p style={{ fontSize: 13, color: "rgba(255,255,255,.4)", marginTop: 4, display: "flex", alignItems: "center", justifyContent: "center", gap: 6 }}><Mail style={{ width: 14, height: 14 }} /> Seu acesso foi enviado por email.</p>}
             </div>
           ) : result ? (
             <div>
@@ -836,8 +921,11 @@ function SimplesCheckout({ view }: { view: CheckoutView }) {
             <>
               <CardCheckoutForm
                 slug={slug}
+                planId={selectedPlanId!}
                 maxInstallments={view.maxInstallments}
-                amountCents={view.amountCents ?? undefined}
+                amountCents={selectedPlano?.priceMode === "open"
+                  ? (amount ? Math.round(parseFloat(amount.replace(",", ".")) * 100) : undefined)
+                  : selectedPlano?.amountCents ?? undefined}
                 inputStyle={inp}
               />
               <div style={{ textAlign: "center", marginTop: 12, fontSize: 12, color: "rgba(255,255,255,.28)" }}>
@@ -848,6 +936,13 @@ function SimplesCheckout({ view }: { view: CheckoutView }) {
           ) : (
             /* PIX mode */
             <>
+              <PlanSelector planos={view.planos} selectedId={selectedPlanId} onSelect={setSelectedPlanId} accent={ACCENT} />
+              {selectedPlano?.priceMode === "open" && (
+                <div style={{ marginBottom: 12 }}>
+                  <label style={{ display: "block", fontSize: 12, fontWeight: 500, color: "rgba(255,255,255,.4)", marginBottom: 6 }}>Valor</label>
+                  <input value={amount} onChange={e => setAmount(e.target.value)} inputMode="decimal" placeholder="R$ 0,00" style={inp} />
+                </div>
+              )}
               {view.fields.name !== "off" && (
                 <div style={{ marginBottom: 12 }}>
                   <label style={{ display: "block", fontSize: 12, fontWeight: 500, color: "rgba(255,255,255,.4)", marginBottom: 6 }}>
@@ -873,7 +968,7 @@ function SimplesCheckout({ view }: { view: CheckoutView }) {
                 </div>
               )}
               {criar.isError && <p style={{ fontSize: 13, color: "#f87171", marginBottom: 8 }}>{(criar.error as { message?: string })?.message ?? "Não foi possível gerar o pagamento."}</p>}
-              <button onClick={() => criar.mutate()} disabled={criar.isPending || !nameOk || (view.fields.email === "required" && !payerEmail)} style={{ background: ACCENT, color: "#fff", borderRadius: 10, padding: "15px 0", textAlign: "center", fontSize: 16, fontWeight: 800, cursor: "pointer", width: "100%", border: "none", marginBottom: 12, opacity: (criar.isPending || !nameOk || (view.fields.email === "required" && !payerEmail)) ? 0.6 : 1, fontFamily: FONT }}>
+              <button onClick={() => criar.mutate()} disabled={criar.isPending || !nameOk || !amountOk || !selectedPlanId || (view.fields.email === "required" && !payerEmail)} style={{ background: ACCENT, color: "#fff", borderRadius: 10, padding: "15px 0", textAlign: "center", fontSize: 16, fontWeight: 800, cursor: "pointer", width: "100%", border: "none", marginBottom: 12, opacity: (criar.isPending || !nameOk || !amountOk || !selectedPlanId || (view.fields.email === "required" && !payerEmail)) ? 0.6 : 1, fontFamily: FONT }}>
                 {criar.isPending ? "Aguarde…" : `Pagar com PIX · ${displayValue}`}
               </button>
               {view.acceptsCard && (
@@ -906,6 +1001,14 @@ function CompletoCheckout({ view }: { view: CheckoutView }) {
   const [copied, setCopied] = useState(false);
   const [showSummary, setShowSummary] = useState(false);
   const [boletoResult, setBoletoResult] = useState<{ boletoId: string; bankSlipUrl: string | null; invoiceUrl: string | null } | null>(null);
+  const [amount, setAmount] = useState("");
+
+  // Task 10: plano explícito escolhido pelo comprador.
+  const [selectedPlanId, setSelectedPlanId] = useState<string | null>(null);
+  useEffect(() => {
+    if (!selectedPlanId) setSelectedPlanId(view.planos.find((p) => p.name === null)?.id ?? view.planos[0]?.id ?? null);
+  }, [view, selectedPlanId]);
+  const selectedPlano = view.planos.find((p) => p.id === selectedPlanId);
 
   useEffect(() => {
     if (!result?.qrCode) { setQrImage(""); return; }
@@ -928,10 +1031,12 @@ function CompletoCheckout({ view }: { view: CheckoutView }) {
   const criar = useMutation({
     mutationFn: () => criarCheckoutCobrancaFn({ data: {
       slug,
+      planId: selectedPlanId!,
       method: activeTab === "boleto" ? "boleto" as const : "pix" as const,
       payerName: payerName || undefined,
       payerEmail: payerEmail || undefined,
       payerCpf: payerCpf || undefined,
+      buyerAmountCents: selectedPlano?.priceMode === "open" && amount ? Math.round(parseFloat(amount.replace(",", ".")) * 100) : undefined,
       couponCode: coupon || undefined,
     } }),
     onSuccess: (r) => {
@@ -941,12 +1046,15 @@ function CompletoCheckout({ view }: { view: CheckoutView }) {
     },
   });
 
-  const displayValue = view.priceMode === "fixed" && view.amountCents
-    ? brl(view.amountCents / 100)
-    : view.amountCents ? brl(view.amountCents / 100) : "—";
+  const displayValue = selectedPlano?.priceMode === "fixed" && selectedPlano.amountCents
+    ? brl(selectedPlano.amountCents / 100)
+    : selectedPlano?.priceMode === "open"
+      ? "Você escolhe"
+      : "—";
 
   const nameOk = activeTab === "boleto" ? !!payerName.trim() : (view.fields.name !== "required" || !!payerName.trim());
   const cpfOk = activeTab === "boleto" ? isValidCPF(payerCpf) : true;
+  const amountOk = selectedPlano?.priceMode !== "open" || !!amount;
 
   const inp: React.CSSProperties = {
     width: "100%", background: "#141414", border: "1.5px solid rgba(255,255,255,.08)",
@@ -1013,7 +1121,6 @@ function CompletoCheckout({ view }: { view: CheckoutView }) {
             <CheckCircle2 style={{ width: 56, height: 56, color: "#22c55e" }} />
             <p style={{ fontSize: 20, fontWeight: 700 }}>Pagamento confirmado!</p>
             <p style={{ fontSize: 13, color: "rgba(255,255,255,.4)" }}>Obrigado. Você já pode fechar esta página.</p>
-            {view.hasDelivery && <p style={{ fontSize: 13, color: "rgba(255,255,255,.4)", display: "flex", alignItems: "center", justifyContent: "center", gap: 6 }}><Mail style={{ width: 14, height: 14 }} /> Seu acesso foi enviado por email.</p>}
           </div>
         ) : result ? (
           <div style={{ textAlign: "center", padding: "6px 0" }}>
@@ -1049,6 +1156,8 @@ function CompletoCheckout({ view }: { view: CheckoutView }) {
           <>
             <div style={{ fontWeight: 700, fontSize: 15, marginBottom: 14 }}>Forma de Pagamento</div>
 
+            <PlanSelector planos={view.planos} selectedId={selectedPlanId} onSelect={setSelectedPlanId} accent={ACCENT} />
+
             {/* Method grid */}
             <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr 1fr", gap: 8, marginBottom: 18 }}>
               {methods.map(({ id, Icon, label }) => (
@@ -1062,6 +1171,12 @@ function CompletoCheckout({ view }: { view: CheckoutView }) {
             {/* PIX form */}
             {activeTab === "pix" && (
               <div>
+                {selectedPlano?.priceMode === "open" && (
+                  <div style={{ marginBottom: 10 }}>
+                    <label style={{ display: "block", fontSize: 11, fontWeight: 500, color: "rgba(255,255,255,.4)", marginBottom: 5 }}>Valor</label>
+                    <input value={amount} onChange={e => setAmount(e.target.value)} inputMode="decimal" placeholder="R$ 0,00" style={inp} />
+                  </div>
+                )}
                 {view.fields.name !== "off" && (
                   <div style={{ marginBottom: 10 }}>
                     <label style={{ display: "block", fontSize: 11, fontWeight: 500, color: "rgba(255,255,255,.4)", marginBottom: 5 }}>
@@ -1092,8 +1207,11 @@ function CompletoCheckout({ view }: { view: CheckoutView }) {
             {activeTab === "card" && (
               <CardCheckoutForm
                 slug={slug}
+                planId={selectedPlanId!}
                 maxInstallments={view.maxInstallments}
-                amountCents={view.amountCents ?? undefined}
+                amountCents={selectedPlano?.priceMode === "open"
+                  ? (amount ? Math.round(parseFloat(amount.replace(",", ".")) * 100) : undefined)
+                  : selectedPlano?.amountCents ?? undefined}
                 couponCode={coupon}
                 inputStyle={inp}
               />
@@ -1155,7 +1273,7 @@ function CompletoCheckout({ view }: { view: CheckoutView }) {
                   <div style={{ display: "flex", gap: 10 }}>
                     <div style={{ flexShrink: 0, border: "1.5px solid rgba(255,255,255,.1)", borderRadius: 10, padding: "12px 18px", fontSize: 14, fontWeight: 600, color: "rgba(255,255,255,.5)", cursor: "default" }}>← Voltar</div>
                     {activeTab === "pix" || activeTab === "boleto" ? (
-                      <button onClick={() => criar.mutate()} disabled={criar.isPending || !nameOk || !cpfOk} style={{ flex: 1, background: ACCENT, color: "#fff", borderRadius: 10, padding: 12, textAlign: "center", fontSize: 14, fontWeight: 700, cursor: "pointer", border: "none", opacity: (criar.isPending || !nameOk || !cpfOk) ? 0.6 : 1, fontFamily: FONT }}>
+                      <button onClick={() => criar.mutate()} disabled={criar.isPending || !nameOk || !cpfOk || !amountOk || !selectedPlanId} style={{ flex: 1, background: ACCENT, color: "#fff", borderRadius: 10, padding: 12, textAlign: "center", fontSize: 14, fontWeight: 700, cursor: "pointer", border: "none", opacity: (criar.isPending || !nameOk || !cpfOk || !amountOk || !selectedPlanId) ? 0.6 : 1, fontFamily: FONT }}>
                         {criar.isPending ? "Aguarde…" : activeTab === "boleto" ? "Gerar Boleto →" : "Confirmar Pagamento →"}
                       </button>
                     ) : (
@@ -1190,8 +1308,11 @@ function CreatorCheckout({
   creatorPayMethod: "pix" | "card";
   setCreatorPayMethod: (m: "pix" | "card") => void;
 }) {
-  const packs = view.creatorPacks ?? [];
-  const selectedPack = packs[selectedPackIndex] ?? packs[0];
+  // Task 10: os "packs" agora são os planos reais do link (`view.planos`) — o preço
+  // é sempre resolvido no servidor a partir do `planId` (nunca de um `amountCents`
+  // solto vindo do cliente, que era a vulnerabilidade original deste template).
+  const planos = view.planos;
+  const selectedPlano = planos[selectedPackIndex] ?? planos[0];
 
   const [payerName, setPayerName] = useState("");
   const [payerEmail, setPayerEmail] = useState("");
@@ -1226,9 +1347,9 @@ function CreatorCheckout({
   const criar = useMutation({
     mutationFn: () => criarCheckoutCobrancaFn({ data: {
       slug,
+      planId: selectedPlano.id,
       payerName: payerName || undefined,
       payerEmail: payerEmail || undefined,
-      amountCents: selectedPack?.priceCents,
     } }),
     onSuccess: (r) => {
       if (r.method === "boleto") return;
@@ -1240,7 +1361,7 @@ function CreatorCheckout({
   const previewIds = view.previewAssetIds ?? [];
   const freePreviewIds = previewIds.slice(0, 2);
   const lockedIds = previewIds.slice(2);
-  const packPrice = selectedPack ? brl(selectedPack.priceCents / 100) : "";
+  const packPrice = selectedPlano?.amountCents ? brl(selectedPlano.amountCents / 100) : "";
   const nameOk = view.fields.name !== "required" || !!payerName.trim();
 
   const inp: React.CSSProperties = {
@@ -1359,19 +1480,20 @@ function CreatorCheckout({
           </div>
         </div>
 
-        {/* Pack selector */}
-        {packs.length > 0 && (
+        {/* Pack selector — Task 10: agora sobre `view.planos` (não mais "creatorPacks").
+            Corte de escopo deliberado: o badge "POPULAR" (`pack.featured`) e a descrição
+            por pack (`pack.description`) não existem mais em `LinkPlan`/`CheckoutViewPlano`
+            — removidos aqui em vez de reinventar um substituto fora do escopo desta task. */}
+        {planos.length > 1 && (
           <div style={{ padding: "14px 18px", borderBottom: "1px solid rgba(255,255,255,.06)" }}>
             <div style={{ fontWeight: 700, fontSize: 14, marginBottom: 12 }}>Escolha seu Pack</div>
-            <div style={{ display: "grid", gridTemplateColumns: `repeat(${Math.min(packs.length, 3)}, 1fr)`, gap: 8, marginBottom: 12 }}>
-              {packs.map((pack, i) => (
-                <button key={i} onClick={() => setSelectedPackIndex(i)} style={{ padding: "12px 8px", border: `2px solid ${selectedPackIndex === i ? ACCENT : "rgba(255,255,255,.08)"}`, borderRadius: 10, cursor: "pointer", textAlign: "center", transition: "all .15s", background: "transparent", position: "relative", fontFamily: FONT }}>
-                  {pack.featured && (
-                    <div style={{ position: "absolute", top: -10, left: "50%", transform: "translateX(-50%)", background: ACCENT, color: "#fff", fontSize: 9, fontWeight: 700, padding: "2px 8px", borderRadius: 10, whiteSpace: "nowrap", letterSpacing: ".05em", display: "inline-flex", alignItems: "center", gap: 3 }}><Star style={{ width: 9, height: 9 }} fill="currentColor" /> POPULAR</div>
-                  )}
-                  <div style={{ fontSize: 12, fontWeight: 600, color: "rgba(255,255,255,.55)", marginBottom: 3 }}>{pack.label}</div>
-                  <div style={{ fontWeight: 800, fontSize: 20, color: "#fff" }}>{brl(pack.priceCents / 100)}</div>
-                  {pack.description && <div style={{ fontSize: 11, color: "rgba(255,255,255,.3)", marginTop: 3 }}>{pack.description}</div>}
+            <div style={{ display: "grid", gridTemplateColumns: `repeat(${Math.min(planos.length, 3)}, 1fr)`, gap: 8, marginBottom: 12 }}>
+              {planos.map((plano, i) => (
+                <button key={plano.id} onClick={() => setSelectedPackIndex(i)} style={{ padding: "12px 8px", border: `2px solid ${selectedPackIndex === i ? ACCENT : "rgba(255,255,255,.08)"}`, borderRadius: 10, cursor: "pointer", textAlign: "center", transition: "all .15s", background: "transparent", position: "relative", fontFamily: FONT }}>
+                  <div style={{ fontSize: 12, fontWeight: 600, color: "rgba(255,255,255,.55)", marginBottom: 3 }}>{plano.name ?? "Padrão"}</div>
+                  <div style={{ fontWeight: 800, fontSize: 20, color: "#fff" }}>
+                    {plano.priceMode === "fixed" && plano.amountCents ? brl(plano.amountCents / 100) : "Você escolhe"}
+                  </div>
                 </button>
               ))}
             </div>
@@ -1387,7 +1509,6 @@ function CreatorCheckout({
               <CheckCircle2 style={{ width: 56, height: 56, color: ACCENT, margin: "0 auto 14px" }} />
               <p style={{ fontSize: 18, fontWeight: 700, marginBottom: 8 }}>Acesso desbloqueado!</p>
               <p style={{ fontSize: 13, color: "rgba(255,255,255,.4)" }}>Verifique seu email para as instruções de acesso.</p>
-              {view.hasDelivery && <p style={{ fontSize: 13, color: "rgba(255,255,255,.4)", marginTop: 4, display: "flex", alignItems: "center", justifyContent: "center", gap: 6 }}><Mail style={{ width: 14, height: 14 }} /> Seu acesso foi enviado por email.</p>}
             </div>
           ) : result ? (
             <div>
@@ -1443,8 +1564,9 @@ function CreatorCheckout({
               {creatorPayMethod === "card" && view.acceptsCard && (
                 <CardCheckoutForm
                   slug={slug}
+                  planId={selectedPlano.id}
                   maxInstallments={view.maxInstallments}
-                  amountCents={selectedPack?.priceCents}
+                  amountCents={selectedPlano.priceMode === "fixed" ? selectedPlano.amountCents ?? undefined : undefined}
                   inputStyle={inp}
                 />
               )}
@@ -1461,8 +1583,8 @@ function CreatorCheckout({
                   {criar.isError && (
                     <p style={{ fontSize: 13, color: "#f87171", marginBottom: 8 }}>{(criar.error as { message?: string })?.message ?? "Não foi possível gerar o pagamento."}</p>
                   )}
-                  <button onClick={() => criar.mutate()} disabled={criar.isPending || !payerEmail || !nameOk} style={{ background: ACCENT, color: "#fff", borderRadius: 10, padding: "14px 0", textAlign: "center", fontSize: 15, fontWeight: 800, cursor: "pointer", width: "100%", border: "none", marginBottom: 8, opacity: (criar.isPending || !payerEmail || !nameOk) ? 0.6 : 1, fontFamily: FONT, display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 6 }}>
-                    {criar.isPending ? "Aguarde…" : <><Unlock style={{ width: 15, height: 15 }} /> {`Desbloquear ${selectedPack ? `${selectedPack.label} · ${packPrice}` : "agora"}`}</>}
+                  <button onClick={() => criar.mutate()} disabled={criar.isPending || !payerEmail || !nameOk || !selectedPlano} style={{ background: ACCENT, color: "#fff", borderRadius: 10, padding: "14px 0", textAlign: "center", fontSize: 15, fontWeight: 800, cursor: "pointer", width: "100%", border: "none", marginBottom: 8, opacity: (criar.isPending || !payerEmail || !nameOk || !selectedPlano) ? 0.6 : 1, fontFamily: FONT, display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 6 }}>
+                    {criar.isPending ? "Aguarde…" : <><Unlock style={{ width: 15, height: 15 }} /> {`Desbloquear ${selectedPlano ? `${selectedPlano.name ?? "Padrão"} · ${packPrice}` : "agora"}`}</>}
                   </button>
                 </>
               )}
