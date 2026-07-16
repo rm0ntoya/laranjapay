@@ -174,6 +174,17 @@ export const resumoCliquesLinkFn = createServerFn({ method: 'GET' })
     return resumoCliquesLink(getDb(), context.userId, data.linkId);
   });
 
+/** Funil de conversão do link (cliques → checkouts iniciados → pagos) + receita
+ *  por plano — só o dono do link vê. */
+export const funilLinkFn = createServerFn({ method: 'GET' })
+  .middleware([authMiddleware])
+  .inputValidator(z.object({ linkId: z.string().uuid() }))
+  .handler(async ({ context, data }) => {
+    const { getDb } = await import('@/lib/server/db.server');
+    const { funilLink } = await import('@/services/payment-link-funnel');
+    return funilLink(getDb(), context.userId, data.linkId);
+  });
+
 export const criarCheckoutCobrancaFn = createServerFn({ method: 'POST' })
   .inputValidator(z.object({
     slug: z.string().min(1).max(64),

@@ -162,7 +162,7 @@ export async function criarCardCheckout(
       payerCpf: args.payerCpf,
     });
 
-    const { baseCents: base, discountCents, couponId } = await resolveCheckoutPricing(tx, l, {
+    const { baseCents: base, discountCents, couponId, planId } = await resolveCheckoutPricing(tx, l, {
       planId: args.planId,
       buyerAmountCents: args.amountCents,
       couponCode: args.couponCode,
@@ -200,6 +200,7 @@ export async function criarCardCheckout(
       paymentLinkId: l.id,
       cardCobrancaId: row.id,
       couponId,
+      planId,
       payerName: payer.payerName,
       payerEmail: payer.payerEmail,
       payerCpf: payer.payerCpf,

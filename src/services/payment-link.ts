@@ -514,7 +514,7 @@ export async function criarCheckoutCobranca(
       payerCpf: args.payerCpf,
     });
 
-    const { baseCents: base, discountCents, couponId } = await resolveCheckoutPricing(tx, l, {
+    const { baseCents: base, discountCents, couponId, planId } = await resolveCheckoutPricing(tx, l, {
       planId: args.planId,
       buyerAmountCents: args.amountCents,
       couponCode: args.couponCode,
@@ -550,6 +550,7 @@ export async function criarCheckoutCobranca(
       paymentLinkId: l.id,
       cobrancaId: cob.id,
       couponId,
+      planId,
       payerName: payer.payerName,
       payerEmail: payer.payerEmail,
       payerCpf: payer.payerCpf,
@@ -639,7 +640,7 @@ export async function criarBoletoCheckout(
       payerCpf: args.payerCpf,
     });
 
-    const { baseCents: base, discountCents, couponId } = await resolveCheckoutPricing(tx, l, {
+    const { baseCents: base, discountCents, couponId, planId } = await resolveCheckoutPricing(tx, l, {
       planId: args.planId,
       buyerAmountCents: args.amountCents,
       couponCode: args.couponCode,
@@ -665,6 +666,7 @@ export async function criarBoletoCheckout(
       valorCents: faceCents,
       discountCents,
       couponId,
+      planId,
     };
   });
 
@@ -685,6 +687,7 @@ export async function criarBoletoCheckout(
     paymentLinkId: computed.linkId,
     boletoCobrancaId: boleto.id,
     couponId: computed.couponId,
+    planId: computed.planId,
     payerName: computed.payerName,
     payerEmail: computed.payerEmail,
     payerCpf: computed.payerCpf,

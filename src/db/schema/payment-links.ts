@@ -5,6 +5,7 @@ import { linkAssets } from './link-assets';
 import { cobrancas } from './cobrancas';
 import { boletoCobrancas } from './boleto-cobrancas';
 import { cardCobrancas } from './card-cobrancas';
+import { linkPlans } from './link-plans';
 
 export const feeMode = pgEnum('fee_mode', ['absorb', 'pass']);
 export const linkStatus = pgEnum('link_status', ['active', 'paused']);
@@ -67,6 +68,7 @@ export const linkPayments = pgTable('link_payments', {
   boletoCobrancaId: uuid('boleto_cobranca_id').references(() => boletoCobrancas.id).unique(),
   cardCobrancaId: uuid('card_cobranca_id').references(() => cardCobrancas.id).unique(),
   couponId: uuid('coupon_id').references(() => coupons.id),
+  planId: uuid('plan_id').references(() => linkPlans.id),
   payerName: text('payer_name'),
   payerEmail: text('payer_email'),
   payerCpf: text('payer_cpf'),

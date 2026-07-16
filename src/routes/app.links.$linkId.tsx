@@ -1,8 +1,8 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { MousePointerClick, Users, Globe2, MapPin } from "lucide-react";
+import { MousePointerClick, Users, Globe2, MapPin, ShoppingCart, CheckCircle2 } from "lucide-react";
 import { LinkEditor } from "@/components/app/LinkEditor";
-import { getLinkFn, resumoCliquesLinkFn } from "@/lib/api/payment-link.functions";
+import { getLinkFn, resumoCliquesLinkFn, funilLinkFn } from "@/lib/api/payment-link.functions";
 import { centsToReais } from "@/adapters/money";
 import type { WalletId } from "@/lib/payments/types";
 
@@ -172,6 +172,106 @@ function CliquesLink({ linkId }: { linkId: string }) {
   );
 }
 
+function formatBRL(cents: number): string {
+  return centsToReais(cents).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+}
+
+function FunilLink({ linkId, planosCount }: { linkId: string; planosCount: number }) {
+  const { data, isLoading, isError, error } = useQuery({
+    queryKey: ["link-funil", linkId],
+    queryFn: () => funilLinkFn({ data: { linkId } }),
+    retry: false,
+  });
+
+  return (
+    <div className="mt-6 rounded-3xl border border-white/[0.08] bg-black/40 p-6 backdrop-blur-xl">
+      <div className="mb-4 flex items-center gap-2">
+        <ShoppingCart className="h-4 w-4 text-[#ff8a3d]" />
+        <h3 className="text-sm font-semibold text-white">Funil de conversão</h3>
+      </div>
+
+      {isLoading && <p className="text-[13px] text-white/40">Carregando…</p>}
+
+      {isError && (
+        <p className="text-[13px] text-red-400">
+          Não foi possível carregar o funil: {(error as { message?: string })?.message ?? "erro desconhecido"}
+        </p>
+      )}
+
+      {data && (
+        <>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+            <div className="rounded-2xl border border-white/[0.08] bg-black/30 px-4 py-3.5">
+              <p className="flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-[0.1em] text-white/40">
+                <MousePointerClick className="h-3 w-3" /> Cliques
+              </p>
+              <p className="mt-1 text-lg font-semibold tabular-nums text-white">{data.cliques}</p>
+            </div>
+            <div className="rounded-2xl border border-white/[0.08] bg-black/30 px-4 py-3.5">
+              <p className="flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-[0.1em] text-white/40">
+                <ShoppingCart className="h-3 w-3" /> Checkouts iniciados
+              </p>
+              <p className="mt-1 text-lg font-semibold tabular-nums text-white">{data.checkoutsIniciados}</p>
+            </div>
+            <div className="rounded-2xl border border-white/[0.08] bg-black/30 px-4 py-3.5">
+              <p className="flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-[0.1em] text-white/40">
+                <CheckCircle2 className="h-3 w-3" /> Pagos
+              </p>
+              <p className="mt-1 text-lg font-semibold tabular-nums text-white">{data.pagos}</p>
+            </div>
+          </div>
+
+          <div className="mt-4 space-y-2">
+            {[
+              { label: "Cliques", value: data.cliques },
+              { label: "Checkouts iniciados", value: data.checkoutsIniciados },
+              { label: "Pagos", value: data.pagos },
+            ].map((etapa) => {
+              const max = Math.max(data.cliques, 1);
+              const pct = Math.min(100, Math.round((etapa.value / max) * 100));
+              return (
+                <div key={etapa.label}>
+                  <div className="mb-1 flex items-center justify-between text-[11.5px] text-white/50">
+                    <span>{etapa.label}</span>
+                    <span className="tabular-nums">{etapa.value}</span>
+                  </div>
+                  <div className="h-2 w-full overflow-hidden rounded-full bg-white/[0.06]">
+                    <div
+                      className="h-full rounded-full bg-gradient-to-r from-[#ff6a00] to-[#ff8a3d]"
+                      style={{ width: `${pct}%` }}
+                    />
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+
+          {planosCount > 1 && (
+            <div className="mt-5">
+              <p className="mb-2 font-mono text-[10px] uppercase tracking-[0.1em] text-white/40">Receita por plano</p>
+              {data.receitaPorPlano.length > 0 ? (
+                <div className="divide-y divide-white/[0.05]">
+                  {data.receitaPorPlano.map((p) => (
+                    <div key={p.planId} className="flex items-center justify-between py-2.5">
+                      <p className="truncate text-[13px] text-white/80">{p.planoNome ?? "Sem nome"}</p>
+                      <div className="flex items-center gap-3">
+                        <span className="font-mono text-[11px] text-white/40">{p.pagamentos} pgto{p.pagamentos === 1 ? "" : "s"}</span>
+                        <span className="text-[13px] font-semibold tabular-nums text-white">{formatBRL(p.receitaCents)}</span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <p className="text-[13px] text-white/40">Nenhum pagamento registrado ainda.</p>
+              )}
+            </div>
+          )}
+        </>
+      )}
+    </div>
+  );
+}
+
 function EditarLink() {
   const { linkId } = Route.useParams();
   const { data, isLoading } = useQuery({ queryKey: ["payment-link", linkId], queryFn: () => getLinkFn({ data: { id: linkId } }) });
@@ -217,6 +317,7 @@ function EditarLink() {
         }}
       />
       <CliquesLink linkId={linkId} />
+      <FunilLink linkId={linkId} planosCount={planos.length} />
     </>
   );
 }
