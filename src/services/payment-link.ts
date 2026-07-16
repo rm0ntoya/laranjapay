@@ -81,7 +81,7 @@ function validateColors(args: { primaryColor?: string; accentColor?: string }): 
 
 function validatePreviewImageUrls(urls?: string[]): void {
   if (urls && urls.length > 6) {
-    throw new DomainError("MUITAS_PREVIAS", "MUITAS_PREVIAS");
+    throw new DomainError("máximo de 6 imagens de prévia", "MUITAS_PREVIAS");
   }
 }
 

@@ -250,7 +250,7 @@ describe("payment-link service (CRUD + view)", () => {
       userId: user.id, title: 'X', checkoutTemplate: 'simples',
       planos: [{ name: null, priceMode: 'fixed', amountCents: 1000, deliveryType: 'none' }],
       previewImageUrls: seven,
-    })).rejects.toThrow('MUITAS_PREVIAS');
+    })).rejects.toMatchObject({ code: 'MUITAS_PREVIAS' });
   });
 
   it('atualizarLink preserva banner/tema existentes quando não enviados', async () => {
