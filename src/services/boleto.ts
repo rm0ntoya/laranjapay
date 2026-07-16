@@ -8,6 +8,7 @@ import {
   webhookEventos,
   linkPayments,
   paymentLinks,
+  linkPlans,
   coupons,
   transacoes,
   type BoletoCobranca,
@@ -334,20 +335,25 @@ export async function notifyBoletoPaid(db: DB, boletoId: string): Promise<void> 
 }
 
 /** Entrega pós-pagamento (best-effort, FORA da transação do webhook). Cobre boleto avulso
- *  (entrega no próprio boleto) e boleto de checkout (entrega herdada do payment_link). */
+ *  (entrega no próprio boleto) e boleto de checkout (entrega herdada do PLANO pago,
+ *  `link_plans` via `linkPayments.planId` — o link em si não tem mais essas colunas
+ *  desde a Task 2; cada plano carrega sua própria entrega desde a Task 6/7). */
 export async function fulfillBoletoDelivery(db: DB, boletoId: string): Promise<void> {
   const boleto = await getBoletoById(db, boletoId);
   if (!boleto || boleto.status !== 'paid' || boleto.deliverySentAt) return;
 
-  // 1) boleto de checkout → entrega do link
+  // 1) boleto de checkout → entrega do plano pago
   const [lp] = await db.select().from(linkPayments).where(eq(linkPayments.boletoCobrancaId, boletoId));
   if (lp) {
     const [link] = await db.select().from(paymentLinks).where(eq(paymentLinks.id, lp.paymentLinkId));
-    if (link?.hasDelivery && link.deliveryContent && lp.payerEmail) {
+    const plan = lp.planId
+      ? (await db.select().from(linkPlans).where(eq(linkPlans.id, lp.planId)))[0]
+      : undefined;
+    if (link && plan?.deliveryType === 'email_content' && plan.deliveryContent && lp.payerEmail) {
       const { sendDeliveryEmail } = await import('@/lib/email/send');
       await sendDeliveryEmail(lp.payerEmail, {
-        productName: link.title, buyerName: lp.payerName, deliveryContent: link.deliveryContent,
-        customSubject: link.deliveryEmailSubject, customBody: link.deliveryEmailBody,
+        productName: link.title, buyerName: lp.payerName, deliveryContent: plan.deliveryContent,
+        customSubject: plan.deliveryEmailSubject, customBody: plan.deliveryEmailBody,
       });
       await db.update(boletoCobrancas).set({ deliverySentAt: new Date() }).where(eq(boletoCobrancas.id, boletoId));
     }

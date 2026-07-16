@@ -705,26 +705,30 @@ export async function criarBoletoCheckout(
 /** Entrega digital do link para UMA link_payment, localizada pelo predicado `where`
  *  (ex.: `eq(linkPayments.cobrancaId, id)` ou `eq(linkPayments.cardCobrancaId, id)`).
  *  Compartilhada entre o checkout PIX (`sendDeliveryIfEnabled`) e o de cartão
- *  (`sendCardDeliveryIfEnabled` em card-checkout.ts). No-op se o link não tem entrega
- *  ou o pagador não deixou email. */
+ *  (`sendCardDeliveryIfEnabled` em card-checkout.ts). A entrega é lida do PLANO pago
+ *  (`link_plans`, via `linkPayments.planId`) — não mais do link, que perdeu as colunas
+ *  hasDelivery/deliveryContent/etc na Task 2 (cada plano tem sua própria entrega desde a
+ *  Task 6/7). No-op se o link não tem entrega, o plano não foi resolvido (planId null —
+ *  pagamentos anteriores à Task 12), ou o pagador não deixou email. */
 export async function sendDeliveryForLinkPayment(db: DB, where: SQL): Promise<void> {
   const row = await db
     .select({
-      hasDelivery: paymentLinks.hasDelivery,
-      deliveryContent: paymentLinks.deliveryContent,
-      deliveryEmailSubject: paymentLinks.deliveryEmailSubject,
-      deliveryEmailBody: paymentLinks.deliveryEmailBody,
+      deliveryType: linkPlans.deliveryType,
+      deliveryContent: linkPlans.deliveryContent,
+      deliveryEmailSubject: linkPlans.deliveryEmailSubject,
+      deliveryEmailBody: linkPlans.deliveryEmailBody,
       productName: paymentLinks.title,
       payerEmail: linkPayments.payerEmail,
       payerName: linkPayments.payerName,
     })
     .from(linkPayments)
     .innerJoin(paymentLinks, eq(linkPayments.paymentLinkId, paymentLinks.id))
+    .leftJoin(linkPlans, eq(linkPayments.planId, linkPlans.id))
     .where(where)
     .limit(1)
     .then((r) => r[0] ?? null);
 
-  if (!row || !row.hasDelivery || !row.deliveryContent || !row.payerEmail) return;
+  if (!row || row.deliveryType !== 'email_content' || !row.deliveryContent || !row.payerEmail) return;
 
   const { sendDeliveryEmail } = await import('@/lib/email/send');
   await sendDeliveryEmail(row.payerEmail, {

@@ -197,7 +197,10 @@ describe('processBoletoWebhook', () => {
 
   it('link_payment com boleto_cobranca_id: ao pagar marca paid, incrementa usedCount e redeemedCount do cupom', async () => {
     const { user } = await createUser({ saldo: 0 });
-    const link = await criarLink(testDb, { userId: user.id, title: 'Checkout Boleto', priceMode: 'fixed', amountCents: 10000 });
+    const { link } = await criarLink(testDb, {
+      userId: user.id, title: 'Checkout Boleto',
+      planos: [{ name: null, priceMode: 'fixed', amountCents: 10000, deliveryType: 'none' }],
+    });
     const cupom = await criarCupom(testDb, { userId: user.id, code: 'BOLETO10', discountType: 'fixed', discountValue: 500 });
     const boleto = await novoBoleto(user.id);
     const [lp] = await testDb.insert(linkPayments).values({
@@ -218,7 +221,10 @@ describe('processBoletoWebhook', () => {
 
   it('reentrega do link_payment não duplica contadores (idempotente via dedupe de webhook)', async () => {
     const { user } = await createUser({ saldo: 0 });
-    const link = await criarLink(testDb, { userId: user.id, title: 'Checkout Boleto', priceMode: 'fixed', amountCents: 10000 });
+    const { link } = await criarLink(testDb, {
+      userId: user.id, title: 'Checkout Boleto',
+      planos: [{ name: null, priceMode: 'fixed', amountCents: 10000, deliveryType: 'none' }],
+    });
     const boleto = await novoBoleto(user.id);
     await testDb.insert(linkPayments).values({
       paymentLinkId: link.id, boletoCobrancaId: boleto.id,
@@ -282,15 +288,15 @@ describe('fulfillBoletoDelivery', () => {
     expect(sendDeliveryEmail).not.toHaveBeenCalled();
   });
 
-  it('boleto de checkout (via link_payment): entrega herdada do payment_link, não do boleto', async () => {
+  it('boleto de checkout (via link_payment): entrega herdada do PLANO pago (linkPayments.planId → link_plans), não do link nem do boleto', async () => {
     const { user } = await createUser({ saldo: 0 });
-    const link = await criarLink(testDb, {
-      userId: user.id, title: 'Produto Checkout', priceMode: 'fixed', amountCents: 10000,
-      hasDelivery: true, deliveryContent: 'conteúdo do link',
+    const { link, planos } = await criarLink(testDb, {
+      userId: user.id, title: 'Produto Checkout',
+      planos: [{ name: null, priceMode: 'fixed', amountCents: 10000, deliveryType: 'email_content', deliveryContent: 'conteúdo do plano' }],
     });
     const boleto = await novoBoleto(user.id); // boleto avulso, SEM hasDelivery próprio
     await testDb.insert(linkPayments).values({
-      paymentLinkId: link.id, boletoCobrancaId: boleto.id,
+      paymentLinkId: link.id, boletoCobrancaId: boleto.id, planId: planos[0].id,
       payerName: 'Comprador', payerEmail: 'comprador-checkout@example.com',
       grossAmountCents: boleto.valorCents, status: 'pending',
     });
@@ -299,8 +305,55 @@ describe('fulfillBoletoDelivery', () => {
     await fulfillBoletoDelivery(testDb, boleto.id);
 
     expect(sendDeliveryEmail).toHaveBeenCalledTimes(1);
-    expect(sendDeliveryEmail).toHaveBeenCalledWith('comprador-checkout@example.com', expect.objectContaining({ deliveryContent: 'conteúdo do link' }));
+    expect(sendDeliveryEmail).toHaveBeenCalledWith('comprador-checkout@example.com', expect.objectContaining({ deliveryContent: 'conteúdo do plano' }));
     const after = await getBoletoById(testDb, boleto.id);
     expect(after?.deliverySentAt).not.toBeNull();
+  });
+
+  it('link com 2 planos, só o pago tem entrega configurada: usa a entrega DO PLANO PAGO, não a de outro plano do mesmo link', async () => {
+    const { user } = await createUser({ saldo: 0 });
+    const { link, planos } = await criarLink(testDb, {
+      userId: user.id, title: 'Vitrine Checkout', checkoutTemplate: 'creator',
+      planos: [
+        { name: 'Básico', priceMode: 'fixed', amountCents: 2900, deliveryType: 'none' },
+        { name: 'Premium', priceMode: 'fixed', amountCents: 9900, deliveryType: 'email_content', deliveryContent: 'conteúdo do Premium' },
+      ],
+    });
+    const premium = planos.find((p) => p.name === 'Premium')!;
+    const boleto = await novoBoleto(user.id);
+    await testDb.insert(linkPayments).values({
+      paymentLinkId: link.id, boletoCobrancaId: boleto.id, planId: premium.id,
+      payerName: 'Comprador Premium', payerEmail: 'premium@example.com',
+      grossAmountCents: boleto.valorCents, status: 'pending',
+    });
+    await processBoletoWebhook(testDb, { providerEventId: 'asaas-evt-fulfill-multiplan', externalId: boleto.id, event: 'PAYMENT_RECEIVED' });
+
+    await fulfillBoletoDelivery(testDb, boleto.id);
+
+    expect(sendDeliveryEmail).toHaveBeenCalledTimes(1);
+    expect(sendDeliveryEmail).toHaveBeenCalledWith('premium@example.com', expect.objectContaining({ deliveryContent: 'conteúdo do Premium' }));
+  });
+
+  it('link com 2 planos, comprador paga o plano SEM entrega: não envia email mesmo o link tendo outro plano com entrega', async () => {
+    const { user } = await createUser({ saldo: 0 });
+    const { link, planos } = await criarLink(testDb, {
+      userId: user.id, title: 'Vitrine Checkout 2', checkoutTemplate: 'creator',
+      planos: [
+        { name: 'Básico', priceMode: 'fixed', amountCents: 2900, deliveryType: 'none' },
+        { name: 'Premium', priceMode: 'fixed', amountCents: 9900, deliveryType: 'email_content', deliveryContent: 'conteúdo do Premium' },
+      ],
+    });
+    const basico = planos.find((p) => p.name === 'Básico')!;
+    const boleto = await novoBoleto(user.id);
+    await testDb.insert(linkPayments).values({
+      paymentLinkId: link.id, boletoCobrancaId: boleto.id, planId: basico.id,
+      payerName: 'Comprador Básico', payerEmail: 'basico@example.com',
+      grossAmountCents: boleto.valorCents, status: 'pending',
+    });
+    await processBoletoWebhook(testDb, { providerEventId: 'asaas-evt-fulfill-multiplan-no-delivery', externalId: boleto.id, event: 'PAYMENT_RECEIVED' });
+
+    await fulfillBoletoDelivery(testDb, boleto.id);
+
+    expect(sendDeliveryEmail).not.toHaveBeenCalled();
   });
 });

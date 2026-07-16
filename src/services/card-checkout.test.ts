@@ -19,7 +19,7 @@ import { setCardFeeConfig } from '@/services/card-fee';
 import * as schema from '@/db/schema';
 import type { AsaasCardChargeInput, AsaasCardClient } from '@/lib/payments/asaas/card';
 import type { AsaasCustomersClient } from '@/lib/payments/asaas/customers';
-import { criarCardCheckout, processCardWebhook } from './card-checkout';
+import { criarCardCheckout, processCardWebhook, sendCardDeliveryIfEnabled } from './card-checkout';
 
 // card_settings/card_fee_tiers são singletons globais (id fixo), sem FK pra `users` —
 // truncateAll() não os limpa (evitar TRUNCATE nessas tabelas quando testes rodam em paralelo
@@ -43,6 +43,11 @@ async function resetCardFeeDefaults() {
 vi.mock('@/lib/email/send', () => ({
   sendDeliveryEmail: vi.fn().mockResolvedValue(undefined),
 }));
+
+// import pós-mock: pega a MESMA instância do vi.fn() acima (o factory do vi.mock roda
+// antes deste import ser resolvido — hoisting padrão do vitest).
+import { sendDeliveryEmail } from '@/lib/email/send';
+const sendDeliveryEmailMock = vi.mocked(sendDeliveryEmail);
 
 // ── fakes ───────────────────────────────────────────────────────────────────
 
@@ -614,4 +619,74 @@ describe('processCardWebhook — RECEIVED / chargeback / refund', () => {
     expect(cobAfter.status).toBe('chargeback');
     expect(cobAfter.releasedAt).not.toBeNull(); // claim do cron persistiu — só o crédito foi revertido
   }, 15000);
+});
+
+// ── sendCardDeliveryIfEnabled ────────────────────────────────────────────────────────
+//
+// Regressão pós-Task-14: a entrega digital do checkout cartão reusa sendDeliveryForLinkPayment
+// (payment-link.ts), que lia hasDelivery/deliveryContent do LINK — colunas removidas do
+// schema na Task 2. Estes testes provam que a entrega vem do PLANO efetivamente pago
+// (linkPayments.planId → link_plans), não do link nem de outro plano do mesmo link.
+describe('sendCardDeliveryIfEnabled (entrega digital cartão pós-pagamento)', () => {
+  beforeAll(async () => {
+    await ensureMigrated();
+  });
+  beforeEach(async () => {
+    await truncateAll();
+    await setWalletSettings(testDb, { asaasEnabled: true });
+    await resetCardFeeDefaults();
+    sendDeliveryEmailMock.mockClear();
+  });
+
+  it('link com 2 planos, comprador paga o plano COM entrega: envia email com o conteúdo desse plano', async () => {
+    const { user } = await createUser({ saldo: 0 });
+    const { link, planos } = await criarLink(testDb, {
+      userId: user.id, title: 'Vitrine Cartão', checkoutTemplate: 'creator', emailFieldMode: 'required',
+      wallet: 'asaas',
+      planos: [
+        { name: 'Básico', priceMode: 'fixed', amountCents: 2900, deliveryType: 'none' },
+        { name: 'Premium', priceMode: 'fixed', amountCents: 9900, deliveryType: 'email_content', deliveryContent: 'conteúdo do Premium (cartão)' },
+      ],
+    });
+    await testDb.update(paymentLinks).set({ acceptsCard: true, maxInstallments: 12 }).where(eq(paymentLinks.id, link.id));
+    const premium = planos.find((p) => p.name === 'Premium')!;
+
+    const res = await criarCardCheckout(testDb, fakeCardClient(), fakeCustomersClient(), {
+      ...baseArgs(link.slug, premium.id),
+      payerEmail: 'premium-cartao@example.com',
+    });
+    if (!res.ok) throw new Error('checkout deveria ter sido aprovado');
+
+    await sendCardDeliveryIfEnabled(testDb, res.cardCobrancaId);
+
+    expect(sendDeliveryEmailMock).toHaveBeenCalledTimes(1);
+    expect(sendDeliveryEmailMock).toHaveBeenCalledWith(
+      'premium-cartao@example.com',
+      expect.objectContaining({ deliveryContent: 'conteúdo do Premium (cartão)' }),
+    );
+  });
+
+  it('link com 2 planos, comprador paga o plano SEM entrega: não envia, mesmo o link tendo outro plano com entrega', async () => {
+    const { user } = await createUser({ saldo: 0 });
+    const { link, planos } = await criarLink(testDb, {
+      userId: user.id, title: 'Vitrine Cartão 2', checkoutTemplate: 'creator', emailFieldMode: 'required',
+      wallet: 'asaas',
+      planos: [
+        { name: 'Básico', priceMode: 'fixed', amountCents: 2900, deliveryType: 'none' },
+        { name: 'Premium', priceMode: 'fixed', amountCents: 9900, deliveryType: 'email_content', deliveryContent: 'conteúdo do Premium (cartão)' },
+      ],
+    });
+    await testDb.update(paymentLinks).set({ acceptsCard: true, maxInstallments: 12 }).where(eq(paymentLinks.id, link.id));
+    const basico = planos.find((p) => p.name === 'Básico')!;
+
+    const res = await criarCardCheckout(testDb, fakeCardClient(), fakeCustomersClient(), {
+      ...baseArgs(link.slug, basico.id),
+      payerEmail: 'basico-cartao@example.com',
+    });
+    if (!res.ok) throw new Error('checkout deveria ter sido aprovado');
+
+    await sendCardDeliveryIfEnabled(testDb, res.cardCobrancaId);
+
+    expect(sendDeliveryEmailMock).not.toHaveBeenCalled();
+  });
 });

@@ -1,11 +1,16 @@
-import { describe, it, expect, beforeAll, beforeEach } from 'vitest';
+import { describe, it, expect, beforeAll, beforeEach, vi } from 'vitest';
 import { eq } from 'drizzle-orm';
 import { ensureMigrated, truncateAll, testDb } from '@/test/db';
 import { createUser } from '@/test/factories';
 import { createMockGgpix } from '@/lib/payments/ggpix/mock';
-import { criarLink, criarCheckoutCobranca, resolveCheckoutPricing, getCheckoutStatus } from './payment-link';
+import { criarLink, criarCheckoutCobranca, resolveCheckoutPricing, getCheckoutStatus, sendDeliveryIfEnabled } from './payment-link';
 import { criarCupom } from './coupon';
 import { cobrancas, linkPayments, paymentLinks } from '@/db/schema';
+
+const { sendDeliveryEmail } = vi.hoisted(() => ({
+  sendDeliveryEmail: vi.fn().mockResolvedValue(undefined),
+}));
+vi.mock('@/lib/email/send', () => ({ sendDeliveryEmail }));
 
 const bspay = createMockGgpix();
 const POSTBACK = 'https://app.example/api/webhook/bspay';
@@ -203,5 +208,89 @@ describe('checkout transacional', () => {
     });
     const [cob] = await testDb.select().from(cobrancas).where(eq(cobrancas.id, r.cobrancaId));
     expect(cob.valorBaseCents).toBe(2900); // nunca 100
+  });
+});
+
+// ── sendDeliveryIfEnabled ────────────────────────────────────────────────────────────
+//
+// Regressão pós-Task-14: a entrega digital de um checkout PIX era lida das colunas
+// hasDelivery/deliveryContent do LINK (payment_links) — colunas removidas do schema na
+// Task 2. Cada plano (link_plans) tem sua própria config de entrega desde então; estes
+// testes provam que sendDeliveryIfEnabled resolve a entrega a partir do PLANO
+// efetivamente pago (linkPayments.planId), nunca do link nem de um plano diferente.
+describe('sendDeliveryIfEnabled (entrega digital PIX pós-pagamento)', () => {
+  beforeAll(async () => { await ensureMigrated(); });
+  beforeEach(async () => {
+    await truncateAll();
+    sendDeliveryEmail.mockClear();
+  });
+
+  it('link com 1 plano com entrega: envia email com o conteúdo do plano', async () => {
+    const { user } = await createUser({});
+    const { link, planos } = await criarLink(testDb, {
+      userId: user.id, title: 'Produto Único', emailFieldMode: 'required',
+      planos: [{ name: null, priceMode: 'fixed', amountCents: 5000, deliveryType: 'email_content', deliveryContent: 'seu acesso aqui' }],
+    });
+    const r = await criarCheckoutCobranca(testDb, bspay, {
+      slug: link.slug,
+      planId: planos[0].id, payerName: 'J', payerEmail: 'comprador@example.com', postbackUrl: POSTBACK,
+    });
+
+    await sendDeliveryIfEnabled(testDb, r.cobrancaId);
+
+    expect(sendDeliveryEmail).toHaveBeenCalledTimes(1);
+    expect(sendDeliveryEmail).toHaveBeenCalledWith('comprador@example.com', expect.objectContaining({ deliveryContent: 'seu acesso aqui' }));
+  });
+
+  it('link com 2+ planos, só um com entrega: paga o plano COM entrega → envia; usa o conteúdo desse plano, não de outro', async () => {
+    const { user } = await createUser({});
+    const { link, planos } = await criarLink(testDb, {
+      userId: user.id, title: 'Vitrine', checkoutTemplate: 'creator', emailFieldMode: 'required',
+      planos: [
+        { name: 'Básico', priceMode: 'fixed', amountCents: 2900, deliveryType: 'none' },
+        { name: 'Premium', priceMode: 'fixed', amountCents: 9900, deliveryType: 'email_content', deliveryContent: 'conteúdo do Premium' },
+      ],
+    });
+    const premium = planos.find((p) => p.name === 'Premium')!;
+    const r = await criarCheckoutCobranca(testDb, bspay, {
+      slug: link.slug, planId: premium.id, payerName: 'J', payerEmail: 'premium@example.com', postbackUrl: POSTBACK,
+    });
+
+    await sendDeliveryIfEnabled(testDb, r.cobrancaId);
+
+    expect(sendDeliveryEmail).toHaveBeenCalledTimes(1);
+    expect(sendDeliveryEmail).toHaveBeenCalledWith('premium@example.com', expect.objectContaining({ deliveryContent: 'conteúdo do Premium' }));
+  });
+
+  it('link com 2+ planos, comprador paga o plano SEM entrega: não envia, mesmo o link tendo outro plano com entrega configurada', async () => {
+    const { user } = await createUser({});
+    const { link, planos } = await criarLink(testDb, {
+      userId: user.id, title: 'Vitrine 2', checkoutTemplate: 'creator',
+      planos: [
+        { name: 'Básico', priceMode: 'fixed', amountCents: 2900, deliveryType: 'none' },
+        { name: 'Premium', priceMode: 'fixed', amountCents: 9900, deliveryType: 'email_content', deliveryContent: 'conteúdo do Premium' },
+      ],
+    });
+    const basico = planos.find((p) => p.name === 'Básico')!;
+    const r = await criarCheckoutCobranca(testDb, bspay, {
+      slug: link.slug, planId: basico.id, payerName: 'J', payerEmail: 'basico@example.com', postbackUrl: POSTBACK,
+    });
+
+    await sendDeliveryIfEnabled(testDb, r.cobrancaId);
+
+    expect(sendDeliveryEmail).not.toHaveBeenCalled();
+  });
+
+  it('sem payerEmail: não envia mesmo com plano configurado para entrega', async () => {
+    const { user } = await createUser({});
+    const { link, planos } = await criarLink(testDb, {
+      userId: user.id, title: 'Produto Sem Email',
+      planos: [{ name: null, priceMode: 'fixed', amountCents: 5000, deliveryType: 'email_content', deliveryContent: 'conteúdo' }],
+    });
+    const r = await criarCheckoutCobranca(testDb, bspay, { slug: link.slug, planId: planos[0].id, payerName: 'J', postbackUrl: POSTBACK });
+
+    await sendDeliveryIfEnabled(testDb, r.cobrancaId);
+
+    expect(sendDeliveryEmail).not.toHaveBeenCalled();
   });
 });
