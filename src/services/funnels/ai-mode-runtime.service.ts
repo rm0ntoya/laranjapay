@@ -256,7 +256,27 @@ export async function handleAiModeEvent(db: DB, input: { botId: string; ev: Norm
           content: result.text ?? "",
           toolCalls: result.toolCalls.map((c) => ({ id: c.id, name: c.name, arguments: c.arguments })),
         });
+        // Guarda contra o modelo devolver DUAS tool calls mutantes (generate_pix /
+        // select_pack) num único response: cada uma cria uma venda/PIX REAL, e não
+        // há trava de idempotência a jusante que impeça a segunda de comitar
+        // também. Só a PRIMEIRA tool mutante do turno executa de fato; qualquer
+        // mutante subsequente no mesmo loop é bloqueada e recebe um erro JSON no
+        // lugar (mesmo padrão de erro "esperado" já usado em executeTool, ex.:
+        // "plano não encontrado") — o modelo só perde a chance de cobrar 2x, a
+        // conversa segue normal.
+        const MUTATING_TOOLS = new Set(["generate_pix", "select_pack"]);
+        let mutatingToolsExecuted = 0;
         for (const call of result.toolCalls) {
+          const isMutating = MUTATING_TOOLS.has(call.name);
+          if (isMutating && mutatingToolsExecuted >= 1) {
+            history.push({
+              role: "tool",
+              content: JSON.stringify({ error: "já processei uma compra nesta mensagem — se quiser outra, envie de novo" }),
+              toolCallId: call.id,
+            });
+            continue;
+          }
+          if (isMutating) mutatingToolsExecuted++;
           const toolResult = await executeTool(db, { funnel, cfg, botId, chatId: ev.chatId, contactId: contact.id, tg }, call);
           history.push({ role: "tool", content: toolResult, toolCallId: call.id });
         }

@@ -229,4 +229,32 @@ describe('ai-mode-runtime', () => {
     const outbound = await testDb.select().from(messageLogs).where(eq(messageLogs.botId, bot.id));
     expect(outbound.some((m) => m.direction === 'out' && (m.contentJson as { text?: string }).text === 'Não achei esse plano, quer ver os disponíveis?')).toBe(true);
   });
+
+  // Hardening (Task 8 checkpoint): o modelo pode, num único response, devolver
+  // DUAS tool calls mutantes (generate_pix/select_pack) — hoje ambas seriam
+  // executadas, gerando 2 vendas/PIX reais pro mesmo turno do cliente, sem
+  // nenhuma trava de idempotência a jusante. A SEGUNDA tool mutante do mesmo
+  // turno deve ser pulada (não chamar executeTool) e devolver um erro JSON,
+  // e a função não deve lançar.
+  it('duas tool calls mutantes no mesmo turno: só a primeira executa, segunda é bloqueada', async () => {
+    const { user } = await createUser();
+    const { bot } = await setupBotEFunil(user.id);
+    vi.spyOn(openrouter, 'chatCompletion')
+      .mockResolvedValueOnce({
+        text: '',
+        toolCalls: [
+          { id: 'call_1', name: 'generate_pix', arguments: { planId: 'p1', includeOrderBump: false } },
+          { id: 'call_2', name: 'generate_pix', arguments: { planId: 'p1', includeOrderBump: false } },
+        ],
+      })
+      .mockResolvedValueOnce({ text: 'Aqui está seu PIX!', toolCalls: [] });
+
+    await expect(handleAiModeEvent(testDb, {
+      botId: bot.id,
+      ev: msgEvent({ telegramUserId: 'u9', chatId: 'c9', text: 'quero o básico' }),
+    })).resolves.toBeUndefined();
+
+    const sales = await testDb.select().from(funnelSales);
+    expect(sales).toHaveLength(1); // NÃO duas
+  });
 });
