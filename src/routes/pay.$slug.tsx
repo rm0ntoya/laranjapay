@@ -1476,11 +1476,16 @@ function CreatorCheckout({
     },
   });
 
-  const previewIds = view.previewAssetIds ?? [];
+  const previewIds = view.previewImageUrls;
   const freePreviewIds = previewIds.slice(0, 2);
   const lockedIds = previewIds.slice(2);
   const packPrice = selectedPlano?.amountCents ? brl(selectedPlano.amountCents / 100) : "";
   const nameOk = view.fields.name !== "required" || !!payerName.trim();
+
+  // Task 9: paleta clara/escura derivada de `view.checkoutTheme` — mesma técnica das Tasks 7/8.
+  const isDark = view.checkoutTheme === "dark";
+  const pageBg = isDark ? "#0f0f0f" : "#FAFAF8";
+  const textColor = isDark ? "#fff" : "#0D0D0D";
 
   const inp: React.CSSProperties = {
     width: "100%", background: "#141414", border: "1.5px solid rgba(255,255,255,.08)",
@@ -1489,21 +1494,35 @@ function CreatorCheckout({
   };
 
   return (
-    <div style={{ minHeight: "100dvh", background: "#0f0f0f", color: "#fff", fontFamily: FONT }}>
+    <div style={{ minHeight: "100dvh", background: pageBg, color: textColor, fontFamily: FONT }}>
       <style>{`@keyframes pixBlink{0%,100%{opacity:1}50%{opacity:0}}`}</style>
+
+      {/* Banner */}
+      {view.bannerImageUrl && (
+        <img src={view.bannerImageUrl} alt="" style={{ width: "100%", aspectRatio: "16/5", objectFit: "cover", display: "block" }} />
+      )}
 
       {/* Creator header */}
       <div style={{ padding: "18px 20px", background: "linear-gradient(160deg,#1a0f05,#0d0d0d)", borderBottom: "1px solid rgba(255,255,255,.06)", display: "flex", alignItems: "center", gap: 13, maxWidth: 520, margin: "0 auto" }}>
-        {view.avatarAssetId ? (
-          <img src={`/api/link-asset/${view.avatarAssetId}`} style={{ width: 52, height: 52, borderRadius: "50%", flexShrink: 0, border: `2px solid rgba(249,115,22,.25)`, objectFit: "cover" }} alt="avatar" />
+        {view.avatarImageUrl ? (
+          <img src={view.avatarImageUrl} style={{ width: 52, height: 52, borderRadius: "50%", flexShrink: 0, border: `2px solid rgba(249,115,22,.25)`, objectFit: "cover" }} alt="avatar" />
         ) : (
           <div style={{ width: 52, height: 52, borderRadius: "50%", flexShrink: 0, background: "linear-gradient(135deg,#3a1f0a,#1a1030)", border: "2px solid rgba(249,115,22,.25)", display: "flex", alignItems: "center", justifyContent: "center" }}>
-            <span style={{ fontWeight: 800, fontSize: 20, color: "rgba(249,155,22,.5)" }}>{(view.title[0] ?? "C").toUpperCase()}</span>
+            <span style={{ fontWeight: 800, fontSize: 20, color: "rgba(249,155,22,.5)" }}>{((view.vitrineDisplayName || view.title)[0] ?? "C").toUpperCase()}</span>
           </div>
         )}
         <div style={{ flex: 1, minWidth: 0 }}>
-          <div style={{ fontWeight: 700, fontSize: 17 }}>@{view.title.toLowerCase().replace(/\s+/g, "_")}</div>
-          <div style={{ fontSize: 12, color: "rgba(255,255,255,.4)", marginTop: 2, display: "flex", alignItems: "center", gap: 4, flexWrap: "wrap" }}><Star style={{ width: 11, height: 11 }} fill="currentColor" /> 4.9 · {view.subscriberCount ?? 847} seguidores · {previewIds.length + 62} conteúdos</div>
+          <div style={{ fontWeight: 700, fontSize: 17 }}>{view.vitrineDisplayName || view.title}</div>
+          <div style={{ fontSize: 12, color: "rgba(255,255,255,.4)", marginTop: 2, display: "flex", alignItems: "center", gap: 4, flexWrap: "wrap" }}>
+            {view.vitrineRatingLabel && (
+              <span style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
+                <Star style={{ width: 11, height: 11 }} fill="currentColor" /> {view.vitrineRatingLabel}
+              </span>
+            )}
+            {view.vitrineRatingLabel && " · "}
+            {view.subscriberCount} seguidores
+            {view.vitrineContentLabel && ` · ${view.vitrineContentLabel}`}
+          </div>
           {view.description && <div style={{ fontSize: 12, color: "rgba(255,255,255,.5)", marginTop: 4 }}>{view.description}</div>}
         </div>
         <div style={{ flexShrink: 0 }}>
@@ -1547,56 +1566,39 @@ function CreatorCheckout({
         {freePreviewIds.length > 0 && (
           <div style={{ padding: "14px 18px", borderBottom: "1px solid rgba(255,255,255,.06)" }}>
             <div style={{ fontSize: 12, fontWeight: 600, color: "rgba(255,255,255,.5)", marginBottom: 10, display: "flex", alignItems: "center", gap: 7 }}>
-              <Eye style={{ width: 13, height: 13 }} /> Prévia Gratuita <span style={{ fontSize: 11, fontWeight: 400, color: "rgba(255,255,255,.25)" }}>2 de {previewIds.length + 62} itens</span>
+              <Eye style={{ width: 13, height: 13 }} /> Prévia Gratuita <span style={{ fontSize: 11, fontWeight: 400, color: "rgba(255,255,255,.25)" }}>{freePreviewIds.length} de {previewIds.length} itens</span>
             </div>
             <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
               {freePreviewIds.map((id) => (
                 <div key={id} style={{ aspectRatio: "16/10", borderRadius: 10, overflow: "hidden" }}>
-                  <img src={`/api/link-asset/${id}`} alt="preview" style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+                  <img src={id} alt="preview" style={{ width: "100%", height: "100%", objectFit: "cover" }} />
                 </div>
               ))}
-              {freePreviewIds.length === 0 && (
-                <>
-                  <div style={{ aspectRatio: "16/10", borderRadius: 10, background: "linear-gradient(160deg,#1e1030,#0a1520)", display: "flex", alignItems: "flex-end", padding: 8 }}>
-                    <span style={{ fontSize: 10, color: "rgba(255,255,255,.35)", background: "rgba(0,0,0,.4)", borderRadius: 4, padding: "2px 6px" }}>prévia_1.jpg</span>
-                  </div>
-                  <div style={{ aspectRatio: "16/10", borderRadius: 10, background: "linear-gradient(160deg,#0a1520,#1e1030)", display: "flex", alignItems: "center", justifyContent: "center" }}>
-                    <div style={{ width: 34, height: 34, borderRadius: "50%", background: "rgba(255,255,255,.15)", display: "flex", alignItems: "center", justifyContent: "center" }}>
-                      <svg width="12" height="14" viewBox="0 0 12 14" fill="white"><path d="M1 1l10 6-10 6z" /></svg>
-                    </div>
-                  </div>
-                </>
-              )}
             </div>
           </div>
         )}
 
         {/* Locked grid */}
-        <div style={{ padding: "14px 18px", borderBottom: "1px solid rgba(255,255,255,.06)" }}>
-          <div style={{ fontSize: 12, fontWeight: 600, color: "rgba(255,255,255,.5)", marginBottom: 10, display: "flex", alignItems: "center", gap: 7 }}>
-            <Lock style={{ width: 13, height: 13 }} /> Conteúdo Exclusivo <span style={{ fontSize: 11, fontWeight: 400, color: "rgba(255,255,255,.25)" }}>{lockedIds.length + 58} itens bloqueados</span>
-          </div>
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(5,1fr)", gap: 6 }}>
-            {[0, 1, 2, 3].map((i) => (
-              <div key={i} style={{ aspectRatio: "1", borderRadius: 7, overflow: "hidden", position: "relative" }}>
-                {lockedIds[i] ? (
-                  <img src={`/api/link-asset/${lockedIds[i]}`} alt="" style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover", filter: "blur(8px)", transform: "scale(1.15)" }} />
-                ) : (
-                  <div style={{ position: "absolute", inset: 0, background: `linear-gradient(135deg,#2a1525,#1a1030)`, filter: "blur(3px)", transform: "scale(1.15)" }} />
-                )}
-                <div style={{ position: "absolute", inset: 0, background: "rgba(0,0,0,.35)", display: "flex", alignItems: "center", justifyContent: "center" }}>
-                  <svg width="12" height="14" viewBox="0 0 12 14" fill="rgba(255,255,255,.6)">
-                    <rect x="1.5" y="6" width="9" height="8" rx="1.5" />
-                    <path d="M3.5 6V4.5a2.5 2.5 0 015 0V6" stroke="rgba(255,255,255,.6)" strokeWidth="1.3" fill="none" strokeLinecap="round" />
-                  </svg>
+        {lockedIds.length > 0 && (
+          <div style={{ padding: "14px 18px", borderBottom: "1px solid rgba(255,255,255,.06)" }}>
+            <div style={{ fontSize: 12, fontWeight: 600, color: "rgba(255,255,255,.5)", marginBottom: 10, display: "flex", alignItems: "center", gap: 7 }}>
+              <Lock style={{ width: 13, height: 13 }} /> Conteúdo Exclusivo <span style={{ fontSize: 11, fontWeight: 400, color: "rgba(255,255,255,.25)" }}>{lockedIds.length} itens bloqueados</span>
+            </div>
+            <div style={{ display: "grid", gridTemplateColumns: `repeat(${Math.min(lockedIds.length, 5)},1fr)`, gap: 6 }}>
+              {lockedIds.map((url) => (
+                <div key={url} style={{ aspectRatio: "1", borderRadius: 7, overflow: "hidden", position: "relative" }}>
+                  <img src={url} alt="" style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover", filter: "blur(8px)", transform: "scale(1.15)" }} />
+                  <div style={{ position: "absolute", inset: 0, background: "rgba(0,0,0,.35)", display: "flex", alignItems: "center", justifyContent: "center" }}>
+                    <svg width="12" height="14" viewBox="0 0 12 14" fill="rgba(255,255,255,.6)">
+                      <rect x="1.5" y="6" width="9" height="8" rx="1.5" />
+                      <path d="M3.5 6V4.5a2.5 2.5 0 015 0V6" stroke="rgba(255,255,255,.6)" strokeWidth="1.3" fill="none" strokeLinecap="round" />
+                    </svg>
+                  </div>
                 </div>
-              </div>
-            ))}
-            <div style={{ aspectRatio: "1", borderRadius: 7, background: "#141414", display: "flex", alignItems: "center", justifyContent: "center" }}>
-              <span style={{ fontSize: 12, fontWeight: 700, color: "rgba(255,255,255,.4)" }}>+{lockedIds.length + 54}</span>
+              ))}
             </div>
           </div>
-        </div>
+        )}
 
         {/* Pack selector — Task 10: agora sobre `view.planos` (não mais "creatorPacks").
             Corte de escopo deliberado: o badge "POPULAR" (`pack.featured`) e a descrição
@@ -1708,6 +1710,7 @@ function CreatorCheckout({
               )}
 
               <div style={{ textAlign: "center", fontSize: 11, color: "rgba(255,255,255,.22)" }}>Acesso imediato · Pagamento discreto e seguro</div>
+              <SecuritySeal color="rgba(255,255,255,.4)" />
             </>
           )}
         </div>
