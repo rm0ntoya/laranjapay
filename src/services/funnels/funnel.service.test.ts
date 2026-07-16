@@ -7,11 +7,15 @@ import {
   obterFunnel,
   atualizarStatus,
   duplicarFunnel,
+  setAiModeEnabled,
+  setAiApiKey,
+  toClientFunnel,
 } from "./funnel.service";
 
 let userId: string;
 beforeAll(async () => {
   await ensureMigrated();
+  process.env.TOKEN_ENC_KEY = Buffer.alloc(32, 4).toString("base64");
 });
 beforeEach(async () => {
   await truncateAll();
@@ -52,5 +56,35 @@ describe("funnel.service", () => {
     const f = await criarFunnel(testDb, { userId: user.id, name: 'Teste IA' });
     expect(f.aiModeEnabled).toBe(false);
     expect(f.aiApiKeyEncrypted).toBeNull();
+  });
+});
+
+describe('Modo IA — ativação e chave', () => {
+  it('setAiModeEnabled liga/desliga o toggle sem tocar em configJson', async () => {
+    const { user } = await createUser();
+    const f = await criarFunnel(testDb, { userId: user.id, name: 'Teste' });
+    const updated = await setAiModeEnabled(testDb, user.id, f.id, true);
+    expect(updated.aiModeEnabled).toBe(true);
+    expect(updated.configJson).toEqual(f.configJson);
+  });
+
+  it('setAiApiKey criptografa a chave; não aceita string vazia', async () => {
+    const { user } = await createUser();
+    const f = await criarFunnel(testDb, { userId: user.id, name: 'Teste' });
+    const updated = await setAiApiKey(testDb, user.id, f.id, 'sk-or-v1-abc123');
+    expect(updated.aiApiKeyEncrypted).not.toBeNull();
+    expect(updated.aiApiKeyEncrypted).not.toContain('sk-or-v1-abc123');
+    await expect(setAiApiKey(testDb, user.id, f.id, '')).rejects.toMatchObject({ code: 'INVALID_API_KEY' });
+  });
+
+  it('toClientFunnel nunca expõe aiApiKeyEncrypted, só aiApiKeyConfigured', async () => {
+    const { user } = await createUser();
+    const f = await criarFunnel(testDb, { userId: user.id, name: 'Teste' });
+    const withKey = await setAiApiKey(testDb, user.id, f.id, 'sk-or-v1-abc123');
+    const client = toClientFunnel(withKey);
+    expect(client).not.toHaveProperty('aiApiKeyEncrypted');
+    expect(client.aiApiKeyConfigured).toBe(true);
+    const clientNoKey = toClientFunnel(f);
+    expect(clientNoKey.aiApiKeyConfigured).toBe(false);
   });
 });

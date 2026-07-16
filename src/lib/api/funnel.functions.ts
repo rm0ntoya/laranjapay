@@ -5,6 +5,16 @@ import { authMiddleware } from "@/lib/auth-middleware";
 type JsonValue = string | number | boolean | null | JsonValue[] | { [k: string]: JsonValue };
 type SerializableFunnel = Record<string, JsonValue>;
 
+/**
+ * Redige `aiApiKeyEncrypted` antes de expor um Funnel ao cliente. Reexporta o
+ * `toClientFunnel` do service layer (fonte da verdade da redação de segredo)
+ * para todos os handlers deste arquivo usarem de forma consistente.
+ */
+async function toClientFunnel(f: Record<string, unknown>): Promise<SerializableFunnel> {
+  const { toClientFunnel: redact } = await import("@/services/funnels/funnel.service");
+  return redact(f as { aiApiKeyEncrypted?: string | null }) as unknown as SerializableFunnel;
+}
+
 export const createFunnelFn = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
   .inputValidator(
@@ -17,10 +27,11 @@ export const createFunnelFn = createServerFn({ method: "POST" })
   .handler(async ({ context, data }) => {
     const { getDb } = await import("@/lib/server/db.server");
     const { criarFunnel } = await import("@/services/funnels/funnel.service");
-    return (await criarFunnel(getDb(), {
+    const f = await criarFunnel(getDb(), {
       userId: context.userId,
       ...data,
-    })) as unknown as SerializableFunnel;
+    });
+    return toClientFunnel(f as unknown as Record<string, unknown>);
   });
 
 export const listFunnelsFn = createServerFn({ method: "GET" })
@@ -28,7 +39,8 @@ export const listFunnelsFn = createServerFn({ method: "GET" })
   .handler(async ({ context }) => {
     const { getDb } = await import("@/lib/server/db.server");
     const { listarFunnels } = await import("@/services/funnels/funnel.service");
-    return (await listarFunnels(getDb(), context.userId)) as unknown as SerializableFunnel[];
+    const rows = await listarFunnels(getDb(), context.userId);
+    return Promise.all(rows.map((f) => toClientFunnel(f as unknown as Record<string, unknown>)));
   });
 
 export const getFunnelFn = createServerFn({ method: "GET" })
@@ -37,11 +49,8 @@ export const getFunnelFn = createServerFn({ method: "GET" })
   .handler(async ({ context, data }) => {
     const { getDb } = await import("@/lib/server/db.server");
     const { obterFunnel } = await import("@/services/funnels/funnel.service");
-    return (await obterFunnel(
-      getDb(),
-      context.userId,
-      data.funnelId,
-    )) as unknown as SerializableFunnel;
+    const f = await obterFunnel(getDb(), context.userId, data.funnelId);
+    return toClientFunnel(f as unknown as Record<string, unknown>);
   });
 
 export const updateFunnelConfigFn = createServerFn({ method: "POST" })
@@ -56,12 +65,8 @@ export const updateFunnelConfigFn = createServerFn({ method: "POST" })
       const { DomainError } = await import("@/lib/errors");
       throw new DomainError(`config inválida: ${v.error}`, "INVALID_CONFIG");
     }
-    return (await atualizarConfig(
-      getDb(),
-      context.userId,
-      data.funnelId,
-      v.data,
-    )) as unknown as SerializableFunnel;
+    const f = await atualizarConfig(getDb(), context.userId, data.funnelId, v.data);
+    return toClientFunnel(f as unknown as Record<string, unknown>);
   });
 
 export const updateFunnelStatusFn = createServerFn({ method: "POST" })
@@ -75,12 +80,8 @@ export const updateFunnelStatusFn = createServerFn({ method: "POST" })
   .handler(async ({ context, data }) => {
     const { getDb } = await import("@/lib/server/db.server");
     const { atualizarStatus } = await import("@/services/funnels/funnel.service");
-    return (await atualizarStatus(
-      getDb(),
-      context.userId,
-      data.funnelId,
-      data.status,
-    )) as unknown as SerializableFunnel;
+    const f = await atualizarStatus(getDb(), context.userId, data.funnelId, data.status);
+    return toClientFunnel(f as unknown as Record<string, unknown>);
   });
 
 export const duplicateFunnelFn = createServerFn({ method: "POST" })
@@ -89,11 +90,8 @@ export const duplicateFunnelFn = createServerFn({ method: "POST" })
   .handler(async ({ context, data }) => {
     const { getDb } = await import("@/lib/server/db.server");
     const { duplicarFunnel } = await import("@/services/funnels/funnel.service");
-    return (await duplicarFunnel(
-      getDb(),
-      context.userId,
-      data.funnelId,
-    )) as unknown as SerializableFunnel;
+    const f = await duplicarFunnel(getDb(), context.userId, data.funnelId);
+    return toClientFunnel(f as unknown as Record<string, unknown>);
   });
 
 export const deleteFunnelFn = createServerFn({ method: "POST" })
@@ -198,4 +196,24 @@ export const testarPermissaoGrupoFn = createServerFn({ method: "POST" })
     } catch {
       return { isAdmin: false, canInviteUsers: false, canRestrictMembers: false };
     }
+  });
+
+export const setAiModeEnabledFn = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .inputValidator(z.object({ funnelId: z.string().uuid(), enabled: z.boolean() }))
+  .handler(async ({ context, data }) => {
+    const { getDb } = await import("@/lib/server/db.server");
+    const { setAiModeEnabled } = await import("@/services/funnels/funnel.service");
+    const f = await setAiModeEnabled(getDb(), context.userId, data.funnelId, data.enabled);
+    return toClientFunnel(f as unknown as Record<string, unknown>);
+  });
+
+export const setAiApiKeyFn = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .inputValidator(z.object({ funnelId: z.string().uuid(), apiKey: z.string().min(1) }))
+  .handler(async ({ context, data }) => {
+    const { getDb } = await import("@/lib/server/db.server");
+    const { setAiApiKey } = await import("@/services/funnels/funnel.service");
+    const f = await setAiApiKey(getDb(), context.userId, data.funnelId, data.apiKey);
+    return toClientFunnel(f as unknown as Record<string, unknown>);
   });
