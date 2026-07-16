@@ -2,16 +2,30 @@ import { createServerFn } from '@tanstack/react-start';
 import { z } from 'zod';
 import { authMiddleware } from '@/lib/auth-middleware';
 
+/** Um plano de preço do link (ver `link_plans`/Task 4). `amountCents` só se aplica a
+ *  priceMode='fixed'; `min/maxAmountCents` só a 'open' — `resolvePlanPrice` (domain, Task 3)
+ *  é quem de fato veta cruzamento entre os dois. */
+const planoInput = z.object({
+  name: z.string().max(60).nullable(),
+  priceMode: z.enum(['fixed', 'open']),
+  amountCents: z.number().int().positive().nullable().optional(),
+  minAmountCents: z.number().int().positive().nullable().optional(),
+  maxAmountCents: z.number().int().positive().nullable().optional(),
+  deliveryType: z.enum(['none', 'email_content']),
+  deliveryContent: z.string().max(2000).nullable().optional(),
+  deliveryEmailSubject: z.string().max(200).nullable().optional(),
+  deliveryEmailBody: z.string().max(5000).nullable().optional(),
+});
+
 /** Exportado pra teste de contrato do schema (ver payment-link-schema.test.ts): garante
  *  que `wallet` omitido não colapsa pra um default que sobrescreveria o valor no update. */
 export const baseLinkInput = {
   title: z.string().min(1).max(120),
   description: z.string().max(500).optional(),
-  priceMode: z.enum(['fixed', 'open', 'offer']),
-  offerId: z.string().uuid().nullable().optional(),
-  amountCents: z.number().int().positive().nullable().optional(),
-  minAmountCents: z.number().int().positive().nullable().optional(),
-  maxAmountCents: z.number().int().positive().nullable().optional(),
+  // Preço nunca mais é um valor solto (priceMode/amountCents/offerId) no topo — sempre a
+  // lista de planos (`link_plans`, Task 4/5). Fecha, na camada de input, a mesma
+  // vulnerabilidade de preço manipulável que a Task 6 fechou na camada de checkout.
+  planos: z.array(planoInput).min(1).max(5),
   feeMode: z.enum(['absorb', 'pass']).optional(),
   // SEM .default('onlyup'): o schema é compartilhado entre criar e atualizar. Com default,
   // omitir wallet num update virava 'onlyup' e sobrescrevia o valor existente do link
@@ -28,16 +42,11 @@ export const baseLinkInput = {
   expiresAt: z.string().datetime().nullable().optional(),
   maxUses: z.number().int().nonnegative().nullable().optional(),
   checkoutTemplate: z.enum(['simples', 'creator', 'formal', 'completo']).optional(),
-  creatorPacksJson: z.string().nullable().optional(),
   previewAssetIdsJson: z.string().nullable().optional(),
-  hasDelivery: z.boolean().optional(),
-  deliveryContent: z.string().max(2000).nullable().optional(),
-  deliveryEmailSubject: z.string().max(200).nullable().optional(),
-  deliveryEmailBody: z.string().max(5000).nullable().optional(),
   acceptsBoleto: z.boolean().optional(),
   acceptsCard: z.boolean().optional(),
   maxInstallments: z.number().int().min(1).max(12).optional(),
-  maxInstallmentsNoInterest: z.number().int().min(1).max(12).optional(),
+  maxInstallmentsNoInterest: z.number().int().min(1).optional(),
 };
 
 export const listarLinksFn = createServerFn({ method: 'GET' })
@@ -162,7 +171,11 @@ export const criarCheckoutCobrancaFn = createServerFn({ method: 'POST' })
     payerName: z.string().max(120).optional(),
     payerEmail: z.string().max(160).optional(),
     payerCpf: z.string().max(20).optional(),
-    amountCents: z.number().int().positive().optional(),
+    planId: z.string().uuid(),
+    // Valor livre do comprador — só tem efeito se o `planId` resolvido for priceMode='open'
+    // (ver `resolvePlanPrice`/Task 3); planos 'fixed' ignoram isto. Não é mais um `amountCents`
+    // solto que decide o preço sozinho (era a vulnerabilidade fechada na Task 6).
+    buyerAmountCents: z.number().int().positive().optional(),
     couponCode: z.string().max(40).optional(),
   }))
   .handler(async ({ data }) => {
@@ -182,7 +195,8 @@ export const criarCheckoutCobrancaFn = createServerFn({ method: 'POST' })
         payerName: data.payerName,
         payerEmail: data.payerEmail,
         payerCpf: data.payerCpf,
-        amountCents: data.amountCents,
+        planId: data.planId,
+        amountCents: data.buyerAmountCents,
         couponCode: data.couponCode,
         postbackUrl: `${process.env.APP_URL}/api/webhook/ggpix`,
       });
@@ -198,7 +212,8 @@ export const criarCheckoutCobrancaFn = createServerFn({ method: 'POST' })
       payerName: data.payerName,
       payerEmail: data.payerEmail,
       payerCpf: data.payerCpf,
-      amountCents: data.amountCents,
+      planId: data.planId,
+      amountCents: data.buyerAmountCents,
       couponCode: data.couponCode,
       postbackUrl: `${process.env.APP_URL}/api/webhook/ggpix`,
     });
@@ -216,13 +231,20 @@ export const getCheckoutStatusFn = createServerFn({ method: 'GET' })
 export const previewCardInstallmentsFn = createServerFn({ method: 'GET' })
   .inputValidator(z.object({
     slug: z.string().min(1).max(64),
-    amountCents: z.number().int().positive().optional(),
+    planId: z.string().uuid(),
+    // Idem criarCheckoutCobrancaFn: só usado quando o plano resolvido for priceMode='open'.
+    buyerAmountCents: z.number().int().positive().optional(),
     couponCode: z.string().max(40).optional(),
   }))
   .handler(async ({ data }) => {
     const { getDb } = await import('@/lib/server/db.server');
     const { previewCardInstallments } = await import('@/services/payment-link');
-    return previewCardInstallments(getDb(), data);
+    return previewCardInstallments(getDb(), {
+      slug: data.slug,
+      planId: data.planId,
+      amountCents: data.buyerAmountCents,
+      couponCode: data.couponCode,
+    });
   });
 
 // ---- Checkout de cartão (público, sem auth) ----
@@ -236,7 +258,9 @@ export const cardCheckoutInputSchema = z.object({
   postalCode: z.string().max(12),
   addressNumber: z.string().max(12),
   phone: z.string().max(20),
-  amountCents: z.number().int().positive().optional(),
+  planId: z.string().uuid(),
+  // Idem criarCheckoutCobrancaFn: só usado quando o plano resolvido for priceMode='open'.
+  buyerAmountCents: z.number().int().positive().optional(),
   couponCode: z.string().max(40).optional(),
   installmentCount: z.number().int().min(1).max(12).default(1),
   card: z.object({
@@ -268,5 +292,18 @@ export const criarCheckoutCartaoFn = createServerFn({ method: 'POST' })
     // arquivo puxa a cadeia pro bundle do navegador e quebra o build (driver postgres não
     // roda no client). Import dinâmico aqui mantém esse arquivo só com stubs/schema puros.
     const { processarCheckoutCartao } = await import('@/services/card-checkout');
-    return processarCheckoutCartao(getDb(), cardClient, customersClient, ip, data);
+    return processarCheckoutCartao(getDb(), cardClient, customersClient, ip, {
+      slug: data.slug,
+      payerName: data.payerName,
+      payerEmail: data.payerEmail,
+      payerCpf: data.payerCpf,
+      postalCode: data.postalCode,
+      addressNumber: data.addressNumber,
+      phone: data.phone,
+      planId: data.planId,
+      amountCents: data.buyerAmountCents,
+      couponCode: data.couponCode,
+      installmentCount: data.installmentCount,
+      card: data.card,
+    });
   });
