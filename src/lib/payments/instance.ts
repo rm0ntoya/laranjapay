@@ -243,9 +243,15 @@ async function buildEfiAddressKeys(): Promise<EfiAddressKeysClient | null> {
   const pfxBase64 = await getCredential(db, 'efi', `CERT_BASE64${suffix}`);
   if (!clientId || !clientSecret || !pfxBase64) return null;
   const webhookToken = await getCredential(db, 'efi', `WEBHOOK_TOKEN${suffix}`);
-  const rawAppUrl = process.env.APP_URL;
-  const appUrl = rawAppUrl && !/^https?:\/\//.test(rawAppUrl) ? `https://${rawAppUrl}` : rawAppUrl;
-  const webhookUrl = webhookToken && appUrl ? `${appUrl}/api/webhook/efi/${webhookToken}` : undefined;
+  // A Efí exige mTLS reverso pra chamar o webhook (ela apresenta cert cliente da própria
+  // cadeia) — Vercel Functions não terminam mTLS. Por isso o webhook NÃO aponta pra
+  // APP_URL direto: aponta pro proxy Nginx na EC2 (efi-hook.laranja.site) que termina o
+  // handshake mTLS e repassa pra api.laranja.site como HTTPS normal.
+  const rawEfiWebhookBaseUrl = process.env.EFI_WEBHOOK_BASE_URL;
+  const efiWebhookBaseUrl = rawEfiWebhookBaseUrl && !/^https?:\/\//.test(rawEfiWebhookBaseUrl)
+    ? `https://${rawEfiWebhookBaseUrl}` : rawEfiWebhookBaseUrl;
+  const webhookUrl = webhookToken && efiWebhookBaseUrl
+    ? `${efiWebhookBaseUrl}/api/webhook/efi/${webhookToken}` : undefined;
   return createEfiAddressKeys({ clientId, clientSecret, pfxBase64, sandbox, webhookUrl });
 }
 
