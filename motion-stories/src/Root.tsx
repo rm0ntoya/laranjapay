@@ -3,6 +3,9 @@ import { AbsoluteFill, Composition } from 'remotion';
 import { Video, TOTAL_FRAMES } from './Video';
 import { Background } from './components/Background';
 import { KineticText } from './components/KineticText';
+import { DesktopWindow } from './components/DesktopWindow';
+import { Cursor } from './components/Cursor';
+import { Toast } from './components/Toast';
 
 const DevKinetic = () => (
   <AbsoluteFill>
@@ -24,6 +27,40 @@ const DevKinetic = () => (
   </AbsoluteFill>
 );
 
+const DevWindow = () => (
+  <AbsoluteFill>
+    <Background />
+    <AbsoluteFill style={{ justifyContent: 'center', alignItems: 'center' }}>
+      <div style={{ transform: 'scale(0.6)', transformOrigin: 'center' }}>
+        <DesktopWindow width={1600}>
+          <div
+            style={{
+              width: 1600,
+              height: 900,
+              background: '#111',
+            }}
+          />
+        </DesktopWindow>
+      </div>
+    </AbsoluteFill>
+    <Cursor
+      path={[
+        { x: 200, y: 400, frame: 0 },
+        { x: 540, y: 900, frame: 40 },
+      ]}
+      clickFrames={[44]}
+    />
+    <AbsoluteFill style={{ justifyContent: 'flex-end', alignItems: 'flex-end', padding: 60 }}>
+      <Toast
+        title="PIX recebido"
+        value="R$ 89,90 · Maria S."
+        icon="pix"
+        progress={1}
+      />
+    </AbsoluteFill>
+  </AbsoluteFill>
+);
+
 export const RemotionRoot = () => (
   <>
     <Composition
@@ -38,6 +75,14 @@ export const RemotionRoot = () => (
       id="DevKinetic"
       component={DevKinetic}
       durationInFrames={120}
+      fps={30}
+      width={1080}
+      height={1920}
+    />
+    <Composition
+      id="DevWindow"
+      component={DevWindow}
+      durationInFrames={90}
       fps={30}
       width={1080}
       height={1920}
