@@ -7,8 +7,11 @@
 // CONTRATO POR TURNO (migração de native tool-calling -> JSON fixo):
 //   O modelo NÃO usa mais o protocolo nativo `tools`/`tool_calls` (instável em
 //   modelos free/baratos). Em vez disso, ele SEMPRE responde com UM objeto JSON
-//   por turno: { reply: string, tool: <nome>|null, args: {} }. O NOSSO código
-//   parseia, valida com Zod (AiTurnSchema) e despacha. As tools que geram
+//   por turno: { reply: string, tool: <nome>|null, intendsToChargeNow: boolean,
+//   args: {} }. `intendsToChargeNow` é a auto-declaração do modelo de que ESTE
+//   reply está avisando o cliente que um PIX está sendo cobrado agora — validada
+//   estruturalmente contra a `tool` de fato chamada (ver o guard no loop). O NOSSO
+//   código parseia, valida com Zod (AiTurnSchema) e despacha. As tools que geram
 //   venda/PIX recebem SOMENTE identificadores do modelo (planId/packId/
 //   includeOrderBump) e recalculam o valor real a partir da config server-side
 //   do funil — o texto ou qualquer número que o modelo mencione NUNCA influencia
@@ -52,52 +55,23 @@ const JSON_MAX_ATTEMPTS = 5;
 // um "tool inexistente" consumir uma das JSON_MAX_ATTEMPTS, sem tratamento
 // especial (o parse simplesmente lança).
 const AI_TOOL_NAMES = ["list_plans", "generate_pix", "list_packs", "select_pack", "send_preview_media", "get_ranking"] as const;
+// `intendsToChargeNow` é um campo ESTRUTURAL, auto-reportado pelo modelo a cada
+// turno: true SOMENTE quando o reply está dizendo ao cliente que um PIX/pagamento
+// está sendo gerado/processado AGORA, neste mesmo turno. Isso substitui a antiga
+// heurística de palavra-chave (claimsPixWithoutToolCall): em vez de tentar INFERIR
+// a intenção a partir do texto livre do reply (jogo de gato-e-rato — nenhuma lista
+// de palavras pega todo fraseado), o modelo declara a intenção como um booleano
+// tipado, e nós validamos ESTRUTURALMENTE que ela é coerente com a `tool` de fato
+// chamada. Obrigatório (não optional) de propósito: o modelo é forçado a sempre
+// decidir isso explicitamente, e a ausência do campo derruba o parse (retenta).
 const AiTurnSchema = z.object({
   reply: z.string(),
   tool: z.enum(AI_TOOL_NAMES).nullable(),
+  intendsToChargeNow: z.boolean(),
   args: z.record(z.string(), z.unknown()).default({}),
 });
 type AiTool = (typeof AI_TOOL_NAMES)[number];
 
-// --- Guarda semântica: reply promete PIX mas nenhuma tool mutante foi chamada ---
-//
-// Bug de produção confirmado: o modelo responde com um JSON ESTRUTURALMENTE
-// válido (passa no AiTurnSchema.parse) mas SEMANTICAMENTE incoerente — o `reply`
-// diz algo como "Vou gerar seu PIX agora, confirma rapidinho!" enquanto `tool` é
-// null (ou uma tool não-mutante). Como nenhuma tool mutante rodou, nenhuma venda
-// é criada e nenhum PIX é enviado; o cliente fica olhando pra uma promessa vazia,
-// e cada mensagem seguinte reproduz o mesmo padrão (conversa travada). Isso não é
-// pego pela validação Zod (o shape está correto) nem pelo checador de "turno
-// vazio" acima (o reply não está em branco).
-//
-// A checagem é deliberadamente pragmática (substring, não NLP): cobre os padrões
-// de fala realmente observados no bug ("vou gerar", "gerando", "gerado",
-// "sendo gerado", "confirma") combinados com a palavra "pix". Não tenta ser
-// exaustiva — o objetivo é pegar os casos comuns, não construir um classificador.
-const PIX_CLAIM_VERB_CUES = [
-  "gerando",
-  "gerar",
-  "gerado",
-  "gerada",
-  "confirma",
-  "sendo gerado",
-  "sendo gerada",
-  "já vou",
-  "ja vou",
-] as const;
-
-/**
- * Detecta o padrão do bug: `reply` sugere (em português, case-insensitive) que um
- * PIX está sendo/foi gerado, mas `tool` não é uma tool mutante (generate_pix ou
- * select_pack) — ou seja, a promessa do texto não tem lastro nenhum na ação
- * realmente tomada neste turno. Independente/testável por design (ver testes).
- */
-export function claimsPixWithoutToolCall(reply: string, tool: string | null): boolean {
-  if (tool === "generate_pix" || tool === "select_pack") return false; // promessa tem lastro
-  const normalized = reply.toLowerCase();
-  if (!normalized.includes("pix")) return false;
-  return PIX_CLAIM_VERB_CUES.some((cue) => normalized.includes(cue));
-}
 // Tools que entregam efeitos IRREVERSÍVEIS (venda + PIX real). Assim que uma
 // dessas vai rodar, o turno é "comprometido" e NUNCA pode ser reprocessado por
 // outro modelo (risco de cobrança dupla). Estruturalmente o schema só permite UMA
@@ -284,10 +258,11 @@ function buildSystemPrompt(funnelConfig: ReturnType<typeof normalizeFunnelConfig
     // --- Formato de resposta obrigatório ---
     [
       "FORMATO DE RESPOSTA (OBRIGATÓRIO): responda SEMPRE e APENAS com UM objeto JSON válido, sem nenhum texto fora dele, exatamente neste shape:",
-      '{ "reply": "texto pro cliente", "tool": null, "args": {} }',
+      '{ "reply": "texto pro cliente", "tool": null, "intendsToChargeNow": false, "args": {} }',
       "Regras do JSON:",
       '- "reply": o que você quer DIZER ao cliente agora (string em português natural). Pode ser "" (vazio) se você só vai executar uma tool e ela mesma já manda a mensagem (ex.: o código PIX).',
       '- "tool": exatamente um destes nomes, ou null se nenhuma ação for necessária neste turno: "list_plans", "generate_pix", "list_packs", "select_pack", "send_preview_media", "get_ranking".',
+      '- "intendsToChargeNow" (booleano OBRIGATÓRIO, sempre presente): coloque true SOMENTE quando, NESTE MESMO turno, você está de fato invocando "generate_pix" ou "select_pack" para cobrar o cliente agora — ou seja, seu reply está avisando que um PIX/pagamento está sendo gerado/processado neste instante. Em TODOS os outros casos (conversando, respondendo dúvidas, mostrando planos/packs, enviando prévias, ranking, etc.) coloque false. ATENÇÃO: se você colocar true SEM chamar "generate_pix"/"select_pack", a mensagem será REJEITADA e re-tentada — então NUNCA diga ao cliente que uma cobrança está acontecendo sem realmente invocar uma dessas duas tools neste turno.',
       '- "args": objeto com os parâmetros daquela tool (veja abaixo). Use {} quando a tool não pede nada.',
       "NUNCA responda mais de uma tool por vez. NUNCA escreva nada fora do objeto JSON.",
     ].join("\n"),
@@ -313,9 +288,9 @@ function buildSystemPrompt(funnelConfig: ReturnType<typeof normalizeFunnelConfig
     // --- Exemplos concretos ---
     [
       "Exemplos:",
-      'Cliente pergunta os planos -> { "reply": "Claro! Olha nossas opções:", "tool": "list_plans", "args": {} }',
-      'Cliente escolhe o plano de id p1 -> { "reply": "Boa escolha! Já vou gerar seu PIX 😊", "tool": "generate_pix", "args": { "planId": "p1", "includeOrderBump": false } }',
-      'Cliente só está conversando -> { "reply": "Oi! Como posso te ajudar hoje?", "tool": null, "args": {} }',
+      'Cliente pergunta os planos -> { "reply": "Claro! Olha nossas opções:", "tool": "list_plans", "intendsToChargeNow": false, "args": {} }',
+      'Cliente escolhe o plano de id p1 -> { "reply": "Boa escolha! Já vou gerar seu PIX 😊", "tool": "generate_pix", "intendsToChargeNow": true, "args": { "planId": "p1", "includeOrderBump": false } }',
+      'Cliente só está conversando -> { "reply": "Oi! Como posso te ajudar hoje?", "tool": null, "intendsToChargeNow": false, "args": {} }',
     ].join("\n"),
   ].filter(Boolean).join("\n\n");
 }
@@ -525,18 +500,21 @@ export async function handleAiModeEvent(db: DB, input: { botId: string; ev: Norm
         continue;
       }
 
-      // Turno incoerente: o reply promete um PIX ("vou gerar seu PIX...") mas
-      // nenhuma tool mutante (generate_pix/select_pack) foi chamada neste turno —
-      // o bug de produção que este guard existe pra pegar. Nada irreversível
-      // aconteceu (nenhuma tool mutante rodou), então é money-safe tratar isso
-      // exatamente como JSON inválido: descarta o turno inteiro (NÃO envia o
+      // Turno incoerente (checagem ESTRUTURAL, sem adivinhação de palavra-chave): o
+      // modelo auto-reportou `intendsToChargeNow: true` (ou seja, o reply está
+      // dizendo ao cliente que um PIX/pagamento está sendo gerado/processado agora)
+      // mas a `tool` chamada NÃO é mutante (generate_pix/select_pack). Isso é o bug
+      // de produção: o cliente ouve "seu PIX já está sendo processado" mas nenhuma
+      // venda foi comitada e nenhum PIX real vai sair — conversa travada. Nada
+      // irreversível aconteceu (nenhuma tool mutante rodou), então é money-safe
+      // tratar exatamente como JSON inválido: descarta o turno inteiro (NÃO envia o
       // reply, NÃO executa a tool que veio, se houver) e consome uma tentativa do
-      // MESMO modelo. Deliberadamente NÃO tentamos "consertar" auto-executando
-      // generate_pix por conta própria — isso exigiria inferir plano/pack a partir
-      // de texto livre, arriscado e potencialmente duplicando outra lógica.
-      if (claimsPixWithoutToolCall(parsed.reply, parsed.tool)) {
+      // MESMO modelo. O caso REVERSO (intendsToChargeNow:false + tool mutante) NÃO é
+      // invalidado de propósito: a própria mensagem da tool (o código PIX real)
+      // informa o cliente via executeTool/sendWithRetry, então é inofensivo.
+      if (parsed.intendsToChargeNow && parsed.tool !== "generate_pix" && parsed.tool !== "select_pack") {
         history.length = historyMark;
-        console.error(`[ai-mode-runtime] modelo ${model} prometeu PIX no reply sem chamar tool mutante (tool=${parsed.tool ?? "null"}) (chatId=${ev.chatId})`);
+        console.error(`[ai-mode-runtime] modelo ${model} declarou intendsToChargeNow=true sem chamar tool mutante (tool=${parsed.tool ?? "null"}) (chatId=${ev.chatId})`);
         continue;
       }
 

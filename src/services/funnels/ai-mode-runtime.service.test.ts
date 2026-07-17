@@ -11,7 +11,7 @@ import { eq } from 'drizzle-orm';
 import * as openrouter from '@/lib/openrouter/client';
 import * as funnelWebhook from '@/services/telegram/funnel-webhook.service';
 import { createMockTelegram } from '@/lib/telegram/mock';
-import { handleAiModeEvent, splitIntoTelegramChunks, toTelegramMarkdownV2, claimsPixWithoutToolCall } from './ai-mode-runtime.service';
+import { handleAiModeEvent, splitIntoTelegramChunks, toTelegramMarkdownV2 } from './ai-mode-runtime.service';
 
 // Instância compartilhada do mock do Telegram — permite espionar/forçar falhas em
 // tg.sendMessage a partir dos testes (a fábrica real telegramFor() criaria uma
@@ -30,11 +30,19 @@ beforeAll(async () => {
 });
 
 // Helper: o motor agora espera UM objeto JSON por turno em `result.text` (contrato
-// { reply, tool, args }). `toolCalls` fica sempre [] — o protocolo nativo foi
-// removido do uso deste serviço. Este helper monta a resposta mockada do
-// chatCompletion no novo formato.
-function aiTurn(reply: string, tool: string | null = null, args: Record<string, unknown> = {}): openrouter.ChatCompletionResult {
-  return { text: JSON.stringify({ reply, tool, args }), toolCalls: [] };
+// { reply, tool, intendsToChargeNow, args }). `toolCalls` fica sempre [] — o
+// protocolo nativo foi removido do uso deste serviço. Este helper monta a resposta
+// mockada do chatCompletion no novo formato. `intendsToChargeNow` é OBRIGATÓRIO no
+// schema; por padrão o helper o deriva da tool (true para generate_pix/select_pack,
+// false caso contrário), mas os testes podem passá-lo explicitamente para exercitar
+// combinações incoerentes (o guard estrutural).
+function aiTurn(
+  reply: string,
+  tool: string | null = null,
+  args: Record<string, unknown> = {},
+  intendsToChargeNow: boolean = tool === 'generate_pix' || tool === 'select_pack',
+): openrouter.ChatCompletionResult {
+  return { text: JSON.stringify({ reply, tool, intendsToChargeNow, args }), toolCalls: [] };
 }
 // JSON malformado / shape inválido — força a validação Zod a falhar (consome uma
 // tentativa de JSON válido do modelo atual).
@@ -427,44 +435,45 @@ describe('ai-mode-runtime', () => {
     errSpy.mockRestore();
   });
 
-  // --- Guarda semântica: reply promete PIX mas nenhuma tool mutante rodou ---
+  // --- Guarda ESTRUTURAL: intendsToChargeNow incoerente com a tool chamada ---
 
-  it('claimsPixWithoutToolCall: reply promete PIX e tool é null -> true', () => {
-    expect(claimsPixWithoutToolCall('Vou gerar seu PIX agora!', null)).toBe(true);
+  // Schema: intendsToChargeNow é OBRIGATÓRIO (não optional). Um JSON sem o campo
+  // falha na validação Zod exatamente como JSON malformado -> consome tentativas e,
+  // esgotadas, degrada o contato. Prova que o campo é required.
+  it('JSON sem intendsToChargeNow falha no parse (campo obrigatório): degrada como JSON inválido', async () => {
+    const { user } = await createUser();
+    const { bot } = await setupBotEFunil(user.id); // autoRetry false -> 1 modelo, 5 tentativas
+    // Monta um turno SEM o campo intendsToChargeNow (não usa o helper aiTurn, que
+    // sempre o inclui) para provar que a ausência derruba o AiTurnSchema.parse.
+    const semCampo: openrouter.ChatCompletionResult = { text: JSON.stringify({ reply: 'Oi!', tool: null, args: {} }), toolCalls: [] };
+    vi.spyOn(openrouter, 'chatCompletion').mockResolvedValue(semCampo);
+
+    await handleAiModeEvent(testDb, {
+      botId: bot.id,
+      ev: msgEvent({ telegramUserId: 'u20', chatId: 'c20', text: 'oi' }),
+    });
+
+    const [contact] = await testDb.select().from(telegramContacts).where(eq(telegramContacts.telegramUserId, 'u20'));
+    expect(contact.aiDegradedAt).not.toBeNull(); // esgotou as tentativas de JSON válido
+    const sales = await testDb.select().from(funnelSales);
+    expect(sales).toHaveLength(0);
   });
 
-  it('claimsPixWithoutToolCall: reply promete PIX mas tool é generate_pix (lastro) -> false', () => {
-    expect(claimsPixWithoutToolCall('Vou gerar seu PIX agora!', 'generate_pix')).toBe(false);
-  });
-
-  it('claimsPixWithoutToolCall: sem linguagem de PIX -> false', () => {
-    expect(claimsPixWithoutToolCall('Oi, tudo bem?', null)).toBe(false);
-  });
-
-  it('claimsPixWithoutToolCall: fraseado real observado no bug ("já está sendo gerado") -> true', () => {
-    expect(claimsPixWithoutToolCall('Seu PIX já está sendo gerado, confirma rapidinho!', null)).toBe(true);
-  });
-
-  it('claimsPixWithoutToolCall: promessa de PIX mas tool é select_pack (lastro) -> false', () => {
-    expect(claimsPixWithoutToolCall('Show, seu PIX está sendo gerado!', 'select_pack')).toBe(false);
-  });
-
-  it('claimsPixWithoutToolCall: promessa de PIX mas tool não-mutante (list_plans) -> true', () => {
-    expect(claimsPixWithoutToolCall('Beleza, gerando seu PIX!', 'list_plans')).toBe(true);
-  });
-
-  // Integração: o modelo "promete" PIX sem chamar a tool na 1ª tentativa (bug de
-  // produção real) — deve ser tratado exatamente como JSON inválido: descarta o
-  // turno, NÃO cria venda, NÃO entrega o reply mentiroso, consome 1 tentativa do
-  // MESMO modelo. Na 2ª tentativa o modelo se corrige (reply + tool coerentes) e
-  // a venda É criada com o preço do SERVIDOR (money-safety).
-  it('reply promete PIX sem tool na 1ª tentativa: descarta o turno e retenta o mesmo modelo; na 2ª cria a venda', async () => {
+  // Integração (bug de produção EXATO recém-observado): na 1ª tentativa o modelo
+  // declara intendsToChargeNow:true mas tool:null, com um fraseado ("já está sendo
+  // processado, aguarde") que escaparia da antiga lista de palavras-chave — provando
+  // que o guard estrutural pega o bug independente da redação. Deve ser tratado como
+  // JSON inválido: descarta o turno, NÃO cria venda, NÃO entrega o reply mentiroso,
+  // consome 1 tentativa do MESMO modelo. Na 2ª tentativa o modelo se corrige (tool
+  // coerente) e a venda É criada com o preço do SERVIDOR (money-safety).
+  it('intendsToChargeNow:true sem tool mutante na 1ª tentativa: descarta o turno e retenta; na 2ª cria a venda', async () => {
     const { user } = await createUser();
     const { bot } = await setupBotEFunil(user.id); // autoRetry false -> 1 modelo só
     const errSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
     const spy = vi.spyOn(openrouter, 'chatCompletion')
-      .mockResolvedValueOnce(aiTurn('Oi, meu bem! Vou gerar seu PIX agora, confirma rapidinho! 😊', null))
-      .mockResolvedValueOnce(aiTurn('Boa escolha! Já vou gerar seu PIX', 'generate_pix', { planId: 'p1', includeOrderBump: false }));
+      // fraseado que passaria batido pela antiga heurística de keywords ("processado"/"aguarde")
+      .mockResolvedValueOnce(aiTurn('Seu PIX já está sendo processado, aguarde!', null, {}, true))
+      .mockResolvedValueOnce(aiTurn('Já vou gerar!', 'generate_pix', { planId: 'p1', includeOrderBump: false }, true));
 
     await handleAiModeEvent(testDb, {
       botId: bot.id,
@@ -477,21 +486,22 @@ describe('ai-mode-runtime', () => {
     expect(sales[0].totalCents).toBe(1000); // preço configurado no servidor, não inventado pelo modelo
     const outbound = await testDb.select().from(messageLogs).where(eq(messageLogs.botId, bot.id));
     // o reply mentiroso da 1ª tentativa NUNCA foi entregue
-    expect(outbound.some((m) => m.direction === 'out' && (m.contentJson as { text?: string }).text?.includes('confirma rapidinho'))).toBe(false);
-    expect(outbound.some((m) => m.direction === 'out' && (m.contentJson as { text?: string }).text === 'Boa escolha! Já vou gerar seu PIX')).toBe(true);
+    expect(outbound.some((m) => m.direction === 'out' && (m.contentJson as { text?: string }).text?.includes('sendo processado'))).toBe(false);
+    expect(outbound.some((m) => m.direction === 'out' && (m.contentJson as { text?: string }).text === 'Já vou gerar!')).toBe(true);
     const [contact] = await testDb.select().from(telegramContacts).where(eq(telegramContacts.telegramUserId, 'u18'));
     expect(contact.aiDegradedAt).toBeNull();
     errSpy.mockRestore();
   });
 
   // Mesma falha nas 5 tentativas do 1º modelo -> comportamento idêntico a "5
-  // tentativas de JSON inválido": troca pro 2º modelo de modelsToTry.
-  it('reply promete PIX sem tool em TODAS as 5 tentativas do 1º modelo: troca pro 2º modelo (mesmo mecanismo do JSON inválido)', async () => {
+  // tentativas de JSON inválido": troca pro 2º modelo de modelsToTry (mesmíssimo
+  // budget/swap). Prova que o guard estrutural pluga no mesmo mecanismo.
+  it('intendsToChargeNow:true sem tool mutante em TODAS as 5 tentativas do 1º modelo: troca pro 2º modelo (mesmo mecanismo do JSON inválido)', async () => {
     const { user } = await createUser();
     const { bot, funnel } = await setupBotEFunil(user.id);
     await configComRetry(user.id, funnel.id);
     const errSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
-    const mismatch = aiTurn('Seu PIX já está sendo gerado, confirma rapidinho!', null);
+    const mismatch = aiTurn('Seu PIX já está sendo processado, aguarde!', null, {}, true);
     const spy = vi.spyOn(openrouter, 'chatCompletion')
       .mockResolvedValueOnce(mismatch) // modelo 1, tentativa 1
       .mockResolvedValueOnce(mismatch) // 2
@@ -516,6 +526,30 @@ describe('ai-mode-runtime', () => {
     const [contact] = await testDb.select().from(telegramContacts).where(eq(telegramContacts.telegramUserId, 'u19'));
     expect(contact.aiDegradedAt).toBeNull();
     errSpy.mockRestore();
+  });
+
+  // Caso REVERSO inofensivo: tool mutante (generate_pix) COM intendsToChargeNow:false.
+  // O modelo chamou a tool mas declarou que não está avisando o cliente da cobrança —
+  // isso NÃO deve ser bloqueado: a própria mensagem da tool (código PIX) informa o
+  // cliente. A venda DEVE ser criada normalmente (o fix não pode superproteger e
+  // barrar cobrança legítima só porque o booleano é false).
+  it('tool generate_pix com intendsToChargeNow:false NÃO é bloqueado: venda é criada normalmente', async () => {
+    const { user } = await createUser();
+    const { bot } = await setupBotEFunil(user.id);
+    vi.spyOn(openrouter, 'chatCompletion').mockResolvedValue(
+      aiTurn('Prontinho!', 'generate_pix', { planId: 'p1', includeOrderBump: false }, false),
+    );
+
+    await handleAiModeEvent(testDb, {
+      botId: bot.id,
+      ev: msgEvent({ telegramUserId: 'u21', chatId: 'c21', text: 'quero o básico' }),
+    });
+
+    const sales = await testDb.select().from(funnelSales);
+    expect(sales).toHaveLength(1); // venda criada apesar do booleano false
+    expect(sales[0].totalCents).toBe(1000);
+    const [contact] = await testDb.select().from(telegramContacts).where(eq(telegramContacts.telegramUserId, 'u21'));
+    expect(contact.aiDegradedAt).toBeNull();
   });
 
   // --- MarkdownV2 (negrito) + fallback plano ---
