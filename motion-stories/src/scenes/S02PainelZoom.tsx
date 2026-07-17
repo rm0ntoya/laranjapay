@@ -38,9 +38,10 @@ export const S02PainelZoom: React.FC = () => {
   const windowTranslateY = interpolate(enterProgress, [0, 1], [300, 0]);
   const tilt = interpolate(enterProgress, [0, 1], [4, 0]);
 
-  // Fase 2 (40-75): cursor desliza até o item da sidebar; hover acende perto
-  // da chegada (frame 70).
-  const hoverSaque = frame >= 70;
+  // Fase 2 (35-65): cursor desliza até o item da sidebar; hover acende antes
+  // da chegada (frame 58), fica aceso o suficiente pro espectador registrar
+  // "o cursor está sobre este item" antes do click (que só vem em 82).
+  const hoverSaque = frame >= T.s02.hoverSaqueStart;
   const cursorOpacity = interpolate(
     frame,
     [T.s02.cursorSlideStart - 5, T.s02.cursorSlideStart],
@@ -48,12 +49,14 @@ export const S02PainelZoom: React.FC = () => {
     {extrapolateLeft: 'clamp', extrapolateRight: 'clamp'},
   );
 
-  // Fase 3 (75-120): click + ripple, câmera zoom 1.0->2.2->3.5 centralizando
-  // progressivamente no item clicado.
+  // Fase 3 (82-120): click + ripple, câmera zoom 1.0->2.6->4.2 centralizando
+  // progressivamente no item clicado — zoom máximo maior que antes (era só
+  // 3.5x) pra ficar mais dramático e a transição pra S03 ler como
+  // intencional, não abrupta.
   const zoom = interpolate(
     frame,
     [T.s02.zoomStart, T.s02.zoomThroughStart, T.s02.dur],
-    [1, 2.2, 3.5],
+    [1, 2.6, 4.2],
     {easing: EASE_INOUT, extrapolateLeft: 'clamp', extrapolateRight: 'clamp'},
   );
   const panProgress = interpolate(frame, [T.s02.zoomStart, T.s02.dur], [0, 1], {

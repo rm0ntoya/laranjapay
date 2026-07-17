@@ -129,17 +129,17 @@ export const WhatsAppUI: React.FC<WhatsAppUIProps> = ({
           style={{
             flexShrink: 0,
             background: WA.header,
-            padding: '10px 16px',
+            padding: '22px 34px',
             display: 'flex',
             alignItems: 'center',
-            gap: 10,
+            gap: 22,
           }}
         >
-          <ChevronLeft size={22} color="rgba(255,255,255,0.85)" />
+          <ChevronLeft size={48} color="rgba(255,255,255,0.85)" />
           <div
             style={{
-              width: 40,
-              height: 40,
+              width: 88,
+              height: 88,
               borderRadius: '50%',
               background: 'linear-gradient(160deg,#3a4a54,#26333c)',
               display: 'grid',
@@ -147,13 +147,13 @@ export const WhatsAppUI: React.FC<WhatsAppUIProps> = ({
               flexShrink: 0,
             }}
           >
-            <span style={{color: 'rgba(255,255,255,0.85)', fontSize: 17, fontWeight: 600}}>C</span>
+            <span style={{color: 'rgba(255,255,255,0.85)', fontSize: 38, fontWeight: 600}}>C</span>
           </div>
           <div style={{flex: 1, minWidth: 0}}>
             <p
               style={{
                 margin: 0,
-                fontSize: 16,
+                fontSize: 36,
                 fontWeight: 600,
                 color: 'white',
                 whiteSpace: 'nowrap',
@@ -163,11 +163,11 @@ export const WhatsAppUI: React.FC<WhatsAppUIProps> = ({
             >
               Cliente
             </p>
-            <p style={{margin: 0, fontSize: 12, color: 'rgba(255,255,255,0.5)'}}>online</p>
+            <p style={{margin: 0, fontSize: 26, color: 'rgba(255,255,255,0.5)'}}>online</p>
           </div>
-          <Video size={19} color="rgba(255,255,255,0.7)" />
-          <Phone size={17} color="rgba(255,255,255,0.7)" style={{marginLeft: 14}} />
-          <MoreVertical size={19} color="rgba(255,255,255,0.7)" style={{marginLeft: 14}} />
+          <Video size={42} color="rgba(255,255,255,0.7)" />
+          <Phone size={38} color="rgba(255,255,255,0.7)" style={{marginLeft: 28}} />
+          <MoreVertical size={42} color="rgba(255,255,255,0.7)" style={{marginLeft: 28}} />
         </div>
 
         {/* Corpo do chat */}
@@ -180,11 +180,11 @@ export const WhatsAppUI: React.FC<WhatsAppUIProps> = ({
             backgroundImage:
               'radial-gradient(rgba(255,255,255,0.025) 1px, transparent 1px)',
             backgroundSize: '18px 18px',
-            padding: '18px 14px',
+            padding: '40px 30px',
             display: 'flex',
             flexDirection: 'column',
             justifyContent: 'flex-end',
-            gap: 8,
+            gap: 18,
           }}
         >
           {visible.map((msg, i) => (
@@ -236,13 +236,13 @@ const Bubble: React.FC<{msg: Message; entranceProgress: number}> = ({
         style={{
           maxWidth: '78%',
           background: isRight ? WA.sent : WA.received,
-          borderRadius: 12,
-          borderTopRightRadius: isRight ? 2 : 12,
-          borderTopLeftRadius: isRight ? 12 : 2,
-          padding: '8px 10px 6px',
+          borderRadius: 26,
+          borderTopRightRadius: isRight ? 4 : 26,
+          borderTopLeftRadius: isRight ? 26 : 4,
+          padding: '18px 22px 14px',
           display: 'flex',
           flexDirection: 'column',
-          gap: 2,
+          gap: 4,
           ...entranceStyle,
         }}
       >
@@ -250,7 +250,7 @@ const Bubble: React.FC<{msg: Message; entranceProgress: number}> = ({
           style={{
             margin: 0,
             fontFamily: msg.mono ? fontMono : fontSans,
-            fontSize: msg.mono ? 15 : 16,
+            fontSize: msg.mono ? 33 : 35,
             lineHeight: 1.4,
             color: 'rgba(255,255,255,0.95)',
             wordBreak: msg.mono ? 'break-all' : 'normal',
@@ -263,11 +263,11 @@ const Bubble: React.FC<{msg: Message; entranceProgress: number}> = ({
             alignSelf: 'flex-end',
             display: 'flex',
             alignItems: 'center',
-            gap: 4,
+            gap: 8,
           }}
         >
-          <span style={{fontSize: 11, color: 'rgba(255,255,255,0.5)'}}>11:42</span>
-          {isRight ? <CheckCheck size={14} color={WA.checkBlue} /> : null}
+          <span style={{fontSize: 24, color: 'rgba(255,255,255,0.5)'}}>11:42</span>
+          {isRight ? <CheckCheck size={30} color={WA.checkBlue} /> : null}
         </div>
       </div>
     </div>
@@ -279,34 +279,34 @@ const ReceiptCard: React.FC = () => (
     style={{
       maxWidth: '82%',
       background: WA.received,
-      borderRadius: 12,
-      borderTopLeftRadius: 2,
-      padding: 14,
+      borderRadius: 26,
+      borderTopLeftRadius: 4,
+      padding: 30,
       display: 'flex',
       flexDirection: 'column',
       alignItems: 'center',
-      gap: 8,
+      gap: 18,
       textAlign: 'center',
     }}
   >
     <div
       style={{
-        width: 44,
-        height: 44,
+        width: 96,
+        height: 96,
         borderRadius: '50%',
         background: 'rgba(52,211,153,0.15)',
         display: 'grid',
         placeItems: 'center',
       }}
     >
-      <Check size={24} color="#34d399" />
+      <Check size={52} color="#34d399" />
     </div>
-    <p style={{margin: 0, fontSize: 14, color: 'rgba(255,255,255,0.6)'}}>
+    <p style={{margin: 0, fontSize: 30, color: 'rgba(255,255,255,0.6)'}}>
       Comprovante de transferência
     </p>
-    <p style={{margin: 0, fontSize: 24, fontWeight: 700, color: 'white'}}>R$ 350,00</p>
-    <p style={{margin: 0, fontSize: 13, fontWeight: 600, color: '#34d399'}}>✓ concluído</p>
-    <span style={{marginTop: 2, alignSelf: 'flex-end', fontSize: 11, color: 'rgba(255,255,255,0.5)'}}>
+    <p style={{margin: 0, fontSize: 52, fontWeight: 700, color: 'white'}}>R$ 350,00</p>
+    <p style={{margin: 0, fontSize: 28, fontWeight: 600, color: '#34d399'}}>✓ concluído</p>
+    <span style={{marginTop: 4, alignSelf: 'flex-end', fontSize: 24, color: 'rgba(255,255,255,0.5)'}}>
       11:43
     </span>
   </div>
@@ -317,12 +317,12 @@ const TypingBubble: React.FC<{progress: number}> = ({progress}) => (
     <div
       style={{
         background: WA.received,
-        borderRadius: 12,
-        borderTopLeftRadius: 2,
-        padding: '12px 14px',
+        borderRadius: 26,
+        borderTopLeftRadius: 4,
+        padding: '26px 30px',
         display: 'flex',
         alignItems: 'center',
-        gap: 5,
+        gap: 11,
       }}
     >
       {[0, 1, 2].map((i) => {
@@ -334,8 +334,8 @@ const TypingBubble: React.FC<{progress: number}> = ({progress}) => (
           <span
             key={i}
             style={{
-              width: 7,
-              height: 7,
+              width: 15,
+              height: 15,
               borderRadius: '50%',
               background: 'rgba(255,255,255,0.85)',
               opacity: dotOpacity,

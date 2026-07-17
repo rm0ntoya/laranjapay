@@ -37,6 +37,12 @@ const FOCUS_GATILHO = toScreen(620, 539);
 const CARD_B_FOCUS = toScreen(1270, 644); // "Conta de destino"
 const BUTTON_FOCUS = toScreen(1445, 978);
 const WINDOW_CENTER = {x: 540, y: 960};
+// Rótulo "Saque por limite" + descrição, à esquerda da mesma linha do
+// toggle (row com justify-content:space-between — texto alinhado à
+// esquerda do card, toggle alinhado à direita, mesmo eixo Y). Alvo do
+// zoom de abertura da cena, pra dar tempo do espectador ler o que está
+// sendo ativado antes da câmera panar pro toggle em si.
+const FOCUS_LABEL = toScreen(660, 449);
 
 /**
  * Cena 3 — usuário configura o saque automático: liga o toggle, digita o
@@ -75,8 +81,22 @@ export const S03SaqueConfig: React.FC = () => {
   });
 
   // --- Câmera: um progress por fase de movimento, zoom e foco derivados dele ---
-  const zoomBreaks = [0, 30, 90, T.s03.zoomOutStart, T.s03.zoomOutStart + 50];
-  const zoom = interpolate(frame, zoomBreaks, [1, 1.45, 1.6, 1.6, 1.2], {
+  // Fase 1 (0-15): zoom sobe rápido e forte (1 -> 2.2x) mirando o RÓTULO do
+  // toggle, não o toggle em si — dá tempo do espectador ler o que vai ser
+  // ativado. Fase 2 (15-48): segura o zoom grande até 25, depois PUXA A
+  // CÂMERA PRA TRÁS (2.2 -> 1.6x) enquanto pana pro toggle, clicando já
+  // assentado em 1.6x (não mais um corte abrupto de 1.6x direto pro click).
+  // Fase 3 em diante: mesmo comportamento de antes (1.6x sustentado durante
+  // a digitação, zoom out 1.2x no final).
+  const zoomBreaks = [
+    0,
+    T.s03.labelZoomPeak,
+    T.s03.pullbackStart,
+    T.s03.toggleClick,
+    T.s03.zoomOutStart,
+    T.s03.zoomOutStart + 50,
+  ];
+  const zoom = interpolate(frame, zoomBreaks, [1, 2.2, 2.2, 1.6, 1.6, 1.2], {
     easing: EASE_INOUT,
     extrapolateLeft: 'clamp',
     extrapolateRight: 'clamp',
@@ -84,9 +104,11 @@ export const S03SaqueConfig: React.FC = () => {
 
   const focusBreaks = [
     0,
-    30,
+    T.s03.labelZoomPeak,
+    T.s03.pullbackStart,
+    T.s03.toggleClick,
     T.s03.toggleDone,
-    90,
+    T.s03.typeGatilhoStart + 20,
     T.s03.panToDestStart,
     T.s03.zoomOutStart,
     T.s03.zoomOutStart + 50,
@@ -96,6 +118,8 @@ export const S03SaqueConfig: React.FC = () => {
     focusBreaks,
     [
       WINDOW_CENTER.x,
+      FOCUS_LABEL.x,
+      FOCUS_LABEL.x,
       FOCUS_TOGGLE.x,
       FOCUS_TOGGLE.x,
       FOCUS_GATILHO.x,
@@ -110,6 +134,8 @@ export const S03SaqueConfig: React.FC = () => {
     focusBreaks,
     [
       WINDOW_CENTER.y,
+      FOCUS_LABEL.y,
+      FOCUS_LABEL.y,
       FOCUS_TOGGLE.y,
       FOCUS_TOGGLE.y,
       FOCUS_GATILHO.y,

@@ -17,33 +17,47 @@ export const T = {
   s02: {
     start: 90,
     dur: 120,
-    windowEnterEnd: 40, // 90–130 (rel 0–40): janela entra
-    cursorSlideStart: 40, // 130–165 (rel 40–75)
-    cursorSlideEnd: 75,
-    clickFrame: 75, // 165–180 (rel 75–90): click + ripple
-    zoomStart: 75,
-    zoomThroughStart: 90, // 180–210 (rel 90–120): zoom-through
+    windowEnterEnd: 35, // 90–125 (rel 0–35): janela entra
+    cursorSlideStart: 35, // 125–155 (rel 35–65): cursor desliza até o item
+    cursorSlideEnd: 65,
+    hoverSaqueStart: 58, // hover acende um pouco antes da chegada, pra já
+    // estar "aceso" quando o cursor pousa de vez (registra pro espectador)
+    clickFrame: 82, // 172 abs (rel 82): click só depois de ~17f de repouso
+    // sobre o item (65→82) — antes o click acontecia no MESMO frame da
+    // chegada (cursorSlideEnd==clickFrame==75), sem tempo de repouso; na
+    // playback contínua isso lia como "mal chega e já corta".
+    zoomStart: 82,
+    zoomThroughStart: 95, // 177–210 (rel 95–120): zoom-through, mais tempo
+    // de rampa e zoom máximo maior (ver S02PainelZoom) pra ficar dramático.
   },
 
   // Cena 3 — Configurando saque automático (210–480)
   s03: {
     start: 210,
     dur: 270,
-    cardZoomStart: 0, // 210–240: zoom 1.6x no card
-    toggleClick: 30, // 240 abs → rel 30: clica toggle
-    toggleDone: 60, // trilha/badge terminam de animar
-    gatilhoFocusStart: 60, // 270 abs → rel 60: foca campo Valor gatilho
-    typeGatilhoStart: 72, // início da digitação char-by-char (~logo após foco)
-    typeGatilhoEnd: 120, // 330 abs → rel 120
-    panToDestStart: 120, // 330–390: pan pro card "Conta de destino"
-    chaveFocusStart: 128, // foco no campo Chave PIX (logo após pan iniciar)
-    typeChaveStart: 128,
-    typeChaveEnd: 180, // 390 abs → rel 180
-    zoomOutStart: 180, // 390–440: zoom out 1.2x
-    saveClick: 224, // 434 abs aprox → rel 224: click "Salvar configuração"
-    savedStart: 230, // 440 abs → rel 230: botão vira "✓ Salvo!"
-    holdStart: 250, // câmera segura ~20 frames
-    transitionStart: 260,
+    // Coreografia de câmera reprojetada (feedback de playback real): antes
+    // ia direto pra 1.6x no card e clicava o toggle sem o espectador nunca
+    // ler o que estava sendo ativado. Agora: (1) zoom BEM grande no texto
+    // do rótulo do toggle pra dar tempo de ler, (2) puxa a câmera pra trás
+    // e pana pro toggle em si (zoom reduzido) pro click, (3) segue pro
+    // zoom-in nos campos como antes.
+    cardZoomStart: 0, // 210: zoom começa a subir bem forte, mirando o rótulo
+    labelZoomPeak: 15, // 225 abs → rel 15: zoom no pico (~2.2x), no rótulo
+    pullbackStart: 25, // 235 abs → rel 25: começa a puxar/panar pro toggle
+    toggleClick: 48, // 258 abs → rel 48: clica toggle já com câmera assentada
+    toggleDone: 70, // trilha/badge terminam de animar
+    gatilhoFocusStart: 70, // foca campo Valor gatilho logo após o toggle
+    typeGatilhoStart: 80, // início da digitação char-by-char
+    typeGatilhoEnd: 122,
+    panToDestStart: 122, // pan pro card "Conta de destino"
+    chaveFocusStart: 130, // foco no campo Chave PIX (logo após pan iniciar)
+    typeChaveStart: 130,
+    typeChaveEnd: 176,
+    zoomOutStart: 176, // zoom out 1.2x
+    saveClick: 214, // click "Salvar configuração"
+    savedStart: 220, // botão vira "✓ Salvo!"
+    holdStart: 236, // câmera segura antes da transição
+    transitionStart: 250,
   },
 
   // Cena 4 — Interstitial "AGORA É SÓ VENDER" (480–555)
