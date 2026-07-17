@@ -43,6 +43,35 @@ function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
+// --- Formatação MarkdownV2 do Telegram (só negrito) ---
+//
+// Os modelos naturalmente escrevem negrito com a sintaxe Markdown de asterisco
+// duplo (`**Plano 001**`). O Telegram só renderiza negrito no modo MarkdownV2, que
+// usa asterisco ÚNICO (`*negrito*`) e exige ESCAPAR um conjunto específico de
+// caracteres especiais em QUALQUER trecho que não seja marcador de formatação — se
+// um `.` / `!` / `-` etc. aparecer sem escape, a Bot API rejeita a mensagem inteira
+// com 400. `toTelegramMarkdownV2` faz exatamente e só isso: converte `**x**` em
+// `*x*` e escapa todo o resto. Escopo deliberadamente estreito (só negrito) — é a
+// única formatação que esses modelos produzem na prática.
+const MDV2_SPECIAL = /[_*[\]()~`>#+\-=|{}.!\\]/g;
+function escapeMdV2(s: string): string {
+  return s.replace(MDV2_SPECIAL, (c) => `\\${c}`);
+}
+/** Remove os escapes do MarkdownV2 pra recuperar o texto legível (usado no fallback
+ *  plano e no que é logado no histórico). `*x*` de negrito vira literal `*x*`. */
+function unescapeMdV2(s: string): string {
+  return s.replace(/\\([_*[\]()~`>#+\-=|{}.!\\])/g, "$1");
+}
+export function toTelegramMarkdownV2(text: string): string {
+  // split com grupo de captura: índices pares = fora do negrito, ímpares = miolo do negrito.
+  const parts = text.split(/\*\*([\s\S]+?)\*\*/g);
+  let out = "";
+  for (let i = 0; i < parts.length; i++) {
+    out += i % 2 === 0 ? escapeMdV2(parts[i]) : `*${escapeMdV2(parts[i])}*`;
+  }
+  return out;
+}
+
 /**
  * Quebra `text` em pedaços <= `limit` caracteres (limite do Telegram é 4096).
  * Prefere cortar em fronteira de parágrafo (\n\n) ou de frase (". ", "! ", "? ",
@@ -91,26 +120,41 @@ export function splitIntoTelegramChunks(text: string, limit = TELEGRAM_MESSAGE_L
  * modelos, que existe pra outra finalidade (money-safety) e não deve ser
  * disparado por um problema de entrega.
  *
- * Retorna os pedaços que foram efetivamente entregues (na ordem), pra quem
- * chamou poder logar cada um via logOutboundMessage e manter o histórico da
- * conversa completo.
+ * `parseMode: "MarkdownV2"` liga a formatação de negrito do modelo. Como escapar
+ * MarkdownV2 é intrinsecamente arriscado (um bug no escaper produz texto que o
+ * Telegram rejeita com 400 — um erro NÃO transitório, que os 3 retries repetiriam
+ * idêntico e depois desistiriam em silêncio, exatamente a "trava" que estamos
+ * consertando), toda mensagem enviada COM parseMode tem uma rede de segurança: se
+ * as 3 tentativas formatadas falharem, faz UMA última tentativa em texto plano (sem
+ * parseMode) antes de desistir. Assim o usuário sempre recebe ALGO, mesmo que a
+ * formatação esteja bugada. O texto é escapado e quebrado JÁ no formato de fio, pra
+ * cada pedaço enviado respeitar o limite de 4096 mesmo depois dos escapes.
+ *
+ * Retorna os pedaços que foram efetivamente entregues (na ordem, em texto legível
+ * sem escapes), pra quem chamou poder logar cada um via logOutboundMessage e manter
+ * o histórico da conversa completo.
  */
 export async function sendWithRetry(
   tg: TelegramClient,
   chatId: string,
   text: string,
   buttons?: SendMessageInput["buttons"],
+  parseMode?: SendMessageInput["parseMode"],
 ): Promise<string[]> {
-  const chunks = splitIntoTelegramChunks(text);
+  const useMarkdown = parseMode === "MarkdownV2";
+  // Escapa ANTES de quebrar, pra cada pedaço já sair <= 4096 no formato de fio.
+  const wire = useMarkdown ? toTelegramMarkdownV2(text) : text;
+  const chunks = splitIntoTelegramChunks(wire);
   const delivered: string[] = [];
   for (let i = 0; i < chunks.length; i++) {
     const chunk = chunks[i];
+    const plainChunk = useMarkdown ? unescapeMdV2(chunk) : chunk;
     const isLast = i === chunks.length - 1;
     let sent = false;
     let lastErr: unknown;
     for (let attempt = 1; attempt <= SEND_MAX_ATTEMPTS; attempt++) {
       try {
-        await tg.sendMessage({ chatId, text: chunk, ...(isLast && buttons ? { buttons } : {}) });
+        await tg.sendMessage({ chatId, text: chunk, ...(useMarkdown ? { parseMode } : {}), ...(isLast && buttons ? { buttons } : {}) });
         sent = true;
         break;
       } catch (err) {
@@ -118,8 +162,18 @@ export async function sendWithRetry(
         if (attempt < SEND_MAX_ATTEMPTS) await sleep(SEND_RETRY_DELAY_MS);
       }
     }
+    // Rede de segurança anti-400-de-markdown: se falhou COM parseMode, tenta uma
+    // vez em texto plano (asteriscos literais e tudo) antes de desistir.
+    if (!sent && useMarkdown) {
+      try {
+        await tg.sendMessage({ chatId, text: plainChunk, ...(isLast && buttons ? { buttons } : {}) });
+        sent = true;
+      } catch (err) {
+        lastErr = err;
+      }
+    }
     if (sent) {
-      delivered.push(chunk);
+      delivered.push(plainChunk);
     } else {
       console.error(
         `[ai-mode-runtime] falha ao entregar mensagem ao Telegram após ${SEND_MAX_ATTEMPTS} tentativas (chatId=${chatId})`,
@@ -202,7 +256,7 @@ async function executeTool(
   if (call.name === "list_plans") {
     const buttons = cfg.plans.map((p) => ({ label: `${p.name} — R$ ${(p.priceCents / 100).toFixed(2).replace(".", ",")}`, value: `plan:${p.id}` }));
     const text = "Aqui estão nossos planos:";
-    const sentChunks = await sendWithRetry(tg, chatId, text, buttons);
+    const sentChunks = await sendWithRetry(tg, chatId, text, buttons, "MarkdownV2");
     for (const chunk of sentChunks) {
       await logOutboundMessage(db, { botId, chatId, kind: "text", contentJson: { text: chunk } });
     }
@@ -237,7 +291,7 @@ async function executeTool(
     const enabled = cfg.packs.items.filter((p) => p.enabled);
     const buttons = enabled.map((p) => ({ label: `${p.name} — R$ ${(p.priceCents / 100).toFixed(2).replace(".", ",")}`, value: `pack:${p.id}` }));
     const text = "Nossos packs:";
-    const sentChunks = await sendWithRetry(tg, chatId, text, buttons);
+    const sentChunks = await sendWithRetry(tg, chatId, text, buttons, "MarkdownV2");
     for (const chunk of sentChunks) {
       await logOutboundMessage(db, { botId, chatId, kind: "text", contentJson: { text: chunk } });
     }
@@ -338,32 +392,27 @@ export async function handleAiModeEvent(db: DB, input: { botId: string; ev: Norm
   }
 
   for (const model of modelsToTry) {
-    // Se QUALQUER tool já foi executada nesta tentativa, os efeitos colaterais
-    // (venda/PIX gerado, mensagem enviada ao cliente) JÁ aconteceram e foram
-    // entregues. Uma falha na chamada de follow-up (que só busca o texto final do
-    // modelo) NÃO pode reprocessar a rodada com outro modelo — isso re-executaria
-    // generate_pix e geraria uma SEGUNDA cobrança pro mesmo plano. Por isso o
-    // follow-up tem try/catch próprio: se falhar após tool executada, apenas
-    // retornamos. Só falha na chamada INICIAL (antes de qualquer tool) cai pro
-    // próximo modelo.
-    let toolExecuted = false;
+    // `mutatingToolCommitted` é a trava fina de money-safety desta rodada: fica
+    // true ASSIM QUE uma tool genuinamente mutante (generate_pix / select_pack) vai
+    // rodar — no MESMO ponto do dedup abaixo, ANTES do executeTool. Só ela decide
+    // retry-vs-return: se uma venda/PIX REAL pode ter sido comitado, reprocessar
+    // com outro modelo re-executaria generate_pix e geraria uma SEGUNDA cobrança —
+    // então NUNCA retentamos nesse caso. Se NENHUMA tool rodou, ou só rodaram tools
+    // NÃO-mutantes (list_plans/list_packs/send_preview_media/get_ranking — sem
+    // venda, sem PIX, nada irreversível), é totalmente seguro retentar com o próximo
+    // modelo. O flag antigo `toolExecuted` era largo demais (subia com QUALQUER
+    // tool) e travava a conversa em silêncio mesmo quando só uma tool não-mutante
+    // tinha rodado — o bug de produção que estamos consertando.
+    let mutatingToolCommitted = false;
+    // Marca do histórico ANTES desta tentativa: ao retentar (continue) restauramos
+    // o histórico pra este ponto, senão o próximo modelo receberia um assistant
+    // tool_call órfão (sem o tool result correspondente) e poderia quebrar.
+    const historyMark = history.length;
     try {
       const result = await chatCompletion(apiKey, { model, system, messages: history, tools: TOOLS });
       let finalText = result.text;
 
       if (result.toolCalls.length > 0) {
-        // O modelo decidiu chamar pelo menos uma tool. A PARTIR DAQUI o turno é
-        // considerado COMPROMETIDO: marcamos toolExecuted ANTES de executar
-        // qualquer tool, não depois do loop. Isso porque a própria execução da
-        // tool já entrega efeitos irreversíveis no meio do caminho (generate_pix
-        // comita a venda e faz tg.sendMessage do código PIX, e SÓ ENTÃO chama
-        // logOutboundMessage). Se qualquer coisa dentro do loop lançar — inclusive
-        // o logOutboundMessage pós-venda, plausível com os 500 intermitentes de
-        // esgotamento de conexão do Neon — o catch externo NÃO pode reprocessar
-        // com outro modelo, senão generate_pix rodaria de novo e geraria uma
-        // SEGUNDA cobrança/PIX pro mesmo pedido. Com o flag setado antes, o catch
-        // externo vê o turno como comprometido e retorna (parada segura).
-        toolExecuted = true;
         history.push({
           role: "assistant",
           content: result.text ?? "",
@@ -389,7 +438,16 @@ export async function handleAiModeEvent(db: DB, input: { botId: string; ev: Norm
             });
             continue;
           }
-          if (isMutating) mutatingToolsExecuted++;
+          if (isMutating) {
+            // Ponto de compromisso: setamos ANTES do executeTool porque a própria
+            // execução entrega efeitos irreversíveis no meio do caminho
+            // (generate_pix comita a venda + tg.sendMessage do código PIX, e SÓ
+            // ENTÃO logOutboundMessage). Se algo dentro do loop lançar depois disto
+            // — inclusive um 500 do Neon no logOutboundMessage pós-venda — o turno
+            // já está comprometido e não pode ser reprocessado.
+            mutatingToolsExecuted++;
+            mutatingToolCommitted = true;
+          }
           const toolResult = await executeTool(db, { funnel, cfg, botId, chatId: ev.chatId, contactId: contact.id, tg }, call);
           history.push({ role: "tool", content: toolResult, toolCallId: call.id });
         }
@@ -398,15 +456,17 @@ export async function handleAiModeEvent(db: DB, input: { botId: string; ev: Norm
           const followUp = await chatCompletion(apiKey, { model, system, messages: history, tools: TOOLS });
           finalText = followUp.text;
         } catch {
-          // Follow-up falhou APÓS a tool já ter rodado e entregue seus efeitos ao
-          // cliente. Não há nada seguro a refazer — retornar evita o risco de PIX
-          // duplicado que um retry com outro modelo causaria.
-          return;
+          // Follow-up falhou APÓS as tools rodarem. Se uma tool MUTANTE já comitou,
+          // reprocessar geraria PIX duplicado — parada segura (return). Se só tools
+          // não-mutantes rodaram, nada irreversível aconteceu: seguro retentar.
+          if (mutatingToolCommitted) return;
+          history.length = historyMark;
+          continue;
         }
       }
 
       if (finalText) {
-        const sentChunks = await sendWithRetry(tg, ev.chatId, finalText);
+        const sentChunks = await sendWithRetry(tg, ev.chatId, finalText, undefined, "MarkdownV2");
         const { logOutboundMessage } = await import("@/services/telegram/funnel-webhook.service");
         for (const chunk of sentChunks) {
           await logOutboundMessage(db, { botId, chatId: ev.chatId, kind: "text", contentJson: { text: chunk } });
@@ -414,31 +474,34 @@ export async function handleAiModeEvent(db: DB, input: { botId: string; ev: Norm
         return;
       }
 
-      // finalText vazio/em branco. Se nenhuma tool rodou nesta tentativa, nada foi
-      // comprometido ainda (mesma situação de uma falha na chamada inicial) — é
-      // seguro tratar como se o modelo tivesse falhado e tentar o próximo da lista.
-      // Isso evita o silêncio total pro usuário quando um modelo (comum em
-      // free-tier sob carga) devolve 200 com texto vazio e sem tool call.
-      if (!toolExecuted) {
-        console.error(`[ai-mode-runtime] modelo ${model} devolveu resposta vazia sem tool call (chatId=${ev.chatId}) — tentando próximo modelo`);
+      // finalText vazio/em branco. Se nenhuma tool MUTANTE comitou nesta tentativa
+      // (nenhuma tool rodou, OU só rodaram tools não-mutantes), nada irreversível
+      // aconteceu — é seguro tratar como falha do modelo e tentar o próximo da
+      // lista. Isso evita o silêncio total pro usuário quando um modelo (comum em
+      // free-tier sob carga) devolve 200 com texto vazio, com ou sem tool
+      // não-mutante antes. Restaura o histórico pra não deixar tool_call órfão.
+      if (!mutatingToolCommitted) {
+        console.error(`[ai-mode-runtime] modelo ${model} devolveu resposta vazia sem tool mutante (chatId=${ev.chatId}) — tentando próximo modelo`);
+        history.length = historyMark;
         continue; // tenta o próximo modelo da lista
       }
 
-      // Tool já executada e entregou seus próprios efeitos (ex.: PIX) direto ao
-      // cliente via sendWithRetry/logOutboundMessage dentro de executeTool — o
-      // usuário NÃO fica em silêncio total aqui, só sem a mensagem de fechamento
-      // do modelo. Não é seguro reprocessar (risco de cobrança duplicada), então
-      // apenas retornamos, registrando a ocorrência para observabilidade.
-      console.error(`[ai-mode-runtime] modelo ${model} devolveu follow-up vazio após tool já executada (chatId=${ev.chatId})`);
+      // Tool mutante já executada e entregou seus próprios efeitos (ex.: PIX) direto
+      // ao cliente via sendWithRetry/logOutboundMessage dentro de executeTool — o
+      // usuário NÃO fica em silêncio total aqui, só sem a mensagem de fechamento do
+      // modelo. Não é seguro reprocessar (risco de cobrança duplicada), então apenas
+      // retornamos, registrando a ocorrência para observabilidade.
+      console.error(`[ai-mode-runtime] modelo ${model} devolveu follow-up vazio após tool mutante já executada (chatId=${ev.chatId})`);
       return;
     } catch {
-      // Se o turno já foi comprometido (toolExecuted setado assim que o modelo
-      // decidiu chamar uma tool), a falha aconteceu DURANTE ou APÓS a execução
-      // da tool — efeitos irreversíveis já podem ter sido entregues. Parada
-      // segura: retornar, nunca reprocessar (evita PIX duplicado). Só quando a
-      // falha ocorreu ANTES de qualquer tool (chamada inicial do modelo) é
-      // seguro tentar o próximo modelo da lista.
-      if (toolExecuted) return;
+      // Se uma tool MUTANTE já comitou (flag setado antes do executeTool), a falha
+      // aconteceu DURANTE ou APÓS a venda/PIX — efeitos irreversíveis já podem ter
+      // sido entregues. Parada segura: retornar, nunca reprocessar (evita PIX
+      // duplicado). Se a falha ocorreu antes de qualquer tool mutante (chamada
+      // inicial do modelo, OU durante uma tool não-mutante), nada irreversível
+      // aconteceu — é seguro tentar o próximo modelo. Restaura o histórico primeiro.
+      if (mutatingToolCommitted) return;
+      history.length = historyMark;
       continue; // tenta o próximo modelo da lista — nenhum erro sobe pro webhook
     }
   }

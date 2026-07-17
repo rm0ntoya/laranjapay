@@ -11,7 +11,7 @@ import { eq } from 'drizzle-orm';
 import * as openrouter from '@/lib/openrouter/client';
 import * as funnelWebhook from '@/services/telegram/funnel-webhook.service';
 import { createMockTelegram } from '@/lib/telegram/mock';
-import { handleAiModeEvent, splitIntoTelegramChunks } from './ai-mode-runtime.service';
+import { handleAiModeEvent, splitIntoTelegramChunks, toTelegramMarkdownV2 } from './ai-mode-runtime.service';
 
 // Instância compartilhada do mock do Telegram — permite espionar/forçar falhas em
 // tg.sendMessage a partir dos testes (a fábrica real telegramFor() criaria uma
@@ -338,9 +338,11 @@ describe('ai-mode-runtime', () => {
 
     // 1ª chamada falhou, 2ª (retry) foi a que efetivamente "entregou" — o mock
     // substitui a implementação, então checamos os argumentos recebidos em vez
-    // do array `sent` (que só é populado pela implementação original).
+    // do array `sent` (que só é populado pela implementação original). O texto
+    // de fio agora vai escapado em MarkdownV2 (o "!" vira "\!"); o log guarda a
+    // versão legível sem escapes (verificado abaixo).
     expect(sendSpy).toHaveBeenCalledTimes(2);
-    expect(sendSpy.mock.calls.some(([arg]) => arg.text === 'Oi! Tudo certo?')).toBe(true);
+    expect(sendSpy.mock.calls.some(([arg]) => arg.text === toTelegramMarkdownV2('Oi! Tudo certo?') && arg.parseMode === 'MarkdownV2')).toBe(true);
     const outbound = await testDb.select().from(messageLogs).where(eq(messageLogs.botId, bot.id));
     expect(outbound.some((m) => m.direction === 'out' && (m.contentJson as { text?: string }).text === 'Oi! Tudo certo?')).toBe(true);
   });
@@ -384,5 +386,152 @@ describe('ai-mode-runtime', () => {
     expect(contact.aiDegradedAt).toBeNull(); // não é falha de IA, então não degrada por isso
     expect(errSpy).toHaveBeenCalled();
     errSpy.mockRestore();
+  });
+
+  // --- Bug 1: trava fina mutatingToolCommitted (só bloqueia retry no caso mutante) ---
+
+  // O cenário EXATO que travou em produção: o modelo chamou uma tool NÃO-mutante
+  // (list_plans — sem venda, sem PIX, nada irreversível) e o follow-up voltou EM
+  // BRANCO. Antes, o flag largo `toolExecuted` bloqueava o retry e o cliente ficava
+  // em silêncio total. Agora, como nenhuma tool MUTANTE comitou, é seguro cair pro
+  // próximo modelo e entregar o texto real dele.
+  it('só tool não-mutante (list_plans) + follow-up vazio: tenta o próximo modelo e entrega a resposta dele', async () => {
+    const { user } = await createUser();
+    const { bot, funnel } = await setupBotEFunil(user.id);
+    await atualizarConfig(testDb, user.id, funnel.id, { ...defaultFunnelConfig(), plans: [{
+      id: 'p1', name: 'Básico', priceCents: 1000, duration: 'monthly' as const, buttonColor: 'default' as const,
+      deliveryMode: 'default' as const, delivery: null, customOrderBump: null,
+      priceVariation: { enabled: false, amountCents: 0, direction: 'random' as const },
+    }], aiMode: { name: 'Bia', personality: '', model: 'deepseek/deepseek-v4-pro', autoRetryEnabled: true } });
+    await atualizarStatus(testDb, user.id, funnel.id, 'active');
+    vi.spyOn(openrouter, 'chatCompletion')
+      // modelo 1: pede list_plans (não-mutante)
+      .mockResolvedValueOnce({ text: '', toolCalls: [{ id: 'call_lp', name: 'list_plans', arguments: {} }] })
+      // modelo 1 follow-up: VAZIO -> sem tool mutante comitada, seguro retentar
+      .mockResolvedValueOnce({ text: '', toolCalls: [] })
+      // modelo 2: responde de verdade
+      .mockResolvedValueOnce({ text: 'Prontinho, esses são os planos!', toolCalls: [] });
+
+    await handleAiModeEvent(testDb, {
+      botId: bot.id,
+      ev: msgEvent({ telegramUserId: 'u15', chatId: 'c15', text: 'quais os planos?' }),
+    });
+
+    const [contact] = await testDb.select().from(telegramContacts).where(eq(telegramContacts.telegramUserId, 'u15'));
+    expect(contact.aiDegradedAt).toBeNull(); // conseguiu responder no 2º modelo, não degrada
+    const outbound = await testDb.select().from(messageLogs).where(eq(messageLogs.botId, bot.id));
+    expect(outbound.some((m) => m.direction === 'out' && (m.contentJson as { text?: string }).text === 'Prontinho, esses são os planos!')).toBe(true);
+  });
+
+  // Contraparte money-safety: com generate_pix (MUTANTE) já executado, um follow-up
+  // vazio NÃO pode retentar — isso re-executaria generate_pix e geraria 2ª venda.
+  // Deve parar (return) com exatamente 1 venda.
+  it('generate_pix (mutante) + follow-up vazio: NÃO retenta e não duplica a venda', async () => {
+    const { user } = await createUser();
+    const { bot, funnel } = await setupBotEFunil(user.id);
+    await atualizarConfig(testDb, user.id, funnel.id, { ...defaultFunnelConfig(), plans: [{
+      id: 'p1', name: 'Básico', priceCents: 1000, duration: 'monthly' as const, buttonColor: 'default' as const,
+      deliveryMode: 'default' as const, delivery: null, customOrderBump: null,
+      priceVariation: { enabled: false, amountCents: 0, direction: 'random' as const },
+    }], aiMode: { name: 'Bia', personality: '', model: 'deepseek/deepseek-v4-pro', autoRetryEnabled: true } });
+    await atualizarStatus(testDb, user.id, funnel.id, 'active');
+    const pixToolCall = { text: '', toolCalls: [{ id: 'call_1', name: 'generate_pix', arguments: { planId: 'p1', includeOrderBump: false } }] };
+    vi.spyOn(openrouter, 'chatCompletion')
+      .mockResolvedValueOnce(pixToolCall)             // inicial: generate_pix
+      .mockResolvedValueOnce({ text: '', toolCalls: [] }) // follow-up VAZIO
+      .mockResolvedValue(pixToolCall);                // qualquer retry pediria PIX de novo -> 2ª venda
+
+    await expect(handleAiModeEvent(testDb, {
+      botId: bot.id,
+      ev: msgEvent({ telegramUserId: 'u16', chatId: 'c16', text: 'quero o básico' }),
+    })).resolves.toBeUndefined();
+
+    const sales = await testDb.select().from(funnelSales);
+    expect(sales).toHaveLength(1); // NÃO duas
+  });
+
+  // Contraparte do "falha durante execução da tool" mutante, mas com tool
+  // NÃO-mutante: list_plans roda e logo em seguida logOutboundMessage lança (500 do
+  // Neon). Como nenhuma venda/PIX estava em risco, o turno DEVE cair pro próximo
+  // modelo (retomável), não desistir.
+  it('falha (logOutboundMessage) durante tool NÃO-mutante: retenta com o próximo modelo', async () => {
+    const { user } = await createUser();
+    const { bot, funnel } = await setupBotEFunil(user.id);
+    await atualizarConfig(testDb, user.id, funnel.id, { ...defaultFunnelConfig(), plans: [{
+      id: 'p1', name: 'Básico', priceCents: 1000, duration: 'monthly' as const, buttonColor: 'default' as const,
+      deliveryMode: 'default' as const, delivery: null, customOrderBump: null,
+      priceVariation: { enabled: false, amountCents: 0, direction: 'random' as const },
+    }], aiMode: { name: 'Bia', personality: '', model: 'deepseek/deepseek-v4-pro', autoRetryEnabled: true } });
+    await atualizarStatus(testDb, user.id, funnel.id, 'active');
+    const chatSpy = vi.spyOn(openrouter, 'chatCompletion')
+      .mockResolvedValueOnce({ text: '', toolCalls: [{ id: 'call_lp', name: 'list_plans', arguments: {} }] })
+      .mockResolvedValueOnce({ text: 'Beleza, aqui vão eles!', toolCalls: [] });
+    // logOutboundMessage lança SÓ na primeira chamada (a do list_plans, modelo 1);
+    // depois sucede pra não travar a entrega do modelo 2.
+    vi.spyOn(funnelWebhook, 'logOutboundMessage')
+      .mockRejectedValueOnce(new Error('Neon connection exhausted'))
+      .mockResolvedValue(undefined as never);
+
+    await expect(handleAiModeEvent(testDb, {
+      botId: bot.id,
+      ev: msgEvent({ telegramUserId: 'u17', chatId: 'c17', text: 'quais os planos?' }),
+    })).resolves.toBeUndefined();
+
+    expect(chatSpy).toHaveBeenCalledTimes(2); // retentou com o 2º modelo
+    const [contact] = await testDb.select().from(telegramContacts).where(eq(telegramContacts.telegramUserId, 'u17'));
+    expect(contact.aiDegradedAt).toBeNull(); // não desistiu / não degradou
+    const sales = await testDb.select().from(funnelSales);
+    expect(sales).toHaveLength(0); // nenhuma venda envolvida
+  });
+
+  // --- Bug 2: MarkdownV2 (negrito) + fallback plano ---
+
+  it('toTelegramMarkdownV2: converte **negrito** pra *negrito* e escapa especiais do texto plano', () => {
+    expect(toTelegramMarkdownV2('Temos o **Plano 001** por **R$ 50,00**.')).toBe('Temos o *Plano 001* por *R$ 50,00*\\.');
+    // especiais DENTRO do negrito também são escapados (o "." vira "\.")
+    expect(toTelegramMarkdownV2('**R$ 50.00** é o valor!')).toBe('*R$ 50\\.00* é o valor\\!');
+    // sem negrito: só escapa
+    expect(toTelegramMarkdownV2('Custa 10 - 20 reais.')).toBe('Custa 10 \\- 20 reais\\.');
+  });
+
+  it('markdown falha com 400 mas fallback em texto plano entrega a mensagem (não trava em silêncio)', async () => {
+    const { user } = await createUser();
+    const { bot } = await setupBotEFunil(user.id);
+    vi.spyOn(openrouter, 'chatCompletion').mockResolvedValue({ text: 'Oi! Tudo bem?', toolCalls: [] });
+    // Rejeita QUANDO parseMode está setado (simula 400 de markdown malformado);
+    // sucede quando é texto plano (o fallback).
+    const sendSpy = vi.spyOn(sharedTg, 'sendMessage').mockImplementation(async (i) => {
+      if (i.parseMode) throw new Error('Bad Request: can\'t parse entities');
+      return { messageId: 1 };
+    });
+
+    await expect(handleAiModeEvent(testDb, {
+      botId: bot.id,
+      ev: msgEvent({ telegramUserId: 'u18', chatId: 'c18', text: 'oi' }),
+    })).resolves.toBeUndefined();
+
+    // tentou COM parseMode (falhou) e caiu pro fallback SEM parseMode (sucedeu)
+    expect(sendSpy.mock.calls.some(([arg]) => arg.parseMode === 'MarkdownV2')).toBe(true);
+    expect(sendSpy.mock.calls.some(([arg]) => arg.parseMode === undefined && arg.text === 'Oi! Tudo bem?')).toBe(true);
+    // e a mensagem legível foi logada no histórico (não ficou em silêncio)
+    const outbound = await testDb.select().from(messageLogs).where(eq(messageLogs.botId, bot.id));
+    expect(outbound.some((m) => m.direction === 'out' && (m.contentJson as { text?: string }).text === 'Oi! Tudo bem?')).toBe(true);
+  });
+
+  it('mensagem do código PIX (generate_pix) é enviada SEM parseMode (texto plano)', async () => {
+    const { user } = await createUser();
+    const { bot } = await setupBotEFunil(user.id);
+    vi.spyOn(openrouter, 'chatCompletion')
+      .mockResolvedValueOnce({ text: '', toolCalls: [{ id: 'call_1', name: 'generate_pix', arguments: { planId: 'p1', includeOrderBump: false } }] })
+      .mockResolvedValueOnce({ text: 'Aqui está seu PIX!', toolCalls: [] });
+
+    await handleAiModeEvent(testDb, {
+      botId: bot.id,
+      ev: msgEvent({ telegramUserId: 'u19', chatId: 'c19', text: 'quero o básico' }),
+    });
+
+    const pixMsg = sharedTg.sent.find((m) => m.chatId === 'c19' && m.text.startsWith('Código PIX'));
+    expect(pixMsg).toBeDefined();
+    expect(pixMsg?.parseMode).toBeUndefined(); // PIX nunca vai com parseMode (evita 400 por char especial no código)
   });
 });
