@@ -11,7 +11,8 @@ import { eq } from 'drizzle-orm';
 import * as openrouter from '@/lib/openrouter/client';
 import * as funnelWebhook from '@/services/telegram/funnel-webhook.service';
 import { createMockTelegram } from '@/lib/telegram/mock';
-import { handleAiModeEvent, splitIntoTelegramChunks, toTelegramMarkdownV2 } from './ai-mode-runtime.service';
+import { handleAiModeEvent, splitIntoTelegramChunks, toTelegramMarkdownV2, replyClaimsPix, loadHistory } from './ai-mode-runtime.service';
+import * as funnelRuntime from './funnel-runtime.service';
 
 // Instância compartilhada do mock do Telegram — permite espionar/forçar falhas em
 // tg.sendMessage a partir dos testes (a fábrica real telegramFor() criaria uma
@@ -82,6 +83,20 @@ async function configComRetry(userId: string, funnelId: string) {
     deliveryMode: 'default' as const, delivery: null, customOrderBump: null,
     priceVariation: { enabled: false, amountCents: 0, direction: 'random' as const },
   }], aiMode: { name: 'Bia', personality: '', model: 'deepseek/deepseek-v4-pro', autoRetryEnabled: true } });
+  await atualizarStatus(testDb, userId, funnelId, 'active');
+}
+
+// Config com DOIS planos + autoRetry ligado — para exercitar o resgate
+// determinístico ambíguo (múltiplos planos => manda botões, não adivinha).
+async function configDoisPlanos(userId: string, funnelId: string) {
+  const mkPlan = (id: string, name: string, priceCents: number) => ({
+    id, name, priceCents, duration: 'monthly' as const, buttonColor: 'default' as const,
+    deliveryMode: 'default' as const, delivery: null, customOrderBump: null,
+    priceVariation: { enabled: false, amountCents: 0, direction: 'random' as const },
+  });
+  await atualizarConfig(testDb, userId, funnelId, { ...defaultFunnelConfig(),
+    plans: [mkPlan('p1', 'Básico', 1000), mkPlan('p2', 'Premium', 3000)],
+    aiMode: { name: 'Bia', personality: '', model: 'deepseek/deepseek-v4-pro', autoRetryEnabled: true } });
   await atualizarStatus(testDb, userId, funnelId, 'active');
 }
 
@@ -493,36 +508,32 @@ describe('ai-mode-runtime', () => {
     errSpy.mockRestore();
   });
 
-  // Mesma falha nas 5 tentativas do 1º modelo -> comportamento idêntico a "5
-  // tentativas de JSON inválido": troca pro 2º modelo de modelsToTry (mesmíssimo
-  // budget/swap). Prova que o guard estrutural pluga no mesmo mecanismo.
-  it('intendsToChargeNow:true sem tool mutante em TODAS as 5 tentativas do 1º modelo: troca pro 2º modelo (mesmo mecanismo do JSON inválido)', async () => {
+  // ATUALIZADO por causa do Layer 2 (resgate determinístico): antes, 5 rejeições do
+  // guard no 1º modelo trocavam pro 2º modelo. Agora, quando a ÚLTIMA tentativa é uma
+  // rejeição-de-promessa-de-PIX E o funil tem plano ÚNICO, disparamos o resgate
+  // determinístico (gera o PIX real do único plano) EM VEZ de trocar de modelo — o
+  // cliente que foi prometido um PIX 5x recebe o PIX de verdade, não mais silêncio/
+  // troca. Logo: 5 chamadas (sem swap), 1 venda real. (O mecanismo de swap-após-5
+  // continua coberto pelo teste de JSON inválido acima.)
+  it('intendsToChargeNow:true sem tool mutante em TODAS as 5 tentativas (plano único): resgate gera PIX real, sem trocar de modelo', async () => {
     const { user } = await createUser();
     const { bot, funnel } = await setupBotEFunil(user.id);
-    await configComRetry(user.id, funnel.id);
+    await configComRetry(user.id, funnel.id); // 1 plano p1, autoRetry ON
     const errSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
     const mismatch = aiTurn('Seu PIX já está sendo processado, aguarde!', null, {}, true);
-    const spy = vi.spyOn(openrouter, 'chatCompletion')
-      .mockResolvedValueOnce(mismatch) // modelo 1, tentativa 1
-      .mockResolvedValueOnce(mismatch) // 2
-      .mockResolvedValueOnce(mismatch) // 3
-      .mockResolvedValueOnce(mismatch) // 4
-      .mockResolvedValueOnce(mismatch) // 5 -> esgota modelo 1
-      .mockResolvedValueOnce(aiTurn('Oi do segundo modelo!', null)); // modelo 2
+    const spy = vi.spyOn(openrouter, 'chatCompletion').mockResolvedValue(mismatch);
 
     await handleAiModeEvent(testDb, {
       botId: bot.id,
       ev: msgEvent({ telegramUserId: 'u19', chatId: 'c19', text: 'quero o básico' }),
     });
 
-    expect(spy).toHaveBeenCalledTimes(6); // 5 do modelo 1 + 1 do modelo 2
-    expect(spy.mock.calls[0][1].model).toBe('deepseek/deepseek-v4-pro');
-    expect(spy.mock.calls[4][1].model).toBe('deepseek/deepseek-v4-pro');
-    expect(spy.mock.calls[5][1].model).not.toBe('deepseek/deepseek-v4-pro');
+    expect(spy).toHaveBeenCalledTimes(5); // 5 do modelo 1; NÃO trocou pro modelo 2 (resgate)
+    expect(spy.mock.calls.every((c) => c[1].model === 'deepseek/deepseek-v4-pro')).toBe(true);
     const sales = await testDb.select().from(funnelSales);
-    expect(sales).toHaveLength(0); // nenhuma venda foi criada em nenhuma tentativa
-    const outbound = await testDb.select().from(messageLogs).where(eq(messageLogs.botId, bot.id));
-    expect(outbound.some((m) => m.direction === 'out' && (m.contentJson as { text?: string }).text === 'Oi do segundo modelo!')).toBe(true);
+    expect(sales).toHaveLength(1); // resgate determinístico gerou a venda real
+    expect(sales[0].totalCents).toBe(1000); // preço do servidor
+    expect(errSpy.mock.calls.some((c) => String(c[0]).includes('resgate determinístico'))).toBe(true);
     const [contact] = await testDb.select().from(telegramContacts).where(eq(telegramContacts.telegramUserId, 'u19'));
     expect(contact.aiDegradedAt).toBeNull();
     errSpy.mockRestore();
@@ -595,5 +606,153 @@ describe('ai-mode-runtime', () => {
     const pixMsg = sharedTg.sent.find((m) => m.chatId === 'c17' && m.text.startsWith('Código PIX'));
     expect(pixMsg).toBeDefined();
     expect(pixMsg?.parseMode).toBeUndefined(); // PIX nunca vai com parseMode (evita 400 por char especial no código)
+  });
+
+  // --- Layer 1: replyClaimsPix (guard de palavra-chave, cinto + suspensório) ---
+
+  it('replyClaimsPix: pega os três fraseados reais observados em produção (incl. acentos)', () => {
+    expect(replyClaimsPix('Vou gerar seu PIX agora!')).toBe(true);
+    expect(replyClaimsPix('Seu PIX já está sendo processado, aguarde!')).toBe(true);
+    expect(replyClaimsPix('Aí está seu PIX, amor!')).toBe(true);
+    // variações de acento / caixa
+    expect(replyClaimsPix('ai esta seu pix')).toBe(true);
+    expect(replyClaimsPix('SEU PIX ESTÁ SENDO ENVIADO')).toBe(true);
+    expect(replyClaimsPix('pix gerado com sucesso')).toBe(true);
+  });
+
+  it('replyClaimsPix: NÃO dispara sem a palavra "pix" (conversa/venda normal)', () => {
+    expect(replyClaimsPix('Oi, tudo bem?')).toBe(false);
+    // descrição de plano com preço é venda normal — não pode disparar (sem "pix")
+    expect(replyClaimsPix('Temos o Plano 001 por R$ 50,00')).toBe(false);
+    // "gerar" sem "pix" também não dispara
+    expect(replyClaimsPix('Posso gerar um relatório pra você?')).toBe(false);
+  });
+
+  // Guard integração (a mentira EXATA de produção): reply afirma PIX no TEXTO com
+  // intendsToChargeNow:false E tool:null (modelo mente nos dois campos). O guard de
+  // texto (replyClaimsPix) pega mesmo com o booleano false -> descarta, retenta; na
+  // 2ª tentativa o modelo se corrige e a venda é criada com o preço do SERVIDOR.
+  it('reply mente "Aí está seu PIX" com intendsToChargeNow:false + tool null: rejeita e retenta; 2ª cria a venda', async () => {
+    const { user } = await createUser();
+    const { bot } = await setupBotEFunil(user.id); // autoRetry false -> 1 modelo só
+    const errSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const spy = vi.spyOn(openrouter, 'chatCompletion')
+      .mockResolvedValueOnce(aiTurn('Aí está seu PIX, amor!', null, {}, false)) // mente nos dois campos
+      .mockResolvedValueOnce(aiTurn('Já vou gerar!', 'generate_pix', { planId: 'p1', includeOrderBump: false }));
+
+    await handleAiModeEvent(testDb, {
+      botId: bot.id,
+      ev: msgEvent({ telegramUserId: 'u30', chatId: 'c30', text: 'quero o básico' }),
+    });
+
+    expect(spy).toHaveBeenCalledTimes(2);
+    const sales = await testDb.select().from(funnelSales);
+    expect(sales).toHaveLength(1);
+    expect(sales[0].totalCents).toBe(1000); // preço do servidor
+    const outbound = await testDb.select().from(messageLogs).where(eq(messageLogs.botId, bot.id));
+    // o reply mentiroso da 1ª tentativa NUNCA foi entregue
+    expect(outbound.some((m) => m.direction === 'out' && (m.contentJson as { text?: string }).text?.includes('Aí está seu PIX'))).toBe(false);
+    errSpy.mockRestore();
+  });
+
+  // --- Layer 2: resgate determinístico ---
+
+  // Plano único: modelo mente nas 5 tentativas -> na última, resgate determinístico
+  // gera o PIX real do único plano. Preço do servidor, exatamente 5 chamadas de
+  // chatCompletion (não troca de modelo depois do resgate), e log distintivo.
+  it('resgate determinístico (plano único): 5 mentiras -> gera PIX real do único plano, sem trocar de modelo', async () => {
+    const { user } = await createUser();
+    const { bot, funnel } = await setupBotEFunil(user.id);
+    await configComRetry(user.id, funnel.id); // 1 plano p1, autoRetry ON (>1 modelo)
+    const errSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const lie = aiTurn('Seu PIX já está sendo processado, aguarde!', null, {}, false);
+    const spy = vi.spyOn(openrouter, 'chatCompletion').mockResolvedValue(lie);
+
+    await handleAiModeEvent(testDb, {
+      botId: bot.id,
+      ev: msgEvent({ telegramUserId: 'u31', chatId: 'c31', text: 'quero o básico' }),
+    });
+
+    expect(spy).toHaveBeenCalledTimes(5); // 5 tentativas do modelo 1; NÃO trocou pro modelo 2
+    const sales = await testDb.select().from(funnelSales);
+    expect(sales).toHaveLength(1); // resgate gerou a venda real
+    expect(sales[0].totalCents).toBe(1000); // preço do servidor
+    const pixMsg = sharedTg.sent.find((m) => m.chatId === 'c31' && m.text.startsWith('Código PIX'));
+    expect(pixMsg).toBeDefined(); // o PIX real foi entregue
+    expect(errSpy.mock.calls.some((c) => String(c[0]).includes('resgate determinístico'))).toBe(true);
+    const [contact] = await testDb.select().from(telegramContacts).where(eq(telegramContacts.telegramUserId, 'u31'));
+    expect(contact.aiDegradedAt).toBeNull(); // não degradou: entregou de verdade
+    errSpy.mockRestore();
+  });
+
+  // Múltiplos planos: ambíguo qual o cliente quer -> NÃO gera venda (não adivinha),
+  // manda os botões de seleção de plano; sem troca de modelo após o resgate.
+  it('resgate determinístico (múltiplos planos): 5 mentiras -> manda botões de seleção, NÃO cria venda', async () => {
+    const { user } = await createUser();
+    const { bot, funnel } = await setupBotEFunil(user.id);
+    await configDoisPlanos(user.id, funnel.id); // 2 planos, autoRetry ON
+    const errSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const lie = aiTurn('Aí está seu PIX, amor!', null, {}, false);
+    const spy = vi.spyOn(openrouter, 'chatCompletion').mockResolvedValue(lie);
+
+    await handleAiModeEvent(testDb, {
+      botId: bot.id,
+      ev: msgEvent({ telegramUserId: 'u32', chatId: 'c32', text: 'quero comprar' }),
+    });
+
+    expect(spy).toHaveBeenCalledTimes(5); // não trocou de modelo depois do resgate
+    const sales = await testDb.select().from(funnelSales);
+    expect(sales).toHaveLength(0); // não adivinha plano -> nenhuma venda
+    const btnMsg = sharedTg.sent.find((m) => m.chatId === 'c32' && Array.isArray(m.buttons) && m.buttons.some((b) => b.value === 'plan:p1') && m.buttons.some((b) => b.value === 'plan:p2'));
+    expect(btnMsg).toBeDefined(); // botões de seleção dos dois planos
+    errSpy.mockRestore();
+  });
+
+  // --- Layer 2: delegação determinística de callbacks conhecidos ---
+
+  // Um clique de botão (callback_query com data 'plan:p1') é delegado DIRETO ao
+  // motor clássico (handleFunnelEvent), sem NUNCA chamar o LLM.
+  it('callback_query com data plan:p1 delega ao handleFunnelEvent sem chamar o LLM', async () => {
+    const { user } = await createUser();
+    const { bot } = await setupBotEFunil(user.id);
+    const chatSpy = vi.spyOn(openrouter, 'chatCompletion');
+    const delegSpy = vi.spyOn(funnelRuntime, 'handleFunnelEvent').mockResolvedValue(undefined);
+
+    await handleAiModeEvent(testDb, {
+      botId: bot.id,
+      ev: {
+        kind: 'callback_query', firstName: null, lastName: null, username: null, languageCode: null,
+        text: null, startParameter: null, callbackData: 'plan:p1', callbackQueryId: 'cbq1',
+        telegramUserId: 'u33', chatId: 'c33',
+      },
+    });
+
+    expect(delegSpy).toHaveBeenCalledTimes(1);
+    expect(delegSpy.mock.calls[0][1].ev.callbackData).toBe('plan:p1');
+    expect(chatSpy).not.toHaveBeenCalled(); // LLM nunca é envolvido
+  });
+
+  // --- Reset de conversa por 5 minutos de inatividade ---
+
+  // loadHistory corta o histórico no último silêncio de 5+ minutos: mensagens
+  // ANTES do buraco não são vistas pelo modelo (nova "sessão" começa do zero).
+  it('loadHistory: descarta mensagens antes de um silêncio > 5 minutos (reset de sessão)', async () => {
+    const { user } = await createUser();
+    const { bot } = await setupBotEFunil(user.id);
+    const now = Date.now();
+    await testDb.insert(messageLogs).values([
+      { botId: bot.id, chatId: 'c40', direction: 'in', kind: 'text', contentJson: { text: 'oi de 10min atras' }, createdAt: new Date(now - 10 * 60_000) },
+      { botId: bot.id, chatId: 'c40', direction: 'out', kind: 'text', contentJson: { text: 'resposta de 6min atras' }, createdAt: new Date(now - 6 * 60_000) },
+      { botId: bot.id, chatId: 'c40', direction: 'in', kind: 'text', contentJson: { text: 'mensagem fresca' }, createdAt: new Date(now - 1_000) },
+      { botId: bot.id, chatId: 'c40', direction: 'out', kind: 'text', contentJson: { text: 'resposta fresca' }, createdAt: new Date(now) },
+    ]);
+
+    const history = await loadHistory(testDb, bot.id, 'c40');
+    const texts = history.map((m) => m.content);
+    // gap de 6min entre a "resposta de 6min atras" e a "mensagem fresca" corta ali:
+    // só a sessão fresca sobrevive.
+    expect(texts).toEqual(['mensagem fresca', 'resposta fresca']);
+    expect(texts).not.toContain('oi de 10min atras');
+    expect(texts).not.toContain('resposta de 6min atras');
   });
 });

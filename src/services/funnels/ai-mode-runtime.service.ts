@@ -40,6 +40,12 @@ import type { SaleItem } from "@/domain/funnel/config-types";
 
 const HISTORY_LIMIT = 20;
 const MAX_RETRY_MODELS = 2;
+// Reset de conversa por inatividade (instrução do usuário: "se passar mais de 5min
+// sem o cliente mandar mensagem, reseta o chat, começa a conversa do 0"). NÃO
+// apaga nada do banco — só corta o histórico enviado ao modelo no último silêncio
+// de 5+ minutos, pra o modelo ver apenas a "sessão" atual da conversa. message_logs
+// continua completo pra auditoria (ver loadHistory).
+const SESSION_RESET_MS = 5 * 60_000;
 // Tentativas para obter JSON VÁLIDO do MESMO modelo antes de considerá-lo falho e
 // trocar pelo próximo de modelsToTry. 5 tentativas TOTAIS (1 inicial + 4 retries)
 // — ver nota de interpretação no relatório. Só conta falha de validade do JSON
@@ -78,6 +84,64 @@ type AiTool = (typeof AI_TOOL_NAMES)[number];
 // tool por turno, então não existe mais o antigo dedup de "duas tools mutantes no
 // mesmo response".
 const MUTATING_TOOLS = new Set<AiTool>(["generate_pix", "select_pack"]);
+
+// --- Guarda de palavra-chave (Layer 1: cinto + suspensório) ---
+//
+// O campo estrutural `intendsToChargeNow` depende do modelo se auto-reportar com
+// honestidade. Modelos free/fracos MENTEM: já foram observados em produção dizendo
+// "seu PIX já está sendo processado" / "aí está seu PIX, amor!" COM
+// intendsToChargeNow:false E tool:null — mentindo nos DOIS campos ao mesmo tempo,
+// deixando o cliente esperando um PIX que nunca sai. Então, ALÉM da checagem
+// estrutural, reintroduzimos uma checagem baseada no TEXTO do reply, agora com uma
+// rede bem mais larga: se o reply menciona "pix" JUNTO com qualquer verbo/expressão
+// de "estou gerando/processando/enviando o pagamento agora", tratamos como uma
+// promessa de PIX — independente do que o booleano diga. A string é normalizada
+// (remove acentos, lowercase) pra "está"/"esta", "aí"/"ai" etc. caírem no mesmo
+// termo. Exige a palavra "pix" de propósito: descrições de plano que citam preço
+// ("Temos o Plano 001 por R$ 50,00") são conversa de venda normal e NÃO podem
+// disparar o guard.
+const PIX_CLAIM_TERMS = [
+  "gerar", "gerando", "gerado", "gerada",
+  "processando", "processado", "processada",
+  "aguarde", "aguarda",
+  "enviando", "enviado", "enviada",
+  "ai esta", "esta sendo", "ja vou",
+  "confirma", "rapidinho",
+];
+/** Normaliza pra matching tolerante a acento: "está" -> "esta", "aí" -> "ai". */
+function normalizeForMatch(s: string): string {
+  return s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+}
+/**
+ * true quando o reply está afirmando ao cliente que um PIX/pagamento está sendo
+ * gerado/processado/enviado AGORA. Exige a palavra "pix" presente E pelo menos um
+ * termo de PIX_CLAIM_TERMS. Independe de intendsToChargeNow (o modelo pode mentir
+ * nele). Ver o guard no loop de tentativas.
+ */
+export function replyClaimsPix(reply: string): boolean {
+  const norm = normalizeForMatch(reply);
+  if (!norm.includes("pix")) return false;
+  return PIX_CLAIM_TERMS.some((t) => norm.includes(t));
+}
+
+// --- Callbacks determinísticos do motor clássico ---
+//
+// O webhook despacha TODOS os eventos de funis com aiModeEnabled pra cá, inclusive
+// callback_query (cliques de botão). Um clique de botão é uma intenção
+// determinística e inequívoca ("quero ESTE plano/pack") — mandá-lo pro LLM (que
+// pode mentir/travar) seria jogar fora a única rota 100% confiável de pagamento
+// que temos. Então, callbacks cujo callbackData casa com uma ação conhecida do
+// motor clássico são delegados DIRETO ao handleFunnelEvent (geração de PIX real,
+// fluxo de order-bump real), sem envolver o LLM. Isso garante que todo botão que o
+// sistema mostrar seja um caminho determinístico até o pagamento.
+const CLASSIC_CALLBACK_EXACT = new Set(["show_plans", "show_packs", "show_ranking"]);
+const CLASSIC_CALLBACK_PREFIXES = [
+  "plan:", "pack:", "bump_yes:", "bump_no:", "check:",
+  "upsell_accept:", "upsell_refuse:", "downsell_accept:", "downsell_refuse:", "renew:",
+];
+function isClassicCallback(data: string): boolean {
+  return CLASSIC_CALLBACK_EXACT.has(data) || CLASSIC_CALLBACK_PREFIXES.some((p) => data.startsWith(p));
+}
 
 // --- Rede de segurança de ENTREGA (não confundir com o retry de MODELO acima) ---
 //
@@ -292,17 +356,43 @@ function buildSystemPrompt(funnelConfig: ReturnType<typeof normalizeFunnelConfig
       'Cliente escolhe o plano de id p1 -> { "reply": "Boa escolha! Já vou gerar seu PIX 😊", "tool": "generate_pix", "intendsToChargeNow": true, "args": { "planId": "p1", "includeOrderBump": false } }',
       'Cliente só está conversando -> { "reply": "Oi! Como posso te ajudar hoje?", "tool": null, "intendsToChargeNow": false, "args": {} }',
     ].join("\n"),
+
+    // --- Exemplo de contraste (o erro mais comum e mais grave) ---
+    [
+      "REGRA DE OURO — leia com atenção, este é o erro mais grave que você pode cometer:",
+      "Se o seu reply diz ao cliente que o PIX está sendo gerado/processado/enviado, ou que \"aí está seu PIX\", você é OBRIGADO a chamar a tool generate_pix (ou select_pack) NESTE MESMO turno. Prometer o PIX no texto SEM chamar a tool deixa o cliente esperando para sempre um PIX que nunca chega — é falha grave.",
+      'ERRADO — NUNCA faça isso: { "reply": "Aí está seu PIX, amor! 😏", "tool": null, "intendsToChargeNow": false, "args": {} }',
+      'ERRADO — NUNCA faça isso: { "reply": "Seu PIX já está sendo processado, aguarde!", "tool": null, "intendsToChargeNow": false, "args": {} }',
+      'CERTO — sempre assim quando for entregar o PIX: { "reply": "Aí está seu PIX, amor! 😏", "tool": "generate_pix", "intendsToChargeNow": true, "args": { "planId": "<id do plano escolhido>", "includeOrderBump": false } }',
+      "Se você ainda não sabe qual plano o cliente quer, NÃO diga que o PIX está saindo — em vez disso mostre os planos (list_plans) e pergunte qual ele quer.",
+    ].join("\n"),
   ].filter(Boolean).join("\n\n");
 }
 
-async function loadHistory(db: DB, botId: string, chatId: string): Promise<ChatMessage[]> {
+export async function loadHistory(db: DB, botId: string, chatId: string): Promise<ChatMessage[]> {
   const rows = await db
     .select()
     .from(messageLogs)
     .where(and(eq(messageLogs.botId, botId), eq(messageLogs.chatId, chatId)))
     .orderBy(desc(messageLogs.createdAt))
     .limit(HISTORY_LIMIT);
-  return rows.reverse().map((r) => {
+
+  // Reset por inatividade: `rows` vem do mais novo pro mais antigo. Percorremos
+  // nessa ordem e paramos de incluir assim que aparecer um silêncio de MAIS de 5
+  // minutos entre duas mensagens consecutivas — o modelo passa a ver só a "sessão"
+  // de conversa atual (do último silêncio até agora), como se a conversa começasse
+  // do zero. A mensagem recebida agora já foi logada pelo webhook antes de despachar,
+  // então é sempre a mais recente e nunca é cortada.
+  const kept: typeof rows = [];
+  for (let i = 0; i < rows.length; i++) {
+    if (i > 0) {
+      const gapMs = new Date(rows[i - 1].createdAt).getTime() - new Date(rows[i].createdAt).getTime();
+      if (gapMs > SESSION_RESET_MS) break;
+    }
+    kept.push(rows[i]);
+  }
+
+  return kept.reverse().map((r) => {
     const content = r.contentJson as { text?: string };
     return { role: r.direction === "in" ? "user" : "assistant", content: content.text ?? "" } as ChatMessage;
   });
@@ -407,6 +497,19 @@ async function markDegraded(db: DB, contactId: string): Promise<void> {
 
 export async function handleAiModeEvent(db: DB, input: { botId: string; ev: NormalizedEvent }): Promise<void> {
   const { botId, ev } = input;
+
+  // Rota determinística ANTES de qualquer coisa: se o evento é um clique de botão
+  // cujo callbackData é uma ação conhecida do motor clássico, entrega direto pro
+  // handleFunnelEvent (PIX real, order-bump real) SEM tocar no LLM. Todo botão que
+  // o sistema mostra vira, assim, um caminho garantido até o pagamento — sem
+  // depender da confiabilidade do modelo. Esta é a rede de segurança mais forte:
+  // mesmo com o modelo 100% quebrado, o cliente que clica num plano recebe o PIX.
+  if (ev.kind === "callback_query" && isClassicCallback(ev.callbackData ?? "")) {
+    const { handleFunnelEvent } = await import("./funnel-runtime.service");
+    await handleFunnelEvent(db, { botId, ev });
+    return;
+  }
+
   const { getBotDecryptedToken } = await import("@/services/telegram-bot");
   const { telegramFor } = await import("@/lib/telegram/client");
   const { upsertContact } = await import("./funnel-events.service");
@@ -456,6 +559,12 @@ export async function handleAiModeEvent(db: DB, input: { botId: string; ev: Norm
     return;
   }
 
+  // Contador (escopo da função) de turnos rejeitados pelo guard de PIX (Layer 1):
+  // o modelo prometeu PIX (no booleano OU no texto do reply) sem chamar a tool
+  // mutante. Usado só para observabilidade no log do resgate determinístico (Layer
+  // 2). O gatilho do resgate é a rejeição do guard NA ÚLTIMA tentativa do modelo.
+  let pixClaimRejections = 0;
+
   for (const model of modelsToTry) {
     // Uma tentativa deste modelo produziu JSON VÁLIDO? Enquanto false, o modelo
     // ainda não "respondeu de verdade" — cada falha de validade (parse/shape/enum)
@@ -500,21 +609,74 @@ export async function handleAiModeEvent(db: DB, input: { botId: string; ev: Norm
         continue;
       }
 
-      // Turno incoerente (checagem ESTRUTURAL, sem adivinhação de palavra-chave): o
-      // modelo auto-reportou `intendsToChargeNow: true` (ou seja, o reply está
-      // dizendo ao cliente que um PIX/pagamento está sendo gerado/processado agora)
-      // mas a `tool` chamada NÃO é mutante (generate_pix/select_pack). Isso é o bug
-      // de produção: o cliente ouve "seu PIX já está sendo processado" mas nenhuma
-      // venda foi comitada e nenhum PIX real vai sair — conversa travada. Nada
-      // irreversível aconteceu (nenhuma tool mutante rodou), então é money-safe
-      // tratar exatamente como JSON inválido: descarta o turno inteiro (NÃO envia o
-      // reply, NÃO executa a tool que veio, se houver) e consome uma tentativa do
-      // MESMO modelo. O caso REVERSO (intendsToChargeNow:false + tool mutante) NÃO é
-      // invalidado de propósito: a própria mensagem da tool (o código PIX real)
-      // informa o cliente via executeTool/sendWithRetry, então é inofensivo.
-      if (parsed.intendsToChargeNow && parsed.tool !== "generate_pix" && parsed.tool !== "select_pack") {
+      // Turno incoerente (cinto + suspensório: checagem ESTRUTURAL **e** de texto): o
+      // modelo prometeu um PIX que não vai sair. Duas fontes independentes disparam:
+      //   (a) `intendsToChargeNow: true` (auto-report estrutural), OU
+      //   (b) `replyClaimsPix(reply)` — o TEXTO do reply afirma que o PIX está sendo
+      //       gerado/processado/enviado (pega o caso em que o modelo mente no booleano
+      //       E no texto ao mesmo tempo, como observado em produção).
+      // ...enquanto a `tool` chamada NÃO é mutante (generate_pix/select_pack). Isso é
+      // o bug de produção: o cliente ouve "seu PIX já está sendo processado" mas
+      // nenhuma venda foi comitada e nenhum PIX real vai sair — conversa travada.
+      // Nada irreversível aconteceu, então é money-safe tratar como JSON inválido:
+      // descarta o turno (NÃO envia o reply mentiroso, NÃO executa tool) e consome
+      // uma tentativa do MESMO modelo. O caso REVERSO (booleano false + tool mutante)
+      // NÃO é invalidado: a própria mensagem da tool (o código PIX real) informa o
+      // cliente, então é inofensivo.
+      const toolIsPixTool = parsed.tool === "generate_pix" || parsed.tool === "select_pack";
+      if ((parsed.intendsToChargeNow || replyClaimsPix(parsed.reply)) && !toolIsPixTool) {
         history.length = historyMark;
-        console.error(`[ai-mode-runtime] modelo ${model} declarou intendsToChargeNow=true sem chamar tool mutante (tool=${parsed.tool ?? "null"}) (chatId=${ev.chatId})`);
+        pixClaimRejections++;
+        console.error(`[ai-mode-runtime] modelo ${model} prometeu PIX sem chamar tool mutante (intendsToChargeNow=${parsed.intendsToChargeNow}, replyClaimsPix=${replyClaimsPix(parsed.reply)}, tool=${parsed.tool ?? "null"}) (chatId=${ev.chatId})`);
+
+        // Layer 2 — resgate determinístico: se ESTA foi a ÚLTIMA tentativa do modelo
+        // e ela ainda é uma promessa-de-PIX-sem-tool, o retry esgotou justamente por
+        // esse motivo. Cair pro próximo modelo (ou pro motor clássico, que para uma
+        // mensagem de texto não faz nada) deixaria o cliente em silêncio. Em vez
+        // disso, entregamos um PIX de verdade por um caminho determinístico.
+        if (attempt === JSON_MAX_ATTEMPTS) {
+          if (cfg.plans.length === 1) {
+            // Plano único => sem ambiguidade de "qual plano". Preço vem 100% da
+            // config server-side (criarCarrinho/gerarPix), o cliente foi prometido um
+            // PIX repetidas vezes — entregar o PIX real é estritamente melhor que
+            // silêncio. Commit-before-side-effect: retornamos incondicionalmente após
+            // a tool (sucesso OU erro), então nenhum caminho pós-tool pode reprocessar
+            // e gerar cobrança dupla — mesma garantia do mutatingToolCommitted.
+            console.error(
+              `[ai-mode-runtime] resgate determinístico: modelo prometeu PIX sem chamar a tool, gerando PIX do único plano configurado (chatId=${ev.chatId}, model=${model}, planId=${cfg.plans[0].id}, pixClaimRejections=${pixClaimRejections})`,
+            );
+            try {
+              await executeTool(
+                db,
+                { funnel, cfg, botId, chatId: ev.chatId, contactId: contact.id, tg },
+                "generate_pix",
+                { planId: cfg.plans[0].id, includeOrderBump: false },
+              );
+            } catch (err) {
+              console.error(`[ai-mode-runtime] resgate determinístico falhou ao gerar PIX (chatId=${ev.chatId})`, err);
+            }
+            return;
+          }
+          // Múltiplos planos => ambíguo qual o cliente quer. Adivinhar seria risco
+          // real de cobrar o plano errado. Em vez disso, mandamos os botões de seleção
+          // de plano (mesmo formato do motor clássico: value `plan:<id>`); o clique
+          // roteia pro handleFunnelEvent (delegação de callback no topo) e gera o PIX
+          // determinístico do plano escolhido.
+          console.error(
+            `[ai-mode-runtime] resgate determinístico: modelo prometeu PIX sem tool e há ${cfg.plans.length} planos — enviando botões de seleção (chatId=${ev.chatId}, model=${model}, pixClaimRejections=${pixClaimRejections})`,
+          );
+          try {
+            const buttons = cfg.plans.map((p) => ({ label: `${p.name} — R$ ${(p.priceCents / 100).toFixed(2).replace(".", ",")}`, value: `plan:${p.id}` }));
+            const sentChunks = await sendWithRetry(tg, ev.chatId, "Escolha o plano pra eu gerar seu PIX:", buttons, "MarkdownV2");
+            const { logOutboundMessage } = await import("@/services/telegram/funnel-webhook.service");
+            for (const chunk of sentChunks) {
+              await logOutboundMessage(db, { botId, chatId: ev.chatId, kind: "text", contentJson: { text: chunk } });
+            }
+          } catch (err) {
+            console.error(`[ai-mode-runtime] resgate determinístico (múltiplos planos) falhou ao enviar botões (chatId=${ev.chatId})`, err);
+          }
+          return;
+        }
         continue;
       }
 
