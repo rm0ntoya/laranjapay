@@ -25,6 +25,7 @@ const WA = {
 type WhatsAppUIProps = {
   step: number;
   typingProgress: number;
+  entranceProgress: number;
 };
 
 /**
@@ -33,47 +34,41 @@ type WhatsAppUIProps = {
  * handlers, sem useCurrentFrame — `step` (0-5) controla quantas mensagens
  * do array fixo `MESSAGES` estão visíveis.
  *
- * Mensagens já assentadas (index < step-1) renderizam estáticas, em repouso
- * (opacity 1, scale 1). A mensagem mais nova (index === step-1) entra com
- * pop (scale 0.9→1 + translateY 12→0 + fade), com progresso derivado de
- * `typingProgress` via `entranceProgress = interpolate(typingProgress, [0,1],
- * [1,0], clamp)` — ou seja, entranceProgress = 0 enquanto ainda "digitando"
- * (typingProgress alto) e sobe a 1 conforme typingProgress cai a 0 (mensagem
- * pousada). Uma vez em 1, fica clampado em 1 mesmo que `typingProgress` volte
- * a subir na janela de digitação da PRÓXIMA mensagem, porque nesse ponto
- * `step` já avançou e essa bolha deixou de ser a mais nova (cai no ramo "em
- * repouso" acima, sempre opacity 1). Isso evita o caso-limite em que a
- * mensagem mais nova ficaria invisível no frame em que `typingProgress`
- * volta a 0 — o card nunca fica invisível, só "ainda não pousado" (opacity<1)
- * enquanto typingProgress > 0. `typingProgress` (0-1) também dirige a bolha
+ * Arquitetura (2ª correção): `entranceProgress` é um prop explícito (0→1),
+ * calculado pela CENA CHAMADORA por frame, e aplicado SOMENTE à bolha mais
+ * nova (`index === step-1`): opacity = entranceProgress, scale = 0.9 +
+ * 0.1*entranceProgress, translateY = 12*(1-entranceProgress). Todas as
+ * bolhas anteriores (`index < step-1`) renderizam sempre em repouso
+ * (opacity 1, scale 1, translateY 0).
+ *
+ * Por que não derivar isso de `typingProgress` (tentativa anterior): o
+ * componente é puro e só recebe {step, typingProgress} — sem relógio de
+ * frame, não há como diferenciar "esta bolha está entrando agora" de
+ * "typingProgress está subindo de novo para animar os dots da PRÓXIMA
+ * mensagem". A re-revisão traçou a fórmula anterior
+ * (`max(0.6, interpolate(typingProgress,[0,1],[1,0]))`) e mostrou que ela é
+ * estruturalmente impossível: no frame exato em que a bolha aparece,
+ * typingProgress é sempre 0 (acabou de resetar), logo entranceProgress já
+ * nasce em 1 (sem pop nenhum) — e depois, quando typingProgress volta a
+ * subir para os dots da próxima mensagem, isso arrastava a bolha JÁ CHEGADA
+ * para baixo, produzindo o efeito invertido (esmaecer depois de aparecer,
+ * em vez de aparecer com pop). Um prop explícito resolve isso na raiz: quem
+ * decide "quanto essa bolha já pousou" é a cena, que tem acesso ao frame.
+ *
+ * `typingProgress` mantém seu único papel original: dirigir a bolha
  * "digitando..." (3 dots com opacidade em fase, função pura — sem
  * `useCurrentFrame`), mostrada apenas quando `typingProgress > 0 && step < 5`.
  */
-export const WhatsAppUI: React.FC<WhatsAppUIProps> = ({step, typingProgress}) => {
+export const WhatsAppUI: React.FC<WhatsAppUIProps> = ({
+  step,
+  typingProgress,
+  entranceProgress,
+}) => {
   const clampedStep = Math.min(5, Math.max(0, step));
   const visible = MESSAGES.slice(0, clampedStep);
   const showTyping = typingProgress > 0 && clampedStep < 5;
   const t = Math.min(1, Math.max(0, typingProgress));
-  // Entrada (pop-in) da bolha mais nova (index === clampedStep-1): progride de
-  // 0 (ainda "digitando", typingProgress alto) a 1 (mensagem pousada,
-  // typingProgress === 0). Mapeamento intencionalmente invertido em relação a
-  // `typingProgress` — ver comentário da doc do componente abaixo.
-  // Piso em 0.6: dentro da MESMA janela, depois que esta bolha já pousou
-  // (typingProgress=0 no instante em que `step` incrementa), `typingProgress`
-  // volta a subir de novo para animar os dots de digitação da PRÓXIMA
-  // mensagem — sem um relógio de frame, não dá pra distinguir "essa bolha
-  // ainda chegando" de "typingProgress subindo por causa da próxima
-  // digitação" usando só {step, typingProgress}. O piso evita que a bolha já
-  // pousada esmaeça quase a zero por causa desse reuso; a chegada real
-  // (typingProgress===0, instante em que `step` incrementa) continua sempre
-  // batendo em entranceProgress=1 (pop completo), sem regressão nenhuma.
-  const entranceProgress = Math.max(
-    0.6,
-    interpolate(typingProgress, [0, 1], [1, 0], {
-      extrapolateLeft: 'clamp',
-      extrapolateRight: 'clamp',
-    }),
-  );
+  const clampedEntrance = Math.min(1, Math.max(0, entranceProgress));
 
   return (
     <div
@@ -196,7 +191,7 @@ export const WhatsAppUI: React.FC<WhatsAppUIProps> = ({step, typingProgress}) =>
             <Bubble
               key={i}
               msg={msg}
-              entranceProgress={i === clampedStep - 1 ? entranceProgress : 1}
+              entranceProgress={i === clampedStep - 1 ? clampedEntrance : 1}
             />
           ))}
 

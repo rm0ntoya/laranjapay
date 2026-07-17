@@ -168,11 +168,27 @@ const DevZap = () => {
   const frame = useCurrentFrame();
   const step = Math.min(5, Math.floor(frame / 30));
   const local = frame % 30;
-  const typingProgress = local < 20 ? local / 20 : 0;
+
+  // Leitura de cada janela de 30 frames: dots digitando (local 10-29,
+  // preparando a PRÓXIMA mensagem) -> bolha nova pousa com pop (local 0-9 da
+  // janela seguinte, quando `step` já incrementou) -> dots de novo -> ...
+  const typingProgress = local >= 10 ? interpolate(local, [10, 29], [0, 1], {
+    extrapolateLeft: 'clamp',
+    extrapolateRight: 'clamp',
+  }) : 0;
+
+  // Pop-in explícito da bolha mais nova: sobe de 0 a 1 nos primeiros 10
+  // frames da janela (local 0-9), fica assentada em 1 pelo resto da janela
+  // (local 10-29), independente do que `typingProgress` fizer para os dots
+  // da PRÓXIMA mensagem.
+  const entranceProgress = interpolate(local, [0, 10], [0, 1], {
+    extrapolateLeft: 'clamp',
+    extrapolateRight: 'clamp',
+  });
 
   return (
     <AbsoluteFill>
-      <WhatsAppUI step={step} typingProgress={typingProgress} />
+      <WhatsAppUI step={step} typingProgress={typingProgress} entranceProgress={entranceProgress} />
     </AbsoluteFill>
   );
 };
