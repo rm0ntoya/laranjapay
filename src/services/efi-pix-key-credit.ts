@@ -40,6 +40,7 @@ export async function processEfiPixKeyPayment(db: DB, entry: EfiWebhookPixEntry)
   const grossAmountCents = entry.amountCents;
   // valor não-positivo (0 ou negativo) nunca credita — só registraria ruído. Guard defensivo:
   // parseEfiWebhook já zera negativos, mas 0 chegaria aqui.
+  if (grossAmountCents <= 0) return { processed: false };
   const effectiveAt = entry.horario ? new Date(entry.horario) : new Date();
 
   return db.transaction(async (tx) => {

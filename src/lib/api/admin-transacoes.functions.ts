@@ -69,6 +69,15 @@ export const consultarPagadorFn = createServerFn({ method: 'GET' }).middleware([
     const { getPixProvider } = await import('@/lib/payments/instance');
     const { walletFromProvider } = await import('@/lib/payments/types');
     const provider = await getPixProvider(walletFromProvider(tx.provider));
-    const detail = await provider.getTransaction(tx.providerRef);
-    return { counterparty: detail.counterparty, status: detail.status, paidAt: detail.paidAt, endToEndId: detail.endToEndId };
+    try {
+      const detail = await provider.getTransaction(tx.providerRef);
+      return { counterparty: detail.counterparty, status: detail.status, paidAt: detail.paidAt, endToEndId: detail.endToEndId };
+    } catch (err) {
+      // Efí (chave temporária) não expõe consulta de transação — cash-in chega só via
+      // webhook, sem endpoint de "buscar depois". Erro claro em vez de 500 cru pro admin.
+      if (err instanceof DomainError) {
+        throw new DomainError('Esta carteira não suporta consulta ao vivo de pagador.', 'PROVIDER_QUERY_NOT_SUPPORTED');
+      }
+      throw err;
+    }
   });
