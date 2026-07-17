@@ -59,14 +59,16 @@ export const T = {
   s05: {
     start: 555,
     dur: 165,
-    toast1: 0, // 555 abs
-    toast2: 25, // 580 abs
-    toast3: 50, // 605 abs
+    toast1: 10, // 565 abs: PIX Maria S.
+    toast2: 35, // 590 abs: PIX Pedro L.
+    toast3: 60, // 615 abs: PIX Ana C.
     toastsEnd: 105, // 660 abs: fim da fase de toasts normais
-    specialToastStart: 105, // 660–720: toast especial saque automático
-    balanceZeroStart: 120,
-    badgeBlinkStart: 130,
-    zoomSpecialStart: 105,
+    specialToastStart: 105, // 660 abs: toast especial saque automático entra
+    balanceDrainStart: 110, // 665 abs: saldo começa a drenar pra zero
+    balanceDrainEnd: 140, // 695 abs: saldo chega a zero
+    badgeBlinkStart: 130, // 685 abs: badge "Ativo" começa a piscar
+    zoomSpecialStart: 115, // 670 abs: câmera começa zoom 1.1→1.4 no toast
+    zoomSpecialEnd: 150, // 705 abs: zoom termina em 1.4x
   },
 
   // Cena 6 — Interstitial "E PRA COBRAR NO PRIVADO?" (720–795)

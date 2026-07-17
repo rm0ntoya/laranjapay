@@ -7,6 +7,7 @@ import {PainelSidebar} from '../ui/PainelSidebar';
 import {DashboardUI} from '../ui/DashboardUI';
 import {EASE_OUT, SPRING_POP} from '../lib/anim';
 import {T} from '../lib/timings';
+import {C} from '../lib/theme';
 
 const WINDOW_WIDTH = 1600;
 const BASE_SCALE = 0.62;
@@ -28,11 +29,11 @@ type ToastDef = {
 };
 
 const TOASTS: ToastDef[] = [
-  {start: 10, title: 'PIX recebido', value: 'R$ 89,90 · Maria S.', icon: 'pix'},
-  {start: 35, title: 'PIX recebido', value: 'R$ 247,00 · Pedro L.', icon: 'pix'},
-  {start: 60, title: 'PIX recebido', value: 'R$ 150,00 · Ana C.', icon: 'pix'},
+  {start: T.s05.toast1, title: 'PIX recebido', value: 'R$ 89,90 · Maria S.', icon: 'pix'},
+  {start: T.s05.toast2, title: 'PIX recebido', value: 'R$ 247,00 · Pedro L.', icon: 'pix'},
+  {start: T.s05.toast3, title: 'PIX recebido', value: 'R$ 150,00 · Ana C.', icon: 'pix'},
   {
-    start: 105,
+    start: T.s05.specialToastStart,
     title: 'Saque automático executado',
     value: 'R$ 13.334,22 → sua chave PIX',
     icon: 'zap',
@@ -77,7 +78,18 @@ export const S05Notificacoes: React.FC = () => {
   // múltiplos keyframes).
   const saldo = interpolate(
     frame,
-    [0, 10, 30, 35, 55, 60, 80, 110, 140, T.s05.dur],
+    [
+      0,
+      T.s05.toast1,
+      T.s05.toast1 + 20,
+      T.s05.toast2,
+      T.s05.toast2 + 20,
+      T.s05.toast3,
+      T.s05.toast3 + 20,
+      T.s05.balanceDrainStart,
+      T.s05.balanceDrainEnd,
+      T.s05.dur,
+    ],
     [
       12847.32, 12847.32, 12937.22, 12937.22, 13184.22, 13184.22, 13334.22,
       13334.22, 0, 0,
@@ -86,12 +98,17 @@ export const S05Notificacoes: React.FC = () => {
   );
 
   // Câmera: parada em 1.1x/tilt 2° a maior parte da cena; zoom sutil pro
-  // toast de destaque entre 115-150.
-  const zoomT = interpolate(frame, [115, 150], [0, 1], {
-    easing: EASE_OUT,
-    extrapolateLeft: 'clamp',
-    extrapolateRight: 'clamp',
-  });
+  // toast de destaque entre zoomSpecialStart-zoomSpecialEnd.
+  const zoomT = interpolate(
+    frame,
+    [T.s05.zoomSpecialStart, T.s05.zoomSpecialEnd],
+    [0, 1],
+    {
+      easing: EASE_OUT,
+      extrapolateLeft: 'clamp',
+      extrapolateRight: 'clamp',
+    },
+  );
   const zoom = interpolate(zoomT, [0, 1], [1.1, 1.4]);
   // Centraliza só levemente no toast (15%) — full-center a 1.4x cortaria o
   // card de saldo, que ainda precisa estar visível drenando pra zero.
@@ -100,6 +117,15 @@ export const S05Notificacoes: React.FC = () => {
   const camX = (focusX - 540) / zoom - (TARGET_X - 540);
   const camY = (focusY - 960) / zoom - (TARGET_Y - 960);
   const tilt = 2;
+
+  // Badge "Ativo" pisca a partir de badgeBlinkStart (storyboard §Cena 5:
+  // "badge 'Ativo' pisca" durante a fase do toast de destaque). Oscila
+  // opacidade via seno — mesma linguagem visual do badge de
+  // SaqueAutomaticoUI (dot verde + texto), mas piscando em vez de estático.
+  const badgeBlink =
+    frame >= T.s05.badgeBlinkStart
+      ? 0.4 + 0.6 * Math.abs(Math.sin((frame - T.s05.badgeBlinkStart) / 8))
+      : 0;
 
   const toasts = (
     <div style={{position: 'relative'}}>
@@ -137,9 +163,45 @@ export const S05Notificacoes: React.FC = () => {
             }}
           >
             <DesktopWindow width={WINDOW_WIDTH}>
-              <div style={{display: 'flex', width: WINDOW_WIDTH, height: 1000}}>
+              <div style={{position: 'relative', display: 'flex', width: WINDOW_WIDTH, height: 1000}}>
                 <PainelSidebar active="dashboard" />
                 <DashboardUI saldo={saldo} toasts={toasts} />
+                {badgeBlink > 0 ? (
+                  <span
+                    style={{
+                      // Posicionado logo à esquerda do toast de destaque
+                      // (top:20/right:20 dentro do DashboardUI, que por sua
+                      // vez começa em x=240 após a sidebar) em vez de
+                      // canto-superior-esquerdo: a câmera dá zoom/pan pro
+                      // toast nessa fase (T.s05.zoomSpecialStart+), então o
+                      // canto esquerdo do dashboard sai de quadro — aqui o
+                      // badge permanece visível junto do toast.
+                      position: 'absolute',
+                      top: 20,
+                      right: 320,
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: 8,
+                      borderRadius: 999,
+                      padding: '6px 14px',
+                      fontSize: 12,
+                      fontWeight: 600,
+                      background: 'rgba(52,211,153,0.15)',
+                      color: C.ok,
+                      opacity: badgeBlink,
+                    }}
+                  >
+                    <span
+                      style={{
+                        width: 6,
+                        height: 6,
+                        borderRadius: '50%',
+                        background: C.ok,
+                      }}
+                    />
+                    Ativo
+                  </span>
+                ) : null}
               </div>
             </DesktopWindow>
           </div>
