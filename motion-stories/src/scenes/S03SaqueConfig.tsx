@@ -22,27 +22,49 @@ const toScreen = (localX: number, localY: number) => ({
   y: WINDOW_TOP + localY * BASE_SCALE,
 });
 
-// Pontos de interesse em coordenadas locais da janela (calibrados via
-// still-verification — ver report da Task 11).
-const TOGGLE = toScreen(907, 449);
-const GATILHO_FIELD = toScreen(614, 539);
-const CHAVE_FIELD = toScreen(1270, 662);
-const SAVE_BUTTON = toScreen(1445, 978);
-// Card A tem dois enquadramentos sequenciais: primeiro toggle + badge
-// "Ativo" no header (fase de clique), depois um close-up no campo Valor
-// gatilho (fase de digitação) — juntar os dois num único foco cortava o
-// texto digitado pela borda da tela.
-const FOCUS_TOGGLE = toScreen(1213, 278);
-const FOCUS_GATILHO = toScreen(620, 539);
-const CARD_B_FOCUS = toScreen(1270, 644); // "Conta de destino"
-const BUTTON_FOCUS = toScreen(1445, 978);
+// Pontos de interesse em coordenadas locais da janela, recalculados a
+// partir do layout real de SaqueAutomaticoUI.tsx (sidebar 240px + content
+// padding 28/36px + gap 22px entre header/banner/cards/footer — ver Task
+// 12 recalibration report). A calibração anterior (toScreen(1213,278) pro
+// toggle) mirava dentro do banner de imagem, não na linha do toggle —
+// causa raiz do corte/desalinhamento reportado.
+//
+// Linha do toggle (Card A, "Saque por limite"): y 366–428 local, x
+// 300–929 local → centro (614.65, 397).
+// Bloco "Valor gatilho" (label+input+legenda): y 448–546 local, centro
+// (614.65, 497).
+// Card B "Conta de destino": x 975–1564 local (largura 589), y 302–874
+// (caixa cheia) / conteúdo populado até ~628.
+// Bloco "Chave PIX" (label+input+legenda): y 527–628 local, centro
+// (1269.65, 577).
+const TOGGLE = toScreen(891, 397); // centro do switch, na linha do toggle
+const GATILHO_FIELD = toScreen(614.65, 496); // centro do input "R$"
+const CHAVE_FIELD = toScreen(1269.65, 569); // centro do input "Chave PIX"
+const SAVE_BUTTON = toScreen(1445, 934); // centro do botão "Salvar configuração"
+
+// Rótulo "Saque por limite" + descrição — enquadramento enviesado pro
+// texto (metade esquerda da linha), zoom de abertura da cena, pra dar
+// tempo do espectador ler o que vai ser ativado antes de puxar a câmera
+// pro toggle em si.
+const FOCUS_LABEL = toScreen(480, 397);
+// Linha inteira do toggle (rótulo + switch), centralizada — usada na fase
+// de clique, enviesada um pouco mais pra direita que FOCUS_LABEL pra
+// deixar o switch bem dentro do quadro.
+const FOCUS_TOGGLE = toScreen(640, 397);
+// Bloco "Valor gatilho" (label+input+legenda) — campo inteiro sem cortar
+// texto digitado.
+const FOCUS_GATILHO = toScreen(614.65, 497);
+// Card "Conta de destino" inteiro — plano de estabelecimento no pan antes
+// de entrar no campo Chave PIX.
+const CARD_B_FOCUS = toScreen(1269.65, 470);
+// Bloco "Chave PIX" (label+input+legenda) — close-up de digitação,
+// simétrico ao FOCUS_GATILHO no Card A.
+const FOCUS_CHAVE = toScreen(1269.65, 577);
+// Enquadramento de zoom-out final: botão "Salvar" + contexto do
+// formulário ao redor (não é o botão sozinho — é a cena inteira se
+// recompondo antes da transição).
+const BUTTON_FOCUS = toScreen(1150, 750);
 const WINDOW_CENTER = {x: 540, y: 960};
-// Rótulo "Saque por limite" + descrição, à esquerda da mesma linha do
-// toggle (row com justify-content:space-between — texto alinhado à
-// esquerda do card, toggle alinhado à direita, mesmo eixo Y). Alvo do
-// zoom de abertura da cena, pra dar tempo do espectador ler o que está
-// sendo ativado antes da câmera panar pro toggle em si.
-const FOCUS_LABEL = toScreen(660, 449);
 
 /**
  * Cena 3 — usuário configura o saque automático: liga o toggle, digita o
@@ -81,28 +103,34 @@ export const S03SaqueConfig: React.FC = () => {
   });
 
   // --- Câmera: um progress por fase de movimento, zoom e foco derivados dele ---
-  // Fase 1 (0-15): zoom sobe rápido e forte (1 -> 2.2x) mirando o RÓTULO do
-  // toggle, não o toggle em si — dá tempo do espectador ler o que vai ser
-  // ativado. Fase 2 (15-48): segura o zoom grande até 25, depois PUXA A
-  // CÂMERA PRA TRÁS (2.2 -> 1.6x) enquanto pana pro toggle, clicando já
-  // assentado em 1.6x (não mais um corte abrupto de 1.6x direto pro click).
-  // Fase 3 em diante: mesmo comportamento de antes (1.6x sustentado durante
-  // a digitação, zoom out 1.2x no final).
-  const zoomBreaks = [
-    0,
-    T.s03.labelZoomPeak,
-    T.s03.pullbackStart,
-    T.s03.toggleClick,
-    T.s03.zoomOutStart,
-    T.s03.zoomOutStart + 50,
-  ];
-  const zoom = interpolate(frame, zoomBreaks, [1, 2.2, 2.2, 1.6, 1.6, 1.2], {
-    easing: EASE_INOUT,
-    extrapolateLeft: 'clamp',
-    extrapolateRight: 'clamp',
-  });
-
-  const focusBreaks = [
+  // Recalibrado (Task 12 — feedback de playback real: "cortando e não
+  // centralizado, quero mais zoom"). Um único array de breakpoints
+  // compartilhado por zoom e foco, um ponto por fase:
+  //   0              → repouso (janela inteira)
+  //   labelZoomPeak   → zoom forte (2.5x) no RÓTULO do toggle (dá tempo de ler)
+  //   pullbackStart   → segura o pico até aqui
+  //   toggleClick     → assenta em 2.25x na LINHA inteira do toggle (clique)
+  //   toggleDone      → segura durante a animação do toggle/badge
+  //   typeGatilho+20  → 2.3x no bloco "Valor gatilho" (digitação)
+  //   panToDestStart  → começa a puxar a câmera pra 1.9x (plano de
+  //                     estabelecimento do card "Conta de destino")
+  //   cardBArrive     → chega no plano largo do card B (dá tempo do card
+  //                     inteiro registrar antes de entrar no campo)
+  //   chaveArrive     → empurra pra 2.3x, assentado no bloco "Chave PIX"
+  //                     (a digitação typeChaveStart/End continua livre,
+  //                     câmera só precisa estar assentada bem antes de
+  //                     typeChaveEnd)
+  //   zoomOutStart    → zoom out final 1.45x, reenquadra botão + formulário
+  //   zoomOutStart+50 → segura até a transição
+  //
+  // panToDestStart(122) e chaveFocusStart(130) — que também disparam
+  // focusField/typewriter — ficam só 8 frames de distância um do outro, o
+  // que é rápido demais pra uma câmera pan+zoom perceptível. cardBArrive e
+  // chaveArrive são marcos SÓ de câmera (não mexem em texto/typewriter),
+  // dando à transição gatilho→cardB→chave um ritmo mais lento e legível.
+  const cardBArrive = T.s03.panToDestStart + 18; // 140 abs 350
+  const chaveArrive = T.s03.chaveFocusStart + 20; // 150 abs 360
+  const breaks = [
     0,
     T.s03.labelZoomPeak,
     T.s03.pullbackStart,
@@ -110,12 +138,21 @@ export const S03SaqueConfig: React.FC = () => {
     T.s03.toggleDone,
     T.s03.typeGatilhoStart + 20,
     T.s03.panToDestStart,
+    cardBArrive,
+    chaveArrive,
     T.s03.zoomOutStart,
     T.s03.zoomOutStart + 50,
   ];
+  const zoom = interpolate(
+    frame,
+    breaks,
+    [1, 2.5, 2.5, 2.25, 2.25, 2.3, 2.3, 1.9, 2.3, 2.3, 1.45],
+    {easing: EASE_INOUT, extrapolateLeft: 'clamp', extrapolateRight: 'clamp'},
+  );
+
   const focusTargetX = interpolate(
     frame,
-    focusBreaks,
+    breaks,
     [
       WINDOW_CENTER.x,
       FOCUS_LABEL.x,
@@ -125,13 +162,15 @@ export const S03SaqueConfig: React.FC = () => {
       FOCUS_GATILHO.x,
       FOCUS_GATILHO.x,
       CARD_B_FOCUS.x,
+      FOCUS_CHAVE.x,
+      FOCUS_CHAVE.x,
       BUTTON_FOCUS.x,
     ],
     {easing: EASE_INOUT, extrapolateLeft: 'clamp', extrapolateRight: 'clamp'},
   );
   const focusTargetY = interpolate(
     frame,
-    focusBreaks,
+    breaks,
     [
       WINDOW_CENTER.y,
       FOCUS_LABEL.y,
@@ -141,6 +180,8 @@ export const S03SaqueConfig: React.FC = () => {
       FOCUS_GATILHO.y,
       FOCUS_GATILHO.y,
       CARD_B_FOCUS.y,
+      FOCUS_CHAVE.y,
+      FOCUS_CHAVE.y,
       BUTTON_FOCUS.y,
     ],
     {easing: EASE_INOUT, extrapolateLeft: 'clamp', extrapolateRight: 'clamp'},
