@@ -411,7 +411,25 @@ export async function handleAiModeEvent(db: DB, input: { botId: string; ev: Norm
         for (const chunk of sentChunks) {
           await logOutboundMessage(db, { botId, chatId: ev.chatId, kind: "text", contentJson: { text: chunk } });
         }
+        return;
       }
+
+      // finalText vazio/em branco. Se nenhuma tool rodou nesta tentativa, nada foi
+      // comprometido ainda (mesma situação de uma falha na chamada inicial) — é
+      // seguro tratar como se o modelo tivesse falhado e tentar o próximo da lista.
+      // Isso evita o silêncio total pro usuário quando um modelo (comum em
+      // free-tier sob carga) devolve 200 com texto vazio e sem tool call.
+      if (!toolExecuted) {
+        console.error(`[ai-mode-runtime] modelo ${model} devolveu resposta vazia sem tool call (chatId=${ev.chatId}) — tentando próximo modelo`);
+        continue; // tenta o próximo modelo da lista
+      }
+
+      // Tool já executada e entregou seus próprios efeitos (ex.: PIX) direto ao
+      // cliente via sendWithRetry/logOutboundMessage dentro de executeTool — o
+      // usuário NÃO fica em silêncio total aqui, só sem a mensagem de fechamento
+      // do modelo. Não é seguro reprocessar (risco de cobrança duplicada), então
+      // apenas retornamos, registrando a ocorrência para observabilidade.
+      console.error(`[ai-mode-runtime] modelo ${model} devolveu follow-up vazio após tool já executada (chatId=${ev.chatId})`);
       return;
     } catch {
       // Se o turno já foi comprometido (toolExecuted setado assim que o modelo

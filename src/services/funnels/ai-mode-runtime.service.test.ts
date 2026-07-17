@@ -108,6 +108,50 @@ describe('ai-mode-runtime', () => {
     expect(contact.aiDegradedAt).toBeNull();
   });
 
+  // Bug real de produção: chatCompletion NÃO lança (200 normal), mas devolve
+  // texto vazio e nenhuma tool call — o modelo "respondeu" sem dizer nada útil
+  // (visto em prática com modelos free-tier sob carga). Sem o fix, isso caía no
+  // `return` incondicional após o `if (finalText)`, deixando o cliente em
+  // silêncio total. Com o fix, deve ser tratado como falha e cair pro próximo
+  // modelo da lista.
+  it('modelo devolve texto vazio sem tool call (sem lançar): tenta o próximo modelo e entrega a resposta dele', async () => {
+    const { user } = await createUser();
+    const { bot, funnel } = await setupBotEFunil(user.id);
+    await atualizarConfig(testDb, user.id, funnel.id, { ...defaultFunnelConfig(), aiMode: { name: 'Bia', personality: '', model: 'deepseek/deepseek-v4-pro', autoRetryEnabled: true } });
+    vi.spyOn(openrouter, 'chatCompletion')
+      .mockResolvedValueOnce({ text: '', toolCalls: [] })
+      .mockResolvedValueOnce({ text: 'Oi, tudo bem?', toolCalls: [] });
+
+    await handleAiModeEvent(testDb, {
+      botId: bot.id,
+      ev: msgEvent({ telegramUserId: 'u13', chatId: 'c13', firstName: 'Bia' }),
+    });
+
+    const [contact] = await testDb.select().from(telegramContacts).where(eq(telegramContacts.telegramUserId, 'u13'));
+    expect(contact.aiDegradedAt).toBeNull(); // conseguiu responder no 2º modelo, não degrada
+    const outbound = await testDb.select().from(messageLogs).where(eq(messageLogs.botId, bot.id));
+    expect(outbound.some((m) => m.direction === 'out' && (m.contentJson as { text?: string }).text === 'Oi, tudo bem?')).toBe(true);
+  });
+
+  // Mesmo bug, mas TODOS os modelos da lista devolvem vazio: deve cair no
+  // fallback de exaustão já existente (degrada o contato + processa pelo motor
+  // clássico), igual ao caso de todos os modelos lançarem exceção.
+  it('todos os modelos devolvem texto vazio sem tool call: degrada o contato e cai pro motor clássico', async () => {
+    const { user } = await createUser();
+    const { bot } = await setupBotEFunil(user.id);
+    // autoRetryEnabled false (padrão) -> só 1 modelo na lista, simplifica o teste
+    // garantindo que TODAS as tentativas (aqui, a única) devolvam vazio.
+    vi.spyOn(openrouter, 'chatCompletion').mockResolvedValue({ text: '', toolCalls: [] });
+
+    await handleAiModeEvent(testDb, {
+      botId: bot.id,
+      ev: msgEvent({ telegramUserId: 'u14', chatId: 'c14', firstName: 'Zé' }),
+    });
+
+    const [contact] = await testDb.select().from(telegramContacts).where(eq(telegramContacts.telegramUserId, 'u14'));
+    expect(contact.aiDegradedAt).not.toBeNull();
+  });
+
   it('fallback esgotado: degrada o contato (ai_degraded_at) sem lançar exceção', async () => {
     const { user } = await createUser();
     const { bot, funnel } = await setupBotEFunil(user.id);
