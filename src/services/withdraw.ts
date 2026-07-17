@@ -8,7 +8,7 @@ import { listWithdrawalKeys } from '@/services/withdrawal-keys';
 import { DomainError } from '@/lib/errors';
 
 const MIN_SACAVEL_CENTS = 100; // abaixo disso não compensa sacar (taxa fixa engoliria)
-const ALL_WALLETS: WalletId[] = ['asaas', 'onlyup', 'ggpix'];
+const ALL_WALLETS: WalletId[] = ['asaas', 'onlyup', 'ggpix', 'efi'];
 
 export interface WalletSaqueLine {
   wallet: WalletId;

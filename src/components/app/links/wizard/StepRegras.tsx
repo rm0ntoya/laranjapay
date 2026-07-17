@@ -2,11 +2,10 @@ import { useRef, useState } from "react";
 import { toast } from "sonner";
 import { Upload, Loader2 } from "lucide-react";
 import { uploadImgbbAssetFn } from "@/lib/api/link-asset.functions";
-import type { WizardState } from "./types";
-import type { WalletId } from "@/lib/payments/types";
+import type { WizardState, ChargeWalletId } from "./types";
 
 /** Nomes de exibição — nunca expomos o provedor real ao usuário final. */
-const WALLET_LABEL: Record<WalletId, string> = {
+const WALLET_LABEL: Record<ChargeWalletId, string> = {
   onlyup: "PIX Principal",
   ggpix: "PIX Plus",
   asaas: "PIX Turbo",
@@ -75,7 +74,7 @@ export function StepRegras({ state, patch }: { state: WizardState; patch: (p: Pa
   const templateSuportaBoleto = (BOLETO_TEMPLATES as readonly string[]).includes(state.checkoutTemplate ?? "");
   const boletoDisponivel = state.wallet === "asaas" && templateSuportaBoleto;
 
-  const handleWalletChange = (w: WalletId) => {
+  const handleWalletChange = (w: ChargeWalletId) => {
     patch({ wallet: w, ...(w !== "asaas" ? { acceptsBoleto: false } : {}) });
   };
 
@@ -128,7 +127,7 @@ export function StepRegras({ state, patch }: { state: WizardState; patch: (p: Pa
         <div className="space-y-2">
           <p className="font-mono text-[11px] uppercase tracking-[0.1em] text-white/40">Carteira de recebimento</p>
           <div className="flex flex-wrap gap-2">
-            {(["onlyup", "ggpix", "asaas"] as WalletId[]).map((w) => (
+            {(["onlyup", "ggpix", "asaas"] as ChargeWalletId[]).map((w) => (
               <button
                 key={w}
                 type="button"

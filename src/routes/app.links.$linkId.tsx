@@ -4,7 +4,7 @@ import { MousePointerClick, Users, Globe2, MapPin, ShoppingCart, CheckCircle2 } 
 import { LinkEditor } from "@/components/app/LinkEditor";
 import { getLinkFn, resumoCliquesLinkFn, funilLinkFn } from "@/lib/api/payment-link.functions";
 import { centsToReais } from "@/adapters/money";
-import type { WalletId } from "@/lib/payments/types";
+import type { ChargeWalletId } from "@/components/app/links/wizard/types";
 
 export const Route = createFileRoute("/app/links/$linkId")({
   head: () => ({ meta: [{ title: "Editar link — LaranjaPay" }] }),
@@ -301,7 +301,7 @@ function EditarLink() {
             deliveryEmailBody: p.deliveryEmailBody ?? "",
           })),
           feeMode: link.feeMode,
-          wallet: link.wallet as WalletId,
+          wallet: link.wallet as ChargeWalletId,
           acceptsBoleto: link.acceptsBoleto ?? false,
           acceptsCard: link.acceptsCard ?? false,
           maxInstallments: link.maxInstallments ?? 1,

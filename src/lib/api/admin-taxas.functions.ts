@@ -44,7 +44,7 @@ const patch = z.object({
   supplierCashOutFixedCents: z.number().int().min(0).nullable().optional(),
 });
 
-const walletSchema = z.object({ userId: z.string().uuid(), wallet: z.enum(['onlyup', 'ggpix', 'asaas']) });
+const walletSchema = z.object({ userId: z.string().uuid(), wallet: z.enum(['onlyup', 'ggpix', 'asaas', 'efi']) });
 
 export const getUserFeesFn = createServerFn({ method: 'GET' }).middleware([adminMiddleware]).inputValidator(walletSchema)
   .handler(async ({ data }) => {
@@ -73,7 +73,7 @@ export const clearUserFeesFn = createServerFn({ method: 'POST' }).middleware([ad
   });
 
 export const getWalletFeeConfigFn = createServerFn({ method: 'GET' }).middleware([adminMiddleware])
-  .inputValidator(z.object({ wallet: z.enum(['onlyup', 'ggpix', 'asaas']) }))
+  .inputValidator(z.object({ wallet: z.enum(['onlyup', 'ggpix', 'asaas', 'efi']) }))
   .handler(async ({ data }) => {
     const { getDb } = await import('@/lib/server/db.server');
     const { getWalletFeeConfig, getGlobalFeeConfig } = await import('@/services/fee');
@@ -82,7 +82,7 @@ export const getWalletFeeConfigFn = createServerFn({ method: 'GET' }).middleware
   });
 
 export const setWalletFeeConfigFn = createServerFn({ method: 'POST' }).middleware([adminMiddleware])
-  .inputValidator(z.object({ wallet: z.enum(['onlyup', 'ggpix', 'asaas']) }).and(config))
+  .inputValidator(z.object({ wallet: z.enum(['onlyup', 'ggpix', 'asaas', 'efi']) }).and(config))
   .handler(async ({ context, data }) => {
     const { wallet, ...cfg } = data;
     const { getDb } = await import('@/lib/server/db.server');
@@ -106,5 +106,22 @@ export const setTempPixKeyFeeScheduleFn = createServerFn({ method: 'POST' }).mid
     const { setTempPixKeyFeeSchedule } = await import('@/services/fee');
     await setTempPixKeyFeeSchedule(getDb(), data);
     await audit(context, 'admin.fees.temp_pix_key', 'temp_pix_key');
+    return { ok: true as const };
+  });
+
+export const getEfiPixKeyFeeScheduleFn = createServerFn({ method: 'GET' }).middleware([adminMiddleware])
+  .handler(async () => {
+    const { getDb } = await import('@/lib/server/db.server');
+    const { getEfiPixKeyFeeSchedule } = await import('@/services/fee');
+    return getEfiPixKeyFeeSchedule(getDb());
+  });
+
+export const setEfiPixKeyFeeScheduleFn = createServerFn({ method: 'POST' }).middleware([adminMiddleware])
+  .inputValidator(schedule)
+  .handler(async ({ context, data }) => {
+    const { getDb } = await import('@/lib/server/db.server');
+    const { setEfiPixKeyFeeSchedule } = await import('@/services/fee');
+    await setEfiPixKeyFeeSchedule(getDb(), data);
+    await audit(context, 'admin.fees.efi_temp_pix_key', 'efi_temp_pix_key');
     return { ok: true as const };
   });

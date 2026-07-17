@@ -13,6 +13,7 @@ export const contas = pgTable('contas', {
   saldoOnlyupCents: bigint('saldo_onlyup_cents', { mode: 'number' }).notNull().default(0),
   saldoGgpixCents: bigint('saldo_ggpix_cents', { mode: 'number' }).notNull().default(0),
   saldoAsaasCents: bigint('saldo_asaas_cents', { mode: 'number' }).notNull().default(0),
+  saldoEfiCents: bigint('saldo_efi_cents', { mode: 'number' }).notNull().default(0),
   saldoALiberarCents: bigint('saldo_a_liberar_cents', { mode: 'number' }).notNull().default(0),
   dailyLimitCents: bigint('daily_limit_cents', { mode: 'number' }).notNull().default(500000), // R$5000 default
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
@@ -22,7 +23,9 @@ export const contas = pgTable('contas', {
   // bloqueado no UPDATE condicional de debitCashOut (ledger.ts).
   saldoOnlyupNonNegative: check('saldo_onlyup_non_negative', sql`${t.saldoOnlyupCents} >= 0`),
   saldoGgpixNonNegative: check('saldo_ggpix_non_negative', sql`${t.saldoGgpixCents} >= 0`),
-  saldoSumMatchesTotal: check('saldo_wallets_sum_total', sql`${t.saldoOnlyupCents} + ${t.saldoGgpixCents} + ${t.saldoAsaasCents} = ${t.saldoDisponivelCents}`),
+  // saldo_efi (Efí, chave Pix temporária) segue o mesmo invariante non-negative das demais.
+  saldoEfiNonNegative: check('saldo_efi_non_negative', sql`${t.saldoEfiCents} >= 0`),
+  saldoSumMatchesTotal: check('saldo_wallets_sum_total', sql`${t.saldoOnlyupCents} + ${t.saldoGgpixCents} + ${t.saldoAsaasCents} + ${t.saldoEfiCents} = ${t.saldoDisponivelCents}`),
   aLiberarNonNegative: check('saldo_a_liberar_non_negative', sql`${t.saldoALiberarCents} >= 0`),
 }));
 

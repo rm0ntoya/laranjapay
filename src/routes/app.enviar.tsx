@@ -89,6 +89,7 @@ const WALLET_ICON: Record<WalletId, typeof Zap> = {
   onlyup: Zap,
   ggpix: Gem,
   asaas: Landmark,
+  efi: Landmark,
 };
 
 /** Saldo real da carteira selecionada — vem de `getSendableWalletsFn` (já traz

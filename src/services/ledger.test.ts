@@ -134,7 +134,7 @@ describe('isolamento de saldo por carteira (bug real: saque na onlyup sem saldo 
 
     // nada foi debitado
     expect(await getSaldo(testDb, user.id)).toBe(100000);
-    expect(await getSaldoPorCarteira(testDb, user.id)).toEqual({ onlyup: 0, ggpix: 100000, asaas: 0 });
+    expect(await getSaldoPorCarteira(testDb, user.id)).toEqual({ onlyup: 0, ggpix: 100000, asaas: 0, efi: 0 });
   });
 
   it('permite saque via ggpix quando o saldo está na ggpix, e debita só a carteira certa', async () => {
@@ -146,7 +146,7 @@ describe('isolamento de saldo por carteira (bug real: saque na onlyup sem saldo 
     });
 
     expect(await getSaldo(testDb, user.id)).toBe(50000);
-    expect(await getSaldoPorCarteira(testDb, user.id)).toEqual({ onlyup: 0, ggpix: 50000, asaas: 0 });
+    expect(await getSaldoPorCarteira(testDb, user.id)).toEqual({ onlyup: 0, ggpix: 50000, asaas: 0, efi: 0 });
   });
 
   it('creditCashIn credita só a carteira do provider — saldo por carteira reflete a origem real', async () => {
@@ -155,7 +155,7 @@ describe('isolamento de saldo por carteira (bug real: saque na onlyup sem saldo 
       userId: user.id, idempotencyKey: 'wallet-iso-credit', valorBaseCents: 10000, taxaCents: 0,
       custoGatewayCents: 0, provider: 'ggpix',
     });
-    expect(await getSaldoPorCarteira(testDb, user.id)).toEqual({ onlyup: 0, ggpix: 10000, asaas: 0 });
+    expect(await getSaldoPorCarteira(testDb, user.id)).toEqual({ onlyup: 0, ggpix: 10000, asaas: 0, efi: 0 });
   });
 
   it('reverseCashOut devolve pra carteira certa (lida de transacoes.provider)', async () => {
@@ -165,7 +165,7 @@ describe('isolamento de saldo por carteira (bug real: saque na onlyup sem saldo 
       custoGatewayCents: 0, provider: 'ggpix',
     });
     await reverseCashOut(testDb, transacaoId);
-    expect(await getSaldoPorCarteira(testDb, user.id)).toEqual({ onlyup: 0, ggpix: 100000, asaas: 0 });
+    expect(await getSaldoPorCarteira(testDb, user.id)).toEqual({ onlyup: 0, ggpix: 100000, asaas: 0, efi: 0 });
   });
 });
 
@@ -180,7 +180,7 @@ describe('ledger com carteira asaas', () => {
       custoGatewayCents: 100, provider: 'asaas',
     });
     const saldo = await getSaldoPorCarteira(testDb, user.id);
-    expect(saldo).toEqual({ onlyup: 0, ggpix: 0, asaas: 9_500 });
+    expect(saldo).toEqual({ onlyup: 0, ggpix: 0, asaas: 9_500, efi: 0 });
     expect(await getSaldo(testDb, user.id)).toBe(9_500);
   });
 
@@ -197,7 +197,7 @@ describe('ledger com carteira asaas', () => {
         custoGatewayCents: 0, provider: 'asaas',
       }),
     ).rejects.toBeInstanceOf(InsufficientFundsError);
-    expect(await getSaldoPorCarteira(testDb, user.id)).toEqual({ onlyup: 10_000, ggpix: 0, asaas: 0 });
+    expect(await getSaldoPorCarteira(testDb, user.id)).toEqual({ onlyup: 10_000, ggpix: 0, asaas: 0, efi: 0 });
   });
 
   it('debitCashOut debita saldoAsaasCents quando há saldo suficiente na carteira asaas', async () => {

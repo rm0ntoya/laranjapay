@@ -2,7 +2,7 @@ import { createFileRoute } from '@tanstack/react-router';
 import { useState, useEffect } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
-import { getTaxasFn, setTaxaGlobalFn, setWalletFeeConfigFn, getTempPixKeyFeeScheduleFn, setTempPixKeyFeeScheduleFn } from '@/lib/api/admin-taxas.functions';
+import { getTaxasFn, setTaxaGlobalFn, setWalletFeeConfigFn, getTempPixKeyFeeScheduleFn, setTempPixKeyFeeScheduleFn, getEfiPixKeyFeeScheduleFn, setEfiPixKeyFeeScheduleFn } from '@/lib/api/admin-taxas.functions';
 import type { FeeConfig, FeeSchedule } from '@/domain/fee/fee-config';
 
 export const Route = createFileRoute('/admin/taxas')({
@@ -91,12 +91,14 @@ function Taxas() {
   const qc = useQueryClient();
   const { data } = useQuery({ queryKey: ['admin-taxas'], queryFn: () => getTaxasFn() });
   const { data: tempPixKeySchedule } = useQuery({ queryKey: ['admin-taxas-temp-pix-key'], queryFn: () => getTempPixKeyFeeScheduleFn() });
+  const { data: efiPixKeySchedule } = useQuery({ queryKey: ['admin-taxas-efi-pix-key'], queryFn: () => getEfiPixKeyFeeScheduleFn() });
 
   const globalFields = useFeeFields(data?.global);
   const onlyupFields = useFeeFields(data?.wallets?.onlyup ?? data?.global);
   const ggpixFields = useFeeFields(data?.wallets?.ggpix ?? data?.global);
   const asaasFields = useFeeFields(data?.wallets?.asaas ?? data?.global);
   const tempPixKeyFields = useScheduleFields(tempPixKeySchedule);
+  const efiPixKeyFields = useScheduleFields(efiPixKeySchedule);
 
   const salvarGlobal = useMutation({
     mutationFn: () => setTaxaGlobalFn({ data: globalFields.toConfig() }),
@@ -125,6 +127,10 @@ function Taxas() {
   const salvarTempPixKey = useMutation({
     mutationFn: () => setTempPixKeyFeeScheduleFn({ data: tempPixKeyFields.toSchedule() }),
     onSuccess: () => { toast.success('Taxa da Chave Pix Temporária atualizada'); qc.invalidateQueries({ queryKey: ['admin-taxas-temp-pix-key'] }); },
+  });
+  const salvarEfiPixKey = useMutation({
+    mutationFn: () => setEfiPixKeyFeeScheduleFn({ data: efiPixKeyFields.toSchedule() }),
+    onSuccess: () => { toast.success('Taxa da Chave Pix Temporária (Efí) atualizada'); qc.invalidateQueries({ queryKey: ['admin-taxas-efi-pix-key'] }); },
     onError: (e) => toast.error((e as { message?: string })?.message ?? 'Falha'),
   });
 
@@ -186,6 +192,22 @@ function Taxas() {
           {salvarTempPixKey.isPending ? 'Salvando...' : 'Salvar taxa da Chave Pix Temporária'}
         </button>
         <p className="text-xs text-muted-foreground">Tarifa cobrada do usuário sobre o valor recebido na chave temporária. Custo real da Asaas é absorvido pela LaranjaPay como margem — configure acima do custo esperado.</p>
+      </section>
+
+      {/* Chave Pix Temporária — Efí */}
+      <section className="space-y-4">
+        <h2 className="text-base font-semibold text-foreground">Taxas — Chave Pix Temporária (Efí)</h2>
+        <div className="space-y-4 rounded-2xl border border-border bg-card p-5">
+          <p className="text-base font-semibold text-foreground">Chave Pix Temporária (Efí)</p>
+          <div className="grid grid-cols-2 gap-3">
+            <Campo label="Percentual (%)" value={efiPixKeyFields.p} onChange={efiPixKeyFields.setP} />
+            <Campo label="Fixo (R$)" value={efiPixKeyFields.f} onChange={efiPixKeyFields.setF} />
+          </div>
+        </div>
+        <button onClick={() => salvarEfiPixKey.mutate()} disabled={salvarEfiPixKey.isPending} className="rounded-xl bg-gradient-brand px-5 py-2.5 text-sm font-semibold text-primary-foreground disabled:opacity-60">
+          {salvarEfiPixKey.isPending ? 'Salvando...' : 'Salvar taxa da Chave Pix Temporária (Efí)'}
+        </button>
+        <p className="text-xs text-muted-foreground">Tarifa cobrada do usuário sobre o valor recebido na chave temporária da Efí. Sistema paralelo ao da Asaas — tarifa própria e independente.</p>
       </section>
 
       <p className="text-xs text-muted-foreground">Override por usuário fica na tela de cada usuário.</p>

@@ -8,7 +8,7 @@
 export type PixKeyType = 'CPF' | 'CNPJ' | 'EMAIL' | 'PHONE' | 'EVP' | 'COPIAECOLA';
 export type TxStatus = 'pending' | 'paid' | 'failed' | 'canceled';
 
-export type WalletId = 'onlyup' | 'ggpix' | 'asaas';
+export type WalletId = 'onlyup' | 'ggpix' | 'asaas' | 'efi';
 
 /** Deriva WalletId a partir do valor livre gravado em transacoes/cobrancas.provider (text).
  *  Único lugar que decide o mapeamento — nenhum outro ponto do código deve reimplementar
@@ -17,6 +17,7 @@ export type WalletId = 'onlyup' | 'ggpix' | 'asaas';
 export function walletFromProvider(provider: string): WalletId {
   if (provider === 'ggpix') return 'ggpix';
   if (provider === 'asaas') return 'asaas';
+  if (provider === 'efi') return 'efi';
   return 'onlyup';
 }
 

@@ -153,6 +153,9 @@ export async function resolveFeeConfig(db: AnyDb, userId: string, wallet: Wallet
 }
 
 const TEMP_PIX_KEY_FEE_ID = 'temp_pix_key';
+/** Schedule DEDICADO da chave Pix temporária da EFÍ — separado do 'temp_pix_key' da Asaas
+ *  (sistemas paralelos, tarifas independentes configuráveis no admin). */
+const EFI_PIX_KEY_FEE_ID = 'efi_temp_pix_key';
 
 /** Schedule DEDICADO da chave Pix temporária — não é o cash-in da carteira Asaas normal
  *  (spec §21, decisão: repassar ao usuário com tarifa própria, configurável em Admin → Taxas).
@@ -173,6 +176,35 @@ export async function setTempPixKeyFeeSchedule(db: AnyDb, schedule: FeeSchedule)
   validarSchedule(schedule.percentBps, schedule.fixedCents);
   const values = {
     id: TEMP_PIX_KEY_FEE_ID,
+    cashInPercentBps: schedule.percentBps,
+    cashInFixedCents: schedule.fixedCents,
+    cashOutPercentBps: 0,
+    cashOutFixedCents: 0,
+    supplierCashInPercentBps: 0,
+    supplierCashInFixedCents: 0,
+    supplierCashOutPercentBps: 0,
+    supplierCashOutFixedCents: 0,
+    updatedAt: new Date(),
+  };
+  await db.insert(feeConfig).values(values).onConflictDoUpdate({ target: feeConfig.id, set: values });
+}
+
+/** Schedule da tarifa da PLATAFORMA repassada ao usuário nos recebimentos por chave Pix
+ *  temporária da EFÍ (mesma mecânica de getTempPixKeyFeeSchedule, id próprio 'efi_temp_pix_key'
+ *  — separado do da Asaas, sistemas paralelos). Sem linha configurada, cai no default do
+ *  produto — nunca 0/0 por acidente. */
+export async function getEfiPixKeyFeeSchedule(db: AnyDb): Promise<FeeSchedule> {
+  const [r] = await db.select({
+    percentBps: feeConfig.cashInPercentBps,
+    fixedCents: feeConfig.cashInFixedCents,
+  }).from(feeConfig).where(eq(feeConfig.id, EFI_PIX_KEY_FEE_ID));
+  return r ?? DEFAULT_FEE_CONFIG.cashIn;
+}
+
+export async function setEfiPixKeyFeeSchedule(db: AnyDb, schedule: FeeSchedule): Promise<void> {
+  validarSchedule(schedule.percentBps, schedule.fixedCents);
+  const values = {
+    id: EFI_PIX_KEY_FEE_ID,
     cashInPercentBps: schedule.percentBps,
     cashInFixedCents: schedule.fixedCents,
     cashOutPercentBps: 0,

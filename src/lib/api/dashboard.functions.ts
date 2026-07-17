@@ -128,11 +128,16 @@ export const getDashboardFn = createServerFn({ method: 'GET' })
         onlyup: centsToReais(porCarteiraCents.onlyup),
         ggpix: centsToReais(porCarteiraCents.ggpix),
         asaas: centsToReais(porCarteiraCents.asaas),
+        efi: centsToReais(porCarteiraCents.efi),
       },
       walletsEnabled: {
         onlyup: walletSettings.onlyupEnabled,
         ggpix: walletSettings.ggpixEnabled,
         asaas: walletSettings.asaasEnabled,
+        // Efí (chave Pix temporária) não tem toggle de "carteira habilitada" pro seletor de
+        // Receber (não gera cobrança direta) — o card aparece quando há saldo parado nela
+        // (regra `enabled || saldo>0` no consumidor). Task C liga a geração de chave do usuário.
+        efi: false,
       },
       variacaoDia: {
         valor: centsToReais(variacaoHojeCents),

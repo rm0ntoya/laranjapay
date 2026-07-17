@@ -1,8 +1,9 @@
 import { sql, eq, and, gte, sql as dsql } from 'drizzle-orm';
+import type { AnyPgColumn } from 'drizzle-orm/pg-core';
 import type { DB } from '@/db/client';
 import { contas, transacoes, ledgerEntries } from '@/db/schema';
 import { InsufficientFundsError, DailyLimitExceededError, DomainError } from '@/lib/errors';
-import type { WalletId } from '@/lib/payments/types';
+import { walletFromProvider, type WalletId } from '@/lib/payments/types';
 
 export type AnyDb = DB | Parameters<Parameters<DB['transaction']>[0]>[0];
 export type Wallet = WalletId;
@@ -12,7 +13,25 @@ const WALLET_BALANCE_COLUMN = {
   onlyup: contas.saldoOnlyupCents,
   ggpix: contas.saldoGgpixCents,
   asaas: contas.saldoAsaasCents,
-} as const;
+  efi: contas.saldoEfiCents,
+} as const satisfies Record<WalletId, AnyPgColumn>;
+
+/** Nome da propriedade (camelCase) da coluna de saldo de cada carteira em `contas`, pro
+ *  objeto `.set()` do drizzle. Exaustivo sobre WalletId (o `satisfies` obriga adicionar
+ *  toda carteira nova aqui — sem isso, TS quebra em compile-time, nunca silenciosamente).
+ *  Substitui os ternários binários que ignoravam qualquer carteira fora do trio original. */
+const WALLET_SET_KEY = {
+  onlyup: 'saldoOnlyupCents',
+  ggpix: 'saldoGgpixCents',
+  asaas: 'saldoAsaasCents',
+  efi: 'saldoEfiCents',
+} as const satisfies Record<WalletId, keyof typeof contas.$inferInsert>;
+
+/** Constrói o fragmento `{ saldoXCents: coluna ± delta }` pra `.set()` — soma (+total) ou
+ *  débito (-total), derivado da carteira sem hardcode. */
+function walletBalanceDelta(provider: WalletId, delta: ReturnType<typeof sql>) {
+  return { [WALLET_SET_KEY[provider]]: delta } as Record<string, ReturnType<typeof sql>>;
+}
 
 export async function getSaldo(db: AnyDb, userId: string): Promise<number> {
   const [c] = await db.select({ s: contas.saldoDisponivelCents })
@@ -24,8 +43,9 @@ export async function getSaldo(db: AnyDb, userId: string): Promise<number> {
 export async function getSaldoPorCarteira(db: AnyDb, userId: string): Promise<Record<Wallet, number>> {
   const [c] = await db.select({
     onlyup: contas.saldoOnlyupCents, ggpix: contas.saldoGgpixCents, asaas: contas.saldoAsaasCents,
+    efi: contas.saldoEfiCents,
   }).from(contas).where(eq(contas.userId, userId));
-  return { onlyup: c?.onlyup ?? 0, ggpix: c?.ggpix ?? 0, asaas: c?.asaas ?? 0 };
+  return { onlyup: c?.onlyup ?? 0, ggpix: c?.ggpix ?? 0, asaas: c?.asaas ?? 0, efi: c?.efi ?? 0 };
 }
 
 export interface CreditCashInArgs {
@@ -76,11 +96,7 @@ export async function creditCashIn(db: AnyDb, args: CreditCashInArgs): Promise<{
     await tx.update(contas)
       .set({
         saldoDisponivelCents: sql`${contas.saldoDisponivelCents} + ${liquido}`,
-        ...(args.provider === 'onlyup'
-          ? { saldoOnlyupCents: sql`${contas.saldoOnlyupCents} + ${liquido}` }
-          : args.provider === 'ggpix'
-            ? { saldoGgpixCents: sql`${contas.saldoGgpixCents} + ${liquido}` }
-            : { saldoAsaasCents: sql`${contas.saldoAsaasCents} + ${liquido}` }),
+        ...walletBalanceDelta(args.provider, sql`${WALLET_BALANCE_COLUMN[args.provider]} + ${liquido}`),
         updatedAt: new Date(),
       })
       .where(eq(contas.userId, args.userId));
@@ -165,11 +181,7 @@ export async function debitCashOut(
     const updated = await tx.update(contas)
       .set({
         saldoDisponivelCents: dsql`${contas.saldoDisponivelCents} - ${total}`,
-        ...(args.provider === 'onlyup'
-          ? { saldoOnlyupCents: dsql`${contas.saldoOnlyupCents} - ${total}` }
-          : args.provider === 'ggpix'
-            ? { saldoGgpixCents: dsql`${contas.saldoGgpixCents} - ${total}` }
-            : { saldoAsaasCents: dsql`${contas.saldoAsaasCents} - ${total}` }),
+        ...walletBalanceDelta(args.provider, dsql`${WALLET_BALANCE_COLUMN[args.provider]} - ${total}`),
         updatedAt: new Date(),
       })
       .where(and(eq(contas.userId, args.userId), walletFilter))
@@ -203,14 +215,13 @@ export async function reverseCashOut(db: AnyDb, transacaoId: string): Promise<{ 
     await tx.insert(ledgerEntries).values({
       contaId: conta.id, transacaoId: t.id, categoria: 'estorno', valorCents: total,
     });
+    // t.provider é texto livre em transacoes — normaliza pra WalletId (efi incluso) via o
+    // único helper de mapeamento, senão o estorno cairia sempre em onlyup por default.
+    const reverseWallet = walletFromProvider(t.provider);
     await tx.update(contas)
       .set({
         saldoDisponivelCents: dsql`${contas.saldoDisponivelCents} + ${total}`,
-        ...(t.provider === 'ggpix'
-          ? { saldoGgpixCents: dsql`${contas.saldoGgpixCents} + ${total}` }
-          : t.provider === 'asaas'
-            ? { saldoAsaasCents: dsql`${contas.saldoAsaasCents} + ${total}` }
-            : { saldoOnlyupCents: dsql`${contas.saldoOnlyupCents} + ${total}` }),
+        ...walletBalanceDelta(reverseWallet, dsql`${WALLET_BALANCE_COLUMN[reverseWallet]} + ${total}`),
         updatedAt: new Date(),
       })
       .where(eq(contas.userId, t.userId));

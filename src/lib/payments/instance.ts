@@ -199,6 +199,35 @@ export async function getAsaasAddressKeys(): Promise<AsaasAddressKeysClient> {
   return value;
 }
 
+const EFI_DEFAULT_PIX_KEY_ENV = process.env.EFI_PAYER_KEY;
+
+/** Choke point de credenciais Efí — resolve os slots *_SANDBOX quando efiSandboxEnabled
+ *  (default TRUE, oposto da Asaas) está ligado. Espelha asaasConfig. */
+async function buildEfi(): Promise<PixProvider | null> {
+  const { isEfiSandboxEnabled } = await import('@/services/platform-settings');
+  const sandbox = await isEfiSandboxEnabled(db);
+  const suffix = sandbox ? '_SANDBOX' : '';
+  const clientId = await getCredential(db, 'efi', `CLIENT_ID${suffix}`);
+  const clientSecret = await getCredential(db, 'efi', `CLIENT_SECRET${suffix}`);
+  const pfxBase64 = await getCredential(db, 'efi', `CERT_BASE64${suffix}`);
+  // Sem credenciais/certificado não há como falar mTLS com a Efí — sem provider (cash-out
+  // via efi falha alto e claro em criarEnvio, nunca silenciosamente com um mock que "paga").
+  if (!clientId || !clientSecret || !pfxBase64) return null;
+  const payerKey = (await getCredential(db, 'efi', `PAYER_KEY${suffix}`)) ?? EFI_DEFAULT_PIX_KEY_ENV ?? '';
+  const { createEfiProvider } = await import('./efi/provider');
+  return createEfiProvider({ clientId, clientSecret, pfxBase64, sandbox, payerKey });
+}
+
+let efiCache: Cached<PixProvider | null> | null = null;
+/** Invalidado ao trocar credencial efi ou toggle sandbox (setEfiSandboxEnabled). */
+export function invalidateEfiClients(): void { efiCache = null; }
+export async function getEfi(): Promise<PixProvider | null> {
+  if (efiCache && efiCache.expiresAt > Date.now()) return efiCache.value;
+  const value = await buildEfi();
+  efiCache = { value, expiresAt: Date.now() + CACHE_TTL_MS };
+  return value;
+}
+
 /** Provedor PIX ativo — OnlyUp (cash-in). */
 export async function getPix(): Promise<PixProvider> {
   return getOnlyup();
@@ -211,5 +240,13 @@ export async function getTreasury(): Promise<TreasuryProvider> {
 export async function getPixProvider(name: WalletId): Promise<PixProvider> {
   if (name === 'ggpix') return getGgpix();
   if (name === 'asaas') return getAsaas();
+  if (name === 'efi') {
+    const efi = await getEfi();
+    if (!efi) {
+      const { DomainError } = await import('@/lib/errors');
+      throw new DomainError('carteira Efí não configurada (credenciais/certificado ausentes)', 'EFI_NOT_CONFIGURED');
+    }
+    return efi;
+  }
   return getOnlyup();
 }

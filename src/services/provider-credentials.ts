@@ -52,9 +52,15 @@ export const ENV_VAR_MAP: Record<Provider, Record<string, string>> = {
     CLIENT_ID: 'EFI_CLIENT_ID',
     CLIENT_SECRET: 'EFI_CLIENT_SECRET',
     CERT_BASE64: 'EFI_CERT_BASE64',
+    // Chave EVP própria da plataforma que PAGA os cash-outs (send-pix). Task B.
+    PAYER_KEY: 'EFI_PAYER_KEY',
+    // Token no PATH do webhook (/api/webhook/efi/:token) — mesma defesa do webhook Asaas. Task B.
+    WEBHOOK_TOKEN: 'EFI_WEBHOOK_TOKEN',
     CLIENT_ID_SANDBOX: 'EFI_CLIENT_ID_SANDBOX',
     CLIENT_SECRET_SANDBOX: 'EFI_CLIENT_SECRET_SANDBOX',
     CERT_BASE64_SANDBOX: 'EFI_CERT_BASE64_SANDBOX',
+    PAYER_KEY_SANDBOX: 'EFI_PAYER_KEY_SANDBOX',
+    WEBHOOK_TOKEN_SANDBOX: 'EFI_WEBHOOK_TOKEN_SANDBOX',
   },
 };
 
@@ -124,9 +130,13 @@ export async function clearCredential(db: DB, provider: Provider, keyName: strin
 /** Clients Asaas cacheados em instance.ts guardam a apiKey antiga por até 60s;
  *  troca de credencial precisa valer na hora. Import dinâmico evita ciclo estático. */
 async function invalidateProviderClients(provider: Provider): Promise<void> {
-  if (provider !== 'asaas') return;
-  const { invalidateAsaasClients } = await import('@/lib/payments/instance');
-  invalidateAsaasClients();
+  if (provider === 'asaas') {
+    const { invalidateAsaasClients } = await import('@/lib/payments/instance');
+    invalidateAsaasClients();
+  } else if (provider === 'efi') {
+    const { invalidateEfiClients } = await import('@/lib/payments/instance');
+    invalidateEfiClients();
+  }
 }
 
 export interface CredentialInfo {

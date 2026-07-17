@@ -37,6 +37,8 @@ const FIELD_LABELS: Record<string, string> = {
   CLIENT_ID_SANDBOX: 'Client ID (sandbox)',
   CLIENT_SECRET_SANDBOX: 'Client Secret (sandbox)',
   CERT_BASE64_SANDBOX: 'Certificado .p12 (base64, sandbox)',
+  PAYER_KEY: 'Chave Pix pagadora (EVP própria)',
+  PAYER_KEY_SANDBOX: 'Chave Pix pagadora (EVP própria, sandbox)',
 };
 
 function SourceBadge({ source }: { source: 'db' | 'env' | 'none' }) {

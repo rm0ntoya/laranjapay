@@ -2,6 +2,7 @@ import { eq, sql } from 'drizzle-orm';
 import type { DB } from '@/db/client';
 import { platformSettings } from '@/db/schema';
 import { DomainError } from '@/lib/errors';
+import type { WalletId } from '@/lib/payments/types';
 
 /** Sem linha 'global' ainda = comportamento padrão (KYC desligado). */
 export async function isKycEnabled(db: DB): Promise<boolean> {
@@ -56,18 +57,21 @@ export async function setWalletSettings(db: DB, patch: Partial<WalletSettings>):
   await db.insert(platformSettings).values(values).onConflictDoUpdate({ target: platformSettings.id, set: values });
 }
 
-export async function isWalletEnabled(db: DB, wallet: 'onlyup' | 'ggpix' | 'asaas'): Promise<boolean> {
+export async function isWalletEnabled(db: DB, wallet: WalletId): Promise<boolean> {
   const s = await getWalletSettings(db);
   if (wallet === 'onlyup') return s.onlyupEnabled;
   if (wallet === 'ggpix') return s.ggpixEnabled;
-  return s.asaasEnabled;
+  if (wallet === 'asaas') return s.asaasEnabled;
+  // Efí é chave Pix temporária: NÃO gera cobrança direta, então nunca é uma carteira
+  // "habilitada" pra cash-in por cobrança. Cash-in real da Efí entra só pelo webhook.
+  return false;
 }
 
 /** Choke point do toggle: chamado só pelos caminhos de cash-IN (cobrança/depósito novo).
  *  Cash-out (enviar/sacar/cashout v2) nunca chama isto — desativar carteira bloqueia
  *  dinheiro novo entrando, não saldo que já está lá; debitCashOut (ledger.ts) segue
  *  garantindo que não dá pra sacar mais do que a carteira específica tem. */
-export async function assertWalletEnabled(db: DB, wallet: 'onlyup' | 'ggpix' | 'asaas'): Promise<void> {
+export async function assertWalletEnabled(db: DB, wallet: WalletId): Promise<void> {
   if (!(await isWalletEnabled(db, wallet))) {
     throw new DomainError('Esta carteira está temporariamente indisponível.', 'WALLET_DISABLED');
   }
@@ -118,6 +122,9 @@ export async function setEfiSandboxEnabled(db: DB, enabled: boolean): Promise<vo
   const values = { id: 'global' as const, efiSandboxEnabled: enabled, updatedAt: new Date() };
   await db.insert(platformSettings).values(values)
     .onConflictDoUpdate({ target: platformSettings.id, set: { efiSandboxEnabled: enabled, updatedAt: new Date() } });
+  // Zera o client Efí cacheado — sem isso a troca de ambiente só valeria após o TTL de 60s.
+  const { invalidateEfiClients } = await import('@/lib/payments/instance');
+  invalidateEfiClients();
 }
 
 /** CAS atômico: só "ganha" o slot de criação se a última tentativa foi há mais de

@@ -2,7 +2,7 @@ import { createServerFn } from '@tanstack/react-start';
 import { z } from 'zod';
 import { authMiddleware } from '@/lib/auth-middleware';
 
-const scopeSchema = z.enum(['all', 'asaas', 'onlyup', 'ggpix']);
+const scopeSchema = z.enum(['all', 'asaas', 'onlyup', 'ggpix', 'efi']);
 
 export const listWithdrawalKeysFn = createServerFn({ method: 'GET' }).middleware([authMiddleware])
   .handler(async ({ context }) => {

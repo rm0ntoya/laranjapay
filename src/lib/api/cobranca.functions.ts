@@ -8,6 +8,10 @@ const WALLET_MIN_CENTS: Record<WalletId, number> = {
   onlyup: 500, // R$ 5,00
   ggpix: 500,  // R$ 5,00
   asaas: 500,  // R$ 5,00
+  // Efí não gera cobrança (chave temporária só recebe via webhook) — a chave existe só pra
+  // satisfazer o Record<WalletId>; criarCobranca com wallet 'efi' é barrado por
+  // assertWalletEnabled('efi') === false (WALLET_DISABLED) antes de qualquer efeito.
+  efi: 500,
 };
 
 export const criarCobrancaFn = createServerFn({ method: 'POST' })
@@ -17,7 +21,7 @@ export const criarCobrancaFn = createServerFn({ method: 'POST' })
     descricao: z.string().max(140).optional(),
     payerName: z.string().max(140).optional(),
     payerDocument: z.string().max(20).optional(),
-    wallet: z.enum(['onlyup', 'ggpix', 'asaas']).optional().default('onlyup'),
+    wallet: z.enum(['onlyup', 'ggpix', 'asaas', 'efi']).optional().default('onlyup'),
     feeMode: z.enum(['absorb', 'pass']).optional().default('absorb'),
     asaasPayer: z.object({
       name: z.string().min(1),
@@ -103,7 +107,7 @@ export const calcularTaxaFn = createServerFn({ method: 'GET' })
   .middleware([authMiddleware])
   .inputValidator(z.object({
     valorReais: z.number().positive(),
-    wallet: z.enum(['onlyup', 'ggpix', 'asaas']).optional().default('onlyup'),
+    wallet: z.enum(['onlyup', 'ggpix', 'asaas', 'efi']).optional().default('onlyup'),
     feeMode: z.enum(['absorb', 'pass']).optional().default('absorb'),
   }))
   .handler(async ({ context, data }) => {

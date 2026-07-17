@@ -13,7 +13,7 @@ export const criarEnvioFn = createServerFn({ method: 'POST' })
     securityKey: z.string().length(6),
     totpToken: z.string().min(6).max(12).optional(),
     idempotencyKey: z.string().uuid(),
-    wallet: z.enum(['onlyup', 'ggpix', 'asaas']).optional().default('onlyup'),
+    wallet: z.enum(['onlyup', 'ggpix', 'asaas', 'efi']).optional().default('onlyup'),
   }))
   .handler(async ({ context, data }) => {
     const { checkRateLimit } = await import('@/lib/server/rate-limit');

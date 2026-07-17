@@ -8,6 +8,7 @@ const WALLET_LABELS: Record<WalletId, string> = {
   onlyup: 'PIX Principal',
   ggpix: 'PIX Plus',
   asaas: 'PIX Turbo',
+  efi: 'PIX Temporário',
 };
 
 /** Mínimos por carteira em centavos — espelha `WALLET_MIN_CENTS` de `cobranca.functions.ts`. */
@@ -15,6 +16,7 @@ const WALLET_MIN_CENTS: Record<WalletId, number> = {
   onlyup: 500, // R$ 5,00
   ggpix: 500,  // R$ 5,00
   asaas: 500,  // R$ 5,00
+  efi: 500,    // R$ 5,00
 };
 
 /** Carteiras ativas pra montar o seletor de Receber. Só carteira habilitada entra — não
@@ -60,6 +62,9 @@ export const getSendableWalletsFn = createServerFn({ method: 'GET' }).middleware
       { id: 'asaas', enabled: s.asaasEnabled, saldoCents: saldos.asaas },
       { id: 'onlyup', enabled: s.onlyupEnabled, saldoCents: saldos.onlyup },
       { id: 'ggpix', enabled: s.ggpixEnabled, saldoCents: saldos.ggpix },
+      // Efí não tem toggle de habilitada (não gera cobrança) — só é sacável quando tem saldo
+      // parado nela. `enabled:false` => entra na lista apenas via a cláusula `saldoCents>0`.
+      { id: 'efi', enabled: false, saldoCents: saldos.efi },
     ];
     return all
       .filter((w) => w.enabled || w.saldoCents > 0)

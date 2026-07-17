@@ -35,8 +35,8 @@ export const Route = createFileRoute("/app/sacar")({
   component: Sacar,
 });
 
-const WALLET_ICON: Record<WalletId, typeof Zap> = { onlyup: Zap, ggpix: Gem, asaas: Landmark };
-const WALLET_LABEL: Record<WalletId, string> = { onlyup: "PIX Principal", ggpix: "PIX Plus", asaas: "PIX Turbo" };
+const WALLET_ICON: Record<WalletId, typeof Zap> = { onlyup: Zap, ggpix: Gem, asaas: Landmark, efi: WalletIcon };
+const WALLET_LABEL: Record<WalletId, string> = { onlyup: "PIX Principal", ggpix: "PIX Plus", asaas: "PIX Turbo", efi: "PIX Temporário" };
 const PIX_KEY_TYPES = [
   { value: "cpf", label: "CPF" },
   { value: "cnpj", label: "CNPJ" },

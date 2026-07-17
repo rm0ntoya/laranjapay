@@ -23,7 +23,7 @@ export type PainelData = {
   }
   saldoReais: number
   /** Breakdown por carteira — só as relevantes (ativa OU com saldo > 0). */
-  carteiras: { key: 'onlyup' | 'ggpix' | 'asaas'; label: string; saldo: number }[]
+  carteiras: { key: 'onlyup' | 'ggpix' | 'asaas' | 'efi'; label: string; saldo: number }[]
   saldoPendenteCartao: number
   variacaoDia: { valor: number; pct: number; direction: 'up' | 'down' }
   statsHoje: { recebidoHoje: number; enviadoHoje: number; cobrancasPendentes: number; taxaMediaPct: number }
@@ -42,7 +42,7 @@ export type PainelData = {
 }
 
 /** Rótulos de carteira voltados ao usuário — o nome do provedor nunca vaza. */
-const WALLET_LABELS = { onlyup: 'PIX Principal', ggpix: 'PIX Plus', asaas: 'PIX Turbo' } as const
+const WALLET_LABELS = { onlyup: 'PIX Principal', ggpix: 'PIX Plus', asaas: 'PIX Turbo', efi: 'PIX Temporário' } as const
 
 function iniciaisDe(nome: string): string {
   const partes = nome.trim().split(/\s+/).filter(Boolean)

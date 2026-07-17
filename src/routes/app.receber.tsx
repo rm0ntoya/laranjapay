@@ -49,12 +49,16 @@ const WALLET_LABEL: Record<Wallet, string> = {
   onlyup: "PIX Principal",
   ggpix: "PIX Plus",
   asaas: "PIX Turbo",
+  // Efí (chave Pix temporária) NÃO é ofertada em Receber — não gera cobrança. Presente só
+  // pra satisfazer Record<Wallet>; getActiveWalletsFn nunca devolve 'efi' aqui.
+  efi: "PIX Temporário",
 };
 
 const WALLET_MIN_REAIS: Record<Wallet, number> = {
   onlyup: 5.0,
   ggpix: 5.0,
   asaas: 5.0,
+  efi: 5.0,
 };
 
 const WALLET_THEME: Record<
@@ -81,6 +85,14 @@ const WALLET_THEME: Record<
     iconColor: "text-emerald-500",
     border: "border-emerald-500",
     bg: "bg-emerald-500/5",
+  },
+  // Não ofertada em Receber (ver WALLET_LABEL) — entrada só pra completar o Record.
+  efi: {
+    Icon: Landmark,
+    iconBg: "bg-amber-500/15",
+    iconColor: "text-amber-500",
+    border: "border-amber-500",
+    bg: "bg-amber-500/5",
   },
 };
 

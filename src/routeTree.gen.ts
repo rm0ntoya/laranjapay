@@ -106,6 +106,7 @@ import { Route as ApiV2DevicesIndexRouteImport } from './routes/api/v2/devices/i
 import { Route as AppBotsBotIdDashboardRouteImport } from './routes/app.bots.$botId.dashboard'
 import { Route as ApiWebhookOnlyupTokenRouteImport } from './routes/api/webhook/onlyup.$token'
 import { Route as ApiWebhookGgpixTokenRouteImport } from './routes/api/webhook/ggpix.$token'
+import { Route as ApiWebhookEfiTokenRouteImport } from './routes/api/webhook/efi.$token'
 import { Route as ApiWebhookAsaasTokenRouteImport } from './routes/api/webhook/asaas.$token'
 import { Route as ApiWebhookAsaasCriticalTokenRouteImport } from './routes/api/webhook/asaas-critical.$token'
 import { Route as ApiV2TransactionsCashoutRouteImport } from './routes/api/v2/transactions/cashout'
@@ -628,6 +629,11 @@ const ApiWebhookGgpixTokenRoute = ApiWebhookGgpixTokenRouteImport.update({
   path: '/api/webhook/ggpix/$token',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiWebhookEfiTokenRoute = ApiWebhookEfiTokenRouteImport.update({
+  id: '/api/webhook/efi/$token',
+  path: '/api/webhook/efi/$token',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiWebhookAsaasTokenRoute = ApiWebhookAsaasTokenRouteImport.update({
   id: '/api/webhook/asaas/$token',
   path: '/api/webhook/asaas/$token',
@@ -901,6 +907,7 @@ export interface FileRoutesByFullPath {
   '/api/v2/transactions/cashout': typeof ApiV2TransactionsCashoutRoute
   '/api/webhook/asaas-critical/$token': typeof ApiWebhookAsaasCriticalTokenRoute
   '/api/webhook/asaas/$token': typeof ApiWebhookAsaasTokenRoute
+  '/api/webhook/efi/$token': typeof ApiWebhookEfiTokenRoute
   '/api/webhook/ggpix/$token': typeof ApiWebhookGgpixTokenRoute
   '/api/webhook/onlyup/$token': typeof ApiWebhookOnlyupTokenRoute
   '/app/bots/$botId/dashboard': typeof AppBotsBotIdDashboardRoute
@@ -1019,6 +1026,7 @@ export interface FileRoutesByTo {
   '/api/v2/transactions/cashout': typeof ApiV2TransactionsCashoutRoute
   '/api/webhook/asaas-critical/$token': typeof ApiWebhookAsaasCriticalTokenRoute
   '/api/webhook/asaas/$token': typeof ApiWebhookAsaasTokenRoute
+  '/api/webhook/efi/$token': typeof ApiWebhookEfiTokenRoute
   '/api/webhook/ggpix/$token': typeof ApiWebhookGgpixTokenRoute
   '/api/webhook/onlyup/$token': typeof ApiWebhookOnlyupTokenRoute
   '/app/bots/$botId/dashboard': typeof AppBotsBotIdDashboardRoute
@@ -1148,6 +1156,7 @@ export interface FileRoutesById {
   '/api/v2/transactions/cashout': typeof ApiV2TransactionsCashoutRoute
   '/api/webhook/asaas-critical/$token': typeof ApiWebhookAsaasCriticalTokenRoute
   '/api/webhook/asaas/$token': typeof ApiWebhookAsaasTokenRoute
+  '/api/webhook/efi/$token': typeof ApiWebhookEfiTokenRoute
   '/api/webhook/ggpix/$token': typeof ApiWebhookGgpixTokenRoute
   '/api/webhook/onlyup/$token': typeof ApiWebhookOnlyupTokenRoute
   '/app/bots/$botId/dashboard': typeof AppBotsBotIdDashboardRoute
@@ -1278,6 +1287,7 @@ export interface FileRouteTypes {
     | '/api/v2/transactions/cashout'
     | '/api/webhook/asaas-critical/$token'
     | '/api/webhook/asaas/$token'
+    | '/api/webhook/efi/$token'
     | '/api/webhook/ggpix/$token'
     | '/api/webhook/onlyup/$token'
     | '/app/bots/$botId/dashboard'
@@ -1396,6 +1406,7 @@ export interface FileRouteTypes {
     | '/api/v2/transactions/cashout'
     | '/api/webhook/asaas-critical/$token'
     | '/api/webhook/asaas/$token'
+    | '/api/webhook/efi/$token'
     | '/api/webhook/ggpix/$token'
     | '/api/webhook/onlyup/$token'
     | '/app/bots/$botId/dashboard'
@@ -1524,6 +1535,7 @@ export interface FileRouteTypes {
     | '/api/v2/transactions/cashout'
     | '/api/webhook/asaas-critical/$token'
     | '/api/webhook/asaas/$token'
+    | '/api/webhook/efi/$token'
     | '/api/webhook/ggpix/$token'
     | '/api/webhook/onlyup/$token'
     | '/app/bots/$botId/dashboard'
@@ -1596,6 +1608,7 @@ export interface RootRouteChildren {
   ApiV2TransactionsCashoutRoute: typeof ApiV2TransactionsCashoutRoute
   ApiWebhookAsaasCriticalTokenRoute: typeof ApiWebhookAsaasCriticalTokenRoute
   ApiWebhookAsaasTokenRoute: typeof ApiWebhookAsaasTokenRoute
+  ApiWebhookEfiTokenRoute: typeof ApiWebhookEfiTokenRoute
   ApiWebhookGgpixTokenRoute: typeof ApiWebhookGgpixTokenRoute
   ApiWebhookOnlyupTokenRoute: typeof ApiWebhookOnlyupTokenRoute
   ApiV2DevicesIndexRoute: typeof ApiV2DevicesIndexRoute
@@ -2285,6 +2298,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiWebhookGgpixTokenRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/webhook/efi/$token': {
+      id: '/api/webhook/efi/$token'
+      path: '/api/webhook/efi/$token'
+      fullPath: '/api/webhook/efi/$token'
+      preLoaderRoute: typeof ApiWebhookEfiTokenRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/webhook/asaas/$token': {
       id: '/api/webhook/asaas/$token'
       path: '/api/webhook/asaas/$token'
@@ -2784,6 +2804,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiV2TransactionsCashoutRoute: ApiV2TransactionsCashoutRoute,
   ApiWebhookAsaasCriticalTokenRoute: ApiWebhookAsaasCriticalTokenRoute,
   ApiWebhookAsaasTokenRoute: ApiWebhookAsaasTokenRoute,
+  ApiWebhookEfiTokenRoute: ApiWebhookEfiTokenRoute,
   ApiWebhookGgpixTokenRoute: ApiWebhookGgpixTokenRoute,
   ApiWebhookOnlyupTokenRoute: ApiWebhookOnlyupTokenRoute,
   ApiV2DevicesIndexRoute: ApiV2DevicesIndexRoute,

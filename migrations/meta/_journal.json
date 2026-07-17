@@ -617,6 +617,13 @@
       "when": 1784266801354,
       "tag": "0087_efi_pix_keys",
       "breakpoints": true
+    },
+    {
+      "idx": 88,
+      "version": "7",
+      "when": 1784268009984,
+      "tag": "0088_efi_wallet_balance",
+      "breakpoints": true
     }
   ]
 }

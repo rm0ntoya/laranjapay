@@ -1,5 +1,9 @@
 import type { WalletId } from "@/lib/payments/types";
 
+/** Carteiras que geram cobrança (link de pagamento cria uma cobrança por venda). A Efí é
+ *  chave Pix temporária — não gera cobrança direta — então NÃO pode lastrear um link. */
+export type ChargeWalletId = Exclude<WalletId, "efi">;
+
 export type ChargeType = "single" | "multi_plan";
 export type CheckoutTemplateId = "simples" | "formal" | "completo" | "creator";
 
@@ -23,7 +27,7 @@ export interface WizardState {
   planCount: number; // só relevante se chargeType === 'multi_plan'
   planos: WizardPlano[];
   feeMode: "absorb" | "pass";
-  wallet: WalletId;
+  wallet: ChargeWalletId;
   acceptsBoleto: boolean;
   acceptsCard: boolean;
   maxInstallments: number;

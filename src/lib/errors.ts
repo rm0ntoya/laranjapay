@@ -10,6 +10,7 @@ const PUBLIC_WALLET_LABEL: Record<string, string> = {
   onlyup: 'principal',
   ggpix: 'secundária',
   asaas: 'terciária',
+  efi: 'temporária',
 };
 
 export class InsufficientFundsError extends DomainError {
