@@ -13,6 +13,7 @@ import { TempKeyUI } from './ui/TempKeyUI';
 import { WhatsAppUI } from './ui/WhatsAppUI';
 import { S01Intro } from './scenes/S01Intro';
 import { S02PainelZoom } from './scenes/S02PainelZoom';
+import { S03SaqueConfig } from './scenes/S03SaqueConfig';
 import { S04Interstitial } from './scenes/S04Interstitial';
 import { S06Interstitial } from './scenes/S06Interstitial';
 import { S09TextoFinal } from './scenes/S09TextoFinal';
@@ -270,6 +271,14 @@ export const RemotionRoot = () => (
       id="DevS02"
       component={S02PainelZoom}
       durationInFrames={T.s02.dur}
+      fps={30}
+      width={1080}
+      height={1920}
+    />
+    <Composition
+      id="DevS03"
+      component={S03SaqueConfig}
+      durationInFrames={T.s03.dur}
       fps={30}
       width={1080}
       height={1920}
