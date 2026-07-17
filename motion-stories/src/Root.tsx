@@ -12,6 +12,7 @@ import { SaqueAutomaticoUI } from './ui/SaqueAutomaticoUI';
 import { TempKeyUI } from './ui/TempKeyUI';
 import { WhatsAppUI } from './ui/WhatsAppUI';
 import { S01Intro } from './scenes/S01Intro';
+import { S02PainelZoom } from './scenes/S02PainelZoom';
 import { S04Interstitial } from './scenes/S04Interstitial';
 import { S06Interstitial } from './scenes/S06Interstitial';
 import { S09TextoFinal } from './scenes/S09TextoFinal';
@@ -261,6 +262,14 @@ export const RemotionRoot = () => (
       id="DevS01"
       component={S01Intro}
       durationInFrames={T.s01.dur}
+      fps={30}
+      width={1080}
+      height={1920}
+    />
+    <Composition
+      id="DevS02"
+      component={S02PainelZoom}
+      durationInFrames={T.s02.dur}
       fps={30}
       width={1080}
       height={1920}
