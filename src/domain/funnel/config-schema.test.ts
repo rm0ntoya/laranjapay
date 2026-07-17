@@ -107,6 +107,18 @@ describe("FunnelConfig schema", () => {
   it("validateFunnelConfig retorna ok=false com erro legível p/ input inválido", () => {
     const r = validateFunnelConfig({ version: 1 });
     expect(r.ok).toBe(false);
+    if (!r.ok) {
+      // Nunca o JSON cru do Zod (ex.: '[{"code":"too_big",...}]') — precisa ser texto legível.
+      expect(r.error).not.toMatch(/^\[?\{"code"/);
+    }
+  });
+  it("validateFunnelConfig traduz too_big de string pra mensagem legível (ex.: personality > 2000)", () => {
+    const cfg = { ...defaultFunnelConfig(), aiMode: { ...defaultFunnelConfig().aiMode, personality: "x".repeat(2001) } };
+    const r = validateFunnelConfig(cfg);
+    expect(r.ok).toBe(false);
+    if (!r.ok) {
+      expect(r.error).toBe("aiMode.personality: máximo de 2000 caracteres");
+    }
   });
   it("defaultFunnelConfig() inclui upsellPlans vazio e válido", () => {
     const cfg = defaultFunnelConfig();

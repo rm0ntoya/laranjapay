@@ -360,11 +360,26 @@ export function defaultFunnelConfig(): FunnelConfig {
   };
 }
 
+/** Converte issues do Zod em texto legível pro usuário (ex.: "personality: máximo de 2000
+ *  caracteres") — nunca devolve o JSON cru de `error.message`, que vira uma mensagem de erro
+ *  ilegível na tela ("too_big... path...") quando propagado até o toast do editor de funil. */
+function describeZodIssue(issue: z.ZodIssue): string {
+  const field = issue.path.join(".") || "config";
+  if (issue.code === "too_big" && issue.type === "string") {
+    return `${field}: máximo de ${issue.maximum} caracteres`;
+  }
+  if (issue.code === "too_small" && issue.type === "string") {
+    return `${field}: mínimo de ${issue.minimum} caracteres`;
+  }
+  return `${field}: ${issue.message}`;
+}
+
 export function validateFunnelConfig(
   input: unknown,
 ): { ok: true; data: FunnelConfig } | { ok: false; error: string } {
   const r = FunnelConfigSchema.safeParse(input);
-  return r.success ? { ok: true, data: r.data } : { ok: false, error: r.error.message };
+  if (r.success) return { ok: true, data: r.data };
+  return { ok: false, error: r.error.issues.map(describeZodIssue).join("; ") };
 }
 
 function normalizeSequence(s: Partial<OfferSequenceConfig>): OfferSequenceConfig {
