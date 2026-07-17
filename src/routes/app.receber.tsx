@@ -22,11 +22,6 @@ import { cn } from "@/lib/utils";
 import { criarCobrancaFn, calcularTaxaFn, getCobrancaStatusFn } from "@/lib/api/cobranca.functions";
 import { getActiveWalletsFn } from "@/lib/api/wallets.functions";
 import {
-  criarChaveTemporariaFn,
-  getChaveTemporariaAtualFn,
-  encerrarChaveTemporariaFn,
-} from "@/lib/api/temporary-pix-key.functions";
-import {
   criarChaveEfiFn,
   getChaveEfiAtualFn,
   encerrarChaveEfiFn,
@@ -38,15 +33,12 @@ import { SkeletonBlock } from "@/components/ui-pro/SkeletonBlock";
 import { EmptyState } from "@/components/ui-pro/EmptyState";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
-type ChaveTemporariaAtual = Awaited<ReturnType<typeof getChaveTemporariaAtualFn>>;
+type ChaveTemporariaAtual = Awaited<ReturnType<typeof getChaveEfiAtualFn>>;
 
 /**
  * Hook genérico que orquestra o ciclo "gerar/consultar/encerrar" de uma chave Pix
- * temporária qualquer — extraído pra ser instanciado 2x em `Receber` (aba Asaas
- * existente, sem mudar comportamento, e aba Efí nova), em vez de duplicar a lógica de
- * useQuery/useMutation/countdown que antes vivia hardcoded direto no componente. As 3
- * fns (criar/consultar/encerrar) são injetadas via props — nenhuma das duas instâncias
- * importa a outra nem cruza dados; cada uma tem sua própria queryKey.
+ * temporária. Provider por baixo é injetado via props (criar/consultar/encerrar) — a UI
+ * não sabe nem precisa saber qual é.
  */
 function useChaveTemporaria(opts: {
   queryKey: string;
@@ -662,21 +654,14 @@ function Receber() {
   const [feeRetryNonce, setFeeRetryNonce] = useState(0);
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const [activeTab, setActiveTab] = useState<"cobranca" | "temporaria" | "temporaria-efi">("cobranca");
+  const [activeTab, setActiveTab] = useState<"cobranca" | "temporaria">("cobranca");
 
-  const asaasTemp = useChaveTemporaria({
-    queryKey: "temp-pix-key-current",
-    enabled: activeTab === "temporaria",
-    criarFn: criarChaveTemporariaFn,
-    getAtualFn: getChaveTemporariaAtualFn,
-    encerrarFn: encerrarChaveTemporariaFn,
-  });
-
-  // Chave temporária via Efí (Task C) — MESMO hook genérico, fns e queryKey
-  // completamente separadas da instância Asaas acima. Nenhum estado é compartilhado.
-  const efiTemp = useChaveTemporaria({
+  // Chave temporária — provider Efí por baixo (Task C), nunca exposto na UI: usuário só
+  // vê "chave temporária", sem nome de provedor. Sistema Asaas equivalente segue existindo
+  // no backend (não removido), só não é mais oferecido nesta tela.
+  const tempKey = useChaveTemporaria({
     queryKey: "efi-pix-key-current",
-    enabled: activeTab === "temporaria-efi",
+    enabled: activeTab === "temporaria",
     criarFn: criarChaveEfiFn,
     getAtualFn: getChaveEfiAtualFn,
     encerrarFn: encerrarChaveEfiFn,
@@ -918,7 +903,7 @@ function Receber() {
 
       <Tabs
         value={activeTab}
-        onValueChange={(v) => setActiveTab(v as "cobranca" | "temporaria" | "temporaria-efi")}
+        onValueChange={(v) => setActiveTab(v as "cobranca" | "temporaria")}
         className="mt-6"
       >
         <TabsList className="h-11 gap-1 p-1">
@@ -927,9 +912,6 @@ function Receber() {
           </TabsTrigger>
           <TabsTrigger value="temporaria" className="gap-1.5 px-4">
             <KeyRound className="h-4 w-4" /> Chave temporária
-          </TabsTrigger>
-          <TabsTrigger value="temporaria-efi" className="gap-1.5 px-4">
-            <KeyRound className="h-4 w-4" /> Chave temporária (Efí)
           </TabsTrigger>
         </TabsList>
 
@@ -1171,40 +1153,18 @@ function Receber() {
           <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px] lg:items-start">
             <div className="mx-auto w-full max-w-md lg:mx-0 lg:max-w-none">
               <ChaveTemporariaPanel
-                isLoading={asaasTemp.query.isLoading}
-                isError={asaasTemp.query.isError}
-                onRetry={() => asaasTemp.query.refetch()}
-                data={asaasTemp.query.data ?? null}
-                countdown={asaasTemp.countdown}
-                countdownTotal={asaasTemp.countdownTotal}
-                onGerar={() => asaasTemp.gerar.mutate()}
-                gerarPending={asaasTemp.gerar.isPending}
+                isLoading={tempKey.query.isLoading}
+                isError={tempKey.query.isError}
+                onRetry={() => tempKey.query.refetch()}
+                data={tempKey.query.data ?? null}
+                countdown={tempKey.countdown}
+                countdownTotal={tempKey.countdownTotal}
+                onGerar={() => tempKey.gerar.mutate()}
+                gerarPending={tempKey.gerar.isPending}
                 onEncerrar={() => {
-                  if (asaasTemp.query.data) asaasTemp.encerrar.mutate(asaasTemp.query.data.id);
+                  if (tempKey.query.data) tempKey.encerrar.mutate(tempKey.query.data.id);
                 }}
-                encerrarPending={asaasTemp.encerrar.isPending}
-              />
-            </div>
-            <ChaveTemporariaInfo />
-          </div>
-        </TabsContent>
-
-        <TabsContent value="temporaria-efi" className="mt-6">
-          <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px] lg:items-start">
-            <div className="mx-auto w-full max-w-md lg:mx-0 lg:max-w-none">
-              <ChaveTemporariaPanel
-                isLoading={efiTemp.query.isLoading}
-                isError={efiTemp.query.isError}
-                onRetry={() => efiTemp.query.refetch()}
-                data={efiTemp.query.data ?? null}
-                countdown={efiTemp.countdown}
-                countdownTotal={efiTemp.countdownTotal}
-                onGerar={() => efiTemp.gerar.mutate()}
-                gerarPending={efiTemp.gerar.isPending}
-                onEncerrar={() => {
-                  if (efiTemp.query.data) efiTemp.encerrar.mutate(efiTemp.query.data.id);
-                }}
-                encerrarPending={efiTemp.encerrar.isPending}
+                encerrarPending={tempKey.encerrar.isPending}
               />
             </div>
             <ChaveTemporariaInfo />
