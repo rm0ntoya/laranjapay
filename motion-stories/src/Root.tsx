@@ -1,5 +1,5 @@
 import './style.css';
-import { AbsoluteFill, Composition } from 'remotion';
+import { AbsoluteFill, Composition, useCurrentFrame, spring, useVideoConfig } from 'remotion';
 import { Video, TOTAL_FRAMES } from './Video';
 import { Background } from './components/Background';
 import { KineticText } from './components/KineticText';
@@ -8,6 +8,7 @@ import { Cursor } from './components/Cursor';
 import { Toast } from './components/Toast';
 import { PainelSidebar } from './ui/PainelSidebar';
 import { DashboardUI } from './ui/DashboardUI';
+import { SaqueAutomaticoUI } from './ui/SaqueAutomaticoUI';
 
 const DevKinetic = () => (
   <AbsoluteFill>
@@ -79,6 +80,49 @@ const DevPainel = () => (
   </AbsoluteFill>
 );
 
+const DevSaque = () => {
+  const frame = useCurrentFrame();
+  const { fps } = useVideoConfig();
+
+  const toggleProgress = spring({
+    frame: frame - 30,
+    fps,
+    config: { damping: 200 },
+  });
+  const toggleOn = toggleProgress > 0.5;
+
+  const saved = frame >= 60;
+  const savedProgress = spring({
+    frame: frame - 60,
+    fps,
+    config: { damping: 200 },
+  });
+
+  return (
+    <AbsoluteFill>
+      <Background />
+      <AbsoluteFill style={{ justifyContent: 'center', alignItems: 'center' }}>
+        <div style={{ transform: 'scale(0.6)', transformOrigin: 'center' }}>
+          <DesktopWindow width={1600}>
+            <div style={{ display: 'flex', width: 1600, height: 1000 }}>
+              <PainelSidebar active="saque" />
+              <SaqueAutomaticoUI
+                toggleOn={toggleOn}
+                toggleProgress={toggleProgress}
+                gatilhoText="500,00"
+                chaveText="ruan@laranja.site"
+                focusField="chave"
+                saved={saved}
+                savedProgress={savedProgress}
+              />
+            </div>
+          </DesktopWindow>
+        </div>
+      </AbsoluteFill>
+    </AbsoluteFill>
+  );
+};
+
 export const RemotionRoot = () => (
   <>
     <Composition
@@ -109,6 +153,14 @@ export const RemotionRoot = () => (
       id="DevPainel"
       component={DevPainel}
       durationInFrames={60}
+      fps={30}
+      width={1080}
+      height={1920}
+    />
+    <Composition
+      id="DevSaque"
+      component={DevSaque}
+      durationInFrames={90}
       fps={30}
       width={1080}
       height={1920}
