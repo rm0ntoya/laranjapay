@@ -272,7 +272,9 @@ Ler os PNGs: frame 15 = palavras iniciais entrando (blur visível), frame 60 = f
 
 - [ ] **Step 4: Commit** — `git commit -am "feat(motion-stories): cursor, janela desktop, toast, rolling number"`
 
----### Task 5: UI do produto — PainelSidebar + DashboardUI
+---
+
+### Task 5: UI do produto — PainelSidebar + DashboardUI
 
 **Files:**
 - Create: `src/ui/PainelSidebar.tsx`, `src/ui/DashboardUI.tsx`
