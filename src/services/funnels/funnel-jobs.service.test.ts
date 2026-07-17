@@ -9,6 +9,7 @@ import {
   funnelJobs,
   funnelSubscriptions,
   funnelEvents,
+  funnels,
 } from "@/db/schema";
 import { encryptSecret } from "@/lib/crypto/secret-box";
 import { createMockTelegram } from "@/lib/telegram/mock";
@@ -347,5 +348,59 @@ describe("funnel-jobs.service", () => {
       sharedMock.sent.some((m) => m.text === "Ei, ainda dá tempo de garantir seu plano!"),
     ).toBe(true);
     expect(sharedMock.sent.some((m) => m.text === "Volte! (template fixo)")).toBe(false);
+  });
+
+  it("downsell com Modo IA ativo cai no fallback se getFunnelAiApiKey (decrypt da chave) falhar", async () => {
+    const cfg = defaultFunnelConfig();
+    cfg.downsell.generalSequences = [
+      {
+        id: "seq1",
+        enabled: true,
+        media: [],
+        delayMinutes: 0,
+        discountType: "percentage",
+        discountValue: 0,
+        message: "Volte! (template fixo)",
+        planIds: [],
+        acceptButtonText: "Sim",
+        refuseButtonText: "Não",
+        hideRefuseButton: false,
+        delivery: null,
+        repeatEveryHours: null,
+        repeatMaxTimes: 0,
+      },
+    ];
+    await atualizarConfig(testDb, userId, funnelId, cfg);
+    await setAiApiKey(testDb, userId, funnelId, "sk-or-fake-key");
+    await setAiModeEnabled(testDb, userId, funnelId, true);
+
+    // Simula ciphertext corrompido (ex.: TOKEN_ENC_KEY rotacionada sem re-encriptar,
+    // ou dado truncado/malformado no banco) — decryptSecret real vai jogar
+    // "Unsupported state or unable to authenticate data" dentro de getFunnelAiApiKey.
+    await testDb
+      .update(funnels)
+      .set({ aiApiKeyEncrypted: "v1.AAAAAAAAAAAAAAAA.AAAAAAAAAAAAAAAAAAAAAA.AAAA" })
+      .where(eq(funnels.id, funnelId));
+
+    // spyOn em módulo já espionado por um teste anterior não reseta o histórico de
+    // chamadas — limpa explicitamente para essa asserção refletir só este teste.
+    const chatSpy = vi.spyOn(openrouter, "chatCompletion");
+    chatSpy.mockClear();
+
+    await scheduleJob(testDb, {
+      userId,
+      funnelId,
+      botId,
+      contactId,
+      kind: "downsell_general",
+      scheduledAt: new Date(Date.now() - 1000),
+      payload: { sequenceId: "seq1" },
+    });
+
+    const r = await processDueJobs(testDb);
+    expect(r.processed).toBe(1);
+
+    expect(chatSpy).not.toHaveBeenCalled();
+    expect(sharedMock.sent.some((m) => m.text === "Volte! (template fixo)")).toBe(true);
   });
 });

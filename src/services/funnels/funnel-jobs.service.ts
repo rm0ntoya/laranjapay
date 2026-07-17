@@ -21,7 +21,9 @@ type FunnelJobKind = FunnelJob["kind"];
  * gera um texto natural via `chatCompletion`; caso contrário (ou em qualquer falha da IA),
  * cai no `fallback` (template configurado). Nunca propaga erro — job em background não pode
  * quebrar por falha de IA (rede, timeout, resposta malformada — tudo já vira `OpenRouterError`
- * dentro de `chatCompletion`, mas o catch aqui cobre qualquer coisa mesmo assim).
+ * dentro de `chatCompletion`) nem por falha ao obter/descriptografar a chave via
+ * `getFunnelAiApiKey` (ex.: ciphertext corrompido, `TOKEN_ENC_KEY` rotacionada sem
+ * re-encriptar) — tudo dentro do mesmo try/catch, que cobre qualquer coisa mesmo assim.
  */
 async function composeMessage(
   db: DB,
@@ -30,10 +32,10 @@ async function composeMessage(
   systemHint: string,
 ): Promise<string> {
   if (!funnel.aiModeEnabled) return fallback;
-  const { getFunnelAiApiKey } = await import("./funnel.service");
-  const apiKey = await getFunnelAiApiKey(db, funnel.id);
-  if (!apiKey) return fallback;
   try {
+    const { getFunnelAiApiKey } = await import("./funnel.service");
+    const apiKey = await getFunnelAiApiKey(db, funnel.id);
+    if (!apiKey) return fallback;
     const { chatCompletion } = await import("@/lib/openrouter/client");
     const cfg = funnel.configJson.aiMode;
     const r = await chatCompletion(apiKey, {
@@ -44,7 +46,7 @@ async function composeMessage(
     });
     return r.text || fallback;
   } catch {
-    return fallback; // qualquer falha de IA aqui cai pro template configurado, nunca quebra o downsell
+    return fallback; // qualquer falha (decrypt da chave, rede, timeout, resposta malformada) cai pro template configurado, nunca quebra o downsell
   }
 }
 
