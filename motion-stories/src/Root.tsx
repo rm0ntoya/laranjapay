@@ -1,5 +1,5 @@
 import './style.css';
-import { AbsoluteFill, Composition, useCurrentFrame, spring, useVideoConfig } from 'remotion';
+import { AbsoluteFill, Composition, useCurrentFrame, spring, useVideoConfig, interpolate } from 'remotion';
 import { Video, TOTAL_FRAMES } from './Video';
 import { Background } from './components/Background';
 import { KineticText } from './components/KineticText';
@@ -9,6 +9,9 @@ import { Toast } from './components/Toast';
 import { PainelSidebar } from './ui/PainelSidebar';
 import { DashboardUI } from './ui/DashboardUI';
 import { SaqueAutomaticoUI } from './ui/SaqueAutomaticoUI';
+import { TempKeyUI } from './ui/TempKeyUI';
+
+const TEMP_KEY = 'a3f9c2e1-7b4d-4e88-9f21-c0d5a6b83e47';
 
 const DevKinetic = () => (
   <AbsoluteFill>
@@ -123,6 +126,43 @@ const DevSaque = () => {
   );
 };
 
+const DevTempKey = () => {
+  const frame = useCurrentFrame();
+  const { fps } = useVideoConfig();
+
+  const state = frame < 30 ? 'empty' : frame < 45 ? 'loading' : 'active';
+
+  const keyRevealProgress = interpolate(frame, [45, 75], [0, 1], {
+    extrapolateLeft: 'clamp',
+    extrapolateRight: 'clamp',
+  });
+
+  const secondsLeft = interpolate(frame, [45, 150], [1200, 1197], {
+    extrapolateLeft: 'clamp',
+    extrapolateRight: 'clamp',
+  });
+
+  const copied = frame >= 120;
+  const copiedProgress = spring({
+    frame: frame - 120,
+    fps,
+    config: { damping: 200 },
+  });
+
+  return (
+    <AbsoluteFill>
+      <TempKeyUI
+        state={state}
+        keyText={TEMP_KEY}
+        keyRevealProgress={keyRevealProgress}
+        secondsLeft={secondsLeft}
+        copied={copied}
+        copiedProgress={copiedProgress}
+      />
+    </AbsoluteFill>
+  );
+};
+
 export const RemotionRoot = () => (
   <>
     <Composition
@@ -161,6 +201,14 @@ export const RemotionRoot = () => (
       id="DevSaque"
       component={DevSaque}
       durationInFrames={90}
+      fps={30}
+      width={1080}
+      height={1920}
+    />
+    <Composition
+      id="DevTempKey"
+      component={DevTempKey}
+      durationInFrames={150}
       fps={30}
       width={1080}
       height={1920}
