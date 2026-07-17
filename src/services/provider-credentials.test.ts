@@ -68,6 +68,34 @@ describe('provider-credentials', () => {
     expect(await getCredential(testDb, 'ggpix', 'API_KEY')).toBe('ggpix-v1');
   });
 
+  it('efi: round-trip cifrado/decifrado das credenciais prod e sandbox (incl. cert base64)', async () => {
+    // Simula um cert .p12 binário como base64 (o que setCredential recebe pro slot CERT_BASE64).
+    const fakeCertB64 = Buffer.from([0x30, 0x82, 0x0a, 0x01, 0xff, 0x00]).toString('base64');
+    await setCredential(testDb, 'efi', 'CLIENT_ID_SANDBOX', 'Client_Id_sandbox_xyz');
+    await setCredential(testDb, 'efi', 'CLIENT_SECRET_SANDBOX', 'Client_Secret_sandbox_xyz');
+    await setCredential(testDb, 'efi', 'CERT_BASE64_SANDBOX', fakeCertB64);
+
+    expect(await getCredential(testDb, 'efi', 'CLIENT_ID_SANDBOX')).toBe('Client_Id_sandbox_xyz');
+    expect(await getCredential(testDb, 'efi', 'CLIENT_SECRET_SANDBOX')).toBe('Client_Secret_sandbox_xyz');
+    // cert sobrevive ao round-trip byte-a-byte
+    const back = await getCredential(testDb, 'efi', 'CERT_BASE64_SANDBOX');
+    expect(back).toBe(fakeCertB64);
+    expect(Buffer.from(back!, 'base64')).toEqual(Buffer.from([0x30, 0x82, 0x0a, 0x01, 0xff, 0x00]));
+
+    // guardado cifrado, não em claro
+    const [row] = await testDb.select().from(providerCredentials)
+      .where(and(eq(providerCredentials.provider, 'efi'), eq(providerCredentials.keyName, 'CERT_BASE64_SANDBOX')));
+    expect(row.valueEncrypted.startsWith('v1.')).toBe(true);
+    expect(row.valueEncrypted).not.toContain(fakeCertB64);
+  });
+
+  it('efi: slots prod e sandbox são independentes (seleção por sufixo)', async () => {
+    await setCredential(testDb, 'efi', 'CLIENT_ID_SANDBOX', 'sandbox-id');
+    expect(await getCredential(testDb, 'efi', 'CLIENT_ID_SANDBOX')).toBe('sandbox-id');
+    // slot de produção segue vazio (decisão de segurança: prod só quando o usuário confirmar)
+    expect(await getCredential(testDb, 'efi', 'CLIENT_ID')).toBeUndefined();
+  });
+
   it('listCredentials retorna masked + source para cada key_name do provider', async () => {
     vi.stubEnv('ASAAS_WEBHOOK_TOKEN', 'env-webhook-token-xyz');
     await setCredential(testDb, 'asaas', 'API_KEY', 'abcd1234');

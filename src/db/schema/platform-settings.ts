@@ -22,6 +22,12 @@ export const platformSettings = pgTable('platform_settings', {
   // src/lib/payments/instance.ts. Conta real ainda não aprovada pela Asaas (2026-07-11):
   // todo teste de chave temporária/boleto/cobrança precisa rodar em sandbox até aprovação.
   asaasSandboxEnabled: boolean('asaas_sandbox_enabled').notNull().default(false),
+  // Espelha asaasSandboxEnabled pro sistema NOVO de chave Pix temporária via Efí. PADRÃO
+  // true (decisão de segurança 2026-07-16): o certificado fornecido tem nome "producao" mas
+  // as credenciais foram descritas como "de teste" — enquanto essa ambiguidade não for
+  // resolvida pelo usuário acordado, todo uso da Efí resolve as credenciais *_SANDBOX e sai
+  // pela base https://pix-h.api.efipay.com.br. Nenhuma chamada real contra produção nesta sessão.
+  efiSandboxEnabled: boolean('efi_sandbox_enabled').notNull().default(true),
   // Janela global de rate-limit da consulta DICT (Asaas: 5/min por conta; nossa margem: 4).
   // Mesmo padrão CAS do tempPixKeyLastCreateAttemptAt — UPDATE condicional, sem lock.
   dictWindowStartedAt: timestamp('dict_window_started_at', { withTimezone: true }),

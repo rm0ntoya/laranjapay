@@ -58,6 +58,7 @@ export * from './card-fees';
 export * from './temporary-pix-keys';
 export * from './temporary-pix-sessions';
 export * from './temporary-pix-key-receipts';
+export * from './efi-pix-keys';
 export * from './tutorials';
 export * from './pix-dict-lookups';
 export * from './payment-link-clicks';

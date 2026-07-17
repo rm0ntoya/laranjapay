@@ -146,3 +146,21 @@ describe('chave pix temporária — toggle e rate-limit', () => {
     expect(await tryClaimTempPixKeyCreateSlot(testDb, 0)).toBe(true);
   });
 });
+
+describe('efi sandbox — toggle (default LIGADO)', () => {
+  beforeAll(async () => { await ensureMigrated(); });
+  beforeEach(async () => { await truncateAll(); });
+
+  it('sem linha global, sandbox vem LIGADO por padrão (true) — oposto da Asaas', async () => {
+    const { isEfiSandboxEnabled } = await import('@/services/platform-settings');
+    expect(await isEfiSandboxEnabled(testDb)).toBe(true);
+  });
+
+  it('setEfiSandboxEnabled desliga e religa a flag', async () => {
+    const { isEfiSandboxEnabled, setEfiSandboxEnabled } = await import('@/services/platform-settings');
+    await setEfiSandboxEnabled(testDb, false);
+    expect(await isEfiSandboxEnabled(testDb)).toBe(false);
+    await setEfiSandboxEnabled(testDb, true);
+    expect(await isEfiSandboxEnabled(testDb)).toBe(true);
+  });
+});

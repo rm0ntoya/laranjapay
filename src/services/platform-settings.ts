@@ -106,6 +106,20 @@ export async function setAsaasSandboxEnabled(db: DB, enabled: boolean): Promise<
   invalidateAsaasClients();
 }
 
+/** Sem linha 'global' ainda = sandbox LIGADO por padrão (true) — decisão de segurança do
+ *  sistema Efí (ver comentário na coluna efi_sandbox_enabled). Diferente da Asaas, cujo
+ *  default é false. */
+export async function isEfiSandboxEnabled(db: DB): Promise<boolean> {
+  const [r] = await db.select({ v: platformSettings.efiSandboxEnabled }).from(platformSettings).where(eq(platformSettings.id, 'global'));
+  return r?.v ?? true;
+}
+
+export async function setEfiSandboxEnabled(db: DB, enabled: boolean): Promise<void> {
+  const values = { id: 'global' as const, efiSandboxEnabled: enabled, updatedAt: new Date() };
+  await db.insert(platformSettings).values(values)
+    .onConflictDoUpdate({ target: platformSettings.id, set: { efiSandboxEnabled: enabled, updatedAt: new Date() } });
+}
+
 /** CAS atômico: só "ganha" o slot de criação se a última tentativa foi há mais de
  *  `intervalSeconds`, ou nunca houve tentativa. Sem lock distribuído no repo — este
  *  UPDATE condicional (via ON CONFLICT ... WHERE) é o substituto, mesmo espírito do

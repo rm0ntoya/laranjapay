@@ -9,14 +9,14 @@ import {
   setProviderCredentialFn,
   clearProviderCredentialFn,
 } from '@/lib/api/provider-credentials.functions';
-import { getPlatformSettingsFn, setAsaasSandboxEnabledFn } from '@/lib/api/admin-platform.functions';
+import { getPlatformSettingsFn, setAsaasSandboxEnabledFn, setEfiSandboxEnabledFn } from '@/lib/api/admin-platform.functions';
 
 export const Route = createFileRoute('/admin/integracoes')({
   head: () => ({ meta: [{ title: 'Admin — Integrações' }] }),
   component: Integracoes,
 });
 
-const PROVIDER_LABELS = { asaas: 'Asaas', ggpix: 'GGPix', didit: 'Didit (KYC)', imgbb: 'ImgBB (upload de imagens)' } as const;
+const PROVIDER_LABELS = { asaas: 'Asaas', ggpix: 'GGPix', didit: 'Didit (KYC)', imgbb: 'ImgBB (upload de imagens)', efi: 'Efí (chave PIX temporária)' } as const;
 type Provider = keyof typeof PROVIDER_LABELS;
 
 const FIELD_LABELS: Record<string, string> = {
@@ -31,6 +31,12 @@ const FIELD_LABELS: Record<string, string> = {
   WEBHOOK_TOKEN_SANDBOX: 'Webhook Token (sandbox)',
   WEBHOOK_TOKEN_CRITICAL: 'Webhook Token (autorização crítica)',
   WEBHOOK_TOKEN_CRITICAL_SANDBOX: 'Webhook Token (autorização crítica, sandbox)',
+  CLIENT_ID: 'Client ID',
+  CLIENT_SECRET: 'Client Secret',
+  CERT_BASE64: 'Certificado .p12 (base64)',
+  CLIENT_ID_SANDBOX: 'Client ID (sandbox)',
+  CLIENT_SECRET_SANDBOX: 'Client Secret (sandbox)',
+  CERT_BASE64_SANDBOX: 'Certificado .p12 (base64, sandbox)',
 };
 
 function SourceBadge({ source }: { source: 'db' | 'env' | 'none' }) {
@@ -72,6 +78,14 @@ function Integracoes() {
       toast.success('Ambiente Asaas atualizado.');
     },
     onError: () => toast.error('Não foi possível trocar o ambiente Asaas.'),
+  });
+  const efiSandboxToggle = useMutation({
+    mutationFn: (enabled: boolean) => setEfiSandboxEnabledFn({ data: { enabled } }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['admin-platform-settings'] });
+      toast.success('Ambiente Efí atualizado.');
+    },
+    onError: () => toast.error('Não foi possível trocar o ambiente Efí.'),
   });
   const [drafts, setDrafts] = useState<Record<string, string>>({});
 
@@ -150,6 +164,35 @@ function Integracoes() {
                 checked={!!settings?.asaasSandboxEnabled}
                 disabled={settingsLoading || sandboxToggle.isPending}
                 onCheckedChange={(v) => sandboxToggle.mutate(v)}
+              />
+            </div>
+          )}
+
+          {provider === 'efi' && (
+            <div
+              className={`flex items-start justify-between gap-3 rounded-xl border p-4 ${
+                settings?.efiSandboxEnabled
+                  ? 'border-warning/40 bg-warning/10'
+                  : 'border-border bg-background/40'
+              }`}
+            >
+              <div className="flex items-start gap-3">
+                <span className="mt-0.5 grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-accent text-lp-orange">
+                  <FlaskConical className="h-4 w-4" />
+                </span>
+                <div>
+                  <p className="font-semibold text-foreground">Modo sandbox</p>
+                  <p className="mt-1 text-sm text-muted-foreground">
+                    {settings?.efiSandboxEnabled
+                      ? 'Ligado — TODO uso da Efí (chave PIX temporária) sai pelas credenciais de sandbox abaixo (https://pix-h.api.efipay.com.br), não pelas de produção.'
+                      : 'Desligado — usando as credenciais de produção (https://pix.api.efipay.com.br). Só desligue com credenciais de produção confirmadas.'}
+                  </p>
+                </div>
+              </div>
+              <Switch
+                checked={!!settings?.efiSandboxEnabled}
+                disabled={settingsLoading || efiSandboxToggle.isPending}
+                onCheckedChange={(v) => efiSandboxToggle.mutate(v)}
               />
             </div>
           )}

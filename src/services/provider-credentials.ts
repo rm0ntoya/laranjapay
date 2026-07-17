@@ -3,7 +3,7 @@ import type { DB } from '@/db/client';
 import { providerCredentials } from '@/db/schema';
 import { encryptSecret, decryptSecret, maskToken } from '@/lib/crypto/secret-box';
 
-export type Provider = 'asaas' | 'ggpix' | 'didit' | 'imgbb';
+export type Provider = 'asaas' | 'ggpix' | 'didit' | 'imgbb' | 'efi';
 
 export const ENV_VAR_MAP: Record<Provider, Record<string, string>> = {
   asaas: {
@@ -43,6 +43,18 @@ export const ENV_VAR_MAP: Record<Provider, Record<string, string>> = {
   },
   imgbb: {
     API_KEY: 'IMGBB_API_KEY',
+  },
+  // Efí (efipay) — sistema NOVO de chave Pix temporária, paralelo ao da Asaas. Padrão dual
+  // prod/sandbox igual à Asaas: quando platformSettings.efiSandboxEnabled (default true)
+  // está ligado, resolve os *_SANDBOX e sai por https://pix-h.api.efipay.com.br. mTLS: o
+  // certificado de cliente .p12 é guardado como base64 em CERT_BASE64(/_SANDBOX).
+  efi: {
+    CLIENT_ID: 'EFI_CLIENT_ID',
+    CLIENT_SECRET: 'EFI_CLIENT_SECRET',
+    CERT_BASE64: 'EFI_CERT_BASE64',
+    CLIENT_ID_SANDBOX: 'EFI_CLIENT_ID_SANDBOX',
+    CLIENT_SECRET_SANDBOX: 'EFI_CLIENT_SECRET_SANDBOX',
+    CERT_BASE64_SANDBOX: 'EFI_CERT_BASE64_SANDBOX',
   },
 };
 

@@ -29,6 +29,7 @@ export async function truncateAll() {
       audit_log, webhook_eventos, verification_codes,
       treasury_withdrawals, asaas_customers, provider_credentials,
       temporary_pix_key_receipts, temporary_pix_sessions, temporary_pix_keys,
+      efi_pix_key_receipts, efi_pix_key_sessions, efi_pix_keys,
       pix_dict_lookups,
       ledger_entries, transacoes,
       contatos, tickets, notificacoes, security_keys, contas, users,
