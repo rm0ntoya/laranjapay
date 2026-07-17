@@ -3,8 +3,7 @@ import {interpolate} from 'remotion';
 import {fontMono, fontSans} from '../lib/theme';
 
 type Message =
-  | {side: 'left'; text: string; mono?: boolean}
-  | {side: 'right'; text: string; mono?: boolean}
+  | {side: 'left' | 'right'; text: string; mono?: boolean}
   | {side: 'left'; receipt: true};
 
 const MESSAGES: Message[] = [
@@ -34,21 +33,47 @@ type WhatsAppUIProps = {
  * handlers, sem useCurrentFrame — `step` (0-5) controla quantas mensagens
  * do array fixo `MESSAGES` estão visíveis.
  *
- * Escolha de design (documentada, conforme permitido pelo brief): mensagens
- * 1..step renderizam estáticas, a 100% de opacidade/em repouso — sem pop
- * ligado a `typingProgress`. Isso evita o caso-limite em que a mensagem mais
- * nova ficaria invisível bem no frame em que `typingProgress` volta a 0
- * (ex.: local===20 no harness `DevZap`). `typingProgress` (0-1) dirige
- * exclusivamente a bolha "digitando..." (3 dots com opacidade em fase,
- * função pura de `typingProgress` — sem `useCurrentFrame`), mostrada apenas
- * quando `typingProgress > 0 && step < 5`. Entrada/fade das bolhas em si,
- * se desejada, fica a cargo da cena que invoca (via Sequence/wrapper).
+ * Mensagens já assentadas (index < step-1) renderizam estáticas, em repouso
+ * (opacity 1, scale 1). A mensagem mais nova (index === step-1) entra com
+ * pop (scale 0.9→1 + translateY 12→0 + fade), com progresso derivado de
+ * `typingProgress` via `entranceProgress = interpolate(typingProgress, [0,1],
+ * [1,0], clamp)` — ou seja, entranceProgress = 0 enquanto ainda "digitando"
+ * (typingProgress alto) e sobe a 1 conforme typingProgress cai a 0 (mensagem
+ * pousada). Uma vez em 1, fica clampado em 1 mesmo que `typingProgress` volte
+ * a subir na janela de digitação da PRÓXIMA mensagem, porque nesse ponto
+ * `step` já avançou e essa bolha deixou de ser a mais nova (cai no ramo "em
+ * repouso" acima, sempre opacity 1). Isso evita o caso-limite em que a
+ * mensagem mais nova ficaria invisível no frame em que `typingProgress`
+ * volta a 0 — o card nunca fica invisível, só "ainda não pousado" (opacity<1)
+ * enquanto typingProgress > 0. `typingProgress` (0-1) também dirige a bolha
+ * "digitando..." (3 dots com opacidade em fase, função pura — sem
+ * `useCurrentFrame`), mostrada apenas quando `typingProgress > 0 && step < 5`.
  */
 export const WhatsAppUI: React.FC<WhatsAppUIProps> = ({step, typingProgress}) => {
   const clampedStep = Math.min(5, Math.max(0, step));
   const visible = MESSAGES.slice(0, clampedStep);
   const showTyping = typingProgress > 0 && clampedStep < 5;
   const t = Math.min(1, Math.max(0, typingProgress));
+  // Entrada (pop-in) da bolha mais nova (index === clampedStep-1): progride de
+  // 0 (ainda "digitando", typingProgress alto) a 1 (mensagem pousada,
+  // typingProgress === 0). Mapeamento intencionalmente invertido em relação a
+  // `typingProgress` — ver comentário da doc do componente abaixo.
+  // Piso em 0.6: dentro da MESMA janela, depois que esta bolha já pousou
+  // (typingProgress=0 no instante em que `step` incrementa), `typingProgress`
+  // volta a subir de novo para animar os dots de digitação da PRÓXIMA
+  // mensagem — sem um relógio de frame, não dá pra distinguir "essa bolha
+  // ainda chegando" de "typingProgress subindo por causa da próxima
+  // digitação" usando só {step, typingProgress}. O piso evita que a bolha já
+  // pousada esmaeça quase a zero por causa desse reuso; a chegada real
+  // (typingProgress===0, instante em que `step` incrementa) continua sempre
+  // batendo em entranceProgress=1 (pop completo), sem regressão nenhuma.
+  const entranceProgress = Math.max(
+    0.6,
+    interpolate(typingProgress, [0, 1], [1, 0], {
+      extrapolateLeft: 'clamp',
+      extrapolateRight: 'clamp',
+    }),
+  );
 
   return (
     <div
@@ -168,7 +193,11 @@ export const WhatsAppUI: React.FC<WhatsAppUIProps> = ({step, typingProgress}) =>
           }}
         >
           {visible.map((msg, i) => (
-            <Bubble key={i} msg={msg} />
+            <Bubble
+              key={i}
+              msg={msg}
+              entranceProgress={i === clampedStep - 1 ? entranceProgress : 1}
+            />
           ))}
 
           {showTyping ? <TypingBubble progress={t} /> : null}
@@ -178,7 +207,10 @@ export const WhatsAppUI: React.FC<WhatsAppUIProps> = ({step, typingProgress}) =>
   );
 };
 
-const Bubble: React.FC<{msg: Message}> = ({msg}) => {
+const Bubble: React.FC<{msg: Message; entranceProgress: number}> = ({
+  msg,
+  entranceProgress,
+}) => {
   const isRight = msg.side === 'right';
 
   const wrapperStyle: React.CSSProperties = {
@@ -186,10 +218,19 @@ const Bubble: React.FC<{msg: Message}> = ({msg}) => {
     justifyContent: isRight ? 'flex-end' : 'flex-start',
   };
 
-  if ('receipt' in msg && msg.receipt) {
+  const entranceStyle: React.CSSProperties = {
+    opacity: entranceProgress,
+    transform: `scale(${0.9 + 0.1 * entranceProgress}) translateY(${
+      12 * (1 - entranceProgress)
+    }px)`,
+  };
+
+  if (!('text' in msg)) {
     return (
       <div style={wrapperStyle}>
-        <ReceiptCard />
+        <div style={entranceStyle}>
+          <ReceiptCard />
+        </div>
       </div>
     );
   }
@@ -207,6 +248,7 @@ const Bubble: React.FC<{msg: Message}> = ({msg}) => {
           display: 'flex',
           flexDirection: 'column',
           gap: 2,
+          ...entranceStyle,
         }}
       >
         <p
