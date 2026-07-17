@@ -15,6 +15,7 @@ import { S01Intro } from './scenes/S01Intro';
 import { S02PainelZoom } from './scenes/S02PainelZoom';
 import { S03SaqueConfig } from './scenes/S03SaqueConfig';
 import { S04Interstitial } from './scenes/S04Interstitial';
+import { S05Notificacoes } from './scenes/S05Notificacoes';
 import { S06Interstitial } from './scenes/S06Interstitial';
 import { S09TextoFinal } from './scenes/S09TextoFinal';
 import { S10Outro } from './scenes/S10Outro';
@@ -287,6 +288,14 @@ export const RemotionRoot = () => (
       id="DevS04"
       component={S04Interstitial}
       durationInFrames={T.s04.dur}
+      fps={30}
+      width={1080}
+      height={1920}
+    />
+    <Composition
+      id="DevS05"
+      component={S05Notificacoes}
+      durationInFrames={T.s05.dur}
       fps={30}
       width={1080}
       height={1920}
