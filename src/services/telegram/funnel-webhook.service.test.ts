@@ -1,12 +1,14 @@
-import { describe, it, expect, beforeAll } from "vitest";
+import { describe, it, expect, beforeAll, vi, afterEach } from "vitest";
 import { eq } from "drizzle-orm";
 import { ensureMigrated, truncateAll, testDb } from "@/test/db";
 import { createUser } from "@/test/factories";
 import { telegramBots, funnelBots, telegramBotChats, messageLogs } from "@/db/schema";
 import { encryptSecret } from "@/lib/crypto/secret-box";
-import { criarFunnel } from "@/services/funnels/funnel.service";
+import { criarFunnel, setAiModeEnabled } from "@/services/funnels/funnel.service";
 import { atualizarStatus } from "@/services/funnels/funnel.service";
 import { handleFunnelWebhook, logOutboundMessage } from "./funnel-webhook.service";
+import * as aiRuntime from "@/services/funnels/ai-mode-runtime.service";
+import * as classicRuntime from "@/services/funnels/funnel-runtime.service";
 
 let botId: string;
 let userId: string;
@@ -43,6 +45,44 @@ const update = JSON.stringify({
 });
 
 describe("handleFunnelWebhook", () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  it("despacha pro motor de IA quando funil tem aiModeEnabled=true", async () => {
+    const { user } = await createUser();
+    const [bot] = await testDb
+      .insert(telegramBots)
+      .values({
+        userId: user.id,
+        name: "B-IA",
+        tokenEncrypted: encryptSecret("1:TOK"),
+        tokenMask: "****0",
+        webhookSecret: "sec-ia",
+        status: "active",
+      })
+      .returning();
+    const funnel = await criarFunnel(testDb, { userId: user.id, name: "F-IA" });
+    await testDb.insert(funnelBots).values({ userId: user.id, funnelId: funnel.id, botId: bot.id });
+    await setAiModeEnabled(testDb, user.id, funnel.id, true);
+    await atualizarStatus(testDb, user.id, funnel.id, "active");
+
+    const aiSpy = vi.spyOn(aiRuntime, "handleAiModeEvent").mockResolvedValue(undefined);
+    const classicSpy = vi.spyOn(classicRuntime, "handleFunnelEvent").mockResolvedValue(undefined);
+
+    const r = await handleFunnelWebhook(testDb, {
+      botId: bot.id,
+      secret: "sec-ia",
+      secretHeader: null,
+      rawBody: JSON.stringify({
+        update_id: 100,
+        message: { message_id: 1, text: "oi", chat: { id: 1 }, from: { id: 1, first_name: "X" } },
+      }),
+    });
+
+    expect(r.status).toBe(200);
+    expect(aiSpy).toHaveBeenCalled();
+    expect(classicSpy).not.toHaveBeenCalled();
+  });
+
   it("401 com secret errado", async () => {
     expect(
       (

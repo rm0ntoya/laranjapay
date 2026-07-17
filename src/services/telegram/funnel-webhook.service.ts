@@ -54,7 +54,14 @@ export async function handleFunnelWebhook(
   });
 
   try {
-    await handleFunnelEvent(db, { botId: bot.id, ev });
+    const { getActiveFunnelForBot } = await import("@/services/funnels/funnel-runtime.service");
+    const funnel = await getActiveFunnelForBot(db, bot.id);
+    if (funnel?.aiModeEnabled) {
+      const { handleAiModeEvent } = await import("@/services/funnels/ai-mode-runtime.service");
+      await handleAiModeEvent(db, { botId: bot.id, ev });
+    } else {
+      await handleFunnelEvent(db, { botId: bot.id, ev });
+    }
   } catch (e) {
     console.error("[funnel-webhook] dispatch falhou", e);
   }
