@@ -60,6 +60,39 @@ describe('openrouter client', () => {
     expect(body.messages[1].tool_calls).toBeUndefined();
   });
 
+  it('responseFormat presente: inclui response_format {type:json_object} no body', async () => {
+    const mockFetch = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({ choices: [{ message: { role: 'assistant', content: '{}' } }] }),
+    });
+    vi.stubGlobal('fetch', mockFetch);
+
+    await chatCompletion('sk-or-fake', {
+      model: 'x', system: 'sys', messages: [{ role: 'user', content: 'oi' }], tools: [],
+      responseFormat: { type: 'json_object' },
+    });
+
+    const body = JSON.parse(mockFetch.mock.calls[0][1].body);
+    expect(body.response_format).toEqual({ type: 'json_object' });
+  });
+
+  it('responseFormat omitido: body NÃO ganha a chave response_format (regressão do outro chamador)', async () => {
+    const mockFetch = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({ choices: [{ message: { role: 'assistant', content: 'ok' } }] }),
+    });
+    vi.stubGlobal('fetch', mockFetch);
+
+    await chatCompletion('sk-or-fake', {
+      model: 'x', system: 'sys', messages: [{ role: 'user', content: 'oi' }], tools: [],
+    });
+
+    const body = JSON.parse(mockFetch.mock.calls[0][1].body);
+    expect('response_format' in body).toBe(false);
+    // shape byte-idêntico ao de antes da feature: model + messages + tools, nada mais
+    expect(Object.keys(body).sort()).toEqual(['messages', 'model', 'tools']);
+  });
+
   it('chatCompletion lança erro tipado em resposta não-ok', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false, status: 401, text: async () => 'invalid key' }));
     await expect(chatCompletion('sk-bad', { model: 'x', system: '', messages: [], tools: [] }))

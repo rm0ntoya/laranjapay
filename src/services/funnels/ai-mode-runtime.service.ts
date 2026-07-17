@@ -2,10 +2,21 @@
 //
 // Motor de conversa do "Modo IA": recebe eventos do webhook do Telegram e,
 // em vez de seguir o fluxo determinístico do funil clássico, conversa com o
-// cliente via LLM (OpenRouter) com tool-calling. As tools que geram venda/PIX
-// recebem SOMENTE identificadores do modelo (planId/packId/includeOrderBump) e
-// recalculam o valor real a partir da config server-side do funil — o texto ou
-// qualquer número que o modelo mencione NUNCA influencia o valor cobrado.
+// cliente via LLM (OpenRouter).
+//
+// CONTRATO POR TURNO (migração de native tool-calling -> JSON fixo):
+//   O modelo NÃO usa mais o protocolo nativo `tools`/`tool_calls` (instável em
+//   modelos free/baratos). Em vez disso, ele SEMPRE responde com UM objeto JSON
+//   por turno: { reply: string, tool: <nome>|null, args: {} }. O NOSSO código
+//   parseia, valida com Zod (AiTurnSchema) e despacha. As tools que geram
+//   venda/PIX recebem SOMENTE identificadores do modelo (planId/packId/
+//   includeOrderBump) e recalculam o valor real a partir da config server-side
+//   do funil — o texto ou qualquer número que o modelo mencione NUNCA influencia
+//   o valor cobrado.
+//
+//   Se o JSON vier inválido/malformado (não parseia, shape errado, tool fora do
+//   enum), retentamos o MESMO modelo até JSON_MAX_ATTEMPTS tentativas antes de
+//   considerar o modelo falho e trocar pelo próximo de modelsToTry.
 //
 // Resiliência (instrução do usuário: "nunca deixe erro sem tratamento"):
 //   - cada modelo da lista de tentativas é executado dentro de try/catch
@@ -15,16 +26,44 @@
 //     (ai_degraded_at) e o evento é reprocessado pelo motor clássico
 //     (handleFunnelEvent) — o cliente sempre recebe ALGUMA resposta.
 import { eq, and, desc } from "drizzle-orm";
+import { z } from "zod";
 import type { DB } from "@/db/client";
 import type { NormalizedEvent, TelegramClient, SendMessageInput } from "@/lib/telegram/types";
 import { telegramContacts, messageLogs, type Funnel } from "@/db/schema";
 import { getActiveFunnelForBot } from "./funnel-runtime.service";
 import { normalizeFunnelConfig } from "@/domain/funnel/config-schema";
-import type { Tool, ChatMessage, ToolCall } from "@/lib/openrouter/client";
+import type { ChatMessage } from "@/lib/openrouter/client";
 import type { SaleItem } from "@/domain/funnel/config-types";
 
 const HISTORY_LIMIT = 20;
 const MAX_RETRY_MODELS = 2;
+// Tentativas para obter JSON VÁLIDO do MESMO modelo antes de considerá-lo falho e
+// trocar pelo próximo de modelsToTry. 5 tentativas TOTAIS (1 inicial + 4 retries)
+// — ver nota de interpretação no relatório. Só conta falha de validade do JSON
+// (parse/shape/enum) ou falha de chamada; NUNCA conta uma falha pós-commit de
+// tool mutante (essa nunca retenta — money-safety).
+const JSON_MAX_ATTEMPTS = 5;
+
+// --- Contrato JSON por turno (substitui o native tool-calling) ---
+//
+// O modelo SEMPRE responde com este shape. `tool` é um dos 6 nomes válidos ou
+// null; `args` traz só os identificadores que aquela tool precisa. A validação
+// do enum já rejeita nomes de tool desconhecidos/garbled — o que naturalmente faz
+// um "tool inexistente" consumir uma das JSON_MAX_ATTEMPTS, sem tratamento
+// especial (o parse simplesmente lança).
+const AI_TOOL_NAMES = ["list_plans", "generate_pix", "list_packs", "select_pack", "send_preview_media", "get_ranking"] as const;
+const AiTurnSchema = z.object({
+  reply: z.string(),
+  tool: z.enum(AI_TOOL_NAMES).nullable(),
+  args: z.record(z.string(), z.unknown()).default({}),
+});
+type AiTool = (typeof AI_TOOL_NAMES)[number];
+// Tools que entregam efeitos IRREVERSÍVEIS (venda + PIX real). Assim que uma
+// dessas vai rodar, o turno é "comprometido" e NUNCA pode ser reprocessado por
+// outro modelo (risco de cobrança dupla). Estruturalmente o schema só permite UMA
+// tool por turno, então não existe mais o antigo dedup de "duas tools mutantes no
+// mesmo response".
+const MUTATING_TOOLS = new Set<AiTool>(["generate_pix", "select_pack"]);
 
 // --- Rede de segurança de ENTREGA (não confundir com o retry de MODELO acima) ---
 //
@@ -185,49 +224,59 @@ export async function sendWithRetry(
   return delivered;
 }
 
-const TOOLS: Tool[] = [
-  { name: "list_plans", description: "Mostra os planos disponíveis pro cliente escolher.", parameters: { type: "object", properties: {} } },
-  {
-    name: "generate_pix",
-    description: "Gera a cobrança PIX de um plano escolhido pelo cliente. NUNCA calcule valor você mesmo — esta tool retorna o valor real.",
-    parameters: {
-      type: "object",
-      properties: {
-        planId: { type: "string", description: "id do plano escolhido" },
-        includeOrderBump: { type: "boolean", description: "true se o cliente aceitou a oferta adicional (order bump)" },
-      },
-      required: ["planId"],
-    },
-  },
-  { name: "list_packs", description: "Mostra os packs (produtos avulsos) disponíveis.", parameters: { type: "object", properties: {} } },
-  {
-    name: "select_pack",
-    description: "Gera a cobrança PIX de um pack escolhido.",
-    parameters: { type: "object", properties: { packId: { type: "string" } }, required: ["packId"] },
-  },
-  { name: "send_preview_media", description: "Envia as prévias de mídia configuradas pro plano em foco na conversa.", parameters: { type: "object", properties: { planId: { type: "string" } }, required: ["planId"] } },
-  { name: "get_ranking", description: "Mostra o ranking de top assinantes, se o cliente perguntar.", parameters: { type: "object", properties: {} } },
-];
-
 function buildSystemPrompt(funnelConfig: ReturnType<typeof normalizeFunnelConfig>, aiName: string, personality: string): string {
   const cfg = funnelConfig;
   const planos = cfg.plans
-    .map((p) => `- ${p.name}: R$ ${(p.priceCents / 100).toFixed(2).replace(".", ",")} (${p.duration})`)
+    .map((p) => `- ${p.name} (id: ${p.id}): R$ ${(p.priceCents / 100).toFixed(2).replace(".", ",")} (${p.duration})`)
     .join("\n") || "(nenhum plano configurado ainda)";
   const bump = cfg.orderBump.initial.enabled
-    ? `Order bump ativo: ofereça "${cfg.orderBump.initial.name}" (R$ ${(cfg.orderBump.initial.priceCents / 100).toFixed(2).replace(".", ",")}) logo depois que o cliente escolher um plano, antes de gerar o PIX.`
+    ? `Order bump ativo: ofereça "${cfg.orderBump.initial.name}" (R$ ${(cfg.orderBump.initial.priceCents / 100).toFixed(2).replace(".", ",")}) logo depois que o cliente escolher um plano, antes de gerar o PIX. Se ele aceitar, passe "includeOrderBump": true no generate_pix.`
     : "Sem order bump configurado.";
   const packs = cfg.packs.enabled
-    ? cfg.packs.items.filter((p) => p.enabled).map((p) => `- ${p.name}: R$ ${(p.priceCents / 100).toFixed(2).replace(".", ",")}`).join("\n")
+    ? cfg.packs.items.filter((p) => p.enabled).map((p) => `- ${p.name} (id: ${p.id}): R$ ${(p.priceCents / 100).toFixed(2).replace(".", ",")}`).join("\n")
     : "(packs desativados)";
 
   return [
     `Você se chama ${aiName || "a assistente"}.`,
     personality ? `Personalidade: ${personality}` : "",
-    "Você vende planos por conversa natural no Telegram. NUNCA diga que gerou um PIX sem chamar a tool generate_pix. NUNCA invente preço — os valores abaixo são os únicos válidos, mas a tool sempre recalcula por segurança.",
+    "Você vende planos por conversa natural no Telegram.",
+
+    // --- Formato de resposta obrigatório ---
+    [
+      "FORMATO DE RESPOSTA (OBRIGATÓRIO): responda SEMPRE e APENAS com UM objeto JSON válido, sem nenhum texto fora dele, exatamente neste shape:",
+      '{ "reply": "texto pro cliente", "tool": null, "args": {} }',
+      "Regras do JSON:",
+      '- "reply": o que você quer DIZER ao cliente agora (string em português natural). Pode ser "" (vazio) se você só vai executar uma tool e ela mesma já manda a mensagem (ex.: o código PIX).',
+      '- "tool": exatamente um destes nomes, ou null se nenhuma ação for necessária neste turno: "list_plans", "generate_pix", "list_packs", "select_pack", "send_preview_media", "get_ranking".',
+      '- "args": objeto com os parâmetros daquela tool (veja abaixo). Use {} quando a tool não pede nada.',
+      "NUNCA responda mais de uma tool por vez. NUNCA escreva nada fora do objeto JSON.",
+    ].join("\n"),
+
+    // --- Catálogo de tools e seus args ---
+    [
+      "TOOLS disponíveis e seus args:",
+      '- list_plans — mostra os planos em botões. args: {}',
+      '- generate_pix — gera a cobrança PIX de um plano. args: { "planId": "<id do plano>", "includeOrderBump": true|false }. A tool recalcula e envia o valor/código real; NÃO escreva o código PIX você mesmo.',
+      '- list_packs — mostra os packs (produtos avulsos) em botões. args: {}',
+      '- select_pack — gera a cobrança PIX de um pack. args: { "packId": "<id do pack>" }',
+      '- send_preview_media — envia as prévias de mídia de um plano. args: { "planId": "<id do plano>" }',
+      '- get_ranking — mostra o ranking de top assinantes. args: {}',
+    ].join("\n"),
+
+    // --- Segurança de dinheiro ---
+    "NUNCA diga que gerou um PIX sem usar a tool generate_pix (ou select_pack). NUNCA invente ou calcule preço você mesmo — os valores abaixo são os únicos válidos, e a tool sempre recalcula o valor real por segurança. Use exatamente os ids listados abaixo em planId/packId.",
+
     `Planos disponíveis:\n${planos}`,
     bump,
     `Packs (produtos avulsos):\n${packs}`,
+
+    // --- Exemplos concretos ---
+    [
+      "Exemplos:",
+      'Cliente pergunta os planos -> { "reply": "Claro! Olha nossas opções:", "tool": "list_plans", "args": {} }',
+      'Cliente escolhe o plano de id p1 -> { "reply": "Boa escolha! Já vou gerar seu PIX 😊", "tool": "generate_pix", "args": { "planId": "p1", "includeOrderBump": false } }',
+      'Cliente só está conversando -> { "reply": "Oi! Como posso te ajudar hoje?", "tool": null, "args": {} }',
+    ].join("\n"),
   ].filter(Boolean).join("\n\n");
 }
 
@@ -247,13 +296,14 @@ async function loadHistory(db: DB, botId: string, chatId: string): Promise<ChatM
 async function executeTool(
   db: DB,
   ctx: { funnel: Funnel; cfg: ReturnType<typeof normalizeFunnelConfig>; botId: string; chatId: string; contactId: string; tg: TelegramClient },
-  call: ToolCall,
+  tool: AiTool,
+  args: Record<string, unknown>,
 ): Promise<string> {
   const { funnel, cfg, botId, chatId, contactId, tg } = ctx;
 
   const { logOutboundMessage } = await import("@/services/telegram/funnel-webhook.service");
 
-  if (call.name === "list_plans") {
+  if (tool === "list_plans") {
     const buttons = cfg.plans.map((p) => ({ label: `${p.name} — R$ ${(p.priceCents / 100).toFixed(2).replace(".", ",")}`, value: `plan:${p.id}` }));
     const text = "Aqui estão nossos planos:";
     const sentChunks = await sendWithRetry(tg, chatId, text, buttons, "MarkdownV2");
@@ -263,9 +313,9 @@ async function executeTool(
     return JSON.stringify({ plans: cfg.plans.map((p) => ({ id: p.id, name: p.name, priceCents: p.priceCents })) });
   }
 
-  if (call.name === "generate_pix") {
-    const planId = String(call.arguments.planId ?? "");
-    const includeOrderBump = !!call.arguments.includeOrderBump;
+  if (tool === "generate_pix") {
+    const planId = String(args.planId ?? "");
+    const includeOrderBump = !!args.includeOrderBump;
     const plan = cfg.plans.find((p) => p.id === planId);
     if (!plan) return JSON.stringify({ error: "plano não encontrado" });
     const { criarCarrinho, gerarPix } = await import("./funnel-sales.service");
@@ -286,7 +336,7 @@ async function executeTool(
     return JSON.stringify({ saleId: sale.id, totalCents: withPix.totalCents, pixCopyPaste: withPix.pixCopyPaste });
   }
 
-  if (call.name === "list_packs") {
+  if (tool === "list_packs") {
     if (!cfg.packs.enabled) return JSON.stringify({ packs: [] });
     const enabled = cfg.packs.items.filter((p) => p.enabled);
     const buttons = enabled.map((p) => ({ label: `${p.name} — R$ ${(p.priceCents / 100).toFixed(2).replace(".", ",")}`, value: `pack:${p.id}` }));
@@ -298,8 +348,8 @@ async function executeTool(
     return JSON.stringify({ packs: enabled.map((p) => ({ id: p.id, name: p.name, priceCents: p.priceCents })) });
   }
 
-  if (call.name === "select_pack") {
-    const packId = String(call.arguments.packId ?? "");
+  if (tool === "select_pack") {
+    const packId = String(args.packId ?? "");
     const pack = cfg.packs.items.find((p) => p.id === packId && p.enabled);
     if (!pack) return JSON.stringify({ error: "pack não encontrado" });
     const { criarCarrinho, gerarPix } = await import("./funnel-sales.service");
@@ -315,8 +365,8 @@ async function executeTool(
     return JSON.stringify({ saleId: sale.id, totalCents: withPix.totalCents });
   }
 
-  if (call.name === "send_preview_media") {
-    const planId = String(call.arguments.planId ?? "");
+  if (tool === "send_preview_media") {
+    const planId = String(args.planId ?? "");
     const plan = cfg.plans.find((p) => p.id === planId);
     const media = plan?.customOrderBump?.media ?? [];
     if (media.length > 0) {
@@ -326,7 +376,7 @@ async function executeTool(
     return JSON.stringify({ sent: media.length });
   }
 
-  if (call.name === "get_ranking") {
+  if (tool === "get_ranking") {
     if (!cfg.ranking.enabled) return JSON.stringify({ enabled: false });
     const { topAssinantes } = await import("./funnel-analytics.service");
     const entries = await topAssinantes(db, { funnelId: funnel.id, criteria: cfg.ranking.criteria, period: cfg.ranking.period, limit: cfg.ranking.limit });
@@ -392,118 +442,103 @@ export async function handleAiModeEvent(db: DB, input: { botId: string; ev: Norm
   }
 
   for (const model of modelsToTry) {
-    // `mutatingToolCommitted` é a trava fina de money-safety desta rodada: fica
-    // true ASSIM QUE uma tool genuinamente mutante (generate_pix / select_pack) vai
-    // rodar — no MESMO ponto do dedup abaixo, ANTES do executeTool. Só ela decide
-    // retry-vs-return: se uma venda/PIX REAL pode ter sido comitado, reprocessar
-    // com outro modelo re-executaria generate_pix e geraria uma SEGUNDA cobrança —
-    // então NUNCA retentamos nesse caso. Se NENHUMA tool rodou, ou só rodaram tools
-    // NÃO-mutantes (list_plans/list_packs/send_preview_media/get_ranking — sem
-    // venda, sem PIX, nada irreversível), é totalmente seguro retentar com o próximo
-    // modelo. O flag antigo `toolExecuted` era largo demais (subia com QUALQUER
-    // tool) e travava a conversa em silêncio mesmo quando só uma tool não-mutante
-    // tinha rodado — o bug de produção que estamos consertando.
-    let mutatingToolCommitted = false;
-    // Marca do histórico ANTES desta tentativa: ao retentar (continue) restauramos
-    // o histórico pra este ponto, senão o próximo modelo receberia um assistant
-    // tool_call órfão (sem o tool result correspondente) e poderia quebrar.
-    const historyMark = history.length;
-    try {
-      const result = await chatCompletion(apiKey, { model, system, messages: history, tools: TOOLS });
-      let finalText = result.text;
+    // Uma tentativa deste modelo produziu JSON VÁLIDO? Enquanto false, o modelo
+    // ainda não "respondeu de verdade" — cada falha de validade (parse/shape/enum)
+    // ou de chamada consome uma das JSON_MAX_ATTEMPTS e retenta o MESMO modelo.
+    let handled = false;
 
-      if (result.toolCalls.length > 0) {
-        history.push({
-          role: "assistant",
-          content: result.text ?? "",
-          toolCalls: result.toolCalls.map((c) => ({ id: c.id, name: c.name, arguments: c.arguments })),
+    for (let attempt = 1; attempt <= JSON_MAX_ATTEMPTS; attempt++) {
+      // Marca do histórico ANTES desta tentativa: como só empurramos o
+      // `{role:"assistant", content: reply}` DEPOIS de um turno bem-sucedido, o
+      // histórico normalmente não muda entre tentativas — mas restauramos por
+      // segurança caso um push parcial aconteça no futuro.
+      const historyMark = history.length;
+
+      // 1) Obter e VALIDAR o JSON do turno. Qualquer falha aqui (chatCompletion
+      //    lançando OpenRouterError, JSON.parse quebrando, ou o schema rejeitando
+      //    shape/enum) é uma falha de "obter JSON válido": consome a tentativa e,
+      //    se ainda houver tentativas, retenta o MESMO modelo. Nada irreversível
+      //    aconteceu ainda (nenhuma tool rodou), então é sempre seguro retentar.
+      let parsed: z.infer<typeof AiTurnSchema>;
+      try {
+        const result = await chatCompletion(apiKey, {
+          model,
+          system,
+          messages: history,
+          tools: [],
+          responseFormat: { type: "json_object" },
         });
-        // Guarda contra o modelo devolver DUAS tool calls mutantes (generate_pix /
-        // select_pack) num único response: cada uma cria uma venda/PIX REAL, e não
-        // há trava de idempotência a jusante que impeça a segunda de comitar
-        // também. Só a PRIMEIRA tool mutante do turno executa de fato; qualquer
-        // mutante subsequente no mesmo loop é bloqueada e recebe um erro JSON no
-        // lugar (mesmo padrão de erro "esperado" já usado em executeTool, ex.:
-        // "plano não encontrado") — o modelo só perde a chance de cobrar 2x, a
-        // conversa segue normal.
-        const MUTATING_TOOLS = new Set(["generate_pix", "select_pack"]);
-        let mutatingToolsExecuted = 0;
-        for (const call of result.toolCalls) {
-          const isMutating = MUTATING_TOOLS.has(call.name);
-          if (isMutating && mutatingToolsExecuted >= 1) {
-            history.push({
-              role: "tool",
-              content: JSON.stringify({ error: "já processei uma compra nesta mensagem — se quiser outra, envie de novo" }),
-              toolCallId: call.id,
-            });
-            continue;
-          }
-          if (isMutating) {
-            // Ponto de compromisso: setamos ANTES do executeTool porque a própria
-            // execução entrega efeitos irreversíveis no meio do caminho
-            // (generate_pix comita a venda + tg.sendMessage do código PIX, e SÓ
-            // ENTÃO logOutboundMessage). Se algo dentro do loop lançar depois disto
-            // — inclusive um 500 do Neon no logOutboundMessage pós-venda — o turno
-            // já está comprometido e não pode ser reprocessado.
-            mutatingToolsExecuted++;
-            mutatingToolCommitted = true;
-          }
-          const toolResult = await executeTool(db, { funnel, cfg, botId, chatId: ev.chatId, contactId: contact.id, tg }, call);
-          history.push({ role: "tool", content: toolResult, toolCallId: call.id });
-        }
-
-        try {
-          const followUp = await chatCompletion(apiKey, { model, system, messages: history, tools: TOOLS });
-          finalText = followUp.text;
-        } catch {
-          // Follow-up falhou APÓS as tools rodarem. Se uma tool MUTANTE já comitou,
-          // reprocessar geraria PIX duplicado — parada segura (return). Se só tools
-          // não-mutantes rodaram, nada irreversível aconteceu: seguro retentar.
-          if (mutatingToolCommitted) return;
-          history.length = historyMark;
-          continue;
-        }
-      }
-
-      if (finalText) {
-        const sentChunks = await sendWithRetry(tg, ev.chatId, finalText, undefined, "MarkdownV2");
-        const { logOutboundMessage } = await import("@/services/telegram/funnel-webhook.service");
-        for (const chunk of sentChunks) {
-          await logOutboundMessage(db, { botId, chatId: ev.chatId, kind: "text", contentJson: { text: chunk } });
-        }
-        return;
-      }
-
-      // finalText vazio/em branco. Se nenhuma tool MUTANTE comitou nesta tentativa
-      // (nenhuma tool rodou, OU só rodaram tools não-mutantes), nada irreversível
-      // aconteceu — é seguro tratar como falha do modelo e tentar o próximo da
-      // lista. Isso evita o silêncio total pro usuário quando um modelo (comum em
-      // free-tier sob carga) devolve 200 com texto vazio, com ou sem tool
-      // não-mutante antes. Restaura o histórico pra não deixar tool_call órfão.
-      if (!mutatingToolCommitted) {
-        console.error(`[ai-mode-runtime] modelo ${model} devolveu resposta vazia sem tool mutante (chatId=${ev.chatId}) — tentando próximo modelo`);
+        parsed = AiTurnSchema.parse(JSON.parse(result.text));
+      } catch {
         history.length = historyMark;
-        continue; // tenta o próximo modelo da lista
+        continue; // JSON inválido / falha de chamada: retenta o mesmo modelo
       }
 
-      // Tool mutante já executada e entregou seus próprios efeitos (ex.: PIX) direto
-      // ao cliente via sendWithRetry/logOutboundMessage dentro de executeTool — o
-      // usuário NÃO fica em silêncio total aqui, só sem a mensagem de fechamento do
-      // modelo. Não é seguro reprocessar (risco de cobrança duplicada), então apenas
-      // retornamos, registrando a ocorrência para observabilidade.
-      console.error(`[ai-mode-runtime] modelo ${model} devolveu follow-up vazio após tool mutante já executada (chatId=${ev.chatId})`);
-      return;
-    } catch {
-      // Se uma tool MUTANTE já comitou (flag setado antes do executeTool), a falha
-      // aconteceu DURANTE ou APÓS a venda/PIX — efeitos irreversíveis já podem ter
-      // sido entregues. Parada segura: retornar, nunca reprocessar (evita PIX
-      // duplicado). Se a falha ocorreu antes de qualquer tool mutante (chamada
-      // inicial do modelo, OU durante uma tool não-mutante), nada irreversível
-      // aconteceu — é seguro tentar o próximo modelo. Restaura o histórico primeiro.
-      if (mutatingToolCommitted) return;
-      history.length = historyMark;
-      continue; // tenta o próximo modelo da lista — nenhum erro sobe pro webhook
+      // Turno degenerado: reply em branco E nenhuma tool = o modelo "respondeu"
+      // sem dizer nem fazer nada (comum em free-tier sob carga). Isso deixaria o
+      // cliente em silêncio total — o bug de produção que rounds anteriores
+      // consertaram. É money-safe (tool null => nada irreversível), então tratamos
+      // como falha de tentativa: retenta o mesmo modelo e, esgotado, cai pro próximo.
+      if (parsed.tool === null && !parsed.reply.trim()) {
+        history.length = historyMark;
+        console.error(`[ai-mode-runtime] modelo ${model} devolveu turno vazio (reply em branco, sem tool) (chatId=${ev.chatId})`);
+        continue;
+      }
+
+      // 2) JSON válido obtido. A partir daqui NÃO retentamos o mesmo modelo (isso
+      //    re-chamaria chatCompletion e poderia re-executar uma tool mutante). Só
+      //    resta despachar. `mutatingToolCommitted` é a trava fina de money-safety:
+      //    fica true no INSTANTE em que decidimos executar uma tool mutante
+      //    (generate_pix/select_pack), ANTES do executeTool — commit-before-side-
+      //    effect. Uma vez true, qualquer falha subsequente (ex.: entrega do reply
+      //    falhando, 500 do Neon no log pós-venda) NUNCA pode disparar retry/troca
+      //    de modelo, senão geraria uma SEGUNDA cobrança. Este é o invariante mais
+      //    importante do arquivo.
+      let mutatingToolCommitted = false;
+      const isMutating = parsed.tool !== null && MUTATING_TOOLS.has(parsed.tool);
+      try {
+        // Envia o texto do modelo ANTES da tool (enquadramento natural "aqui vai"
+        // antes da mensagem autoritativa da tool, ex.: o código PIX real). Se o
+        // reply for vazio/em branco, não manda mensagem nenhuma — só a mensagem da
+        // própria tool (se houver) sai.
+        if (parsed.reply.trim()) {
+          const sentChunks = await sendWithRetry(tg, ev.chatId, parsed.reply, undefined, "MarkdownV2");
+          const { logOutboundMessage } = await import("@/services/telegram/funnel-webhook.service");
+          for (const chunk of sentChunks) {
+            await logOutboundMessage(db, { botId, chatId: ev.chatId, kind: "text", contentJson: { text: chunk } });
+          }
+        }
+
+        if (parsed.tool !== null) {
+          // Ponto de compromisso: setar ANTES do executeTool. generate_pix comita a
+          // venda + envia o código PIX + só então logOutboundMessage; se algo depois
+          // deste ponto lançar, o turno já está comprometido e não pode reprocessar.
+          if (isMutating) mutatingToolCommitted = true;
+          await executeTool(db, { funnel, cfg, botId, chatId: ev.chatId, contactId: contact.id, tg }, parsed.tool, parsed.args);
+        }
+
+        // Turno bem-sucedido: registra o texto do modelo no histórico (sem mais o
+        // protocolo nativo tool_calls / role:"tool").
+        history.push({ role: "assistant", content: parsed.reply });
+        handled = true;
+      } catch {
+        // Falha DEPOIS de já termos JSON válido. Se uma tool mutante já comitou,
+        // efeitos irreversíveis (venda/PIX) podem ter sido entregues — parada
+        // segura: retornar, nunca reprocessar. Se nada mutante comitou (reply
+        // falhou, ou tool não-mutante quebrou), nada irreversível aconteceu: é
+        // seguro cair pro próximo modelo da lista.
+        if (mutatingToolCommitted) return;
+        history.length = historyMark;
+        console.error(`[ai-mode-runtime] modelo ${model} falhou ao entregar turno (tool não-mutante/reply) (chatId=${ev.chatId}) — tentando próximo modelo`);
+      }
+
+      break; // JSON válido já foi obtido nesta tentativa; sai do loop de tentativas.
     }
+
+    if (handled) return;
+    // Este modelo esgotou as JSON_MAX_ATTEMPTS sem JSON válido, OU obteve JSON
+    // válido mas falhou na entrega de forma não-mutante (seguro) — tenta o próximo
+    // modelo de modelsToTry. Nenhum erro sobe pro webhook.
   }
 
   // Todas as tentativas falharam: degrada o contato e processa esta mensagem pelo motor clássico.

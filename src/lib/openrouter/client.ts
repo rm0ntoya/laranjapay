@@ -21,7 +21,19 @@ export class OpenRouterError extends Error {
  *  Sem proxy — API pública, não exige IP fixo (diferente de Asaas/OnlyUp/GGPix). */
 export async function chatCompletion(
   apiKey: string,
-  input: { model: string; system: string; messages: ChatMessage[]; tools: Tool[] },
+  input: {
+    model: string;
+    system: string;
+    messages: ChatMessage[];
+    tools: Tool[];
+    // Quando presente, força o provedor a restringir a saída bruta do modelo a
+    // JSON válido (suportado por modelos OpenAI-compatible). NÃO garante o nosso
+    // schema específico — só reduz a frequência de JSON malformado na fonte; a
+    // validação do formato exato continua sendo feita por Zod no chamador. Quando
+    // OMITIDO, o body sai byte-idêntico ao de antes desta feature (sem a chave
+    // `response_format`), preservando o outro chamador (funnel-jobs.service.ts).
+    responseFormat?: { type: "json_object" };
+  },
 ): Promise<ChatCompletionResult> {
   const body = {
     model: input.model,
@@ -47,6 +59,7 @@ export async function chatCompletion(
       type: "function",
       function: { name: t.name, description: t.description, parameters: t.parameters },
     })),
+    ...(input.responseFormat ? { response_format: input.responseFormat } : {}),
   };
   try {
     const res = await fetch("https://openrouter.ai/api/v1/chat/completions", {
