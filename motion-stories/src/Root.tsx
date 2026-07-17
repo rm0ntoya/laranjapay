@@ -11,6 +11,12 @@ import { DashboardUI } from './ui/DashboardUI';
 import { SaqueAutomaticoUI } from './ui/SaqueAutomaticoUI';
 import { TempKeyUI } from './ui/TempKeyUI';
 import { WhatsAppUI } from './ui/WhatsAppUI';
+import { S01Intro } from './scenes/S01Intro';
+import { S04Interstitial } from './scenes/S04Interstitial';
+import { S06Interstitial } from './scenes/S06Interstitial';
+import { S09TextoFinal } from './scenes/S09TextoFinal';
+import { S10Outro } from './scenes/S10Outro';
+import { T } from './lib/timings';
 
 const TEMP_KEY = 'a3f9c2e1-7b4d-4e88-9f21-c0d5a6b83e47';
 
@@ -247,6 +253,46 @@ export const RemotionRoot = () => (
       id="DevZap"
       component={DevZap}
       durationInFrames={150}
+      fps={30}
+      width={1080}
+      height={1920}
+    />
+    <Composition
+      id="DevS01"
+      component={S01Intro}
+      durationInFrames={T.s01.dur}
+      fps={30}
+      width={1080}
+      height={1920}
+    />
+    <Composition
+      id="DevS04"
+      component={S04Interstitial}
+      durationInFrames={T.s04.dur}
+      fps={30}
+      width={1080}
+      height={1920}
+    />
+    <Composition
+      id="DevS06"
+      component={S06Interstitial}
+      durationInFrames={T.s06.dur}
+      fps={30}
+      width={1080}
+      height={1920}
+    />
+    <Composition
+      id="DevS09"
+      component={S09TextoFinal}
+      durationInFrames={T.s09.dur}
+      fps={30}
+      width={1080}
+      height={1920}
+    />
+    <Composition
+      id="DevS10"
+      component={S10Outro}
+      durationInFrames={T.s10.dur}
       fps={30}
       width={1080}
       height={1920}
