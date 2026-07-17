@@ -106,7 +106,10 @@ const PIX_CLAIM_TERMS = [
   "aguarde", "aguarda",
   "enviando", "enviado", "enviada",
   "ai esta", "esta sendo", "ja vou",
-  "confirma", "rapidinho",
+  // "confirma"/"rapidinho" ficaram FORA de propósito: são palavras comuns de venda
+  // ("você confirma o pagamento via pix?") e disparavam falso positivo — que no funil
+  // de plano único poderia escalar até o resgate determinístico gerar um PIX que o
+  // cliente nunca pediu. Só termos que afirmam geração/envio EM ANDAMENTO entram aqui.
 ];
 /** Normaliza pra matching tolerante a acento: "está" -> "esta", "aí" -> "ai". */
 function normalizeForMatch(s: string): string {
