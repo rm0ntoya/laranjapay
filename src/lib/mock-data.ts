@@ -46,6 +46,9 @@ export interface Transacao {
   documento?: string;
   descricao?: string;
   valor: number;
+  valorBruto?: number;
+  taxa?: number;
+  valorLiquido?: number;
   data: string; // ISO
   geradaPorApi?: boolean;
 }

@@ -84,12 +84,21 @@ function ExtratoDetail() {
         : "bg-muted text-muted-foreground";
   const amountClass = tx.tipo === "recebido" ? "text-success" : "text-foreground";
 
+  const temTaxa = tx.taxa != null && tx.taxa > 0;
+
   const rows: [string, string | undefined][] = [
     ["Data e hora", `${formatDate(tx.data)} às ${formatTime(tx.data)}`],
     ["Tipo", tx.tipo === "taxa" ? "Taxa" : `PIX ${tipoLabel.toLowerCase()}`],
     ["Contraparte", tx.banco ? `${tx.contraparte} · ${tx.banco}` : tx.contraparte],
     ["Documento", tx.documento],
     ["Descrição", tx.descricao],
+    ...(temTaxa
+      ? ([
+          ["Valor bruto", formatBRL(tx.valorBruto ?? tx.valor)],
+          ["Taxa", `− ${formatBRL(tx.taxa!)}`],
+          ["Valor líquido", formatBRL(tx.valorLiquido ?? tx.valor)],
+        ] as [string, string | undefined][])
+      : []),
   ];
 
   const handleCopyId = () => {

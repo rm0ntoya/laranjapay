@@ -19,6 +19,9 @@ export function toTxView(t: Transacao): TxView {
     status: STATUS[t.estado] ?? 'pendente',
     contraparte: t.contraparte ?? 'LaranjaPay',
     valor: centsToReais(t.valorBaseCents),
+    valorBruto: centsToReais(t.valorBaseCents),
+    taxa: centsToReais(t.taxaCents),
+    valorLiquido: centsToReais(t.liquidoCents),
     data: t.createdAt.toISOString(),
     // reenvio de webhook (extrato) só faz sentido pra cobrança (cash-in) gerada via API
     geradaPorApi: t.direcao === 'cash_in' && t.apiAppId != null,

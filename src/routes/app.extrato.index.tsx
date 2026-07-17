@@ -64,7 +64,7 @@ function csvField(value: string): string {
 
 /** Serializa as transações já carregadas em CSV e dispara o download — 100% client-side. */
 function exportCsv(rows: Transacao[]) {
-  const header = ["Data", "Hora", "Tipo", "Contraparte", "Status", "Valor (R$)"];
+  const header = ["Data", "Hora", "Tipo", "Contraparte", "Status", "Valor bruto (R$)", "Taxa (R$)", "Valor líquido (R$)"];
   const lines = rows.map((t) =>
     [
       formatDate(t.data),
@@ -72,7 +72,9 @@ function exportCsv(rows: Transacao[]) {
       TIPO_LABEL[t.tipo],
       csvField(t.contraparte),
       STATUS_LABEL[t.status],
-      t.valor.toFixed(2).replace(".", ","),
+      (t.valorBruto ?? t.valor).toFixed(2).replace(".", ","),
+      (t.taxa ?? 0).toFixed(2).replace(".", ","),
+      (t.valorLiquido ?? t.valor).toFixed(2).replace(".", ","),
     ]
       .map(csvField)
       .join(";"),
@@ -118,12 +120,21 @@ function ReceiptModal({
   const sign = tx.tipo === "recebido" ? "+" : "−";
   const Icon = tx.tipo === "recebido" ? ArrowDownLeft : tx.tipo === "enviado" ? ArrowUpRight : Minus;
 
+  const temTaxa = tx.taxa != null && tx.taxa > 0;
+
   const rows: [string, string | undefined][] = [
     ["Data e hora", `${formatDate(tx.data)} às ${formatTime(tx.data)}`],
     ["Tipo", tx.tipo === "taxa" ? "Taxa" : `PIX ${TIPO_LABEL[tx.tipo].toLowerCase()}`],
     ["Contraparte", tx.banco ? `${tx.contraparte} · ${tx.banco}` : tx.contraparte],
     ["CPF/CNPJ", tx.documento],
     ["Descrição", tx.descricao],
+    ...(temTaxa
+      ? ([
+          ["Valor bruto", formatBRL(tx.valorBruto ?? tx.valor)],
+          ["Taxa", `− ${formatBRL(tx.taxa!)}`],
+          ["Valor líquido", formatBRL(tx.valorLiquido ?? tx.valor)],
+        ] as [string, string | undefined][])
+      : []),
   ];
 
   function copiarId() {
