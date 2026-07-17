@@ -4,7 +4,7 @@ import { adminMiddleware } from './admin.functions';
 
 export const getPlatformSettingsFn = createServerFn({ method: 'GET' }).middleware([adminMiddleware]).handler(async () => {
   const { getDb } = await import('@/lib/server/db.server');
-  const { isKycEnabled, getWalletSettings, isTempPixKeyEnabled, isAsaasSandboxEnabled, isEfiSandboxEnabled } = await import('@/services/platform-settings');
+  const { isKycEnabled, getWalletSettings, isTempPixKeyEnabled, isAsaasSandboxEnabled, isEfiSandboxEnabled, isEfiPixKeyEnabled } = await import('@/services/platform-settings');
   const db = getDb();
   return {
     kycEnabled: await isKycEnabled(db),
@@ -12,6 +12,7 @@ export const getPlatformSettingsFn = createServerFn({ method: 'GET' }).middlewar
     tempPixKeyEnabled: await isTempPixKeyEnabled(db),
     asaasSandboxEnabled: await isAsaasSandboxEnabled(db),
     efiSandboxEnabled: await isEfiSandboxEnabled(db),
+    efiPixKeyEnabled: await isEfiPixKeyEnabled(db),
   };
 });
 
@@ -70,6 +71,25 @@ export const setTempPixKeyEnabledFn = createServerFn({ method: 'POST' }).middlew
       actorUserId: context.adminUserId,
       action: 'admin.platform.temp_pix_key_enabled',
       resource: JSON.stringify(data),
+      ip: context.ip,
+      userAgent: context.userAgent,
+      result: 'success',
+    });
+    return { ok: true as const };
+  });
+
+export const setEfiPixKeyEnabledFn = createServerFn({ method: 'POST' }).middleware([adminMiddleware])
+  .inputValidator(z.object({ enabled: z.boolean() }))
+  .handler(async ({ context, data }) => {
+    const { getDb } = await import('@/lib/server/db.server');
+    const { setEfiPixKeyEnabled } = await import('@/services/platform-settings');
+    const { adminAudit } = await import('@/services/admin/access');
+    const db = getDb();
+    await setEfiPixKeyEnabled(db, data.enabled);
+    await adminAudit(db, {
+      actorUserId: context.adminUserId,
+      action: data.enabled ? 'admin.platform.efi_pix_key_enable' : 'admin.platform.efi_pix_key_disable',
+      resource: 'global',
       ip: context.ip,
       userAgent: context.userAgent,
       result: 'success',

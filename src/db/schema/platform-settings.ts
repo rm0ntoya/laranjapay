@@ -28,6 +28,11 @@ export const platformSettings = pgTable('platform_settings', {
   // resolvida pelo usuário acordado, todo uso da Efí resolve as credenciais *_SANDBOX e sai
   // pela base https://pix-h.api.efipay.com.br. Nenhuma chamada real contra produção nesta sessão.
   efiSandboxEnabled: boolean('efi_sandbox_enabled').notNull().default(true),
+  // Feature flag da chave Pix temporária via Efí (Task C, espelha tempPixKeyEnabled):
+  // precisa TAMBÉM de process.env.EFI_PIX_KEY_ENABLED === 'true' (kill switch de deploy).
+  efiPixKeyEnabled: boolean('efi_pix_key_enabled').notNull().default(false),
+  // CAS pro rate-limit entre criações de EVP na Efí — mesmo padrão de tempPixKeyLastCreateAttemptAt.
+  efiPixKeyLastCreateAttemptAt: timestamp('efi_pix_key_last_create_attempt_at', { withTimezone: true }),
   // Janela global de rate-limit da consulta DICT (Asaas: 5/min por conta; nossa margem: 4).
   // Mesmo padrão CAS do tempPixKeyLastCreateAttemptAt — UPDATE condicional, sem lock.
   dictWindowStartedAt: timestamp('dict_window_started_at', { withTimezone: true }),

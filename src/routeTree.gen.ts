@@ -93,6 +93,7 @@ import { Route as ApiCronNotificacaoTesteDeliverRouteImport } from './routes/api
 import { Route as ApiCronLiberarComissoesRouteImport } from './routes/api/cron/liberar-comissoes'
 import { Route as ApiCronFunnelJobsRouteImport } from './routes/api/cron/funnel-jobs'
 import { Route as ApiCronFlowJobsRouteImport } from './routes/api/cron/flow-jobs'
+import { Route as ApiCronEfiPixKeyMaintenanceRouteImport } from './routes/api/cron/efi-pix-key-maintenance'
 import { Route as ApiCronDeliverWebhooksRouteImport } from './routes/api/cron/deliver-webhooks'
 import { Route as ApiCronCobrancaRemindersRouteImport } from './routes/api/cron/cobranca-reminders'
 import { Route as ApiCronCardBalanceReleaseRouteImport } from './routes/api/cron/card-balance-release'
@@ -560,6 +561,12 @@ const ApiCronFlowJobsRoute = ApiCronFlowJobsRouteImport.update({
   path: '/api/cron/flow-jobs',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiCronEfiPixKeyMaintenanceRoute =
+  ApiCronEfiPixKeyMaintenanceRouteImport.update({
+    id: '/api/cron/efi-pix-key-maintenance',
+    path: '/api/cron/efi-pix-key-maintenance',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiCronDeliverWebhooksRoute = ApiCronDeliverWebhooksRouteImport.update({
   id: '/api/cron/deliver-webhooks',
   path: '/api/cron/deliver-webhooks',
@@ -851,6 +858,7 @@ export interface FileRoutesByFullPath {
   '/api/cron/card-balance-release': typeof ApiCronCardBalanceReleaseRoute
   '/api/cron/cobranca-reminders': typeof ApiCronCobrancaRemindersRoute
   '/api/cron/deliver-webhooks': typeof ApiCronDeliverWebhooksRoute
+  '/api/cron/efi-pix-key-maintenance': typeof ApiCronEfiPixKeyMaintenanceRoute
   '/api/cron/flow-jobs': typeof ApiCronFlowJobsRoute
   '/api/cron/funnel-jobs': typeof ApiCronFunnelJobsRoute
   '/api/cron/liberar-comissoes': typeof ApiCronLiberarComissoesRoute
@@ -970,6 +978,7 @@ export interface FileRoutesByTo {
   '/api/cron/card-balance-release': typeof ApiCronCardBalanceReleaseRoute
   '/api/cron/cobranca-reminders': typeof ApiCronCobrancaRemindersRoute
   '/api/cron/deliver-webhooks': typeof ApiCronDeliverWebhooksRoute
+  '/api/cron/efi-pix-key-maintenance': typeof ApiCronEfiPixKeyMaintenanceRoute
   '/api/cron/flow-jobs': typeof ApiCronFlowJobsRoute
   '/api/cron/funnel-jobs': typeof ApiCronFunnelJobsRoute
   '/api/cron/liberar-comissoes': typeof ApiCronLiberarComissoesRoute
@@ -1100,6 +1109,7 @@ export interface FileRoutesById {
   '/api/cron/card-balance-release': typeof ApiCronCardBalanceReleaseRoute
   '/api/cron/cobranca-reminders': typeof ApiCronCobrancaRemindersRoute
   '/api/cron/deliver-webhooks': typeof ApiCronDeliverWebhooksRoute
+  '/api/cron/efi-pix-key-maintenance': typeof ApiCronEfiPixKeyMaintenanceRoute
   '/api/cron/flow-jobs': typeof ApiCronFlowJobsRoute
   '/api/cron/funnel-jobs': typeof ApiCronFunnelJobsRoute
   '/api/cron/liberar-comissoes': typeof ApiCronLiberarComissoesRoute
@@ -1231,6 +1241,7 @@ export interface FileRouteTypes {
     | '/api/cron/card-balance-release'
     | '/api/cron/cobranca-reminders'
     | '/api/cron/deliver-webhooks'
+    | '/api/cron/efi-pix-key-maintenance'
     | '/api/cron/flow-jobs'
     | '/api/cron/funnel-jobs'
     | '/api/cron/liberar-comissoes'
@@ -1350,6 +1361,7 @@ export interface FileRouteTypes {
     | '/api/cron/card-balance-release'
     | '/api/cron/cobranca-reminders'
     | '/api/cron/deliver-webhooks'
+    | '/api/cron/efi-pix-key-maintenance'
     | '/api/cron/flow-jobs'
     | '/api/cron/funnel-jobs'
     | '/api/cron/liberar-comissoes'
@@ -1479,6 +1491,7 @@ export interface FileRouteTypes {
     | '/api/cron/card-balance-release'
     | '/api/cron/cobranca-reminders'
     | '/api/cron/deliver-webhooks'
+    | '/api/cron/efi-pix-key-maintenance'
     | '/api/cron/flow-jobs'
     | '/api/cron/funnel-jobs'
     | '/api/cron/liberar-comissoes'
@@ -1571,6 +1584,7 @@ export interface RootRouteChildren {
   ApiCronCardBalanceReleaseRoute: typeof ApiCronCardBalanceReleaseRoute
   ApiCronCobrancaRemindersRoute: typeof ApiCronCobrancaRemindersRoute
   ApiCronDeliverWebhooksRoute: typeof ApiCronDeliverWebhooksRoute
+  ApiCronEfiPixKeyMaintenanceRoute: typeof ApiCronEfiPixKeyMaintenanceRoute
   ApiCronFlowJobsRoute: typeof ApiCronFlowJobsRoute
   ApiCronFunnelJobsRoute: typeof ApiCronFunnelJobsRoute
   ApiCronLiberarComissoesRoute: typeof ApiCronLiberarComissoesRoute
@@ -2207,6 +2221,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiCronFlowJobsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/cron/efi-pix-key-maintenance': {
+      id: '/api/cron/efi-pix-key-maintenance'
+      path: '/api/cron/efi-pix-key-maintenance'
+      fullPath: '/api/cron/efi-pix-key-maintenance'
+      preLoaderRoute: typeof ApiCronEfiPixKeyMaintenanceRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/cron/deliver-webhooks': {
       id: '/api/cron/deliver-webhooks'
       path: '/api/cron/deliver-webhooks'
@@ -2767,6 +2788,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiCronCardBalanceReleaseRoute: ApiCronCardBalanceReleaseRoute,
   ApiCronCobrancaRemindersRoute: ApiCronCobrancaRemindersRoute,
   ApiCronDeliverWebhooksRoute: ApiCronDeliverWebhooksRoute,
+  ApiCronEfiPixKeyMaintenanceRoute: ApiCronEfiPixKeyMaintenanceRoute,
   ApiCronFlowJobsRoute: ApiCronFlowJobsRoute,
   ApiCronFunnelJobsRoute: ApiCronFunnelJobsRoute,
   ApiCronLiberarComissoesRoute: ApiCronLiberarComissoesRoute,

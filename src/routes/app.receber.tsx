@@ -26,6 +26,11 @@ import {
   getChaveTemporariaAtualFn,
   encerrarChaveTemporariaFn,
 } from "@/lib/api/temporary-pix-key.functions";
+import {
+  criarChaveEfiFn,
+  getChaveEfiAtualFn,
+  encerrarChaveEfiFn,
+} from "@/lib/api/efi-pix-key.functions";
 import type { WalletId } from "@/lib/payments/types";
 import { PageHeader } from "@/components/ui-pro/PageHeader";
 import { StatCard } from "@/components/ui-pro/StatCard";
@@ -34,6 +39,66 @@ import { EmptyState } from "@/components/ui-pro/EmptyState";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 type ChaveTemporariaAtual = Awaited<ReturnType<typeof getChaveTemporariaAtualFn>>;
+
+/**
+ * Hook genérico que orquestra o ciclo "gerar/consultar/encerrar" de uma chave Pix
+ * temporária qualquer — extraído pra ser instanciado 2x em `Receber` (aba Asaas
+ * existente, sem mudar comportamento, e aba Efí nova), em vez de duplicar a lógica de
+ * useQuery/useMutation/countdown que antes vivia hardcoded direto no componente. As 3
+ * fns (criar/consultar/encerrar) são injetadas via props — nenhuma das duas instâncias
+ * importa a outra nem cruza dados; cada uma tem sua própria queryKey.
+ */
+function useChaveTemporaria(opts: {
+  queryKey: string;
+  enabled: boolean;
+  criarFn: () => Promise<ChaveTemporariaAtual>;
+  getAtualFn: () => Promise<ChaveTemporariaAtual>;
+  encerrarFn: (args: { data: { sessionId: string } }) => Promise<{ closed: boolean }>;
+}) {
+  const query = useQuery({
+    queryKey: [opts.queryKey],
+    queryFn: () => opts.getAtualFn(),
+    refetchInterval: opts.enabled ? 5_000 : false,
+    enabled: opts.enabled,
+  });
+
+  // Contador local (tick de 1s) derivado do `expiresInSeconds` retornado pelo servidor a
+  // cada refetch (a cada 5s) — evita que o número trave entre refetches. `countdownTotal`
+  // guarda o valor observado no primeiro tick da sessão atual, só pra normalizar o
+  // progresso do anel.
+  const [countdown, setCountdown] = useState(0);
+  const [countdownTotal, setCountdownTotal] = useState(0);
+  useEffect(() => {
+    if (!query.data) {
+      setCountdown(0);
+      setCountdownTotal(0);
+      return;
+    }
+    setCountdown(query.data.expiresInSeconds);
+    setCountdownTotal(query.data.expiresInSeconds);
+    const id = setInterval(() => setCountdown((c) => Math.max(0, c - 1)), 1000);
+    return () => clearInterval(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [query.data?.id]);
+
+  const gerar = useMutation({
+    mutationFn: () => opts.criarFn(),
+    onSuccess: () => query.refetch(),
+    onError: (e: Error) =>
+      toast.error(e.message || "Não foi possível gerar a chave temporária. Tente novamente."),
+  });
+
+  const encerrar = useMutation({
+    mutationFn: (sessionId: string) => opts.encerrarFn({ data: { sessionId } }),
+    onSuccess: () => {
+      toast.success("Chave temporária encerrada.");
+      query.refetch();
+    },
+    onError: (e: Error) => toast.error(e.message || "Não foi possível encerrar a chave agora."),
+  });
+
+  return { query, countdown, countdownTotal, gerar, encerrar };
+}
 
 export const Route = createFileRoute("/app/receber")({
   head: () => ({ meta: [{ title: "Receber via PIX — LaranjaPay" }] }),
@@ -597,50 +662,24 @@ function Receber() {
   const [feeRetryNonce, setFeeRetryNonce] = useState(0);
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const [activeTab, setActiveTab] = useState<"cobranca" | "temporaria">("cobranca");
+  const [activeTab, setActiveTab] = useState<"cobranca" | "temporaria" | "temporaria-efi">("cobranca");
 
-  const tempKeyQuery = useQuery({
-    queryKey: ["temp-pix-key-current"],
-    queryFn: () => getChaveTemporariaAtualFn(),
-    refetchInterval: activeTab === "temporaria" ? 5_000 : false,
+  const asaasTemp = useChaveTemporaria({
+    queryKey: "temp-pix-key-current",
     enabled: activeTab === "temporaria",
+    criarFn: criarChaveTemporariaFn,
+    getAtualFn: getChaveTemporariaAtualFn,
+    encerrarFn: encerrarChaveTemporariaFn,
   });
 
-  // Contador local (tick de 1s) derivado do `expiresInSeconds` retornado pelo
-  // servidor a cada refetch (a cada 5s) — evita que o número trave entre
-  // refetches. `countdownTotal` guarda o valor observado no primeiro tick da
-  // sessão atual, só pra normalizar o progresso do anel (não é o TTL exato do
-  // backend; se a página recarrega no meio da sessão, o anel some do ponto em
-  // que a sessão foi observada, não do início real — comportamento aceitável).
-  const [countdown, setCountdown] = useState(0);
-  const [countdownTotal, setCountdownTotal] = useState(0);
-  useEffect(() => {
-    if (!tempKeyQuery.data) {
-      setCountdown(0);
-      setCountdownTotal(0);
-      return;
-    }
-    setCountdown(tempKeyQuery.data.expiresInSeconds);
-    setCountdownTotal(tempKeyQuery.data.expiresInSeconds);
-    const id = setInterval(() => setCountdown((c) => Math.max(0, c - 1)), 1000);
-    return () => clearInterval(id);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tempKeyQuery.data?.id]);
-
-  const gerarChaveTemp = useMutation({
-    mutationFn: () => criarChaveTemporariaFn(),
-    onSuccess: () => tempKeyQuery.refetch(),
-    onError: (e: Error) =>
-      toast.error(e.message || "Não foi possível gerar a chave temporária. Tente novamente."),
-  });
-
-  const encerrarChaveTemp = useMutation({
-    mutationFn: (sessionId: string) => encerrarChaveTemporariaFn({ data: { sessionId } }),
-    onSuccess: () => {
-      toast.success("Chave temporária encerrada.");
-      tempKeyQuery.refetch();
-    },
-    onError: (e: Error) => toast.error(e.message || "Não foi possível encerrar a chave agora."),
+  // Chave temporária via Efí (Task C) — MESMO hook genérico, fns e queryKey
+  // completamente separadas da instância Asaas acima. Nenhum estado é compartilhado.
+  const efiTemp = useChaveTemporaria({
+    queryKey: "efi-pix-key-current",
+    enabled: activeTab === "temporaria-efi",
+    criarFn: criarChaveEfiFn,
+    getAtualFn: getChaveEfiAtualFn,
+    encerrarFn: encerrarChaveEfiFn,
   });
 
   const { data: activeWalletsData, isLoading: walletsLoading } = useQuery({
@@ -879,7 +918,7 @@ function Receber() {
 
       <Tabs
         value={activeTab}
-        onValueChange={(v) => setActiveTab(v as "cobranca" | "temporaria")}
+        onValueChange={(v) => setActiveTab(v as "cobranca" | "temporaria" | "temporaria-efi")}
         className="mt-6"
       >
         <TabsList className="h-11 gap-1 p-1">
@@ -888,6 +927,9 @@ function Receber() {
           </TabsTrigger>
           <TabsTrigger value="temporaria" className="gap-1.5 px-4">
             <KeyRound className="h-4 w-4" /> Chave temporária
+          </TabsTrigger>
+          <TabsTrigger value="temporaria-efi" className="gap-1.5 px-4">
+            <KeyRound className="h-4 w-4" /> Chave temporária (Efí)
           </TabsTrigger>
         </TabsList>
 
@@ -1129,18 +1171,40 @@ function Receber() {
           <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px] lg:items-start">
             <div className="mx-auto w-full max-w-md lg:mx-0 lg:max-w-none">
               <ChaveTemporariaPanel
-                isLoading={tempKeyQuery.isLoading}
-                isError={tempKeyQuery.isError}
-                onRetry={() => tempKeyQuery.refetch()}
-                data={tempKeyQuery.data ?? null}
-                countdown={countdown}
-                countdownTotal={countdownTotal}
-                onGerar={() => gerarChaveTemp.mutate()}
-                gerarPending={gerarChaveTemp.isPending}
+                isLoading={asaasTemp.query.isLoading}
+                isError={asaasTemp.query.isError}
+                onRetry={() => asaasTemp.query.refetch()}
+                data={asaasTemp.query.data ?? null}
+                countdown={asaasTemp.countdown}
+                countdownTotal={asaasTemp.countdownTotal}
+                onGerar={() => asaasTemp.gerar.mutate()}
+                gerarPending={asaasTemp.gerar.isPending}
                 onEncerrar={() => {
-                  if (tempKeyQuery.data) encerrarChaveTemp.mutate(tempKeyQuery.data.id);
+                  if (asaasTemp.query.data) asaasTemp.encerrar.mutate(asaasTemp.query.data.id);
                 }}
-                encerrarPending={encerrarChaveTemp.isPending}
+                encerrarPending={asaasTemp.encerrar.isPending}
+              />
+            </div>
+            <ChaveTemporariaInfo />
+          </div>
+        </TabsContent>
+
+        <TabsContent value="temporaria-efi" className="mt-6">
+          <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px] lg:items-start">
+            <div className="mx-auto w-full max-w-md lg:mx-0 lg:max-w-none">
+              <ChaveTemporariaPanel
+                isLoading={efiTemp.query.isLoading}
+                isError={efiTemp.query.isError}
+                onRetry={() => efiTemp.query.refetch()}
+                data={efiTemp.query.data ?? null}
+                countdown={efiTemp.countdown}
+                countdownTotal={efiTemp.countdownTotal}
+                onGerar={() => efiTemp.gerar.mutate()}
+                gerarPending={efiTemp.gerar.isPending}
+                onEncerrar={() => {
+                  if (efiTemp.query.data) efiTemp.encerrar.mutate(efiTemp.query.data.id);
+                }}
+                encerrarPending={efiTemp.encerrar.isPending}
               />
             </div>
             <ChaveTemporariaInfo />

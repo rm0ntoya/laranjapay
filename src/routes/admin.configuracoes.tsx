@@ -3,8 +3,9 @@ import { createFileRoute } from '@tanstack/react-router';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { ShieldCheck, Mail, Wallet, KeyRound, Trash2 } from 'lucide-react';
-import { getPlatformSettingsFn, setKycEnabledFn, setWalletSettingsFn, setTempPixKeyEnabledFn, sendKycFeeAnnouncementFn } from '@/lib/api/admin-platform.functions';
+import { getPlatformSettingsFn, setKycEnabledFn, setWalletSettingsFn, setTempPixKeyEnabledFn, setEfiPixKeyEnabledFn, sendKycFeeAnnouncementFn } from '@/lib/api/admin-platform.functions';
 import { getTempPixKeyPoolStatusFn, listTempPixKeysFn, deleteTempPixKeysFn, deleteAllTempPixKeysFn } from '@/lib/api/admin-temp-pix-key.functions';
+import { getEfiPixKeyPoolStatusFn } from '@/lib/api/admin-efi-pix-key.functions';
 import { Switch } from '@/components/ui/switch';
 import { Badge } from '@/components/ui/badge';
 import type { WalletSettings } from '@/services/platform-settings';
@@ -46,6 +47,11 @@ function Configuracoes() {
     queryFn: () => getTempPixKeyPoolStatusFn(),
     refetchInterval: 30_000,
   });
+  const { data: efiPool, isLoading: efiPoolLoading } = useQuery({
+    queryKey: ['admin-efi-pix-key-pool'],
+    queryFn: () => getEfiPixKeyPoolStatusFn(),
+    refetchInterval: 30_000,
+  });
 
   const toggle = useMutation({
     mutationFn: (enabled: boolean) => setKycEnabledFn({ data: { enabled } }),
@@ -72,6 +78,15 @@ function Configuracoes() {
     onSuccess: (_r, enabled) => {
       qc.setQueryData(['admin-platform-settings'], (old: typeof data) => (old ? { ...old, tempPixKeyEnabled: enabled } : old));
       toast.success(enabled ? 'Chave Pix temporária ativada no banco.' : 'Chave Pix temporária desativada.');
+    },
+    onError: () => toast.error('Não foi possível atualizar a configuração.'),
+  });
+
+  const efiPixKeyToggle = useMutation({
+    mutationFn: (enabled: boolean) => setEfiPixKeyEnabledFn({ data: { enabled } }),
+    onSuccess: (_r, enabled) => {
+      qc.setQueryData(['admin-platform-settings'], (old: typeof data) => (old ? { ...old, efiPixKeyEnabled: enabled } : old));
+      toast.success(enabled ? 'Chave Pix temporária (Efí) ativada no banco.' : 'Chave Pix temporária (Efí) desativada.');
     },
     onError: () => toast.error('Não foi possível atualizar a configuração.'),
   });
@@ -254,6 +269,70 @@ function Configuracoes() {
                 Última tentativa de criação:{' '}
                 {pool?.lastCreateAttemptAt
                   ? new Date(pool.lastCreateAttemptAt).toLocaleString('pt-BR')
+                  : 'nunca'}
+              </p>
+            </>
+          )}
+        </div>
+      </div>
+
+      <div className="space-y-4 rounded-2xl border border-border bg-card p-5">
+        <div className="flex items-start justify-between gap-4">
+          <div className="flex items-start gap-3">
+            <span className="mt-0.5 grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-accent text-lp-orange">
+              <KeyRound className="h-5 w-5" />
+            </span>
+            <div>
+              <p className="font-semibold text-foreground">Chave Pix Temporária (Efí)</p>
+              <p className="mt-1 text-sm text-muted-foreground">
+                Libera o pool de chaves EVP temporárias da Efí — sistema PARALELO ao pool
+                Asaas acima, tabelas e ciclo de vida próprios. Este toggle só tem efeito com
+                a variável de ambiente <code className="rounded bg-muted px-1 py-0.5 text-xs">EFI_PIX_KEY_ENABLED=true</code> também
+                configurada no deploy (kill switch) — ligar aqui sem a env var não libera a feature para os usuários.
+              </p>
+            </div>
+          </div>
+          <Switch
+            checked={!!data?.efiPixKeyEnabled}
+            disabled={isLoading || efiPixKeyToggle.isPending}
+            onCheckedChange={(v) => efiPixKeyToggle.mutate(v)}
+          />
+        </div>
+
+        <div className="rounded-xl border border-border bg-background/40 p-4">
+          <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Visão do pool</p>
+          {efiPoolLoading ? (
+            <p className="mt-2 text-sm text-muted-foreground">Carregando…</p>
+          ) : (
+            <>
+              <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-2">
+                <div className="rounded-lg border border-border bg-card px-3 py-2">
+                  <p className="text-xs text-muted-foreground">Disponíveis agora</p>
+                  <p className="text-xl font-bold text-foreground">{efiPool?.available ?? 0}</p>
+                </div>
+                <div className="rounded-lg border border-border bg-card px-3 py-2">
+                  <p className="text-xs text-muted-foreground">Ocupadas (ciclo de vida ativo)</p>
+                  <p className="text-xl font-bold text-foreground">{efiPool?.occupied ?? 0}</p>
+                </div>
+              </div>
+
+              <div className="mt-3 flex flex-wrap gap-2">
+                {Object.entries(efiPool?.byStatus ?? {})
+                  .filter(([, n]) => n > 0)
+                  .map(([status, n]) => (
+                    <Badge key={status} variant={TEMP_PIX_KEY_BADGE_VARIANT[status] ?? 'neutral'}>
+                      {(TEMP_PIX_KEY_STATUS_LABEL[status] ?? status)}: {n}
+                    </Badge>
+                  ))}
+                {efiPool && Object.values(efiPool.byStatus).every((n) => n === 0) && (
+                  <p className="text-sm text-muted-foreground">Nenhuma chave no pool ainda.</p>
+                )}
+              </div>
+
+              <p className="mt-3 text-xs text-muted-foreground">
+                Última tentativa de criação:{' '}
+                {efiPool?.lastCreateAttemptAt
+                  ? new Date(efiPool.lastCreateAttemptAt).toLocaleString('pt-BR')
                   : 'nunca'}
               </p>
             </>

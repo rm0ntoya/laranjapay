@@ -26,6 +26,7 @@ const TARGETS = [
   { name: 'broadcast-whatsapp', path: '/api/cron/broadcast-whatsapp', cron: '*/5 * * * *' },
   { name: 'broadcast-email', path: '/api/cron/broadcast-email', cron: '*/5 * * * *' },
   { name: 'temp-pix-key-maintenance', path: '/api/cron/temp-pix-key-maintenance', cron: '*/1 * * * *' },
+  { name: 'efi-pix-key-maintenance', path: '/api/cron/efi-pix-key-maintenance', cron: '*/1 * * * *' },
 ] as const;
 
 export const Route = createFileRoute('/api/admin/registrar-schedules')({

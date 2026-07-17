@@ -143,3 +143,38 @@ export async function tryClaimTempPixKeyCreateSlot(db: DB, intervalSeconds: numb
   `) as unknown as Array<{ id: string }>;
   return rows.length > 0;
 }
+
+/** Sem linha 'global' ainda = desativado por padrão. Espelha isTempPixKeyEnabled — toggle
+ *  admin da chave Pix temporária via Efí (Task C), sistema paralelo/independente do Asaas. */
+export async function isEfiPixKeyEnabled(db: DB): Promise<boolean> {
+  const [r] = await db.select({ v: platformSettings.efiPixKeyEnabled }).from(platformSettings).where(eq(platformSettings.id, 'global'));
+  return r?.v ?? false;
+}
+
+export async function setEfiPixKeyEnabled(db: DB, enabled: boolean): Promise<void> {
+  const values = { id: 'global' as const, efiPixKeyEnabled: enabled, updatedAt: new Date() };
+  await db.insert(platformSettings).values(values)
+    .onConflictDoUpdate({ target: platformSettings.id, set: { efiPixKeyEnabled: enabled, updatedAt: new Date() } });
+}
+
+export async function assertEfiPixKeyEnabled(db: DB): Promise<void> {
+  if (!(await isEfiPixKeyEnabled(db))) {
+    throw new DomainError('A chave Pix temporária via Efí está temporariamente indisponível.', 'EFI_PIX_KEY_DISABLED');
+  }
+}
+
+/** CAS atômico pro rate-limit entre criações de EVP na Efí — espelha
+ *  tryClaimTempPixKeyCreateSlot, coluna dedicada (efi_pix_key_last_create_attempt_at)
+ *  pra nunca cruzar rate-limit com o sistema Asaas. */
+export async function tryClaimEfiPixKeyCreateSlot(db: DB, intervalSeconds: number): Promise<boolean> {
+  const rows = await db.execute(sql`
+    INSERT INTO platform_settings (id, efi_pix_key_last_create_attempt_at, updated_at)
+    VALUES ('global', now(), now())
+    ON CONFLICT (id) DO UPDATE
+      SET efi_pix_key_last_create_attempt_at = now(), updated_at = now()
+      WHERE platform_settings.efi_pix_key_last_create_attempt_at IS NULL
+         OR platform_settings.efi_pix_key_last_create_attempt_at <= now() - (${intervalSeconds} || ' seconds')::interval
+    RETURNING id
+  `) as unknown as Array<{ id: string }>;
+  return rows.length > 0;
+}

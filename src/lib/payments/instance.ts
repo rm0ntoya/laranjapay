@@ -13,6 +13,7 @@ import { createMockAsaasBoleto } from './asaas/boleto.mock';
 import { createAsaasCard, type AsaasCardClient } from './asaas/card';
 import { createMockAsaasCard } from './asaas/card.mock';
 import { createAsaasAddressKeys, type AsaasAddressKeysClient } from './asaas/address-keys';
+import { createEfiAddressKeys, type EfiAddressKeysClient } from './efi/address-keys';
 import { getCredential } from '@/services/provider-credentials';
 
 const CACHE_TTL_MS = 60_000;
@@ -220,11 +221,41 @@ async function buildEfi(): Promise<PixProvider | null> {
 
 let efiCache: Cached<PixProvider | null> | null = null;
 /** Invalidado ao trocar credencial efi ou toggle sandbox (setEfiSandboxEnabled). */
-export function invalidateEfiClients(): void { efiCache = null; }
+export function invalidateEfiClients(): void { efiCache = null; efiAddressKeysCache = null; }
 export async function getEfi(): Promise<PixProvider | null> {
   if (efiCache && efiCache.expiresAt > Date.now()) return efiCache.value;
   const value = await buildEfi();
   efiCache = { value, expiresAt: Date.now() + CACHE_TTL_MS };
+  return value;
+}
+
+/** Choke point de credenciais pro client de address-keys (EVP) da Efí — usado pelo pool/
+ *  expiração da chave Pix temporária Efí (Task C). Espelha buildEfi (mesmo suffix
+ *  *_SANDBOX conforme efiSandboxEnabled), mas SEM payerKey (não move dinheiro, só
+ *  cria/apaga chaves). webhookUrl registra por chave onde a Efí entrega o Pix recebido
+ *  (mesmo token de credencial usado por /api/webhook/efi/$token). */
+async function buildEfiAddressKeys(): Promise<EfiAddressKeysClient | null> {
+  const { isEfiSandboxEnabled } = await import('@/services/platform-settings');
+  const sandbox = await isEfiSandboxEnabled(db);
+  const suffix = sandbox ? '_SANDBOX' : '';
+  const clientId = await getCredential(db, 'efi', `CLIENT_ID${suffix}`);
+  const clientSecret = await getCredential(db, 'efi', `CLIENT_SECRET${suffix}`);
+  const pfxBase64 = await getCredential(db, 'efi', `CERT_BASE64${suffix}`);
+  if (!clientId || !clientSecret || !pfxBase64) return null;
+  const webhookToken = await getCredential(db, 'efi', `WEBHOOK_TOKEN${suffix}`);
+  const rawAppUrl = process.env.APP_URL;
+  const appUrl = rawAppUrl && !/^https?:\/\//.test(rawAppUrl) ? `https://${rawAppUrl}` : rawAppUrl;
+  const webhookUrl = webhookToken && appUrl ? `${appUrl}/api/webhook/efi/${webhookToken}` : undefined;
+  return createEfiAddressKeys({ clientId, clientSecret, pfxBase64, sandbox, webhookUrl });
+}
+
+let efiAddressKeysCache: Cached<EfiAddressKeysClient | null> | null = null;
+/** null quando credenciais/certificado da Efí ausentes — o pool/expiração da chave Pix
+ *  temporária tratam null como "provider indisponível" e nunca fingem sucesso. */
+export async function getEfiAddressKeys(): Promise<EfiAddressKeysClient | null> {
+  if (efiAddressKeysCache && efiAddressKeysCache.expiresAt > Date.now()) return efiAddressKeysCache.value;
+  const value = await buildEfiAddressKeys();
+  efiAddressKeysCache = { value, expiresAt: Date.now() + CACHE_TTL_MS };
   return value;
 }
 
