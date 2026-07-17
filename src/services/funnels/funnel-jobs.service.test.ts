@@ -14,8 +14,9 @@ import { encryptSecret } from "@/lib/crypto/secret-box";
 import { createMockTelegram } from "@/lib/telegram/mock";
 import { atualizarConfig } from "./funnel-config.service";
 import { defaultFunnelConfig } from "@/domain/funnel/config-schema";
-import { criarFunnel } from "./funnel.service";
+import { criarFunnel, setAiModeEnabled, setAiApiKey } from "./funnel.service";
 import { scheduleJob, cancelJobs, processDueJobs } from "./funnel-jobs.service";
+import * as openrouter from "@/lib/openrouter/client";
 
 const sharedMock = createMockTelegram();
 vi.mock("@/lib/telegram/client", () => ({ telegramFor: () => sharedMock }));
@@ -298,5 +299,53 @@ describe("funnel-jobs.service", () => {
         ),
       );
     expect(pending.length).toBe(0);
+  });
+
+  it("downsell com Modo IA ativo gera o texto via IA, mantendo o mesmo agendamento", async () => {
+    const cfg = defaultFunnelConfig();
+    cfg.downsell.generalSequences = [
+      {
+        id: "seq1",
+        enabled: true,
+        media: [],
+        delayMinutes: 0,
+        discountType: "percentage",
+        discountValue: 0,
+        message: "Volte! (template fixo)",
+        planIds: [],
+        acceptButtonText: "Sim",
+        refuseButtonText: "Não",
+        hideRefuseButton: false,
+        delivery: null,
+        repeatEveryHours: null,
+        repeatMaxTimes: 0,
+      },
+    ];
+    await atualizarConfig(testDb, userId, funnelId, cfg);
+    await setAiApiKey(testDb, userId, funnelId, "sk-or-fake-key");
+    await setAiModeEnabled(testDb, userId, funnelId, true);
+
+    const spy = vi
+      .spyOn(openrouter, "chatCompletion")
+      .mockResolvedValue({ text: "Ei, ainda dá tempo de garantir seu plano!", toolCalls: [] });
+
+    await scheduleJob(testDb, {
+      userId,
+      funnelId,
+      botId,
+      contactId,
+      kind: "downsell_general",
+      scheduledAt: new Date(Date.now() - 1000),
+      payload: { sequenceId: "seq1" },
+    });
+
+    const r = await processDueJobs(testDb);
+    expect(r.processed).toBe(1);
+
+    expect(spy).toHaveBeenCalled();
+    expect(
+      sharedMock.sent.some((m) => m.text === "Ei, ainda dá tempo de garantir seu plano!"),
+    ).toBe(true);
+    expect(sharedMock.sent.some((m) => m.text === "Volte! (template fixo)")).toBe(false);
   });
 });

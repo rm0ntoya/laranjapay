@@ -8,12 +8,45 @@ import {
   funnelSubscriptions,
   telegramContacts,
   type FunnelJob,
+  type Funnel,
 } from "@/db/schema";
 import { renderVars } from "@/domain/funnel/variables";
 import { sendMediaAssets } from "@/lib/telegram/send-media";
 import { logEvent } from "./funnel-events.service";
 
 type FunnelJobKind = FunnelJob["kind"];
+
+/**
+ * Compõe a mensagem a ser enviada: se o funil tem Modo IA ativo (e chave configurada),
+ * gera um texto natural via `chatCompletion`; caso contrário (ou em qualquer falha da IA),
+ * cai no `fallback` (template configurado). Nunca propaga erro — job em background não pode
+ * quebrar por falha de IA (rede, timeout, resposta malformada — tudo já vira `OpenRouterError`
+ * dentro de `chatCompletion`, mas o catch aqui cobre qualquer coisa mesmo assim).
+ */
+async function composeMessage(
+  db: DB,
+  funnel: Funnel,
+  fallback: string,
+  systemHint: string,
+): Promise<string> {
+  if (!funnel.aiModeEnabled) return fallback;
+  const { getFunnelAiApiKey } = await import("./funnel.service");
+  const apiKey = await getFunnelAiApiKey(db, funnel.id);
+  if (!apiKey) return fallback;
+  try {
+    const { chatCompletion } = await import("@/lib/openrouter/client");
+    const cfg = funnel.configJson.aiMode;
+    const r = await chatCompletion(apiKey, {
+      model: cfg.model,
+      system: `Você se chama ${cfg.name || "a assistente"}. ${cfg.personality} ${systemHint}`,
+      messages: [{ role: "user", content: "Gere a mensagem agora." }],
+      tools: [],
+    });
+    return r.text || fallback;
+  } catch {
+    return fallback; // qualquer falha de IA aqui cai pro template configurado, nunca quebra o downsell
+  }
+}
 
 /** Agenda um job pendente do funil (upsell/downsell/lembrete/expiração). */
 export async function scheduleJob(
@@ -223,7 +256,13 @@ async function sendDownsellSequence(
   if (!seq.hideRefuseButton) {
     buttons.push({ label: seq.refuseButtonText, value: `downsell_refuse:${seq.id}` });
   }
-  await tg.sendMessage({ chatId: contact.chatId, text: seq.message, buttons });
+  const text = await composeMessage(
+    db,
+    funnel,
+    seq.message,
+    "O PIX desse cliente venceu sem pagamento — gere um lembrete natural e curto, sem parecer um robô.",
+  );
+  await tg.sendMessage({ chatId: contact.chatId, text, buttons });
 
   await logEvent(db, {
     userId: job.userId,
