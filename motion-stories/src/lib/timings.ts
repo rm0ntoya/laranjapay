@@ -26,7 +26,9 @@ export const T = {
     // sobre o item (65→82) — antes o click acontecia no MESMO frame da
     // chegada (cursorSlideEnd==clickFrame==75), sem tempo de repouso; na
     // playback contínua isso lia como "mal chega e já corta".
-    zoomStart: 82,
+    zoomStart: 35, // == cursorSlideStart: câmera acompanha o cursor desde
+    // que ele começa a se mover, não só depois do click — antes o zoom só
+    // começava em 82 e o cursor "andava sozinho" sem a câmera reagir.
     zoomThroughStart: 95, // 177–210 (rel 95–120): zoom-through, mais tempo
     // de rampa e zoom máximo maior (ver S02PainelZoom) pra ficar dramático.
   },

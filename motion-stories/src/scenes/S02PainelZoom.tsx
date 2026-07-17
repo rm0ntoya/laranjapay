@@ -49,21 +49,24 @@ export const S02PainelZoom: React.FC = () => {
     {extrapolateLeft: 'clamp', extrapolateRight: 'clamp'},
   );
 
-  // Fase 3 (82-120): click + ripple, câmera zoom 1.0->2.6->4.2 centralizando
-  // progressivamente no item clicado — zoom máximo maior que antes (era só
-  // 3.5x) pra ficar mais dramático e a transição pra S03 ler como
-  // intencional, não abrupta.
+  // Fase 2+3 (35-120): a câmera acompanha o cursor desde que ele começa a se
+  // mover (zoomStart == cursorSlideStart), não só depois do click — antes o
+  // cursor "andava sozinho" e o zoom só reagia em 82, lendo como dois
+  // movimentos desconectados. Curva: 1x (parado) -> ~1.9x enquanto o cursor
+  // desliza e chega -> hold curto -> 2.6x no click -> 4.2x no zoom-through
+  // final.
   const zoom = interpolate(
     frame,
-    [T.s02.zoomStart, T.s02.zoomThroughStart, T.s02.dur],
-    [1, 2.6, 4.2],
+    [T.s02.zoomStart, T.s02.cursorSlideEnd, T.s02.clickFrame, T.s02.zoomThroughStart, T.s02.dur],
+    [1, 1.9, 2.6, 2.6, 4.2],
     {easing: EASE_INOUT, extrapolateLeft: 'clamp', extrapolateRight: 'clamp'},
   );
-  const panProgress = interpolate(frame, [T.s02.zoomStart, T.s02.dur], [0, 1], {
-    easing: EASE_INOUT,
-    extrapolateLeft: 'clamp',
-    extrapolateRight: 'clamp',
-  });
+  const panProgress = interpolate(
+    frame,
+    [T.s02.zoomStart, T.s02.cursorSlideEnd, T.s02.dur],
+    [0, 0.55, 1],
+    {easing: EASE_INOUT, extrapolateLeft: 'clamp', extrapolateRight: 'clamp'},
+  );
   // O alvo (item de menu) desliza de sua posição natural até o centro da
   // tela; camX/camY são derivados pra manter esse ponto fixo sob o zoom da
   // Camera (que aplica scale(zoom) translate(x,y) a partir do centro).
