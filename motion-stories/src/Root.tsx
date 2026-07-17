@@ -10,6 +10,7 @@ import { PainelSidebar } from './ui/PainelSidebar';
 import { DashboardUI } from './ui/DashboardUI';
 import { SaqueAutomaticoUI } from './ui/SaqueAutomaticoUI';
 import { TempKeyUI } from './ui/TempKeyUI';
+import { WhatsAppUI } from './ui/WhatsAppUI';
 
 const TEMP_KEY = 'a3f9c2e1-7b4d-4e88-9f21-c0d5a6b83e47';
 
@@ -163,6 +164,19 @@ const DevTempKey = () => {
   );
 };
 
+const DevZap = () => {
+  const frame = useCurrentFrame();
+  const step = Math.min(5, Math.floor(frame / 30));
+  const local = frame % 30;
+  const typingProgress = local < 20 ? local / 20 : 0;
+
+  return (
+    <AbsoluteFill>
+      <WhatsAppUI step={step} typingProgress={typingProgress} />
+    </AbsoluteFill>
+  );
+};
+
 export const RemotionRoot = () => (
   <>
     <Composition
@@ -208,6 +222,14 @@ export const RemotionRoot = () => (
     <Composition
       id="DevTempKey"
       component={DevTempKey}
+      durationInFrames={150}
+      fps={30}
+      width={1080}
+      height={1920}
+    />
+    <Composition
+      id="DevZap"
+      component={DevZap}
       durationInFrames={150}
       fps={30}
       width={1080}
