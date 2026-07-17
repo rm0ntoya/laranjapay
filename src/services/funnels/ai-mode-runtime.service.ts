@@ -58,6 +58,46 @@ const AiTurnSchema = z.object({
   args: z.record(z.string(), z.unknown()).default({}),
 });
 type AiTool = (typeof AI_TOOL_NAMES)[number];
+
+// --- Guarda semântica: reply promete PIX mas nenhuma tool mutante foi chamada ---
+//
+// Bug de produção confirmado: o modelo responde com um JSON ESTRUTURALMENTE
+// válido (passa no AiTurnSchema.parse) mas SEMANTICAMENTE incoerente — o `reply`
+// diz algo como "Vou gerar seu PIX agora, confirma rapidinho!" enquanto `tool` é
+// null (ou uma tool não-mutante). Como nenhuma tool mutante rodou, nenhuma venda
+// é criada e nenhum PIX é enviado; o cliente fica olhando pra uma promessa vazia,
+// e cada mensagem seguinte reproduz o mesmo padrão (conversa travada). Isso não é
+// pego pela validação Zod (o shape está correto) nem pelo checador de "turno
+// vazio" acima (o reply não está em branco).
+//
+// A checagem é deliberadamente pragmática (substring, não NLP): cobre os padrões
+// de fala realmente observados no bug ("vou gerar", "gerando", "gerado",
+// "sendo gerado", "confirma") combinados com a palavra "pix". Não tenta ser
+// exaustiva — o objetivo é pegar os casos comuns, não construir um classificador.
+const PIX_CLAIM_VERB_CUES = [
+  "gerando",
+  "gerar",
+  "gerado",
+  "gerada",
+  "confirma",
+  "sendo gerado",
+  "sendo gerada",
+  "já vou",
+  "ja vou",
+] as const;
+
+/**
+ * Detecta o padrão do bug: `reply` sugere (em português, case-insensitive) que um
+ * PIX está sendo/foi gerado, mas `tool` não é uma tool mutante (generate_pix ou
+ * select_pack) — ou seja, a promessa do texto não tem lastro nenhum na ação
+ * realmente tomada neste turno. Independente/testável por design (ver testes).
+ */
+export function claimsPixWithoutToolCall(reply: string, tool: string | null): boolean {
+  if (tool === "generate_pix" || tool === "select_pack") return false; // promessa tem lastro
+  const normalized = reply.toLowerCase();
+  if (!normalized.includes("pix")) return false;
+  return PIX_CLAIM_VERB_CUES.some((cue) => normalized.includes(cue));
+}
 // Tools que entregam efeitos IRREVERSÍVEIS (venda + PIX real). Assim que uma
 // dessas vai rodar, o turno é "comprometido" e NUNCA pode ser reprocessado por
 // outro modelo (risco de cobrança dupla). Estruturalmente o schema só permite UMA
@@ -482,6 +522,21 @@ export async function handleAiModeEvent(db: DB, input: { botId: string; ev: Norm
       if (parsed.tool === null && !parsed.reply.trim()) {
         history.length = historyMark;
         console.error(`[ai-mode-runtime] modelo ${model} devolveu turno vazio (reply em branco, sem tool) (chatId=${ev.chatId})`);
+        continue;
+      }
+
+      // Turno incoerente: o reply promete um PIX ("vou gerar seu PIX...") mas
+      // nenhuma tool mutante (generate_pix/select_pack) foi chamada neste turno —
+      // o bug de produção que este guard existe pra pegar. Nada irreversível
+      // aconteceu (nenhuma tool mutante rodou), então é money-safe tratar isso
+      // exatamente como JSON inválido: descarta o turno inteiro (NÃO envia o
+      // reply, NÃO executa a tool que veio, se houver) e consome uma tentativa do
+      // MESMO modelo. Deliberadamente NÃO tentamos "consertar" auto-executando
+      // generate_pix por conta própria — isso exigiria inferir plano/pack a partir
+      // de texto livre, arriscado e potencialmente duplicando outra lógica.
+      if (claimsPixWithoutToolCall(parsed.reply, parsed.tool)) {
+        history.length = historyMark;
+        console.error(`[ai-mode-runtime] modelo ${model} prometeu PIX no reply sem chamar tool mutante (tool=${parsed.tool ?? "null"}) (chatId=${ev.chatId})`);
         continue;
       }
 

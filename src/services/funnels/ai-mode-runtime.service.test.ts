@@ -11,7 +11,7 @@ import { eq } from 'drizzle-orm';
 import * as openrouter from '@/lib/openrouter/client';
 import * as funnelWebhook from '@/services/telegram/funnel-webhook.service';
 import { createMockTelegram } from '@/lib/telegram/mock';
-import { handleAiModeEvent, splitIntoTelegramChunks, toTelegramMarkdownV2 } from './ai-mode-runtime.service';
+import { handleAiModeEvent, splitIntoTelegramChunks, toTelegramMarkdownV2, claimsPixWithoutToolCall } from './ai-mode-runtime.service';
 
 // Instância compartilhada do mock do Telegram — permite espionar/forçar falhas em
 // tg.sendMessage a partir dos testes (a fábrica real telegramFor() criaria uma
@@ -424,6 +424,97 @@ describe('ai-mode-runtime', () => {
     expect(contact.aiDegradedAt).toBeNull();
     const sales = await testDb.select().from(funnelSales);
     expect(sales).toHaveLength(0);
+    errSpy.mockRestore();
+  });
+
+  // --- Guarda semântica: reply promete PIX mas nenhuma tool mutante rodou ---
+
+  it('claimsPixWithoutToolCall: reply promete PIX e tool é null -> true', () => {
+    expect(claimsPixWithoutToolCall('Vou gerar seu PIX agora!', null)).toBe(true);
+  });
+
+  it('claimsPixWithoutToolCall: reply promete PIX mas tool é generate_pix (lastro) -> false', () => {
+    expect(claimsPixWithoutToolCall('Vou gerar seu PIX agora!', 'generate_pix')).toBe(false);
+  });
+
+  it('claimsPixWithoutToolCall: sem linguagem de PIX -> false', () => {
+    expect(claimsPixWithoutToolCall('Oi, tudo bem?', null)).toBe(false);
+  });
+
+  it('claimsPixWithoutToolCall: fraseado real observado no bug ("já está sendo gerado") -> true', () => {
+    expect(claimsPixWithoutToolCall('Seu PIX já está sendo gerado, confirma rapidinho!', null)).toBe(true);
+  });
+
+  it('claimsPixWithoutToolCall: promessa de PIX mas tool é select_pack (lastro) -> false', () => {
+    expect(claimsPixWithoutToolCall('Show, seu PIX está sendo gerado!', 'select_pack')).toBe(false);
+  });
+
+  it('claimsPixWithoutToolCall: promessa de PIX mas tool não-mutante (list_plans) -> true', () => {
+    expect(claimsPixWithoutToolCall('Beleza, gerando seu PIX!', 'list_plans')).toBe(true);
+  });
+
+  // Integração: o modelo "promete" PIX sem chamar a tool na 1ª tentativa (bug de
+  // produção real) — deve ser tratado exatamente como JSON inválido: descarta o
+  // turno, NÃO cria venda, NÃO entrega o reply mentiroso, consome 1 tentativa do
+  // MESMO modelo. Na 2ª tentativa o modelo se corrige (reply + tool coerentes) e
+  // a venda É criada com o preço do SERVIDOR (money-safety).
+  it('reply promete PIX sem tool na 1ª tentativa: descarta o turno e retenta o mesmo modelo; na 2ª cria a venda', async () => {
+    const { user } = await createUser();
+    const { bot } = await setupBotEFunil(user.id); // autoRetry false -> 1 modelo só
+    const errSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const spy = vi.spyOn(openrouter, 'chatCompletion')
+      .mockResolvedValueOnce(aiTurn('Oi, meu bem! Vou gerar seu PIX agora, confirma rapidinho! 😊', null))
+      .mockResolvedValueOnce(aiTurn('Boa escolha! Já vou gerar seu PIX', 'generate_pix', { planId: 'p1', includeOrderBump: false }));
+
+    await handleAiModeEvent(testDb, {
+      botId: bot.id,
+      ev: msgEvent({ telegramUserId: 'u18', chatId: 'c18', text: 'quero o básico' }),
+    });
+
+    expect(spy).toHaveBeenCalledTimes(2);
+    const sales = await testDb.select().from(funnelSales);
+    expect(sales).toHaveLength(1); // só a venda da 2ª tentativa (coerente)
+    expect(sales[0].totalCents).toBe(1000); // preço configurado no servidor, não inventado pelo modelo
+    const outbound = await testDb.select().from(messageLogs).where(eq(messageLogs.botId, bot.id));
+    // o reply mentiroso da 1ª tentativa NUNCA foi entregue
+    expect(outbound.some((m) => m.direction === 'out' && (m.contentJson as { text?: string }).text?.includes('confirma rapidinho'))).toBe(false);
+    expect(outbound.some((m) => m.direction === 'out' && (m.contentJson as { text?: string }).text === 'Boa escolha! Já vou gerar seu PIX')).toBe(true);
+    const [contact] = await testDb.select().from(telegramContacts).where(eq(telegramContacts.telegramUserId, 'u18'));
+    expect(contact.aiDegradedAt).toBeNull();
+    errSpy.mockRestore();
+  });
+
+  // Mesma falha nas 5 tentativas do 1º modelo -> comportamento idêntico a "5
+  // tentativas de JSON inválido": troca pro 2º modelo de modelsToTry.
+  it('reply promete PIX sem tool em TODAS as 5 tentativas do 1º modelo: troca pro 2º modelo (mesmo mecanismo do JSON inválido)', async () => {
+    const { user } = await createUser();
+    const { bot, funnel } = await setupBotEFunil(user.id);
+    await configComRetry(user.id, funnel.id);
+    const errSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const mismatch = aiTurn('Seu PIX já está sendo gerado, confirma rapidinho!', null);
+    const spy = vi.spyOn(openrouter, 'chatCompletion')
+      .mockResolvedValueOnce(mismatch) // modelo 1, tentativa 1
+      .mockResolvedValueOnce(mismatch) // 2
+      .mockResolvedValueOnce(mismatch) // 3
+      .mockResolvedValueOnce(mismatch) // 4
+      .mockResolvedValueOnce(mismatch) // 5 -> esgota modelo 1
+      .mockResolvedValueOnce(aiTurn('Oi do segundo modelo!', null)); // modelo 2
+
+    await handleAiModeEvent(testDb, {
+      botId: bot.id,
+      ev: msgEvent({ telegramUserId: 'u19', chatId: 'c19', text: 'quero o básico' }),
+    });
+
+    expect(spy).toHaveBeenCalledTimes(6); // 5 do modelo 1 + 1 do modelo 2
+    expect(spy.mock.calls[0][1].model).toBe('deepseek/deepseek-v4-pro');
+    expect(spy.mock.calls[4][1].model).toBe('deepseek/deepseek-v4-pro');
+    expect(spy.mock.calls[5][1].model).not.toBe('deepseek/deepseek-v4-pro');
+    const sales = await testDb.select().from(funnelSales);
+    expect(sales).toHaveLength(0); // nenhuma venda foi criada em nenhuma tentativa
+    const outbound = await testDb.select().from(messageLogs).where(eq(messageLogs.botId, bot.id));
+    expect(outbound.some((m) => m.direction === 'out' && (m.contentJson as { text?: string }).text === 'Oi do segundo modelo!')).toBe(true);
+    const [contact] = await testDb.select().from(telegramContacts).where(eq(telegramContacts.telegramUserId, 'u19'));
+    expect(contact.aiDegradedAt).toBeNull();
     errSpy.mockRestore();
   });
 
