@@ -18,6 +18,7 @@ import { S04Interstitial } from './scenes/S04Interstitial';
 import { S05Notificacoes } from './scenes/S05Notificacoes';
 import { S06Interstitial } from './scenes/S06Interstitial';
 import { S07TempKey } from './scenes/S07TempKey';
+import { S08WhatsApp } from './scenes/S08WhatsApp';
 import { S09TextoFinal } from './scenes/S09TextoFinal';
 import { S10Outro } from './scenes/S10Outro';
 import { T } from './lib/timings';
@@ -313,6 +314,14 @@ export const RemotionRoot = () => (
       id="DevS07"
       component={S07TempKey}
       durationInFrames={T.s07.dur}
+      fps={30}
+      width={1080}
+      height={1920}
+    />
+    <Composition
+      id="DevS08"
+      component={S08WhatsApp}
+      durationInFrames={T.s08.dur}
       fps={30}
       width={1080}
       height={1920}
