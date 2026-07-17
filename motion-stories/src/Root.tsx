@@ -6,6 +6,8 @@ import { KineticText } from './components/KineticText';
 import { DesktopWindow } from './components/DesktopWindow';
 import { Cursor } from './components/Cursor';
 import { Toast } from './components/Toast';
+import { PainelSidebar } from './ui/PainelSidebar';
+import { DashboardUI } from './ui/DashboardUI';
 
 const DevKinetic = () => (
   <AbsoluteFill>
@@ -61,6 +63,22 @@ const DevWindow = () => (
   </AbsoluteFill>
 );
 
+const DevPainel = () => (
+  <AbsoluteFill>
+    <Background />
+    <AbsoluteFill style={{ justifyContent: 'center', alignItems: 'center' }}>
+      <div style={{ transform: 'scale(0.6)', transformOrigin: 'center' }}>
+        <DesktopWindow width={1600}>
+          <div style={{ display: 'flex', width: 1600, height: 1000 }}>
+            <PainelSidebar active="dashboard" />
+            <DashboardUI saldo={12847.32} />
+          </div>
+        </DesktopWindow>
+      </div>
+    </AbsoluteFill>
+  </AbsoluteFill>
+);
+
 export const RemotionRoot = () => (
   <>
     <Composition
@@ -83,6 +101,14 @@ export const RemotionRoot = () => (
       id="DevWindow"
       component={DevWindow}
       durationInFrames={90}
+      fps={30}
+      width={1080}
+      height={1920}
+    />
+    <Composition
+      id="DevPainel"
+      component={DevPainel}
+      durationInFrames={60}
       fps={30}
       width={1080}
       height={1920}
