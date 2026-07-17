@@ -16,7 +16,7 @@
 //     (handleFunnelEvent) — o cliente sempre recebe ALGUMA resposta.
 import { eq, and, desc } from "drizzle-orm";
 import type { DB } from "@/db/client";
-import type { NormalizedEvent, TelegramClient } from "@/lib/telegram/types";
+import type { NormalizedEvent, TelegramClient, SendMessageInput } from "@/lib/telegram/types";
 import { telegramContacts, messageLogs, type Funnel } from "@/db/schema";
 import { getActiveFunnelForBot } from "./funnel-runtime.service";
 import { normalizeFunnelConfig } from "@/domain/funnel/config-schema";
@@ -25,6 +25,111 @@ import type { SaleItem } from "@/domain/funnel/config-types";
 
 const HISTORY_LIMIT = 20;
 const MAX_RETRY_MODELS = 2;
+
+// --- Rede de segurança de ENTREGA (não confundir com o retry de MODELO acima) ---
+//
+// O retry de modelo (MAX_RETRY_MODELS / modelsToTry) trata falha na CHAMADA à IA
+// (chatCompletion lançando OpenRouterError). Isso aqui é outra camada, para
+// depois que a IA já respondeu com sucesso: o texto gerado (pela IA ou por uma
+// tool) pode falhar ao ser ENTREGUE no Telegram — texto acima de 4096 caracteres
+// (limite duro do Bot API do Telegram) ou um blip transitório de rede/5xx.
+// Retentar a ENTREGA de um texto já decidido nunca cria uma segunda venda/PIX —
+// diferente do retry de modelo, é sempre seguro re-tentar aqui.
+const TELEGRAM_MESSAGE_LIMIT = 4096;
+const SEND_MAX_ATTEMPTS = 3; // 1 tentativa inicial + 2 retries
+const SEND_RETRY_DELAY_MS = 500;
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+/**
+ * Quebra `text` em pedaços <= `limit` caracteres (limite do Telegram é 4096).
+ * Prefere cortar em fronteira de parágrafo (\n\n) ou de frase (". ", "! ", "? ",
+ * "\n") perto do limite; se não achar nenhuma fronteira razoável perto o
+ * suficiente do limite (metade final da janela), corta seco no limite.
+ */
+export function splitIntoTelegramChunks(text: string, limit = TELEGRAM_MESSAGE_LIMIT): string[] {
+  if (text.length <= limit) return [text];
+  const chunks: string[] = [];
+  let rest = text;
+  const minBoundary = Math.floor(limit * 0.5);
+  while (rest.length > limit) {
+    const window = rest.slice(0, limit);
+    let cut = window.lastIndexOf("\n\n");
+    if (cut >= minBoundary) {
+      cut += 2; // inclui a quebra dupla no pedaço atual
+    } else {
+      const sentenceEnd = Math.max(
+        window.lastIndexOf(". "),
+        window.lastIndexOf("! "),
+        window.lastIndexOf("? "),
+        window.lastIndexOf("\n"),
+      );
+      cut = sentenceEnd >= minBoundary ? sentenceEnd + 1 : -1;
+    }
+    if (cut <= 0 || cut > limit) cut = limit; // sem fronteira boa por perto: corte seco
+    chunks.push(rest.slice(0, cut));
+    rest = rest.slice(cut);
+  }
+  if (rest.length > 0) chunks.push(rest);
+  return chunks;
+}
+
+/**
+ * Envia `text` ao Telegram com rede de segurança de entrega: quebra em pedaços
+ * dentro do limite de 4096 caracteres (cada pedaço vira uma mensagem separada,
+ * já que o Telegram não manda "várias bolhas" numa chamada só) e, por pedaço,
+ * tenta a entrega até SEND_MAX_ATTEMPTS vezes com um delay curto entre
+ * tentativas. Isso é só sobre a ENTREGA de um texto já decidido — nunca invoca
+ * chatCompletion nem re-executa lógica de tool, então é seguro chamar livremente
+ * independente do estado toolExecuted/money-safety do turno.
+ *
+ * Se todas as tentativas de um pedaço falharem (Telegram fora do ar, chat
+ * bloqueado, bot expulso etc.), loga e para (best-effort) em vez de lançar —
+ * nunca deixamos uma falha de entrega estourar pro catch externo do loop de
+ * modelos, que existe pra outra finalidade (money-safety) e não deve ser
+ * disparado por um problema de entrega.
+ *
+ * Retorna os pedaços que foram efetivamente entregues (na ordem), pra quem
+ * chamou poder logar cada um via logOutboundMessage e manter o histórico da
+ * conversa completo.
+ */
+export async function sendWithRetry(
+  tg: TelegramClient,
+  chatId: string,
+  text: string,
+  buttons?: SendMessageInput["buttons"],
+): Promise<string[]> {
+  const chunks = splitIntoTelegramChunks(text);
+  const delivered: string[] = [];
+  for (let i = 0; i < chunks.length; i++) {
+    const chunk = chunks[i];
+    const isLast = i === chunks.length - 1;
+    let sent = false;
+    let lastErr: unknown;
+    for (let attempt = 1; attempt <= SEND_MAX_ATTEMPTS; attempt++) {
+      try {
+        await tg.sendMessage({ chatId, text: chunk, ...(isLast && buttons ? { buttons } : {}) });
+        sent = true;
+        break;
+      } catch (err) {
+        lastErr = err;
+        if (attempt < SEND_MAX_ATTEMPTS) await sleep(SEND_RETRY_DELAY_MS);
+      }
+    }
+    if (sent) {
+      delivered.push(chunk);
+    } else {
+      console.error(
+        `[ai-mode-runtime] falha ao entregar mensagem ao Telegram após ${SEND_MAX_ATTEMPTS} tentativas (chatId=${chatId})`,
+        lastErr,
+      );
+      break; // demais pedaços provavelmente falhariam do mesmo jeito; para aqui.
+    }
+  }
+  return delivered;
+}
 
 const TOOLS: Tool[] = [
   { name: "list_plans", description: "Mostra os planos disponíveis pro cliente escolher.", parameters: { type: "object", properties: {} } },
@@ -97,8 +202,10 @@ async function executeTool(
   if (call.name === "list_plans") {
     const buttons = cfg.plans.map((p) => ({ label: `${p.name} — R$ ${(p.priceCents / 100).toFixed(2).replace(".", ",")}`, value: `plan:${p.id}` }));
     const text = "Aqui estão nossos planos:";
-    await tg.sendMessage({ chatId, text, buttons });
-    await logOutboundMessage(db, { botId, chatId, kind: "text", contentJson: { text } });
+    const sentChunks = await sendWithRetry(tg, chatId, text, buttons);
+    for (const chunk of sentChunks) {
+      await logOutboundMessage(db, { botId, chatId, kind: "text", contentJson: { text: chunk } });
+    }
     return JSON.stringify({ plans: cfg.plans.map((p) => ({ id: p.id, name: p.name, priceCents: p.priceCents })) });
   }
 
@@ -118,8 +225,10 @@ async function executeTool(
     const withPix = await gerarPix(db, pix, sale.id);
     const total = `R$ ${(withPix.totalCents / 100).toFixed(2).replace(".", ",")}`;
     const text = `Código PIX copia-e-cola:\n${withPix.pixCopyPaste ?? ""}\n\nTotal: ${total}`;
-    await tg.sendMessage({ chatId, text });
-    await logOutboundMessage(db, { botId, chatId, kind: "text", contentJson: { text } });
+    const sentChunks = await sendWithRetry(tg, chatId, text);
+    for (const chunk of sentChunks) {
+      await logOutboundMessage(db, { botId, chatId, kind: "text", contentJson: { text: chunk } });
+    }
     return JSON.stringify({ saleId: sale.id, totalCents: withPix.totalCents, pixCopyPaste: withPix.pixCopyPaste });
   }
 
@@ -128,8 +237,10 @@ async function executeTool(
     const enabled = cfg.packs.items.filter((p) => p.enabled);
     const buttons = enabled.map((p) => ({ label: `${p.name} — R$ ${(p.priceCents / 100).toFixed(2).replace(".", ",")}`, value: `pack:${p.id}` }));
     const text = "Nossos packs:";
-    await tg.sendMessage({ chatId, text, buttons });
-    await logOutboundMessage(db, { botId, chatId, kind: "text", contentJson: { text } });
+    const sentChunks = await sendWithRetry(tg, chatId, text, buttons);
+    for (const chunk of sentChunks) {
+      await logOutboundMessage(db, { botId, chatId, kind: "text", contentJson: { text: chunk } });
+    }
     return JSON.stringify({ packs: enabled.map((p) => ({ id: p.id, name: p.name, priceCents: p.priceCents })) });
   }
 
@@ -143,8 +254,10 @@ async function executeTool(
     const sale = await criarCarrinho(db, { userId: funnel.userId, funnelId: funnel.id, botId, contactId, source: "pack", packId: pack.id, items: [{ id: pack.id, type: "pack", name: pack.name, priceCents: pack.priceCents, quantity: 1 }] });
     const withPix = await gerarPix(db, pix, sale.id);
     const text = `Código PIX copia-e-cola:\n${withPix.pixCopyPaste ?? ""}`;
-    await tg.sendMessage({ chatId, text });
-    await logOutboundMessage(db, { botId, chatId, kind: "text", contentJson: { text } });
+    const sentChunks = await sendWithRetry(tg, chatId, text);
+    for (const chunk of sentChunks) {
+      await logOutboundMessage(db, { botId, chatId, kind: "text", contentJson: { text: chunk } });
+    }
     return JSON.stringify({ saleId: sale.id, totalCents: withPix.totalCents });
   }
 
@@ -293,9 +406,11 @@ export async function handleAiModeEvent(db: DB, input: { botId: string; ev: Norm
       }
 
       if (finalText) {
-        await tg.sendMessage({ chatId: ev.chatId, text: finalText });
+        const sentChunks = await sendWithRetry(tg, ev.chatId, finalText);
         const { logOutboundMessage } = await import("@/services/telegram/funnel-webhook.service");
-        await logOutboundMessage(db, { botId, chatId: ev.chatId, kind: "text", contentJson: { text: finalText } });
+        for (const chunk of sentChunks) {
+          await logOutboundMessage(db, { botId, chatId: ev.chatId, kind: "text", contentJson: { text: chunk } });
+        }
       }
       return;
     } catch {

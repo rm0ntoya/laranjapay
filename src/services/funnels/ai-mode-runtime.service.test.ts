@@ -10,7 +10,14 @@ import { encryptSecret } from '@/lib/crypto/secret-box';
 import { eq } from 'drizzle-orm';
 import * as openrouter from '@/lib/openrouter/client';
 import * as funnelWebhook from '@/services/telegram/funnel-webhook.service';
-import { handleAiModeEvent } from './ai-mode-runtime.service';
+import { createMockTelegram } from '@/lib/telegram/mock';
+import { handleAiModeEvent, splitIntoTelegramChunks } from './ai-mode-runtime.service';
+
+// Instância compartilhada do mock do Telegram — permite espionar/forçar falhas em
+// tg.sendMessage a partir dos testes (a fábrica real telegramFor() criaria uma
+// instância nova a cada chamada, inacessível de fora de handleAiModeEvent).
+const sharedTg = createMockTelegram();
+vi.mock('@/lib/telegram/client', () => ({ telegramFor: () => sharedTg }));
 
 // Sem TELEGRAM_FAKE=1 o cliente do Telegram faria chamadas HTTP reais; forçamos
 // o mock in-memory. Sem GGPIXAPI_API_KEY, getPix() devolve o provider mock (com
@@ -50,7 +57,7 @@ async function setupBotEFunil(userId: string) {
 }
 
 describe('ai-mode-runtime', () => {
-  beforeEach(async () => { await truncateAll(); });
+  beforeEach(async () => { await truncateAll(); sharedTg.sent.length = 0; });
   afterEach(() => vi.restoreAllMocks());
 
   it('responde em texto simples sem chamar nenhuma tool', async () => {
@@ -256,5 +263,82 @@ describe('ai-mode-runtime', () => {
 
     const sales = await testDb.select().from(funnelSales);
     expect(sales).toHaveLength(1); // NÃO duas
+  });
+
+  // --- Rede de segurança de ENTREGA (diferente do retry de modelo acima) ---
+
+  it('splitIntoTelegramChunks: texto dentro do limite não é quebrado', () => {
+    expect(splitIntoTelegramChunks('oi, tudo bem?')).toEqual(['oi, tudo bem?']);
+  });
+
+  it('splitIntoTelegramChunks: texto acima de 4096 chars vira múltiplos pedaços, todos <= limite', () => {
+    const longText = 'a'.repeat(9000);
+    const chunks = splitIntoTelegramChunks(longText);
+    expect(chunks.length).toBeGreaterThan(1);
+    for (const c of chunks) expect(c.length).toBeLessThanOrEqual(4096);
+    expect(chunks.join('')).toBe(longText); // nada perdido no corte
+  });
+
+  it('tg.sendMessage falha na 1ª tentativa e tem sucesso no retry: mensagem é entregue sem lançar', async () => {
+    const { user } = await createUser();
+    const { bot } = await setupBotEFunil(user.id);
+    vi.spyOn(openrouter, 'chatCompletion').mockResolvedValue({ text: 'Oi! Tudo certo?', toolCalls: [] });
+    const sendSpy = vi.spyOn(sharedTg, 'sendMessage')
+      .mockRejectedValueOnce(new Error('blip transitório do Telegram'))
+      .mockResolvedValue({ messageId: 999 });
+
+    await expect(handleAiModeEvent(testDb, {
+      botId: bot.id,
+      ev: msgEvent({ telegramUserId: 'u10', chatId: 'c10', text: 'oi' }),
+    })).resolves.toBeUndefined();
+
+    // 1ª chamada falhou, 2ª (retry) foi a que efetivamente "entregou" — o mock
+    // substitui a implementação, então checamos os argumentos recebidos em vez
+    // do array `sent` (que só é populado pela implementação original).
+    expect(sendSpy).toHaveBeenCalledTimes(2);
+    expect(sendSpy.mock.calls.some(([arg]) => arg.text === 'Oi! Tudo certo?')).toBe(true);
+    const outbound = await testDb.select().from(messageLogs).where(eq(messageLogs.botId, bot.id));
+    expect(outbound.some((m) => m.direction === 'out' && (m.contentJson as { text?: string }).text === 'Oi! Tudo certo?')).toBe(true);
+  });
+
+  it('resposta da IA acima de 4096 chars é enviada em múltiplas mensagens (chunked), não uma só estourando o limite', async () => {
+    const { user } = await createUser();
+    const { bot } = await setupBotEFunil(user.id);
+    const longReply = 'Frase bem longa sobre o plano. '.repeat(200); // > 4096 chars
+    vi.spyOn(openrouter, 'chatCompletion').mockResolvedValue({ text: longReply, toolCalls: [] });
+
+    await handleAiModeEvent(testDb, {
+      botId: bot.id,
+      ev: msgEvent({ telegramUserId: 'u11', chatId: 'c11', text: 'me conta tudo' }),
+    });
+
+    const sentToThisChat = sharedTg.sent.filter((m) => m.chatId === 'c11');
+    expect(sentToThisChat.length).toBeGreaterThan(1);
+    for (const m of sentToThisChat) expect(m.text.length).toBeLessThanOrEqual(4096);
+    // histórico completo: cada pedaço enviado tem seu próprio log "out"
+    const outbound = await testDb.select().from(messageLogs).where(eq(messageLogs.botId, bot.id));
+    const outCount = outbound.filter((m) => m.direction === 'out' && m.chatId === 'c11').length;
+    expect(outCount).toBe(sentToThisChat.length);
+  });
+
+  it('tg.sendMessage falha em TODAS as tentativas: não lança, não duplica chamada de chatCompletion por causa da entrega', async () => {
+    const { user } = await createUser();
+    const { bot } = await setupBotEFunil(user.id);
+    const chatCompletionSpy = vi.spyOn(openrouter, 'chatCompletion').mockResolvedValue({ text: 'Oi! Sou a Bia', toolCalls: [] });
+    vi.spyOn(sharedTg, 'sendMessage').mockRejectedValue(new Error('Telegram fora do ar'));
+    const errSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+
+    await expect(handleAiModeEvent(testDb, {
+      botId: bot.id,
+      ev: msgEvent({ telegramUserId: 'u12', chatId: 'c12', text: 'oi' }),
+    })).resolves.toBeUndefined();
+
+    // chatCompletion só deve ter sido chamado 1x — a falha de ENTREGA não é uma
+    // falha de CHAMADA à IA, então não deve disparar o retry de modelo.
+    expect(chatCompletionSpy).toHaveBeenCalledTimes(1);
+    const [contact] = await testDb.select().from(telegramContacts).where(eq(telegramContacts.telegramUserId, 'u12'));
+    expect(contact.aiDegradedAt).toBeNull(); // não é falha de IA, então não degrada por isso
+    expect(errSpy).toHaveBeenCalled();
+    errSpy.mockRestore();
   });
 });
