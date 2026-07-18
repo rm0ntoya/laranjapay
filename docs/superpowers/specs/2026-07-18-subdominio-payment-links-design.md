@@ -51,10 +51,27 @@ Isso garante que `outro-user.laranja.site/pay/slug-do-joao` nunca resolve, mesmo
 
 ## UI de configuração
 
-Nova seção em Configurações do painel (mesma área de dados da conta / `username`), campo texto com:
-- Validação em tempo real client-side (regex) + debounce check de disponibilidade via server function (`checkPaymentSubdomainAvailable`)
-- Preview ao vivo do link resultante (`{valor-digitado}.laranja.site`)
-- Server function `updatePaymentSubdomain(subdomain: string)`: revalida regex + reservados + unicidade server-side (nunca confia só no client), persiste em `users.payment_subdomain`
+Não existe hoje uma página "Configurações/Meus Dados" no painel — `username` só é editável via admin. Em vez de criar uma página nova genérica, o card de subdomínio fica direto em `/app/links` (`src/routes/app.links.index.tsx`), entre o header e o `Banner` existente — é o lugar onde o usuário já está pensando em "como meu link aparece pro cliente".
+
+Segue exatamente o vocabulário visual já usado nessa página (glass dark: `rounded-2xl`/`3xl`, `border-white/[0.08]`, `bg-black/40 backdrop-blur-xl`, laranja `#ff6a00`/`bg-gradient-brand`, `SectionLabel`) — nada de componente genérico shadcn solto destoando do resto.
+
+**Componente `SubdomainCard`** (`src/painel/components/SubdomainCard.tsx`, usado só em `app.links.index.tsx`):
+
+- Card `rounded-2xl border border-white/[0.08] bg-black/40 p-5 backdrop-blur-xl`, mesmo peso visual dos itens de link abaixo.
+- **Estado sem subdomínio configurado** (a maioria dos usuários no início): ícone `Globe` em círculo com glow laranja sutil (`bg-[#ff6a00]/10`), título "Tenha seu próprio subdomínio", texto curto "Troque `laranja.site` pelo seu nome nos links que você compartilha." + botão `Configurar` (mesmo estilo do botão "Novo link": `bg-gradient-brand`, `rounded-xl`, `h-11`). Não ocupa espaço vertical grande — é convite, não bloqueio.
+- **Clique em Configurar → expande inline** (framer-motion, mesmo padrão de `motion.div` já usado na listagem) revelando:
+  - Input com prefixo fixo visual `https://` à esquerda e sufixo fixo `.laranja.site` à direita, ambos em `text-white/40`, o meio (`text-white` editável) em `font-mono` pra reforçar "isso é uma URL". Mesmo tratamento de foco dos outros inputs da página: `border-white/[0.08]` → `focus:border-[#ff6a00]/50`.
+  - Indicador de disponibilidade em tempo real à direita do input (debounce ~400ms após parar de digitar): spinner sutil enquanto checa → `Check` verde (`text-emerald-400`) se disponível, `X` vermelho-suave (`text-red-400/80`) + mensagem curta se ocupado/reservado/inválido, sem alertar antes do usuário terminar de digitar.
+  - Preview logo abaixo, discreto: `Seu link vai ficar assim: ` + `{subdomínio}.laranja.site/pay/seu-link` em `font-mono text-[12px] text-white/50`, atualiza a cada tecla.
+  - Botão `Salvar` (mesmo estilo `bg-gradient-brand`) desabilitado até disponibilidade confirmada; enquanto salva, mostra estado de loading no próprio botão (sem modal/spinner de tela cheia).
+- **Estado com subdomínio já configurado**: card mostra o subdomínio atual em destaque (`font-mono text-[15px] text-white` com badge `rounded-full bg-emerald-500/15 text-emerald-400` "Ativo", mesmo padrão do badge de status "Ativo"/"Pausado" dos links), botão secundário discreto "Trocar" (estilo texto, não preenchido — ação secundária) que reabre o mesmo formulário de edição in-place.
+- Toda a interação fica na mesma tela, sem navegação/modal — consistente com o resto da página, que é uma lista de ações rápidas.
+
+**Server functions:**
+- `checkPaymentSubdomainAvailableFn(subdomain: string)`: valida regex + reservados + unicidade, retorna `{ available: boolean, reason?: string }`. Usada pelo debounce de disponibilidade.
+- `updatePaymentSubdomainFn(subdomain: string)`: revalida tudo de novo server-side (nunca confia só na checagem anterior — race condition entre check e save é possível), persiste em `users.payment_subdomain`, retorna o usuário atualizado pra invalidar a query certa.
+
+**Geração de link** (`app.links.index.tsx:51`) passa a usar o subdomínio do usuário logado quando presente, como já descrito na seção "Geração de link" — e cada card de link na listagem (`origin}/pay/${l.slug}` na linha ~143) também reflete o subdomínio ativo, não só o botão de copiar.
 
 ## Geração de link
 
