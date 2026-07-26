@@ -6,8 +6,8 @@ const scriptInputSchema = z.object({
   title: z.string().min(1).max(140),
   shortDescription: z.string().min(1).max(200),
   description: z.string().min(1),
-  imageUrl: z.string().url(),
-  downloadUrl: z.string().url(),
+  imageUrl: z.string().url().refine((u) => /^https?:$/.test(new URL(u).protocol), 'URL deve ser http(s)'),
+  downloadUrl: z.string().url().refine((u) => /^https?:$/.test(new URL(u).protocol), 'URL deve ser http(s)'),
   active: z.boolean().optional(),
 });
 
