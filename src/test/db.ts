@@ -41,7 +41,8 @@ export async function truncateAll() {
       reminder_send_log,
       mobile_refresh_tokens, login_attempts, verification_attempts,
       user_push_tokens, vendedores_destaque,
-      tutorial_progress, tutorial_videos, tutorial_modules
+      tutorial_progress, tutorial_videos, tutorial_modules,
+      scripts
     RESTART IDENTITY CASCADE;
   `);
 }
