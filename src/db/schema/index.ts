@@ -63,3 +63,4 @@ export * from './tutorials';
 export * from './pix-dict-lookups';
 export * from './payment-link-clicks';
 export * from './link-plans';
+export * from './scripts';
