@@ -29,6 +29,7 @@ export default function Navbar() {
             <a className="nav-link" href="#recursos">Docs</a>
             <a className="nav-link" href="#acao">Recursos</a>
             <a className="nav-link" href="#comece">Taxas</a>
+            <a className="nav-link" href="/scripts">Scripts</a>
           </nav>
         </div>
         <div className="relative z-10 flex items-center gap-3">
