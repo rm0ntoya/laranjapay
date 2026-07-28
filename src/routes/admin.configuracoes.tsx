@@ -2,8 +2,8 @@ import { useState } from 'react';
 import { createFileRoute } from '@tanstack/react-router';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
-import { ShieldCheck, Mail, Wallet, KeyRound, Trash2 } from 'lucide-react';
-import { getPlatformSettingsFn, setKycEnabledFn, setWalletSettingsFn, setTempPixKeyEnabledFn, setEfiPixKeyEnabledFn, sendKycFeeAnnouncementFn } from '@/lib/api/admin-platform.functions';
+import { ShieldCheck, Mail, Wallet, KeyRound, Trash2, Sparkles } from 'lucide-react';
+import { getPlatformSettingsFn, setKycEnabledFn, setWalletSettingsFn, setTempPixKeyEnabledFn, setEfiPixKeyEnabledFn, sendKycFeeAnnouncementFn, setLovableSettingsFn } from '@/lib/api/admin-platform.functions';
 import { getTempPixKeyPoolStatusFn, listTempPixKeysFn, deleteTempPixKeysFn, deleteAllTempPixKeysFn } from '@/lib/api/admin-temp-pix-key.functions';
 import { getEfiPixKeyPoolStatusFn } from '@/lib/api/admin-efi-pix-key.functions';
 import { Switch } from '@/components/ui/switch';
@@ -38,6 +38,77 @@ export const Route = createFileRoute('/admin/configuracoes')({
   head: () => ({ meta: [{ title: 'Admin — Configurações' }] }),
   component: Configuracoes,
 });
+
+/** Card de configuração do Lovable Créditos Infinitos: taxa da plataforma (%) sobre cada
+ *  venda de acesso por link, e a URL de download da extensão usada no painel/e-mail de entrega. */
+function LovableConfigCard({
+  settings,
+  onSaved,
+}: {
+  settings: { feeBps: number; extensionUrl: string };
+  onSaved: (patch: { feeBps: number; extensionUrl: string }) => void;
+}) {
+  const [feePercent, setFeePercent] = useState(String(settings.feeBps / 100));
+  const [url, setUrl] = useState(settings.extensionUrl);
+
+  const salvar = useMutation({
+    mutationFn: () => {
+      const feeBps = Math.round(Number(feePercent.replace(',', '.')) * 100);
+      return setLovableSettingsFn({ data: { feeBps, extensionUrl: url } }).then((r) => ({ ...r, feeBps, extensionUrl: url }));
+    },
+    onSuccess: (r) => {
+      onSaved({ feeBps: r.feeBps, extensionUrl: r.extensionUrl });
+      toast.success('Configurações do Lovable salvas.');
+    },
+    onError: (e: Error) => toast.error(e.message || 'Não foi possível salvar as configurações.'),
+  });
+
+  return (
+    <div className="space-y-3 rounded-2xl border border-border bg-card p-5">
+      <div className="flex items-start gap-3">
+        <span className="mt-0.5 grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-accent text-lp-orange">
+          <Sparkles className="h-5 w-5" />
+        </span>
+        <div>
+          <p className="font-semibold text-foreground">Créditos Infinitos Lovable</p>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Percentual retido pela plataforma em cada venda de acesso por link, e o link de
+            download da extensão usado no painel e no e-mail de entrega.
+          </p>
+        </div>
+      </div>
+
+      <div className="grid gap-3 sm:grid-cols-3">
+        <label className="text-sm text-muted-foreground">
+          Taxa da plataforma (%)
+          <input
+            value={feePercent}
+            onChange={(e) => setFeePercent(e.target.value)}
+            inputMode="decimal"
+            className="mt-1 w-full rounded-xl border border-border bg-background px-3 py-2 text-sm text-foreground"
+          />
+        </label>
+        <label className="text-sm text-muted-foreground sm:col-span-2">
+          URL de download da extensão (https://)
+          <input
+            value={url}
+            onChange={(e) => setUrl(e.target.value)}
+            placeholder="https://…"
+            className="mt-1 w-full rounded-xl border border-border bg-background px-3 py-2 text-sm text-foreground"
+          />
+        </label>
+      </div>
+
+      <button
+        onClick={() => salvar.mutate()}
+        disabled={salvar.isPending}
+        className="rounded-xl bg-gradient-brand px-4 py-2 text-sm font-semibold text-primary-foreground disabled:opacity-60"
+      >
+        {salvar.isPending ? 'Salvando…' : 'Salvar'}
+      </button>
+    </div>
+  );
+}
 
 function Configuracoes() {
   const qc = useQueryClient();
@@ -212,6 +283,15 @@ function Configuracoes() {
           </div>
         </div>
       </div>
+
+      {data?.lovable && (
+        <LovableConfigCard
+          settings={data.lovable}
+          onSaved={(patch) =>
+            qc.setQueryData(['admin-platform-settings'], (old: typeof data) => (old ? { ...old, lovable: { ...old.lovable, ...patch } } : old))
+          }
+        />
+      )}
 
       <div className="space-y-4 rounded-2xl border border-border bg-card p-5">
         <div className="flex items-start justify-between gap-4">
