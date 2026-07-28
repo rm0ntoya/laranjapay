@@ -58,10 +58,14 @@ azul/verde.
 - Taxa da venda: `platform_settings.lovable_fee_bps` (default 2000 = 20%), aplicada em
   `criarCheckoutCobranca` no lugar da taxa do usuário quando o plano é `lovable_account`.
 - Links Lovable são PIX-only, com e-mail obrigatório no checkout.
-- **PENDENTE em produção**: migration `0093_lovable_accounts.sql` ainda não rodou no RDS
-  prod (precisa da senha mestre, só com o usuário — ver seção "Banco de dados" acima).
-  Até rodar, `/app/lovable`, `/admin/configuracoes` (card Lovable) e qualquer link de
-  revenda Lovable respondem 500. Rodar antes de anunciar a feature.
+- **🚨 BLOQUEANTE, PENDENTE em produção**: migration `0093_lovable_accounts.sql` ainda não
+  rodou no RDS prod (precisa da senha mestre, só com o usuário — ver seção "Banco de dados"
+  acima). **O código já foi deployado (2026-07-28) sem essa migration.** `listarPlanos`
+  (`src/services/link-plans.ts`) faz `db.select()` de TODAS as colunas de `link_plans`,
+  incluindo `lovable_access_days` — e essa função é chamada por `getCheckoutView`, que serve
+  **todo** `/pay/:slug` público. Sem a coluna, isso é `42703 column does not exist` → **500
+  em QUALQUER checkout de QUALQUER vendedor**, não só em telas Lovable. Rodar a migration
+  o quanto antes — não é opcional, é reparo de um deploy já quebrado.
 
 ## Padrões úteis
 
