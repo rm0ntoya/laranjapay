@@ -110,6 +110,26 @@ describe('services/lovable — contas manuais', () => {
     expect(row.lovableUserId).toBe(LOVABLE_ID);
     // a senha NUNCA é persistida
     expect(JSON.stringify(row)).not.toContain(password);
+
+    // e-mail de credencial (mesmo template da venda) também sai na criação manual
+    expect(sendLovableCredentialEmail).toHaveBeenCalledTimes(1);
+    const [to, mailArgs] = vi.mocked(sendLovableCredentialEmail).mock.calls[0];
+    expect(to).toBe('conta@lovable.com');
+    expect(mailArgs.password).toBe(password);
+  });
+
+  it('criarConta não falha se o envio do e-mail der erro (a conta já existe)', async () => {
+    const dono = await criarDono();
+    vi.mocked(client.adminCreateUser).mockResolvedValue(fakeUser());
+    vi.mocked(sendLovableCredentialEmail).mockRejectedValueOnce(new Error('SMTP fora'));
+
+    const { conta, password } = await criarConta(testDb, {
+      userId: dono, email: 'c@l.com', accessDays: 30,
+    });
+
+    expect(conta.status).toBe('active');
+    expect(password.length).toBeGreaterThanOrEqual(12);
+    expect(await testDb.select().from(lovableAccounts)).toHaveLength(1);
   });
 
   it('criarConta usa a senha informada quando ela vem preenchida', async () => {

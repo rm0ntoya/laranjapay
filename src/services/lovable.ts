@@ -94,6 +94,17 @@ export async function criarConta(
     status: 'active',
   }).returning();
 
+  // Best-effort, igual à venda: manda a credencial completa + botão de download
+  // da extensão pro e-mail da conta criada. A conta já existe e a senha já é
+  // devolvida na tela mesmo assim — falha de envio não desfaz nada, só loga.
+  try {
+    await entregarCredencial(db, {
+      to: remoto.email, buyerName: remoto.name, password, accessExpiresAt: remoto.accessExpiresAt,
+    });
+  } catch (e) {
+    console.error('[lovable] e-mail de credencial (criação manual) falhou', e);
+  }
+
   return { conta: toResumo(row, remoto), password };
 }
 
