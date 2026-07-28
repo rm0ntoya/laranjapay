@@ -1,5 +1,5 @@
 import { eq, sql } from 'drizzle-orm';
-import type { DB } from '@/db/client';
+import type { DB, Tx } from '@/db/client';
 import { platformSettings } from '@/db/schema';
 import { DomainError } from '@/lib/errors';
 import type { WalletId } from '@/lib/payments/types';
@@ -189,7 +189,7 @@ export interface LovableSettings {
 const LOVABLE_DEFAULTS: LovableSettings = { feeBps: 2000, extensionUrl: '' };
 
 /** Sem linha 'global' ainda = 20% e sem URL de extensão. */
-export async function getLovableSettings(db: DB): Promise<LovableSettings> {
+export async function getLovableSettings(db: DB | Tx): Promise<LovableSettings> {
   const [r] = await db
     .select({ feeBps: platformSettings.lovableFeeBps, extensionUrl: platformSettings.lovableExtensionUrl })
     .from(platformSettings)
