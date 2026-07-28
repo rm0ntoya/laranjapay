@@ -4,7 +4,7 @@ import { adminMiddleware } from './admin.functions';
 
 export const getPlatformSettingsFn = createServerFn({ method: 'GET' }).middleware([adminMiddleware]).handler(async () => {
   const { getDb } = await import('@/lib/server/db.server');
-  const { isKycEnabled, getWalletSettings, isTempPixKeyEnabled, isAsaasSandboxEnabled, isEfiSandboxEnabled, isEfiPixKeyEnabled } = await import('@/services/platform-settings');
+  const { isKycEnabled, getWalletSettings, isTempPixKeyEnabled, isAsaasSandboxEnabled, isEfiSandboxEnabled, isEfiPixKeyEnabled, getLovableSettings } = await import('@/services/platform-settings');
   const db = getDb();
   return {
     kycEnabled: await isKycEnabled(db),
@@ -13,6 +13,7 @@ export const getPlatformSettingsFn = createServerFn({ method: 'GET' }).middlewar
     asaasSandboxEnabled: await isAsaasSandboxEnabled(db),
     efiSandboxEnabled: await isEfiSandboxEnabled(db),
     efiPixKeyEnabled: await isEfiPixKeyEnabled(db),
+    lovable: await getLovableSettings(db),
   };
 });
 
@@ -174,4 +175,26 @@ export const sendKycFeeAnnouncementFn = createServerFn({ method: 'POST' }).middl
       result: 'success',
     });
     return { sent, failed, total: rows.length };
+  });
+
+export const setLovableSettingsFn = createServerFn({ method: 'POST' }).middleware([adminMiddleware])
+  .inputValidator(z.object({
+    feeBps: z.number().int().min(0).max(10000).optional(),
+    extensionUrl: z.string().max(500).optional(),
+  }))
+  .handler(async ({ context, data }) => {
+    const { getDb } = await import('@/lib/server/db.server');
+    const { setLovableSettings } = await import('@/services/platform-settings');
+    const { adminAudit } = await import('@/services/admin/access');
+    const db = getDb();
+    await setLovableSettings(db, data);
+    await adminAudit(db, {
+      actorUserId: context.adminUserId,
+      action: 'admin.platform.lovable_settings',
+      resource: 'global',
+      ip: context.ip,
+      userAgent: context.userAgent,
+      result: 'success',
+    });
+    return { ok: true as const };
   });

@@ -53,7 +53,7 @@ import * as client from '@/lib/lovable/client';
 import { sendLovableCredentialEmail } from '@/lib/email/send';
 import {
   gerarSenha, criarConta, listarContas, estenderAcesso, desvincularDispositivo, deletarConta,
-  provisionarVenda, reenviarProvisionamento,
+  provisionarVenda, reenviarProvisionamento, listarLinksLovable,
 } from './lovable';
 import { DomainError, NotFoundError } from '@/lib/errors';
 
@@ -332,5 +332,29 @@ describe('services/lovable — provisionamento da venda', () => {
 
     await expect(reenviarProvisionamento(testDb, { userId: invasor, id: falha.id }))
       .rejects.toBeInstanceOf(NotFoundError);
+  });
+});
+
+describe('services/lovable — listarLinksLovable', () => {
+  beforeAll(async () => { await ensureMigrated(); });
+  beforeEach(async () => { await truncateAll(); vi.resetAllMocks(); });
+
+  it('listarLinksLovable traz só os links de revenda do dono, com vendas e líquido', async () => {
+    const vendedor = await criarDono('a@x.com');
+    const outro = await criarDono('b@x.com');
+    await criarVendaPaga(vendedor, 'comprador@x.com', 30);
+    await criarVendaPaga(outro, 'comprador2@x.com', 30);
+
+    const { criarLink } = await import('./payment-link');
+    await criarLink(testDb, {
+      userId: vendedor, title: 'Produto comum',
+      planos: [{ name: null, priceMode: 'fixed', amountCents: 5_000, deliveryType: 'none' }],
+    });
+
+    const links = await listarLinksLovable(testDb, vendedor);
+    expect(links).toHaveLength(1);
+    expect(links[0].accessDays).toBe(30);
+    expect(links[0].vendas).toBe(1);
+    expect(links[0].recebidoCents).toBe(8_000);
   });
 });

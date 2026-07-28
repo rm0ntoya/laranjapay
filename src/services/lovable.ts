@@ -1,7 +1,7 @@
 import { randomBytes } from 'node:crypto';
-import { and, desc, eq, ne } from 'drizzle-orm';
+import { and, desc, eq, ne, sql } from 'drizzle-orm';
 import type { DB } from '@/db/client';
-import { lovableAccounts, linkPayments, paymentLinks, linkPlans, type LovableAccount } from '@/db/schema';
+import { lovableAccounts, linkPayments, paymentLinks, linkPlans, cobrancas, type LovableAccount } from '@/db/schema';
 import { DomainError, NotFoundError } from '@/lib/errors';
 import type { LovableUser } from '@/lib/lovable/client';
 
@@ -305,4 +305,44 @@ export async function reenviarProvisionamento(
   });
 
   return toResumo(updated, remoto);
+}
+
+export interface LinkLovableResumo {
+  id: string;
+  slug: string;
+  title: string;
+  amountCents: number;
+  accessDays: number | null;
+  vendas: number;
+  recebidoCents: number;
+}
+
+/** Links de revenda do usuário: são os payment_links cujo plano entrega conta Lovable.
+ *  `recebidoCents` soma o LÍQUIDO já creditado (bruto - taxa da plataforma). */
+export async function listarLinksLovable(db: DB, userId: string): Promise<LinkLovableResumo[]> {
+  const rows = await db
+    .select({
+      id: paymentLinks.id,
+      slug: paymentLinks.slug,
+      title: paymentLinks.title,
+      amountCents: linkPlans.amountCents,
+      accessDays: linkPlans.lovableAccessDays,
+      vendas: sql<number>`count(${linkPayments.id}) filter (where ${linkPayments.status} = 'paid')`,
+      recebidoCents: sql<number>`coalesce(sum(${cobrancas.liquidoCents}) filter (where ${linkPayments.status} = 'paid'), 0)`,
+    })
+    .from(paymentLinks)
+    .innerJoin(linkPlans, eq(linkPlans.linkId, paymentLinks.id))
+    .leftJoin(linkPayments, eq(linkPayments.paymentLinkId, paymentLinks.id))
+    .leftJoin(cobrancas, eq(linkPayments.cobrancaId, cobrancas.id))
+    .where(and(eq(paymentLinks.userId, userId), eq(linkPlans.deliveryType, 'lovable_account')))
+    .groupBy(paymentLinks.id, linkPlans.amountCents, linkPlans.lovableAccessDays)
+    .orderBy(desc(paymentLinks.createdAt));
+
+  return rows.map((r) => ({
+    id: r.id, slug: r.slug, title: r.title,
+    amountCents: r.amountCents ?? 0,
+    accessDays: r.accessDays,
+    vendas: Number(r.vendas),
+    recebidoCents: Number(r.recebidoCents),
+  }));
 }
