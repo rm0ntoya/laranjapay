@@ -105,6 +105,7 @@ export async function substituirPlanos(
         deliveryContent: p.deliveryType === 'email_content' ? (p.deliveryContent ?? null) : null,
         deliveryEmailSubject: p.deliveryType === 'email_content' ? (p.deliveryEmailSubject ?? null) : null,
         deliveryEmailBody: p.deliveryType === 'email_content' ? (p.deliveryEmailBody ?? null) : null,
+        lovableAccessDays: p.deliveryType === 'lovable_account' ? (p.lovableAccessDays ?? null) : null,
       }).returning();
       rows.push(row);
     }

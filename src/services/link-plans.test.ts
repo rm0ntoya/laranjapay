@@ -83,4 +83,22 @@ describe('substituirPlanos', () => {
     expect(planos[0].amountCents).toBe(5000);
     expect(planos[0].name).toBeNull();
   });
+
+  it('preserva lovableAccessDays ao resalvar um plano lovable_account sem mudar nada', async () => {
+    const { linkId, userId } = await seedUserAndLink();
+    await criarPlano(testDb, {
+      linkId, userId, name: null, priceMode: 'fixed', amountCents: 10000,
+      isDefault: true, sortOrder: 0, deliveryType: 'lovable_account', lovableAccessDays: 30,
+    });
+    await substituirPlanos(testDb, {
+      linkId, userId,
+      planos: [{
+        name: null, priceMode: 'fixed', amountCents: 10000,
+        isDefault: true, sortOrder: 0, deliveryType: 'lovable_account', lovableAccessDays: 30,
+      }],
+    });
+    const planos = await listarPlanos(testDb, linkId);
+    expect(planos).toHaveLength(1);
+    expect(planos[0].lovableAccessDays).toBe(30);
+  });
 });
