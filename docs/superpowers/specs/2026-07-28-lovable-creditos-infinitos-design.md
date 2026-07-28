@@ -124,7 +124,8 @@ do LaranjaPay.
 
 Duas colunas novas (mesmo padrão do `maintenance_mode`, com `?? default` quando não há linha):
 
-- `lovable_fee_percent` — numeric, default `20`. Percentual retido pela plataforma na venda.
+- `lovable_fee_bps` — integer, default `2000`. Percentual retido pela plataforma na venda, em
+  basis points (2000 = 20%), para casar com `FeeSchedule.percentBps` do motor de taxas.
 - `lovable_extension_url` — text, default `''`. URL do download da extensão.
 
 Editáveis em `/admin/configuracoes`, server fn admin com `adminMiddleware` + `adminAudit`.
@@ -169,7 +170,7 @@ para senha perdida é deletar e recriar a conta, e a UI diz isso.
 
 Ponto único: `criarCheckoutCobranca` em `src/services/payment-link.ts`. Depois de
 `resolveCheckoutPricing`, se o plano resolvido tem `deliveryType === 'lovable_account'`, o
-cálculo usa `{percent: lovable_fee_percent, fixed: 0}` no lugar de `feeCfg.cashIn`. O resto do
+cálculo usa `{percentBps: lovable_fee_bps, fixedCents: 0}` no lugar de `feeCfg.cashIn`. O resto do
 pipeline (cobrança, `creditCashIn`, extrato) não muda: o vendedor recebe o líquido normalmente
 e a venda aparece no extrato como qualquer outra.
 
@@ -258,7 +259,7 @@ de `DATABASE_URL` — não são regressão).
 - `src/services/payment-link.test.ts` — caso novo: plano Lovable usa 20% em vez da taxa do
   usuário; plano normal continua usando `feeCfg.cashIn`.
 - `src/lib/email/templates.test.ts` — o template traz email, senha, validade e URL da extensão.
-- `src/services/platform-settings.test.ts` — defaults de `lovable_fee_percent` (20) e
+- `src/services/platform-settings.test.ts` — defaults de `lovable_fee_bps` (2000) e
   `lovable_extension_url` (vazio).
 
 ## Segurança
