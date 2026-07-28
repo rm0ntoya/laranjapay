@@ -38,10 +38,12 @@ export interface PlanoInput {
   amountCents?: number | null;
   minAmountCents?: number | null;
   maxAmountCents?: number | null;
-  deliveryType: "none" | "email_content";
+  deliveryType: "none" | "email_content" | "lovable_account";
   deliveryContent?: string | null;
   deliveryEmailSubject?: string | null;
   deliveryEmailBody?: string | null;
+  /** Só para deliveryType='lovable_account'. Null = acesso vitalício. */
+  lovableAccessDays?: number | null;
 }
 
 export interface CriarLinkArgs {
@@ -123,6 +125,7 @@ function buildPlanoRows(planos: PlanoInput[]): Omit<CriarPlanoArgsSemLink, never
     deliveryContent: p.deliveryContent,
     deliveryEmailSubject: p.deliveryEmailSubject,
     deliveryEmailBody: p.deliveryEmailBody,
+    lovableAccessDays: p.lovableAccessDays,
   }));
 }
 
@@ -134,10 +137,12 @@ type CriarPlanoArgsSemLink = {
   maxAmountCents?: number | null;
   isDefault: boolean;
   sortOrder: number;
-  deliveryType: "none" | "email_content";
+  deliveryType: "none" | "email_content" | "lovable_account";
   deliveryContent?: string | null;
   deliveryEmailSubject?: string | null;
   deliveryEmailBody?: string | null;
+  /** Só para deliveryType='lovable_account'. Null = acesso vitalício. */
+  lovableAccessDays?: number | null;
 };
 
 export async function criarLink(
@@ -581,8 +586,23 @@ export async function criarCheckoutCobranca(
 
     const { resolveFeeConfig } = await import("@/services/fee");
     const feeCfg = await resolveFeeConfig(tx, l.userId);
+
+    // Venda de acesso Lovable tem margem própria da plataforma (spec 2026-07-28):
+    // a taxa é percentual puro, configurável no admin, e SUBSTITUI a taxa de cash-in
+    // do usuário. `custoGatewayCents` continua vindo do supplier: é custo real do
+    // provedor PIX, não margem.
+    const [planoPago] = planId
+      ? await tx.select({ deliveryType: linkPlans.deliveryType }).from(linkPlans).where(eq(linkPlans.id, planId))
+      : [];
+    let cashInSchedule = feeCfg.cashIn;
+    if (planoPago?.deliveryType === "lovable_account") {
+      const { getLovableSettings } = await import("@/services/platform-settings");
+      const { feeBps } = await getLovableSettings(tx);
+      cashInSchedule = { percentBps: feeBps, fixedCents: 0 };
+    }
+
     const result =
-      l.feeMode === "pass" ? cashInNet(base, feeCfg.cashIn) : cashInFace(base, feeCfg.cashIn);
+      l.feeMode === "pass" ? cashInNet(base, cashInSchedule) : cashInFace(base, cashInSchedule);
     const custoGatewayCents = fee(result.payerPaysCents, feeCfg.supplierCashIn);
 
     const [seller] = await tx

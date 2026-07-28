@@ -13,10 +13,12 @@ export interface CriarPlanoArgs {
   maxAmountCents?: number | null;
   isDefault: boolean;
   sortOrder: number;
-  deliveryType: 'none' | 'email_content';
+  deliveryType: 'none' | 'email_content' | 'lovable_account';
   deliveryContent?: string | null;
   deliveryEmailSubject?: string | null;
   deliveryEmailBody?: string | null;
+  /** Só para deliveryType='lovable_account'. Null = acesso vitalício. */
+  lovableAccessDays?: number | null;
 }
 
 async function assertOwnership(db: DB | Tx, linkId: string, userId: string): Promise<void> {
@@ -51,6 +53,7 @@ export async function criarPlano(db: DB, args: CriarPlanoArgs): Promise<LinkPlan
     deliveryContent: args.deliveryType === 'email_content' ? (args.deliveryContent ?? null) : null,
     deliveryEmailSubject: args.deliveryType === 'email_content' ? (args.deliveryEmailSubject ?? null) : null,
     deliveryEmailBody: args.deliveryType === 'email_content' ? (args.deliveryEmailBody ?? null) : null,
+    lovableAccessDays: args.deliveryType === 'lovable_account' ? (args.lovableAccessDays ?? null) : null,
   }).returning();
   return row;
 }

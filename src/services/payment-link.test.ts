@@ -2,7 +2,8 @@ import { describe, it, expect, beforeAll, beforeEach } from "vitest";
 import { eq, sql } from "drizzle-orm";
 import { ensureMigrated, truncateAll, testDb } from "@/test/db";
 import { createUser } from "@/test/factories";
-import { paymentLinks } from "@/db/schema";
+import { createMockGgpix } from "@/lib/payments/ggpix/mock";
+import { paymentLinks, cobrancas } from "@/db/schema";
 import {
   criarLink,
   atualizarLink,
@@ -10,6 +11,7 @@ import {
   getLinkById,
   pausarLink,
   ativarLink,
+  criarCheckoutCobranca,
 } from "./payment-link";
 
 describe("payment-link service (CRUD + view)", () => {
@@ -263,5 +265,68 @@ describe("payment-link service (CRUD + view)", () => {
     const { link: updated } = await atualizarLink(testDb, { userId: user.id, id: link.id, title: 'Y renomeado' });
     expect(updated.bannerImageUrl).toBe('https://i.ibb.co/banner.png');
     expect(updated.checkoutTheme).toBe('light');
+  });
+});
+
+describe('taxa do plano Lovable', () => {
+  beforeAll(async () => {
+    await ensureMigrated();
+  });
+  beforeEach(async () => {
+    await truncateAll();
+  });
+
+  const pix = createMockGgpix();
+  const POSTBACK = 'https://app.example/api/webhook/bspay';
+
+  it('plano lovable_account usa a taxa da plataforma (20%) em vez da taxa do usuário', async () => {
+    const { user } = await createUser({});
+    const { link, planos } = await criarLink(testDb, {
+      userId: user.id,
+      title: 'Créditos Infinitos Lovable — 30 dias',
+      emailFieldMode: 'required',
+      planos: [{
+        name: null, priceMode: 'fixed', amountCents: 10_000,
+        deliveryType: 'lovable_account', lovableAccessDays: 30,
+      }],
+    });
+    expect(planos[0].lovableAccessDays).toBe(30);
+
+    const res = await criarCheckoutCobranca(testDb, pix, {
+      slug: link.slug, planId: planos[0].id, payerName: 'Comprador', payerEmail: 'c@x.com', postbackUrl: POSTBACK,
+    });
+
+    const [cob] = await testDb.select().from(cobrancas).where(eq(cobrancas.id, res.cobrancaId));
+    expect(cob.valorBaseCents).toBe(10_000);
+    expect(cob.taxaCents).toBe(2_000); // 20% exatos, sem parte fixa
+    expect(cob.liquidoCents).toBe(8_000);
+  });
+
+  it('plano comum continua usando a taxa configurada do usuário', async () => {
+    const { user } = await createUser({});
+    const { link, planos } = await criarLink(testDb, {
+      userId: user.id, title: 'Produto comum',
+      planos: [{ name: null, priceMode: 'fixed', amountCents: 10_000, deliveryType: 'none' }],
+    });
+    const res = await criarCheckoutCobranca(testDb, pix, {
+      slug: link.slug, planId: planos[0].id, payerName: 'Comprador', postbackUrl: POSTBACK,
+    });
+    const [cob] = await testDb.select().from(cobrancas).where(eq(cobrancas.id, res.cobrancaId));
+    expect(cob.taxaCents).not.toBe(2_000); // taxa default do repo: 2% + R$0,50
+  });
+
+  it('a taxa da plataforma é a configurada, não a constante 20%', async () => {
+    const { setLovableSettings } = await import('./platform-settings');
+    await setLovableSettings(testDb, { feeBps: 1000 });
+    const { user } = await createUser({});
+    const { link, planos } = await criarLink(testDb, {
+      userId: user.id, title: 'Lovable 10%', emailFieldMode: 'required',
+      planos: [{ name: null, priceMode: 'fixed', amountCents: 10_000, deliveryType: 'lovable_account', lovableAccessDays: 7 }],
+    });
+    const res = await criarCheckoutCobranca(testDb, pix, {
+      slug: link.slug, planId: planos[0].id, payerName: 'C', payerEmail: 'c@x.com', postbackUrl: POSTBACK,
+    });
+    const [cob] = await testDb.select().from(cobrancas).where(eq(cobrancas.id, res.cobrancaId));
+    expect(cob.taxaCents).toBe(1_000);
   });
 });
