@@ -245,10 +245,8 @@ export function lovableCredentialEmail(args: {
   buyerName: string | null;
 }): EmailContent {
   const nome = args.buyerName ?? 'Cliente';
-  // UTC, não America/Sao_Paulo: accessExpiresAt vem como fronteira de dia (meia-noite UTC)
-  // e formatar com o fuso de -03:00 empurraria a data exibida um dia para trás.
   const validade = args.accessExpiresAt
-    ? args.accessExpiresAt.toLocaleDateString('pt-BR', { timeZone: 'UTC' })
+    ? args.accessExpiresAt.toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' })
     : 'Vitalício';
 
   const credencial = `

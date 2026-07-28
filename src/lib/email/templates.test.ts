@@ -45,7 +45,7 @@ describe('lovableCredentialEmail', () => {
   it('traz email, senha, validade e link da extensão', () => {
     const t = lovableCredentialEmail({
       email: 'comprador@x.com', password: 'Segr3d0Forte',
-      accessExpiresAt: new Date('2026-09-01T00:00:00Z'),
+      accessExpiresAt: new Date('2026-09-01T15:00:00Z'),
       extensionUrl: 'https://cdn/ext.zip', buyerName: 'João',
     });
     expect(t.html).toContain('comprador@x.com');
