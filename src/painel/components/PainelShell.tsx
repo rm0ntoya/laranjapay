@@ -54,6 +54,12 @@ const NAV: NavGroup[] = [
     ],
   },
   {
+    heading: 'Lovable',
+    items: [
+      { label: 'Créditos Lovable', icon: Zap, to: '/app/lovable' },
+    ],
+  },
+  {
     heading: 'Conta',
     items: [
       { label: 'API', icon: Code2, to: '/app/api' },
@@ -83,6 +89,7 @@ const PAGE_TITLES: Record<string, string> = {
   '/app/contatos': 'Contatos',
   '/app/conquistas': 'Conquistas',
   '/app/afiliados': 'Afiliados',
+  '/app/lovable': 'Créditos Infinitos Lovable',
   '/app/api': 'API',
   '/app/config/lembretes': 'Lembretes',
   '/app/config/whatsapp': 'Meu WhatsApp',
