@@ -86,9 +86,7 @@ export async function criarConta(
   const [row] = await db.insert(lovableAccounts).values({
     userId: args.userId,
     lovableUserId: remoto.id,
-    // guardamos o e-mail que o dono pediu (já validado/normalizado acima), não o que a
-    // Lambda ecoou de volta — evita que a listagem mostre um e-mail diferente do digitado.
-    email,
+    email: remoto.email,
     name: remoto.name,
     accessExpiresAt: remoto.accessExpiresAt,
     accessDays: args.accessDays,

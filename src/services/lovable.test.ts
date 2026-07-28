@@ -142,7 +142,9 @@ describe('services/lovable — contas manuais', () => {
   it('listarContas enriquece com o estado remoto e some com contas de outro dono', async () => {
     const dono = await criarDono('a@x.com');
     const outro = await criarDono('b@x.com');
-    vi.mocked(client.adminCreateUser).mockResolvedValue(fakeUser());
+    // a Lambda ecoa o e-mail recebido (ela usa citext) — o mock precisa refletir isso,
+    // senão as duas contas colidem no mesmo e-mail fixo.
+    vi.mocked(client.adminCreateUser).mockImplementation(async (args) => fakeUser({ email: args.email }));
     await criarConta(testDb, { userId: dono, email: 'minha@l.com', accessDays: 30 });
     await criarConta(testDb, { userId: outro, email: 'dele@l.com', accessDays: 30 });
 
