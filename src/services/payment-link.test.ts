@@ -121,6 +121,24 @@ describe("payment-link service (CRUD + view)", () => {
     expect(await listarLinks(testDb, b.id)).toHaveLength(0);
   });
 
+  it("listarLinks exclui links de revenda Lovable (geridos só em /app/lovable)", async () => {
+    const { user } = await createUser({});
+    await criarLink(testDb, {
+      userId: user.id,
+      title: "Comum",
+      planos: [{ name: null, priceMode: "fixed", amountCents: 500, deliveryType: "none" }],
+    });
+    await criarLink(testDb, {
+      userId: user.id,
+      title: "Revenda Lovable",
+      planos: [{ name: null, priceMode: "fixed", amountCents: 10_000, deliveryType: "lovable_account", lovableAccessDays: 30 }],
+    });
+
+    const links = await listarLinks(testDb, user.id);
+    expect(links).toHaveLength(1);
+    expect(links[0].title).toBe("Comum");
+  });
+
   it("pausar/ativar", async () => {
     const { user } = await createUser({});
     const { link: l } = await criarLink(testDb, {

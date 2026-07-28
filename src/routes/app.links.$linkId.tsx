@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { MousePointerClick, Users, Globe2, MapPin, ShoppingCart, CheckCircle2 } from "lucide-react";
 import { LinkEditor } from "@/components/app/LinkEditor";
@@ -278,6 +278,27 @@ function EditarLink() {
   if (isLoading) return <p className="text-sm text-white/50">Carregando...</p>;
   if (!data) return <p className="text-sm text-white/50">Link não encontrado.</p>;
   const { link, planos } = data;
+
+  // Defesa em profundidade: `listarLinks` já exclui links de revenda Lovable da lista
+  // (eles não deveriam nem chegar em `/app/links`), mas alguém pode acessar esta URL
+  // diretamente. O wizard genérico não conhece `deliveryType: 'lovable_account'` nem
+  // `lovableAccessDays` — deixar renderizar quebraria o typecheck e, se salvo, apagaria
+  // a validade vendida. Esses links só são editáveis em /app/lovable.
+  const isLovable = planos.some((p) => p.deliveryType === "lovable_account");
+  if (isLovable) {
+    return (
+      <div className="rounded-3xl border border-white/[0.08] bg-black/40 p-6 backdrop-blur-xl">
+        <p className="text-sm text-white/70">
+          Este é um link de revenda Lovable. Gerencie-o em{" "}
+          <Link to="/app/lovable" className="font-medium text-[#ff8a3d] underline underline-offset-2">
+            /app/lovable
+          </Link>
+          .
+        </p>
+      </div>
+    );
+  }
+
   return (
     <>
       <LinkEditor
@@ -295,7 +316,10 @@ function EditarLink() {
             amountReais: p.amountCents ? String(centsToReais(p.amountCents)) : "",
             minReais: p.minAmountCents ? String(centsToReais(p.minAmountCents)) : "",
             maxReais: p.maxAmountCents ? String(centsToReais(p.maxAmountCents)) : "",
-            deliveryType: p.deliveryType,
+            // Nunca é 'lovable_account' aqui: o early-return acima já saiu antes de montar
+            // este objeto se algum plano fosse de revenda Lovable. O ternário só existe
+            // pra estreitar o tipo pra `WizardPlano` (que desconhece esse deliveryType).
+            deliveryType: p.deliveryType === "lovable_account" ? "none" : p.deliveryType,
             deliveryContent: p.deliveryContent ?? "",
             deliveryEmailSubject: p.deliveryEmailSubject ?? "",
             deliveryEmailBody: p.deliveryEmailBody ?? "",

@@ -220,7 +220,13 @@ export type LinkPlanoResumo = Pick<LinkPlan, "id" | "amountCents" | "priceMode" 
 /** Lista os links do dono, cada um com um resumo (não os planos completos, o editor usa
  *  `getLinkById` pra isso) dos seus `link_plans` — desde a Task 2, `amountCents` saiu do
  *  link e passou a viver por plano; a listagem precisa disso pra exibir preço na UI
- *  (`app.links.index.tsx`) sem herdar um preço que não existe mais no link. */
+ *  (`app.links.index.tsx`) sem herdar um preço que não existe mais no link.
+ *
+ *  Links de revenda Lovable (`deliveryType: 'lovable_account'`) NUNCA aparecem aqui: eles
+ *  são geridos exclusivamente por `/app/lovable` (que tem sua própria listagem,
+ *  `listarLinksLovable`). O editor genérico `/app/links/:id` não conhece o campo
+ *  `lovableAccessDays` nem o `deliveryType` extra — deixar um link desses vazar pra cá
+ *  quebra o typecheck do wizard e, se resalvo por lá, apaga a validade vendida. */
 export async function listarLinks(
   db: DB,
   userId: string,
@@ -240,19 +246,24 @@ export async function listarLinks(
       priceMode: linkPlans.priceMode,
       minAmountCents: linkPlans.minAmountCents,
       maxAmountCents: linkPlans.maxAmountCents,
+      deliveryType: linkPlans.deliveryType,
     })
     .from(linkPlans)
     .where(inArray(linkPlans.linkId, links.map((l) => l.id)))
     .orderBy(linkPlans.sortOrder);
 
   const byLink = new Map<string, LinkPlanoResumo[]>();
+  const lovableLinkIds = new Set<string>();
   for (const p of plans) {
+    if (p.deliveryType === 'lovable_account') lovableLinkIds.add(p.linkId);
     const list = byLink.get(p.linkId) ?? [];
     list.push({ id: p.id, amountCents: p.amountCents, priceMode: p.priceMode, minAmountCents: p.minAmountCents, maxAmountCents: p.maxAmountCents });
     byLink.set(p.linkId, list);
   }
 
-  return links.map((l) => ({ ...l, planos: byLink.get(l.id) ?? [] }));
+  return links
+    .filter((l) => !lovableLinkIds.has(l.id))
+    .map((l) => ({ ...l, planos: byLink.get(l.id) ?? [] }));
 }
 
 async function getLinkRow(
