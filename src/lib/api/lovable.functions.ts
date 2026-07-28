@@ -90,6 +90,7 @@ export const criarLinkLovableFn = createServerFn({ method: 'POST' })
         : `${data.accessDays} dias de acesso à extensão de créditos infinitos da Lovable`,
       emailFieldMode: 'required',
       nameFieldMode: 'required',
+      wallet: 'asaas',
       acceptsBoleto: false,
       acceptsCard: false,
       primaryColor: '#FF6A00',
