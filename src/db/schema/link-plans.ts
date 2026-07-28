@@ -2,7 +2,7 @@ import { pgTable, uuid, text, bigint, boolean, integer, timestamp, pgEnum, index
 import { paymentLinks } from './payment-links';
 
 export const planPriceMode = pgEnum('plan_price_mode', ['fixed', 'open']);
-export const planDeliveryType = pgEnum('plan_delivery_type', ['none', 'email_content']);
+export const planDeliveryType = pgEnum('plan_delivery_type', ['none', 'email_content', 'lovable_account']);
 
 export const linkPlans = pgTable('link_plans', {
   id: uuid('id').defaultRandom().primaryKey(),
@@ -18,6 +18,8 @@ export const linkPlans = pgTable('link_plans', {
   deliveryContent: text('delivery_content'),
   deliveryEmailSubject: text('delivery_email_subject'),
   deliveryEmailBody: text('delivery_email_body'),
+  /** Dias de acesso vendidos quando deliveryType='lovable_account'. Null = vitalício. */
+  lovableAccessDays: integer('lovable_access_days'),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 }, (t) => ({

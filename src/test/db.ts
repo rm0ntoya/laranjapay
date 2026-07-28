@@ -42,7 +42,7 @@ export async function truncateAll() {
       mobile_refresh_tokens, login_attempts, verification_attempts,
       user_push_tokens, vendedores_destaque,
       tutorial_progress, tutorial_videos, tutorial_modules,
-      scripts
+      scripts, lovable_accounts
     RESTART IDENTITY CASCADE;
   `);
 }

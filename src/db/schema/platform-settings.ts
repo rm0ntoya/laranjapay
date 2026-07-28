@@ -37,6 +37,11 @@ export const platformSettings = pgTable('platform_settings', {
   // Mesmo padrão CAS do tempPixKeyLastCreateAttemptAt — UPDATE condicional, sem lock.
   dictWindowStartedAt: timestamp('dict_window_started_at', { withTimezone: true }),
   dictWindowCount: integer('dict_window_count').notNull().default(0),
+  // Créditos Infinitos Lovable (spec 2026-07-28): percentual retido pela plataforma
+  // na venda de acesso por link, em basis points (2000 = 20%), e URL de download da
+  // extensão usada no botão do painel e no email de entrega.
+  lovableFeeBps: integer('lovable_fee_bps').notNull().default(2000),
+  lovableExtensionUrl: text('lovable_extension_url').notNull().default(''),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 });
 
