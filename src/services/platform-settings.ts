@@ -178,3 +178,42 @@ export async function tryClaimEfiPixKeyCreateSlot(db: DB, intervalSeconds: numbe
   `) as unknown as Array<{ id: string }>;
   return rows.length > 0;
 }
+
+export interface LovableSettings {
+  /** percentual retido pela plataforma na venda de acesso Lovable, em basis points. */
+  feeBps: number;
+  /** URL de download da extensão. Vazia = botão desabilitado no painel. */
+  extensionUrl: string;
+}
+
+const LOVABLE_DEFAULTS: LovableSettings = { feeBps: 2000, extensionUrl: '' };
+
+/** Sem linha 'global' ainda = 20% e sem URL de extensão. */
+export async function getLovableSettings(db: DB): Promise<LovableSettings> {
+  const [r] = await db
+    .select({ feeBps: platformSettings.lovableFeeBps, extensionUrl: platformSettings.lovableExtensionUrl })
+    .from(platformSettings)
+    .where(eq(platformSettings.id, 'global'));
+  return r ?? LOVABLE_DEFAULTS;
+}
+
+export async function setLovableSettings(db: DB, patch: Partial<LovableSettings>): Promise<void> {
+  if (patch.feeBps !== undefined) {
+    if (!Number.isInteger(patch.feeBps) || patch.feeBps < 0 || patch.feeBps > 10000) {
+      throw new DomainError('taxa da plataforma inválida (0 a 10000 bps)', 'INVALID_LOVABLE_FEE');
+    }
+  }
+  if (patch.extensionUrl !== undefined && patch.extensionUrl !== '' && !/^https:\/\//.test(patch.extensionUrl)) {
+    throw new DomainError('URL da extensão precisa começar com https://', 'INVALID_EXTENSION_URL');
+  }
+  const current = await getLovableSettings(db);
+  const next = { ...current, ...patch };
+  const values = {
+    id: 'global' as const,
+    lovableFeeBps: next.feeBps,
+    lovableExtensionUrl: next.extensionUrl,
+    updatedAt: new Date(),
+  };
+  await db.insert(platformSettings).values(values)
+    .onConflictDoUpdate({ target: platformSettings.id, set: values });
+}

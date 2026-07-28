@@ -164,3 +164,26 @@ describe('efi sandbox — toggle (default LIGADO)', () => {
     expect(await isEfiSandboxEnabled(testDb)).toBe(true);
   });
 });
+
+describe('lovable settings', () => {
+  beforeAll(async () => { await ensureMigrated(); });
+  beforeEach(async () => { await truncateAll(); });
+
+  it('sem linha global usa os defaults (20% e url vazia)', async () => {
+    const { getLovableSettings } = await import('@/services/platform-settings');
+    expect(await getLovableSettings(testDb)).toEqual({ feeBps: 2000, extensionUrl: '' });
+  });
+
+  it('grava e lê patch parcial sem zerar o outro campo', async () => {
+    const { getLovableSettings, setLovableSettings } = await import('@/services/platform-settings');
+    await setLovableSettings(testDb, { feeBps: 1500 });
+    await setLovableSettings(testDb, { extensionUrl: 'https://x/ext.zip' });
+    expect(await getLovableSettings(testDb)).toEqual({ feeBps: 1500, extensionUrl: 'https://x/ext.zip' });
+  });
+
+  it('recusa taxa fora de 0..10000', async () => {
+    const { setLovableSettings } = await import('@/services/platform-settings');
+    await expect(setLovableSettings(testDb, { feeBps: -1 })).rejects.toThrow();
+    await expect(setLovableSettings(testDb, { feeBps: 10001 })).rejects.toThrow();
+  });
+});
