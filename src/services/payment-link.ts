@@ -792,6 +792,7 @@ export async function criarBoletoCheckout(
 export async function sendDeliveryForLinkPayment(db: DB, where: SQL): Promise<void> {
   const row = await db
     .select({
+      linkPaymentId: linkPayments.id,
       deliveryType: linkPlans.deliveryType,
       deliveryContent: linkPlans.deliveryContent,
       deliveryEmailSubject: linkPlans.deliveryEmailSubject,
@@ -807,7 +808,17 @@ export async function sendDeliveryForLinkPayment(db: DB, where: SQL): Promise<vo
     .limit(1)
     .then((r) => r[0] ?? null);
 
-  if (!row || row.deliveryType !== 'email_content' || !row.deliveryContent || !row.payerEmail) return;
+  if (!row) return;
+
+  // Venda de acesso Lovable: provisiona a conta na Lambda e manda a credencial.
+  // `provisionarVenda` nunca lança — o pagamento já foi creditado.
+  if (row.deliveryType === 'lovable_account') {
+    const { provisionarVenda } = await import('@/services/lovable');
+    await provisionarVenda(db, { linkPaymentId: row.linkPaymentId });
+    return;
+  }
+
+  if (row.deliveryType !== 'email_content' || !row.deliveryContent || !row.payerEmail) return;
 
   const { sendDeliveryEmail } = await import('@/lib/email/send');
   await sendDeliveryEmail(row.payerEmail, {

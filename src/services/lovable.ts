@@ -1,7 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import { and, desc, eq, ne } from 'drizzle-orm';
 import type { DB } from '@/db/client';
-import { lovableAccounts, type LovableAccount } from '@/db/schema';
+import { lovableAccounts, linkPayments, paymentLinks, linkPlans, type LovableAccount } from '@/db/schema';
 import { DomainError, NotFoundError } from '@/lib/errors';
 import type { LovableUser } from '@/lib/lovable/client';
 
@@ -174,4 +174,135 @@ export async function deletarConta(db: DB, args: { userId: string; id: string })
   await db.update(lovableAccounts)
     .set({ status: 'deleted', updatedAt: new Date() })
     .where(eq(lovableAccounts.id, row.id));
+}
+
+interface DadosVenda {
+  sellerId: string;
+  payerEmail: string | null;
+  payerName: string | null;
+  accessDays: number | null;
+}
+
+async function lerVenda(db: DB, linkPaymentId: string): Promise<DadosVenda | null> {
+  const [row] = await db
+    .select({
+      sellerId: paymentLinks.userId,
+      payerEmail: linkPayments.payerEmail,
+      payerName: linkPayments.payerName,
+      accessDays: linkPlans.lovableAccessDays,
+    })
+    .from(linkPayments)
+    .innerJoin(paymentLinks, eq(linkPayments.paymentLinkId, paymentLinks.id))
+    .leftJoin(linkPlans, eq(linkPayments.planId, linkPlans.id))
+    .where(eq(linkPayments.id, linkPaymentId))
+    .limit(1);
+  return row ?? null;
+}
+
+/** Envia o email de credencial. Isolado para o reenvio reaproveitar. */
+async function entregarCredencial(
+  db: DB,
+  args: { to: string; buyerName: string | null; password: string; accessExpiresAt: Date | null },
+): Promise<void> {
+  const { getLovableSettings } = await import('@/services/platform-settings');
+  const { extensionUrl } = await getLovableSettings(db);
+  const { sendLovableCredentialEmail } = await import('@/lib/email/send');
+  await sendLovableCredentialEmail(args.to, {
+    email: args.to,
+    password: args.password,
+    accessExpiresAt: args.accessExpiresAt,
+    extensionUrl,
+    buyerName: args.buyerName,
+  });
+}
+
+/** Provisiona a conta comprada por um pagamento de link.
+ *
+ *  NUNCA lança: é chamada de dentro do handler de webhook, depois do crédito no saldo
+ *  do vendedor. Falhar aqui não pode fazer o provedor reentregar o webhook nem desfazer
+ *  o pagamento. Erro vira uma linha `status='failed'` que o vendedor reenvia pelo painel.
+ *
+ *  Idempotente por `unique(link_payment_id)`: webhook duplicado não cria segunda conta. */
+export async function provisionarVenda(db: DB, args: { linkPaymentId: string }): Promise<void> {
+  const existente = await db.select({ id: lovableAccounts.id }).from(lovableAccounts)
+    .where(eq(lovableAccounts.linkPaymentId, args.linkPaymentId));
+  if (existente.length > 0) return;
+
+  const venda = await lerVenda(db, args.linkPaymentId);
+  if (!venda) return;
+
+  if (!venda.payerEmail) {
+    await db.insert(lovableAccounts).values({
+      userId: venda.sellerId, email: '(sem e-mail)', accessDays: venda.accessDays,
+      source: 'sale', status: 'failed', failureReason: 'pagador sem e-mail no checkout',
+      linkPaymentId: args.linkPaymentId,
+    }).onConflictDoNothing();
+    return;
+  }
+
+  const password = gerarSenha();
+  try {
+    const { adminCreateUser } = await import('@/lib/lovable/client');
+    const remoto = await adminCreateUser({
+      email: venda.payerEmail, name: venda.payerName, password, accessDays: venda.accessDays,
+    });
+
+    await db.insert(lovableAccounts).values({
+      userId: venda.sellerId,
+      lovableUserId: remoto.id,
+      email: remoto.email,
+      name: remoto.name,
+      accessExpiresAt: remoto.accessExpiresAt,
+      accessDays: venda.accessDays,
+      source: 'sale',
+      status: 'active',
+      linkPaymentId: args.linkPaymentId,
+    }).onConflictDoNothing();
+
+    await entregarCredencial(db, {
+      to: venda.payerEmail, buyerName: venda.payerName,
+      password, accessExpiresAt: remoto.accessExpiresAt,
+    });
+  } catch (e) {
+    const motivo = e instanceof DomainError ? `${e.code}: ${e.message}` : String(e);
+    console.error('[lovable] provisionamento falhou', args.linkPaymentId, motivo);
+    await db.insert(lovableAccounts).values({
+      userId: venda.sellerId, email: venda.payerEmail, name: venda.payerName,
+      accessDays: venda.accessDays, source: 'sale', status: 'failed',
+      failureReason: motivo, linkPaymentId: args.linkPaymentId,
+    }).onConflictDoNothing();
+  }
+}
+
+/** Retenta uma venda que ficou `failed`. Gera senha NOVA — a anterior nunca chegou
+ *  a existir na Lambda (o create falhou) nem foi enviada por email. */
+export async function reenviarProvisionamento(
+  db: DB,
+  args: { userId: string; id: string },
+): Promise<ContaResumo> {
+  const row = await carregarPropria(db, args.userId, args.id);
+  if (row.status !== 'failed') throw new DomainError('esta conta não está pendente', 'LOVABLE_NOT_FAILED');
+  if (!row.email || row.email === '(sem e-mail)') {
+    throw new DomainError('o pagador não deixou e-mail; entre em contato com ele', 'LOVABLE_NO_EMAIL');
+  }
+
+  const password = gerarSenha();
+  const { adminCreateUser } = await import('@/lib/lovable/client');
+  const remoto = await adminCreateUser({
+    email: row.email, name: row.name, password, accessDays: row.accessDays,
+  });
+
+  const [updated] = await db.update(lovableAccounts).set({
+    lovableUserId: remoto.id,
+    accessExpiresAt: remoto.accessExpiresAt,
+    status: 'active',
+    failureReason: null,
+    updatedAt: new Date(),
+  }).where(eq(lovableAccounts.id, row.id)).returning();
+
+  await entregarCredencial(db, {
+    to: row.email, buyerName: row.name, password, accessExpiresAt: remoto.accessExpiresAt,
+  });
+
+  return toResumo(updated, remoto);
 }

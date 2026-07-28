@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { verificationEmail, passwordResetEmail, welcomeEmail, transferReceivedEmail, accountDeactivatedEmail } from '@/lib/email/templates';
+import { verificationEmail, passwordResetEmail, welcomeEmail, transferReceivedEmail, accountDeactivatedEmail, lovableCredentialEmail } from '@/lib/email/templates';
 
 describe('templates', () => {
   it('verificationEmail inclui o código e o assunto', () => {
@@ -38,5 +38,45 @@ describe('templates', () => {
     expect(t.subject).toMatch(/desativad/i);
     expect(t.html).toContain('Carlos Mendes');
     expect(t.html).toContain('suporte@laranja.site');
+  });
+});
+
+describe('lovableCredentialEmail', () => {
+  it('traz email, senha, validade e link da extensão', () => {
+    const t = lovableCredentialEmail({
+      email: 'comprador@x.com', password: 'Segr3d0Forte',
+      accessExpiresAt: new Date('2026-09-01T00:00:00Z'),
+      extensionUrl: 'https://cdn/ext.zip', buyerName: 'João',
+    });
+    expect(t.html).toContain('comprador@x.com');
+    expect(t.html).toContain('Segr3d0Forte');
+    expect(t.html).toContain('01/09/2026');
+    expect(t.html).toContain('https://cdn/ext.zip');
+    expect(t.text).toContain('Segr3d0Forte');
+  });
+
+  it('mostra "Vitalício" quando não há expiração', () => {
+    const t = lovableCredentialEmail({
+      email: 'c@x.com', password: 'abc12345', accessExpiresAt: null,
+      extensionUrl: 'https://cdn/ext.zip', buyerName: null,
+    });
+    expect(t.html).toContain('Vitalício');
+  });
+
+  it('avisa que o primeiro login trava o dispositivo', () => {
+    const t = lovableCredentialEmail({
+      email: 'c@x.com', password: 'abc12345', accessExpiresAt: null,
+      extensionUrl: '', buyerName: null,
+    });
+    expect(t.html.toLowerCase()).toContain('primeiro');
+    expect(t.html.toLowerCase()).toContain('dispositivo');
+  });
+
+  it('omite o botão quando não há URL de extensão configurada', () => {
+    const t = lovableCredentialEmail({
+      email: 'c@x.com', password: 'abc12345', accessExpiresAt: null,
+      extensionUrl: '', buyerName: null,
+    });
+    expect(t.html).not.toContain('href=""');
   });
 });

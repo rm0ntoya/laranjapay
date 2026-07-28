@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeAll, beforeEach, vi } from 'vitest';
 import { sql } from 'drizzle-orm';
 import { ensureMigrated, truncateAll, testDb } from '@/test/db';
-import { lovableAccounts, platformSettings, linkPlans } from '@/db/schema';
+import { lovableAccounts, platformSettings, linkPlans, cobrancas, linkPayments } from '@/db/schema';
 
 describe('schema lovable', () => {
   beforeAll(async () => { await ensureMigrated(); });
@@ -47,9 +47,13 @@ vi.mock('@/lib/lovable/client', () => ({
   adminDeleteUser: vi.fn(),
 }));
 
+vi.mock('@/lib/email/send', () => ({ sendLovableCredentialEmail: vi.fn() }));
+
 import * as client from '@/lib/lovable/client';
+import { sendLovableCredentialEmail } from '@/lib/email/send';
 import {
   gerarSenha, criarConta, listarContas, estenderAcesso, desvincularDispositivo, deletarConta,
+  provisionarVenda, reenviarProvisionamento,
 } from './lovable';
 import { DomainError, NotFoundError } from '@/lib/errors';
 
@@ -217,5 +221,116 @@ describe('services/lovable — contas manuais', () => {
     expect(row.status).toBe('deleted');
     const { contas } = await listarContas(testDb, dono);
     expect(contas).toHaveLength(0);
+  });
+});
+
+/** Cria link + plano lovable + link_payment pago e devolve o id do link_payment. */
+async function criarVendaPaga(vendedorId: string, email: string | null, dias: number | null) {
+  const { criarLink } = await import('./payment-link');
+  const { link, planos } = await criarLink(testDb, {
+    userId: vendedorId, title: 'Lovable 30 dias', emailFieldMode: 'required',
+    planos: [{ name: null, priceMode: 'fixed', amountCents: 10_000, deliveryType: 'lovable_account', lovableAccessDays: dias }],
+  });
+  const [cob] = await testDb.insert(cobrancas).values({
+    userId: vendedorId, valorBaseCents: 10_000, taxaCents: 2_000, liquidoCents: 8_000,
+    custoGatewayCents: 0, descricao: 'Lovable', status: 'paid',
+    expiresAt: new Date(Date.now() + 3_600_000), paymentLinkId: link.id,
+  }).returning();
+  const [lp] = await testDb.insert(linkPayments).values({
+    paymentLinkId: link.id, cobrancaId: cob.id, planId: planos[0].id,
+    payerName: 'Comprador', payerEmail: email, grossAmountCents: 10_000, status: 'paid',
+  }).returning();
+  return lp.id;
+}
+
+describe('services/lovable — provisionamento da venda', () => {
+  beforeAll(async () => { await ensureMigrated(); });
+  beforeEach(async () => { await truncateAll(); vi.resetAllMocks(); });
+
+  it('cria a conta, grava a posse no vendedor e manda o email com a senha', async () => {
+    const vendedor = await criarDono();
+    const lpId = await criarVendaPaga(vendedor, 'comprador@x.com', 30);
+    vi.mocked(client.adminCreateUser).mockResolvedValue(fakeUser({ email: 'comprador@x.com', accessExpiresAt: new Date('2026-08-27') }));
+
+    await provisionarVenda(testDb, { linkPaymentId: lpId });
+
+    expect(client.adminCreateUser).toHaveBeenCalledWith(
+      expect.objectContaining({ email: 'comprador@x.com', accessDays: 30 }),
+    );
+    const [row] = await testDb.select().from(lovableAccounts);
+    expect(row.userId).toBe(vendedor);          // dono = VENDEDOR, não o comprador
+    expect(row.source).toBe('sale');
+    expect(row.status).toBe('active');
+    expect(row.linkPaymentId).toBe(lpId);
+
+    const [to, args] = vi.mocked(sendLovableCredentialEmail).mock.calls[0];
+    expect(to).toBe('comprador@x.com');
+    expect(args.password.length).toBeGreaterThanOrEqual(12);
+  });
+
+  it('é idempotente: chamar duas vezes não cria segunda conta nem segundo email', async () => {
+    const vendedor = await criarDono();
+    const lpId = await criarVendaPaga(vendedor, 'comprador@x.com', 30);
+    vi.mocked(client.adminCreateUser).mockResolvedValue(fakeUser());
+
+    await provisionarVenda(testDb, { linkPaymentId: lpId });
+    await provisionarVenda(testDb, { linkPaymentId: lpId });
+
+    expect(await testDb.select().from(lovableAccounts)).toHaveLength(1);
+    expect(client.adminCreateUser).toHaveBeenCalledTimes(1);
+    expect(sendLovableCredentialEmail).toHaveBeenCalledTimes(1);
+  });
+
+  it('Lambda fora do ar grava failed sem lançar (o pagamento já foi creditado)', async () => {
+    const vendedor = await criarDono();
+    const lpId = await criarVendaPaga(vendedor, 'comprador@x.com', 30);
+    vi.mocked(client.adminCreateUser).mockRejectedValue(new DomainError('fora', 'LOVABLE_UNAVAILABLE'));
+
+    await expect(provisionarVenda(testDb, { linkPaymentId: lpId })).resolves.toBeUndefined();
+
+    const [row] = await testDb.select().from(lovableAccounts);
+    expect(row.status).toBe('failed');
+    expect(row.lovableUserId).toBeNull();
+    expect(row.failureReason).toContain('LOVABLE_UNAVAILABLE');
+    expect(sendLovableCredentialEmail).not.toHaveBeenCalled();
+  });
+
+  it('sem email do pagador não provisiona e registra o motivo', async () => {
+    const vendedor = await criarDono();
+    const lpId = await criarVendaPaga(vendedor, null, 30);
+
+    await provisionarVenda(testDb, { linkPaymentId: lpId });
+
+    const [row] = await testDb.select().from(lovableAccounts);
+    expect(row.status).toBe('failed');
+    expect(row.failureReason).toContain('sem e-mail');
+    expect(client.adminCreateUser).not.toHaveBeenCalled();
+  });
+
+  it('reenviarProvisionamento recupera uma linha failed', async () => {
+    const vendedor = await criarDono();
+    const lpId = await criarVendaPaga(vendedor, 'comprador@x.com', 30);
+    vi.mocked(client.adminCreateUser).mockRejectedValueOnce(new DomainError('fora', 'LOVABLE_UNAVAILABLE'));
+    await provisionarVenda(testDb, { linkPaymentId: lpId });
+    const [falha] = await testDb.select().from(lovableAccounts);
+
+    vi.mocked(client.adminCreateUser).mockResolvedValue(fakeUser({ email: 'comprador@x.com' }));
+    const conta = await reenviarProvisionamento(testDb, { userId: vendedor, id: falha.id });
+
+    expect(conta.status).toBe('active');
+    expect(sendLovableCredentialEmail).toHaveBeenCalledTimes(1);
+    expect(await testDb.select().from(lovableAccounts)).toHaveLength(1);
+  });
+
+  it('reenviar de conta de outro dono dá NotFoundError', async () => {
+    const vendedor = await criarDono('a@x.com');
+    const invasor = await criarDono('b@x.com');
+    const lpId = await criarVendaPaga(vendedor, 'comprador@x.com', 30);
+    vi.mocked(client.adminCreateUser).mockRejectedValue(new DomainError('fora', 'LOVABLE_UNAVAILABLE'));
+    await provisionarVenda(testDb, { linkPaymentId: lpId });
+    const [falha] = await testDb.select().from(lovableAccounts);
+
+    await expect(reenviarProvisionamento(testDb, { userId: invasor, id: falha.id }))
+      .rejects.toBeInstanceOf(NotFoundError);
   });
 });

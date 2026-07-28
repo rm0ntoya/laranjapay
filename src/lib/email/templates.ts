@@ -234,6 +234,66 @@ export function deliveryEmail(args: {
   return { subject, html, text };
 }
 
+/** Email de entrega da conta Lovable vendida por link de pagamento.
+ *  O aviso do vínculo de dispositivo é obrigatório: o primeiro login prende a conta
+ *  àquela máquina para sempre, e só o dono consegue desfazer pelo painel. */
+export function lovableCredentialEmail(args: {
+  email: string;
+  password: string;
+  accessExpiresAt: Date | null;
+  extensionUrl: string;
+  buyerName: string | null;
+}): EmailContent {
+  const nome = args.buyerName ?? 'Cliente';
+  // UTC, não America/Sao_Paulo: accessExpiresAt vem como fronteira de dia (meia-noite UTC)
+  // e formatar com o fuso de -03:00 empurraria a data exibida um dia para trás.
+  const validade = args.accessExpiresAt
+    ? args.accessExpiresAt.toLocaleDateString('pt-BR', { timeZone: 'UTC' })
+    : 'Vitalício';
+
+  const credencial = `
+    <div style="background:#111;border:1px solid #2a2a2a;border-radius:12px;padding:16px;margin:8px 0;">
+      <div style="color:#9a9a9a;font-size:12px;">E-mail</div>
+      <div style="color:#fff;font-size:16px;font-weight:600;">${args.email}</div>
+      <div style="color:#9a9a9a;font-size:12px;margin-top:12px;">Senha</div>
+      <div style="color:#FF6A00;font-size:16px;font-weight:700;font-family:monospace;">${args.password}</div>
+      <div style="color:#9a9a9a;font-size:12px;margin-top:12px;">Validade do acesso</div>
+      <div style="color:#fff;font-size:16px;font-weight:600;">${validade}</div>
+    </div>`;
+
+  const botao = args.extensionUrl
+    ? `<p style="margin:20px 0;"><a href="${args.extensionUrl}" style="background:#FF6A00;color:#050505;font-weight:700;padding:12px 22px;border-radius:10px;text-decoration:none;display:inline-block;">Baixar a extensão</a></p>`
+    : '';
+
+  const html = contentShell({
+    preheader: 'Sua conta dos Créditos Infinitos Lovable está pronta.',
+    title: 'Sua conta está pronta!',
+    iconEmoji: '⚡',
+    iconColor: '#FF6A00',
+    bodyParagraphs: [
+      `Olá ${nome}, seu pagamento foi confirmado e sua conta da extensão de créditos infinitos da Lovable já está ativa.`,
+      credencial,
+      botao,
+      '<strong>Importante:</strong> o primeiro dispositivo que entrar nesta conta fica vinculado a ela permanentemente. Faça o primeiro login no computador em que você vai usar a extensão.',
+      'Guarde este e-mail: a senha não é exibida em nenhum outro lugar e não existe recuperação automática.',
+    ],
+  });
+
+  const text = [
+    `Sua conta está pronta! Olá ${nome}, seu pagamento foi confirmado.`,
+    ``,
+    `E-mail: ${args.email}`,
+    `Senha: ${args.password}`,
+    `Validade: ${validade}`,
+    args.extensionUrl ? `Baixar a extensão: ${args.extensionUrl}` : '',
+    ``,
+    `IMPORTANTE: o primeiro dispositivo que entrar nesta conta fica vinculado a ela permanentemente.`,
+    `Guarde este e-mail: a senha não é exibida em nenhum outro lugar.`,
+  ].filter(Boolean).join('\n');
+
+  return { subject: 'Sua conta dos Créditos Infinitos Lovable', html, text };
+}
+
 export function kycApprovedEmail(name: string): EmailContent {
   const subject = '✅ Sua verificação foi aprovada — LaranjaPay';
   const appUrl = process.env.APP_URL ?? 'https://www.laranja.site';

@@ -1,4 +1,4 @@
-import type { EmailContent, boletoEmailTemplate, boletoReminderEmail, cobrancaEmailTemplate, cobrancaReminderEmail, cobrancaThankYouEmail, partnerAccountSetupEmail } from './templates';
+import type { EmailContent, boletoEmailTemplate, boletoReminderEmail, cobrancaEmailTemplate, cobrancaReminderEmail, cobrancaThankYouEmail, partnerAccountSetupEmail, lovableCredentialEmail } from './templates';
 
 async function deliver(to: string, content: EmailContent): Promise<void> {
   const { getTransporter, smtpFrom } = await import('./smtp');
@@ -104,6 +104,14 @@ export async function sendDeliveryEmail(to: string, args: {
 }): Promise<void> {
   const { deliveryEmail } = await import('./templates');
   await deliver(to, deliveryEmail(args));
+}
+
+export async function sendLovableCredentialEmail(
+  to: string,
+  args: Parameters<typeof lovableCredentialEmail>[0],
+): Promise<void> {
+  const { lovableCredentialEmail } = await import('./templates');
+  await deliver(to, lovableCredentialEmail(args));
 }
 
 export async function sendPartnerAccountSetupEmail(to: string, name: string, setupUrl: string): Promise<void> {
