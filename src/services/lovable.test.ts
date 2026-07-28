@@ -307,6 +307,36 @@ describe('services/lovable — provisionamento da venda', () => {
     expect(client.adminCreateUser).not.toHaveBeenCalled();
   });
 
+  it('cria a conta na Lambda mas falha o email: fica failed com lovableUserId preenchido, e reenviarProvisionamento recupera (delete+recreate)', async () => {
+    const vendedor = await criarDono();
+    const lpId = await criarVendaPaga(vendedor, 'comprador@x.com', 30);
+    vi.mocked(client.adminCreateUser).mockResolvedValue(fakeUser({ email: 'comprador@x.com', accessExpiresAt: new Date('2026-08-27') }));
+    vi.mocked(sendLovableCredentialEmail).mockRejectedValueOnce(new Error('SMTP fora do ar'));
+
+    await provisionarVenda(testDb, { linkPaymentId: lpId });
+
+    const [row] = await testDb.select().from(lovableAccounts);
+    // a conta EXISTE de verdade na Lambda (create funcionou) — só o email falhou.
+    expect(row.status).toBe('failed');
+    expect(row.lovableUserId).toBe(LOVABLE_ID);
+    expect(row.failureReason).toContain('email');
+    expect(await testDb.select().from(lovableAccounts)).toHaveLength(1); // nunca virou 2 linhas
+
+    // reenviarProvisionamento detecta que já existe lovableUserId: apaga e recria.
+    vi.mocked(client.adminDeleteUser).mockResolvedValue(undefined);
+    vi.mocked(client.adminCreateUser).mockResolvedValue(fakeUser({ id: '33333333-3333-3333-3333-333333333333', email: 'comprador@x.com' }));
+    vi.mocked(sendLovableCredentialEmail).mockResolvedValue(undefined as unknown as void);
+
+    const conta = await reenviarProvisionamento(testDb, { userId: vendedor, id: row.id });
+
+    expect(client.adminDeleteUser).toHaveBeenCalledWith(LOVABLE_ID);
+    expect(client.adminCreateUser).toHaveBeenCalledTimes(2); // 1x no provisionamento, 1x no reenvio
+    expect(conta.status).toBe('active');
+    const [recuperado] = await testDb.select().from(lovableAccounts);
+    expect(recuperado.status).toBe('active');
+    expect(recuperado.lovableUserId).toBe('33333333-3333-3333-3333-333333333333');
+  });
+
   it('reenviarProvisionamento recupera uma linha failed', async () => {
     const vendedor = await criarDono();
     const lpId = await criarVendaPaga(vendedor, 'comprador@x.com', 30);

@@ -222,32 +222,52 @@ async function entregarCredencial(
  *  do vendedor. Falhar aqui não pode fazer o provedor reentregar o webhook nem desfazer
  *  o pagamento. Erro vira uma linha `status='failed'` que o vendedor reenvia pelo painel.
  *
- *  Idempotente por `unique(link_payment_id)`: webhook duplicado não cria segunda conta. */
+ *  Idempotente por `unique(link_payment_id)`: webhook duplicado não cria segunda conta.
+ *
+ *  Dois estágios distintos, com dois tipos de falha diferentes:
+ *  1. Criar a conta na Lambda. Se falhar, NADA foi criado remotamente — a linha `failed`
+ *     pode ser reenviada recriando do zero (`reenviarProvisionamento` sem `lovableUserId`).
+ *  2. Enviar o email de credencial. Se falhar AQUI, a conta JÁ EXISTE na Lambda e já foi
+ *     gravada localmente como `active` — marcar `failed` é um UPDATE da MESMA linha (nunca
+ *     um insert com onConflictDoNothing, que seria no-op porque a linha já existe). Isso
+ *     evita "pagou e não recebeu nada" de forma silenciosa. */
 export async function provisionarVenda(db: DB, args: { linkPaymentId: string }): Promise<void> {
-  const existente = await db.select({ id: lovableAccounts.id }).from(lovableAccounts)
-    .where(eq(lovableAccounts.linkPaymentId, args.linkPaymentId));
-  if (existente.length > 0) return;
-
-  const venda = await lerVenda(db, args.linkPaymentId);
-  if (!venda) return;
-
-  if (!venda.payerEmail) {
-    await db.insert(lovableAccounts).values({
-      userId: venda.sellerId, email: '(sem e-mail)', accessDays: venda.accessDays,
-      source: 'sale', status: 'failed', failureReason: 'pagador sem e-mail no checkout',
-      linkPaymentId: args.linkPaymentId,
-    }).onConflictDoNothing();
-    return;
-  }
-
-  const password = gerarSenha();
   try {
-    const { adminCreateUser } = await import('@/lib/lovable/client');
-    const remoto = await adminCreateUser({
-      email: venda.payerEmail, name: venda.payerName, password, accessDays: venda.accessDays,
-    });
+    const existente = await db.select({ id: lovableAccounts.id }).from(lovableAccounts)
+      .where(eq(lovableAccounts.linkPaymentId, args.linkPaymentId));
+    if (existente.length > 0) return;
 
-    await db.insert(lovableAccounts).values({
+    const venda = await lerVenda(db, args.linkPaymentId);
+    if (!venda) return;
+
+    if (!venda.payerEmail) {
+      await db.insert(lovableAccounts).values({
+        userId: venda.sellerId, email: '(sem e-mail)', accessDays: venda.accessDays,
+        source: 'sale', status: 'failed', failureReason: 'pagador sem e-mail no checkout',
+        linkPaymentId: args.linkPaymentId,
+      }).onConflictDoNothing();
+      return;
+    }
+
+    const password = gerarSenha();
+    let remoto;
+    try {
+      const { adminCreateUser } = await import('@/lib/lovable/client');
+      remoto = await adminCreateUser({
+        email: venda.payerEmail, name: venda.payerName, password, accessDays: venda.accessDays,
+      });
+    } catch (e) {
+      const motivo = e instanceof DomainError ? `${e.code}: ${e.message}` : String(e);
+      console.error('[lovable] criação da conta falhou', args.linkPaymentId, motivo);
+      await db.insert(lovableAccounts).values({
+        userId: venda.sellerId, email: venda.payerEmail, name: venda.payerName,
+        accessDays: venda.accessDays, source: 'sale', status: 'failed',
+        failureReason: motivo, linkPaymentId: args.linkPaymentId,
+      }).onConflictDoNothing();
+      return;
+    }
+
+    const [row] = await db.insert(lovableAccounts).values({
       userId: venda.sellerId,
       lovableUserId: remoto.id,
       email: remoto.email,
@@ -257,25 +277,43 @@ export async function provisionarVenda(db: DB, args: { linkPaymentId: string }):
       source: 'sale',
       status: 'active',
       linkPaymentId: args.linkPaymentId,
-    }).onConflictDoNothing();
+    }).onConflictDoNothing().returning();
 
-    await entregarCredencial(db, {
-      to: venda.payerEmail, buyerName: venda.payerName,
-      password, accessExpiresAt: remoto.accessExpiresAt,
-    });
+    try {
+      await entregarCredencial(db, {
+        to: venda.payerEmail, buyerName: venda.payerName,
+        password, accessExpiresAt: remoto.accessExpiresAt,
+      });
+    } catch (e) {
+      const motivo = e instanceof Error ? e.message : String(e);
+      console.error('[lovable] envio do e-mail falhou (conta já criada)', args.linkPaymentId, motivo);
+      if (row) {
+        await db.update(lovableAccounts)
+          .set({ status: 'failed', failureReason: `email não entregue: ${motivo}`, updatedAt: new Date() })
+          .where(eq(lovableAccounts.id, row.id));
+      }
+    }
   } catch (e) {
-    const motivo = e instanceof DomainError ? `${e.code}: ${e.message}` : String(e);
-    console.error('[lovable] provisionamento falhou', args.linkPaymentId, motivo);
-    await db.insert(lovableAccounts).values({
-      userId: venda.sellerId, email: venda.payerEmail, name: venda.payerName,
-      accessDays: venda.accessDays, source: 'sale', status: 'failed',
-      failureReason: motivo, linkPaymentId: args.linkPaymentId,
-    }).onConflictDoNothing();
+    // Qualquer outra falha (leitura de banco nos passos acima, por exemplo) também não
+    // pode escapar — isto roda dentro do handler de webhook.
+    console.error('[lovable] provisionamento falhou de forma inesperada', args.linkPaymentId, String(e));
   }
 }
 
-/** Retenta uma venda que ficou `failed`. Gera senha NOVA — a anterior nunca chegou
- *  a existir na Lambda (o create falhou) nem foi enviada por email. */
+/** Retenta uma venda que ficou `failed`.
+ *
+ *  Dois casos bem diferentes:
+ *  - `lovableUserId` é null: o create original nunca chegou a existir na Lambda (falhou
+ *    antes de qualquer coisa remota). Cria do zero com senha nova.
+ *  - `lovableUserId` já existe: a conta FOI criada na Lambda, só o email de entrega falhou
+ *    depois. Não há rota na Lambda pra "trocar senha"/"reenviar senha" (só
+ *    access_days/lifetime/is_active/unbind_device — ver lambda/index.mjs) e a senha
+ *    original nunca foi persistida em lugar nenhum (por design: nunca gravamos senha em
+ *    texto claro). Reenviar aqui uma senha nova por email SEM atualizar a Lambda entregaria
+ *    uma credencial que não funciona. A única forma de sincronizar é apagar a conta órfã
+ *    (o comprador nunca recebeu senha válida, então nunca conseguiu logar — não há vínculo
+ *    de dispositivo real a perder) e recriar do zero com senha nova, mesmo fluxo do caso
+ *    sem `lovableUserId`. */
 export async function reenviarProvisionamento(
   db: DB,
   args: { userId: string; id: string },
@@ -286,23 +324,35 @@ export async function reenviarProvisionamento(
     throw new DomainError('o pagador não deixou e-mail; entre em contato com ele', 'LOVABLE_NO_EMAIL');
   }
 
+  if (row.lovableUserId) {
+    const { adminDeleteUser } = await import('@/lib/lovable/client');
+    await adminDeleteUser(row.lovableUserId);
+  }
+
   const password = gerarSenha();
   const { adminCreateUser } = await import('@/lib/lovable/client');
   const remoto = await adminCreateUser({
     email: row.email, name: row.name, password, accessDays: row.accessDays,
   });
 
-  const [updated] = await db.update(lovableAccounts).set({
-    lovableUserId: remoto.id,
-    accessExpiresAt: remoto.accessExpiresAt,
-    status: 'active',
-    failureReason: null,
-    updatedAt: new Date(),
-  }).where(eq(lovableAccounts.id, row.id)).returning();
+  // Grava o novo vínculo remoto JÁ AQUI, antes de tentar o email: se o envio falhar
+  // depois, a linha continua `failed` (não vira `active` sem credencial entregue), mas
+  // não perdemos a referência ao `lovableUserId` novo — senão a conta ficaria órfã na
+  // Lambda, sem nenhuma linha local apontando pra ela, e um reenvio futuro não saberia
+  // que precisa deletá-la primeiro.
+  await db.update(lovableAccounts)
+    .set({ lovableUserId: remoto.id, accessExpiresAt: remoto.accessExpiresAt, updatedAt: new Date() })
+    .where(eq(lovableAccounts.id, row.id));
 
   await entregarCredencial(db, {
     to: row.email, buyerName: row.name, password, accessExpiresAt: remoto.accessExpiresAt,
   });
+
+  const [updated] = await db.update(lovableAccounts).set({
+    status: 'active',
+    failureReason: null,
+    updatedAt: new Date(),
+  }).where(eq(lovableAccounts.id, row.id)).returning();
 
   return toResumo(updated, remoto);
 }
