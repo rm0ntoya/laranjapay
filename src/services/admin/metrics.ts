@@ -165,6 +165,8 @@ export interface SerieTemporalPonto {
 export async function obterSerieTemporalAdmin(db: DB, periodo: Periodo): Promise<SerieTemporalPonto[]> {
   const { atual } = resolveJanelas(periodo);
   if (!atual.inicio) return [];
+  const inicioIso = atual.inicio.toISOString();
+  const fimIso = atual.fim.toISOString();
 
   const rows = await db.execute(sql`
     select
@@ -173,7 +175,7 @@ export async function obterSerieTemporalAdmin(db: DB, periodo: Periodo): Promise
       coalesce(sum(case when direcao = 'cash_out' then valor_base_cents else 0 end), 0)::bigint as saidas,
       coalesce(sum(taxa_cents), 0)::bigint as taxas
     from transacoes
-    where estado = 'completed' and created_at >= ${atual.inicio} and created_at < ${atual.fim}
+    where estado = 'completed' and created_at >= ${inicioIso}::timestamptz and created_at < ${fimIso}::timestamptz
     group by 1
     order by 1
   `);
@@ -195,7 +197,10 @@ export interface ReceitaPorCarteira {
 /** Receita de taxas e volume transacionado agrupados por carteira (provider) — alimenta o gráfico de barras por carteira. */
 export async function obterReceitaPorCarteira(db: DB, periodo: Periodo): Promise<ReceitaPorCarteira[]> {
   const { atual } = resolveJanelas(periodo);
-  const condicaoData = atual.inicio ? sql`and created_at >= ${atual.inicio} and created_at < ${atual.fim}` : sql`and created_at < ${atual.fim}`;
+  const fimIso = atual.fim.toISOString();
+  const condicaoData = atual.inicio
+    ? sql`and created_at >= ${atual.inicio.toISOString()}::timestamptz and created_at < ${fimIso}::timestamptz`
+    : sql`and created_at < ${fimIso}::timestamptz`;
 
   const rows = await db.execute(sql`
     select provider as wallet,
