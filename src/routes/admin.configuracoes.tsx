@@ -8,6 +8,8 @@ import { getTempPixKeyPoolStatusFn, listTempPixKeysFn, deleteTempPixKeysFn, dele
 import { getEfiPixKeyPoolStatusFn } from '@/lib/api/admin-efi-pix-key.functions';
 import { Switch } from '@/components/ui/switch';
 import { Badge } from '@/components/ui/badge';
+import { PageHeader } from '@/components/ui-pro/PageHeader';
+import { DataTable, type DataTableColumn } from '@/components/ui-pro/DataTable';
 import type { WalletSettings } from '@/services/platform-settings';
 
 const TEMP_PIX_KEY_STATUS_LABEL: Record<string, string> = {
@@ -64,7 +66,7 @@ function LovableConfigCard({
   });
 
   return (
-    <div className="space-y-3 rounded-2xl border border-border bg-card p-5">
+    <div className="space-y-3 rounded-3xl border border-border bg-card p-5">
       <div className="flex items-start gap-3">
         <span className="mt-0.5 grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-accent text-lp-orange">
           <Sparkles className="h-5 w-5" />
@@ -176,6 +178,53 @@ function Configuracoes() {
   const deletableKeys = (tempPixKeys ?? []).filter((k) => k.status !== 'DELETED' && k.status !== 'RETIRED');
   const allSelected = deletableKeys.length > 0 && selectedIds.length === deletableKeys.length;
 
+  const tempPixKeyColumns: DataTableColumn<(typeof deletableKeys)[number]>[] = [
+    {
+      id: 'select',
+      header: (
+        <input
+          type="checkbox"
+          checked={allSelected}
+          onChange={(e) => setSelectedIds(e.target.checked ? deletableKeys.map((k) => k.id) : [])}
+        />
+      ),
+      cell: (k) => (
+        <input
+          type="checkbox"
+          checked={selectedIds.includes(k.id)}
+          onChange={(e) =>
+            setSelectedIds((prev) => (e.target.checked ? [...prev, k.id] : prev.filter((id) => id !== k.id)))
+          }
+        />
+      ),
+    },
+    {
+      id: 'chave',
+      header: 'Chave',
+      cell: (k) => (
+        <span className="max-w-[220px] truncate font-mono text-xs text-foreground" title={k.pixKey ?? ''}>
+          {k.pixKey ?? '—'}
+        </span>
+      ),
+    },
+    {
+      id: 'status',
+      header: 'Status',
+      cell: (k) => (
+        <Badge variant={TEMP_PIX_KEY_BADGE_VARIANT[k.status] ?? 'neutral'}>
+          {TEMP_PIX_KEY_STATUS_LABEL[k.status] ?? k.status}
+        </Badge>
+      ),
+    },
+    {
+      id: 'criada',
+      header: 'Criada em',
+      cell: (k) => new Date(k.createdAt).toLocaleString('pt-BR'),
+      sortValue: (k) => new Date(k.createdAt),
+      hideOnMobile: true,
+    },
+  ];
+
   const invalidateKeysViews = () => {
     qc.invalidateQueries({ queryKey: ['admin-temp-pix-keys-list'] });
     qc.invalidateQueries({ queryKey: ['admin-temp-pix-key-pool'] });
@@ -203,12 +252,9 @@ function Configuracoes() {
 
   return (
     <div className="mx-auto max-w-2xl space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold text-foreground">Configurações da plataforma</h1>
-        <p className="mt-1 text-sm text-muted-foreground">Ajustes globais que afetam todos os usuários.</p>
-      </div>
+      <PageHeader title="Configurações" subtitle="Parâmetros globais da plataforma." />
 
-      <div className="flex items-start justify-between gap-4 rounded-2xl border border-border bg-card p-5">
+      <div className="flex items-start justify-between gap-4 rounded-3xl border border-border bg-card p-5">
         <div className="flex items-start gap-3">
           <span className="mt-0.5 grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-accent text-lp-orange">
             <ShieldCheck className="h-5 w-5" />
@@ -229,7 +275,7 @@ function Configuracoes() {
         />
       </div>
 
-      <div className="space-y-3 rounded-2xl border border-border bg-card p-5">
+      <div className="space-y-3 rounded-3xl border border-border bg-card p-5">
         <div className="flex items-start gap-3">
           <span className="mt-0.5 grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-accent text-lp-orange">
             <Wallet className="h-5 w-5" />
@@ -293,7 +339,7 @@ function Configuracoes() {
         />
       )}
 
-      <div className="space-y-4 rounded-2xl border border-border bg-card p-5">
+      <div className="space-y-4 rounded-3xl border border-border bg-card p-5">
         <div className="flex items-start justify-between gap-4">
           <div className="flex items-start gap-3">
             <span className="mt-0.5 grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-accent text-lp-orange">
@@ -356,7 +402,7 @@ function Configuracoes() {
         </div>
       </div>
 
-      <div className="space-y-4 rounded-2xl border border-border bg-card p-5">
+      <div className="space-y-4 rounded-3xl border border-border bg-card p-5">
         <div className="flex items-start justify-between gap-4">
           <div className="flex items-start gap-3">
             <span className="mt-0.5 grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-accent text-lp-orange">
@@ -420,7 +466,7 @@ function Configuracoes() {
         </div>
       </div>
 
-      <div className="space-y-3 rounded-2xl border border-border bg-card p-5">
+      <div className="space-y-3 rounded-3xl border border-border bg-card p-5">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="flex items-start gap-3">
             <span className="mt-0.5 grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-accent text-lp-orange">
@@ -460,57 +506,20 @@ function Configuracoes() {
 
         {keysLoading ? (
           <p className="text-sm text-muted-foreground">Carregando…</p>
-        ) : deletableKeys.length === 0 ? (
-          <p className="text-sm text-muted-foreground">Nenhuma chave pra excluir no momento.</p>
         ) : (
-          <div className="max-h-96 overflow-y-auto rounded-xl border border-border">
-            <table className="w-full text-sm">
-              <thead className="sticky top-0 bg-card">
-                <tr className="border-b border-border text-left text-xs uppercase tracking-wide text-muted-foreground">
-                  <th className="w-10 px-3 py-2">
-                    <input
-                      type="checkbox"
-                      checked={allSelected}
-                      onChange={(e) => setSelectedIds(e.target.checked ? deletableKeys.map((k) => k.id) : [])}
-                    />
-                  </th>
-                  <th className="px-3 py-2">Chave</th>
-                  <th className="px-3 py-2">Status</th>
-                  <th className="px-3 py-2">Criada em</th>
-                </tr>
-              </thead>
-              <tbody>
-                {deletableKeys.map((k) => (
-                  <tr key={k.id} className="border-b border-border last:border-0">
-                    <td className="px-3 py-2 align-top">
-                      <input
-                        type="checkbox"
-                        checked={selectedIds.includes(k.id)}
-                        onChange={(e) =>
-                          setSelectedIds((prev) => (e.target.checked ? [...prev, k.id] : prev.filter((id) => id !== k.id)))
-                        }
-                      />
-                    </td>
-                    <td className="max-w-[220px] truncate px-3 py-2 align-top font-mono text-xs text-foreground" title={k.pixKey ?? ''}>
-                      {k.pixKey ?? '—'}
-                    </td>
-                    <td className="px-3 py-2 align-top">
-                      <Badge variant={TEMP_PIX_KEY_BADGE_VARIANT[k.status] ?? 'neutral'}>
-                        {TEMP_PIX_KEY_STATUS_LABEL[k.status] ?? k.status}
-                      </Badge>
-                    </td>
-                    <td className="whitespace-nowrap px-3 py-2 align-top text-xs text-muted-foreground">
-                      {new Date(k.createdAt).toLocaleString('pt-BR')}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <DataTable
+            data={deletableKeys}
+            columns={tempPixKeyColumns}
+            keyExtractor={(k) => k.id}
+            pageSize={10}
+            emptyState={
+              <p className="py-6 text-center text-sm text-muted-foreground">Nenhuma chave pra excluir no momento.</p>
+            }
+          />
         )}
       </div>
 
-      <div className="flex items-start justify-between gap-4 rounded-2xl border border-border bg-card p-5">
+      <div className="flex items-start justify-between gap-4 rounded-3xl border border-border bg-card p-5">
         <div className="flex items-start gap-3">
           <span className="mt-0.5 grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-accent text-lp-orange">
             <Mail className="h-5 w-5" />
