@@ -7,6 +7,7 @@ import {
   agendarNotificacaoTesteFn,
 } from "@/lib/api/admin-notificacao-teste.functions";
 import { NOTIFICACAO_TEMPLATES, NOTIFICACAO_TEMPLATE_LABELS, type NotificacaoTemplate } from "@/lib/notificacao-teste";
+import { PageHeader } from "@/components/ui-pro/PageHeader";
 
 export const Route = createFileRoute("/admin/notificacoes-teste")({
   head: () => ({ meta: [{ title: "Admin — Teste de notificações" }] }),
@@ -84,15 +85,12 @@ function AdminNotificacoesTeste() {
 
   return (
     <div className="max-w-2xl space-y-5">
-      <div>
-        <h1 className="text-xl font-bold text-foreground">Teste de notificações</h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Dispara notificações de teste (Expo push e/ou Web Push) para um usuário selecionado, simulando eventos
-          reais em intervalos configuráveis. Uso interno para validar o recebimento no app/PWA.
-        </p>
-      </div>
+      <PageHeader
+        title="Teste de notificações"
+        subtitle="Dispare notificações de teste (Expo/WebPush) para um usuário específico."
+      />
 
-      <div className="space-y-4 rounded-2xl border border-border bg-card p-5">
+      <div className="space-y-4 rounded-3xl border border-border bg-card p-5">
         {/* Usuário */}
         <div>
           <label className="mb-1.5 block text-sm font-medium text-foreground">Usuário</label>
