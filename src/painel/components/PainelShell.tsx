@@ -11,6 +11,7 @@ import {
   Sparkles,
 } from 'lucide-react'
 import ManagerDialog from './ManagerDialog'
+import AnnouncementModal from './AnnouncementModal'
 import { TransferProvider } from '@/components/app/TransferModals'
 import { listarNotificacoesFn, marcarLidaFn } from '@/lib/api/notificacoes.functions'
 import { getAchievementsFn } from '@/lib/api/achievements.functions'
@@ -473,6 +474,7 @@ function PainelShellInner({ children }: { children: ReactNode }) {
       )}
 
       <ManagerDialog open={managerOpen} onClose={() => setManagerOpen(false)} />
+      <AnnouncementModal />
     </div>
   )
 }

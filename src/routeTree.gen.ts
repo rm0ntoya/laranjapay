@@ -19,10 +19,12 @@ import { Route as AuthRouteImport } from './routes/auth'
 import { Route as AppRouteImport } from './routes/app'
 import { Route as AdminRouteImport } from './routes/admin'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as ScriptsIndexRouteImport } from './routes/scripts.index'
 import { Route as OnboardingIndexRouteImport } from './routes/onboarding.index'
 import { Route as AppIndexRouteImport } from './routes/app.index'
 import { Route as AdminIndexRouteImport } from './routes/admin.index'
 import { Route as UnsubscribeTokenRouteImport } from './routes/unsubscribe.$token'
+import { Route as ScriptsSlugRouteImport } from './routes/scripts.$slug'
 import { Route as RCodeRouteImport } from './routes/r.$code'
 import { Route as PaySlugRouteImport } from './routes/pay.$slug'
 import { Route as OnboardingRetornoRouteImport } from './routes/onboarding.retorno'
@@ -36,6 +38,7 @@ import { Route as AppRelatoriosRouteImport } from './routes/app.relatorios'
 import { Route as AppReceberRouteImport } from './routes/app.receber'
 import { Route as AppProdutosRouteImport } from './routes/app.produtos'
 import { Route as AppMeusFluxosRouteImport } from './routes/app.meus-fluxos'
+import { Route as AppLovableRouteImport } from './routes/app.lovable'
 import { Route as AppLinksRouteImport } from './routes/app.links'
 import { Route as AppInscritosRouteImport } from './routes/app.inscritos'
 import { Route as AppFluxosRouteImport } from './routes/app.fluxos'
@@ -58,10 +61,12 @@ import { Route as AdminTesourariaRouteImport } from './routes/admin.tesouraria'
 import { Route as AdminTaxasWhatsappRouteImport } from './routes/admin.taxas-whatsapp'
 import { Route as AdminTaxasCartaoRouteImport } from './routes/admin.taxas-cartao'
 import { Route as AdminTaxasRouteImport } from './routes/admin.taxas'
+import { Route as AdminScriptsRouteImport } from './routes/admin.scripts'
 import { Route as AdminNotificacoesTesteRouteImport } from './routes/admin.notificacoes-teste'
 import { Route as AdminIntegracoesRouteImport } from './routes/admin.integracoes'
 import { Route as AdminEnvioEmMassaRouteImport } from './routes/admin.envio-em-massa'
 import { Route as AdminConfiguracoesRouteImport } from './routes/admin.configuracoes'
+import { Route as AdminAvisosRouteImport } from './routes/admin.avisos'
 import { Route as AdminAfiliadosRouteImport } from './routes/admin.afiliados'
 import { Route as AppProdutosIndexRouteImport } from './routes/app.produtos.index'
 import { Route as AppMeusFluxosIndexRouteImport } from './routes/app.meus-fluxos.index'
@@ -188,6 +193,11 @@ const IndexRoute = IndexRouteImport.update({
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ScriptsIndexRoute = ScriptsIndexRouteImport.update({
+  id: '/scripts/',
+  path: '/scripts/',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const OnboardingIndexRoute = OnboardingIndexRouteImport.update({
   id: '/onboarding/',
   path: '/onboarding/',
@@ -206,6 +216,11 @@ const AdminIndexRoute = AdminIndexRouteImport.update({
 const UnsubscribeTokenRoute = UnsubscribeTokenRouteImport.update({
   id: '/unsubscribe/$token',
   path: '/unsubscribe/$token',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ScriptsSlugRoute = ScriptsSlugRouteImport.update({
+  id: '/scripts/$slug',
+  path: '/scripts/$slug',
   getParentRoute: () => rootRouteImport,
 } as any)
 const RCodeRoute = RCodeRouteImport.update({
@@ -271,6 +286,11 @@ const AppProdutosRoute = AppProdutosRouteImport.update({
 const AppMeusFluxosRoute = AppMeusFluxosRouteImport.update({
   id: '/meus-fluxos',
   path: '/meus-fluxos',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppLovableRoute = AppLovableRouteImport.update({
+  id: '/lovable',
+  path: '/lovable',
   getParentRoute: () => AppRoute,
 } as any)
 const AppLinksRoute = AppLinksRouteImport.update({
@@ -383,6 +403,11 @@ const AdminTaxasRoute = AdminTaxasRouteImport.update({
   path: '/taxas',
   getParentRoute: () => AdminRoute,
 } as any)
+const AdminScriptsRoute = AdminScriptsRouteImport.update({
+  id: '/scripts',
+  path: '/scripts',
+  getParentRoute: () => AdminRoute,
+} as any)
 const AdminNotificacoesTesteRoute = AdminNotificacoesTesteRouteImport.update({
   id: '/notificacoes-teste',
   path: '/notificacoes-teste',
@@ -401,6 +426,11 @@ const AdminEnvioEmMassaRoute = AdminEnvioEmMassaRouteImport.update({
 const AdminConfiguracoesRoute = AdminConfiguracoesRouteImport.update({
   id: '/configuracoes',
   path: '/configuracoes',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminAvisosRoute = AdminAvisosRouteImport.update({
+  id: '/avisos',
+  path: '/avisos',
   getParentRoute: () => AdminRoute,
 } as any)
 const AdminAfiliadosRoute = AdminAfiliadosRouteImport.update({
@@ -806,10 +836,12 @@ export interface FileRoutesByFullPath {
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/termos': typeof TermosRoute
   '/admin/afiliados': typeof AdminAfiliadosRouteWithChildren
+  '/admin/avisos': typeof AdminAvisosRoute
   '/admin/configuracoes': typeof AdminConfiguracoesRoute
   '/admin/envio-em-massa': typeof AdminEnvioEmMassaRoute
   '/admin/integracoes': typeof AdminIntegracoesRoute
   '/admin/notificacoes-teste': typeof AdminNotificacoesTesteRoute
+  '/admin/scripts': typeof AdminScriptsRoute
   '/admin/taxas': typeof AdminTaxasRoute
   '/admin/taxas-cartao': typeof AdminTaxasCartaoRoute
   '/admin/taxas-whatsapp': typeof AdminTaxasWhatsappRoute
@@ -832,6 +864,7 @@ export interface FileRoutesByFullPath {
   '/app/fluxos': typeof AppFluxosRouteWithChildren
   '/app/inscritos': typeof AppInscritosRoute
   '/app/links': typeof AppLinksRouteWithChildren
+  '/app/lovable': typeof AppLovableRoute
   '/app/meus-fluxos': typeof AppMeusFluxosRouteWithChildren
   '/app/produtos': typeof AppProdutosRouteWithChildren
   '/app/receber': typeof AppReceberRoute
@@ -845,10 +878,12 @@ export interface FileRoutesByFullPath {
   '/onboarding/retorno': typeof OnboardingRetornoRoute
   '/pay/$slug': typeof PaySlugRoute
   '/r/$code': typeof RCodeRoute
+  '/scripts/$slug': typeof ScriptsSlugRoute
   '/unsubscribe/$token': typeof UnsubscribeTokenRoute
   '/admin/': typeof AdminIndexRoute
   '/app/': typeof AppIndexRoute
   '/onboarding/': typeof OnboardingIndexRoute
+  '/scripts/': typeof ScriptsIndexRoute
   '/admin/afiliados/contas': typeof AdminAfiliadosContasRoute
   '/admin/usuarios/$userId': typeof AdminUsuariosUserIdRoute
   '/api/admin/registrar-schedules': typeof ApiAdminRegistrarSchedulesRoute
@@ -933,10 +968,12 @@ export interface FileRoutesByTo {
   '/privacidade': typeof PrivacidadeRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/termos': typeof TermosRoute
+  '/admin/avisos': typeof AdminAvisosRoute
   '/admin/configuracoes': typeof AdminConfiguracoesRoute
   '/admin/envio-em-massa': typeof AdminEnvioEmMassaRoute
   '/admin/integracoes': typeof AdminIntegracoesRoute
   '/admin/notificacoes-teste': typeof AdminNotificacoesTesteRoute
+  '/admin/scripts': typeof AdminScriptsRoute
   '/admin/taxas': typeof AdminTaxasRoute
   '/admin/taxas-cartao': typeof AdminTaxasCartaoRoute
   '/admin/taxas-whatsapp': typeof AdminTaxasWhatsappRoute
@@ -954,6 +991,7 @@ export interface FileRoutesByTo {
   '/app/docs-parceiro': typeof AppDocsParceiroRoute
   '/app/enviar': typeof AppEnviarRoute
   '/app/inscritos': typeof AppInscritosRoute
+  '/app/lovable': typeof AppLovableRoute
   '/app/receber': typeof AppReceberRoute
   '/app/relatorios': typeof AppRelatoriosRoute
   '/app/sacar': typeof AppSacarRoute
@@ -965,10 +1003,12 @@ export interface FileRoutesByTo {
   '/onboarding/retorno': typeof OnboardingRetornoRoute
   '/pay/$slug': typeof PaySlugRoute
   '/r/$code': typeof RCodeRoute
+  '/scripts/$slug': typeof ScriptsSlugRoute
   '/unsubscribe/$token': typeof UnsubscribeTokenRoute
   '/admin': typeof AdminIndexRoute
   '/app': typeof AppIndexRoute
   '/onboarding': typeof OnboardingIndexRoute
+  '/scripts': typeof ScriptsIndexRoute
   '/admin/afiliados/contas': typeof AdminAfiliadosContasRoute
   '/admin/usuarios/$userId': typeof AdminUsuariosUserIdRoute
   '/api/admin/registrar-schedules': typeof ApiAdminRegistrarSchedulesRoute
@@ -1057,10 +1097,12 @@ export interface FileRoutesById {
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/termos': typeof TermosRoute
   '/admin/afiliados': typeof AdminAfiliadosRouteWithChildren
+  '/admin/avisos': typeof AdminAvisosRoute
   '/admin/configuracoes': typeof AdminConfiguracoesRoute
   '/admin/envio-em-massa': typeof AdminEnvioEmMassaRoute
   '/admin/integracoes': typeof AdminIntegracoesRoute
   '/admin/notificacoes-teste': typeof AdminNotificacoesTesteRoute
+  '/admin/scripts': typeof AdminScriptsRoute
   '/admin/taxas': typeof AdminTaxasRoute
   '/admin/taxas-cartao': typeof AdminTaxasCartaoRoute
   '/admin/taxas-whatsapp': typeof AdminTaxasWhatsappRoute
@@ -1083,6 +1125,7 @@ export interface FileRoutesById {
   '/app/fluxos': typeof AppFluxosRouteWithChildren
   '/app/inscritos': typeof AppInscritosRoute
   '/app/links': typeof AppLinksRouteWithChildren
+  '/app/lovable': typeof AppLovableRoute
   '/app/meus-fluxos': typeof AppMeusFluxosRouteWithChildren
   '/app/produtos': typeof AppProdutosRouteWithChildren
   '/app/receber': typeof AppReceberRoute
@@ -1096,10 +1139,12 @@ export interface FileRoutesById {
   '/onboarding/retorno': typeof OnboardingRetornoRoute
   '/pay/$slug': typeof PaySlugRoute
   '/r/$code': typeof RCodeRoute
+  '/scripts/$slug': typeof ScriptsSlugRoute
   '/unsubscribe/$token': typeof UnsubscribeTokenRoute
   '/admin/': typeof AdminIndexRoute
   '/app/': typeof AppIndexRoute
   '/onboarding/': typeof OnboardingIndexRoute
+  '/scripts/': typeof ScriptsIndexRoute
   '/admin/afiliados/contas': typeof AdminAfiliadosContasRoute
   '/admin/usuarios/$userId': typeof AdminUsuariosUserIdRoute
   '/api/admin/registrar-schedules': typeof ApiAdminRegistrarSchedulesRoute
@@ -1189,10 +1234,12 @@ export interface FileRouteTypes {
     | '/sitemap.xml'
     | '/termos'
     | '/admin/afiliados'
+    | '/admin/avisos'
     | '/admin/configuracoes'
     | '/admin/envio-em-massa'
     | '/admin/integracoes'
     | '/admin/notificacoes-teste'
+    | '/admin/scripts'
     | '/admin/taxas'
     | '/admin/taxas-cartao'
     | '/admin/taxas-whatsapp'
@@ -1215,6 +1262,7 @@ export interface FileRouteTypes {
     | '/app/fluxos'
     | '/app/inscritos'
     | '/app/links'
+    | '/app/lovable'
     | '/app/meus-fluxos'
     | '/app/produtos'
     | '/app/receber'
@@ -1228,10 +1276,12 @@ export interface FileRouteTypes {
     | '/onboarding/retorno'
     | '/pay/$slug'
     | '/r/$code'
+    | '/scripts/$slug'
     | '/unsubscribe/$token'
     | '/admin/'
     | '/app/'
     | '/onboarding/'
+    | '/scripts/'
     | '/admin/afiliados/contas'
     | '/admin/usuarios/$userId'
     | '/api/admin/registrar-schedules'
@@ -1316,10 +1366,12 @@ export interface FileRouteTypes {
     | '/privacidade'
     | '/sitemap.xml'
     | '/termos'
+    | '/admin/avisos'
     | '/admin/configuracoes'
     | '/admin/envio-em-massa'
     | '/admin/integracoes'
     | '/admin/notificacoes-teste'
+    | '/admin/scripts'
     | '/admin/taxas'
     | '/admin/taxas-cartao'
     | '/admin/taxas-whatsapp'
@@ -1337,6 +1389,7 @@ export interface FileRouteTypes {
     | '/app/docs-parceiro'
     | '/app/enviar'
     | '/app/inscritos'
+    | '/app/lovable'
     | '/app/receber'
     | '/app/relatorios'
     | '/app/sacar'
@@ -1348,10 +1401,12 @@ export interface FileRouteTypes {
     | '/onboarding/retorno'
     | '/pay/$slug'
     | '/r/$code'
+    | '/scripts/$slug'
     | '/unsubscribe/$token'
     | '/admin'
     | '/app'
     | '/onboarding'
+    | '/scripts'
     | '/admin/afiliados/contas'
     | '/admin/usuarios/$userId'
     | '/api/admin/registrar-schedules'
@@ -1439,10 +1494,12 @@ export interface FileRouteTypes {
     | '/sitemap.xml'
     | '/termos'
     | '/admin/afiliados'
+    | '/admin/avisos'
     | '/admin/configuracoes'
     | '/admin/envio-em-massa'
     | '/admin/integracoes'
     | '/admin/notificacoes-teste'
+    | '/admin/scripts'
     | '/admin/taxas'
     | '/admin/taxas-cartao'
     | '/admin/taxas-whatsapp'
@@ -1465,6 +1522,7 @@ export interface FileRouteTypes {
     | '/app/fluxos'
     | '/app/inscritos'
     | '/app/links'
+    | '/app/lovable'
     | '/app/meus-fluxos'
     | '/app/produtos'
     | '/app/receber'
@@ -1478,10 +1536,12 @@ export interface FileRouteTypes {
     | '/onboarding/retorno'
     | '/pay/$slug'
     | '/r/$code'
+    | '/scripts/$slug'
     | '/unsubscribe/$token'
     | '/admin/'
     | '/app/'
     | '/onboarding/'
+    | '/scripts/'
     | '/admin/afiliados/contas'
     | '/admin/usuarios/$userId'
     | '/api/admin/registrar-schedules'
@@ -1575,8 +1635,10 @@ export interface RootRouteChildren {
   OnboardingRetornoRoute: typeof OnboardingRetornoRoute
   PaySlugRoute: typeof PaySlugRoute
   RCodeRoute: typeof RCodeRoute
+  ScriptsSlugRoute: typeof ScriptsSlugRoute
   UnsubscribeTokenRoute: typeof UnsubscribeTokenRoute
   OnboardingIndexRoute: typeof OnboardingIndexRoute
+  ScriptsIndexRoute: typeof ScriptsIndexRoute
   ApiAdminRegistrarSchedulesRoute: typeof ApiAdminRegistrarSchedulesRoute
   ApiCronBoletoRemindersRoute: typeof ApiCronBoletoRemindersRoute
   ApiCronBroadcastEmailRoute: typeof ApiCronBroadcastEmailRoute
@@ -1703,6 +1765,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/scripts/': {
+      id: '/scripts/'
+      path: '/scripts'
+      fullPath: '/scripts/'
+      preLoaderRoute: typeof ScriptsIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/onboarding/': {
       id: '/onboarding/'
       path: '/onboarding'
@@ -1729,6 +1798,13 @@ declare module '@tanstack/react-router' {
       path: '/unsubscribe/$token'
       fullPath: '/unsubscribe/$token'
       preLoaderRoute: typeof UnsubscribeTokenRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/scripts/$slug': {
+      id: '/scripts/$slug'
+      path: '/scripts/$slug'
+      fullPath: '/scripts/$slug'
+      preLoaderRoute: typeof ScriptsSlugRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/r/$code': {
@@ -1820,6 +1896,13 @@ declare module '@tanstack/react-router' {
       path: '/meus-fluxos'
       fullPath: '/app/meus-fluxos'
       preLoaderRoute: typeof AppMeusFluxosRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/app/lovable': {
+      id: '/app/lovable'
+      path: '/lovable'
+      fullPath: '/app/lovable'
+      preLoaderRoute: typeof AppLovableRouteImport
       parentRoute: typeof AppRoute
     }
     '/app/links': {
@@ -1976,6 +2059,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminTaxasRouteImport
       parentRoute: typeof AdminRoute
     }
+    '/admin/scripts': {
+      id: '/admin/scripts'
+      path: '/scripts'
+      fullPath: '/admin/scripts'
+      preLoaderRoute: typeof AdminScriptsRouteImport
+      parentRoute: typeof AdminRoute
+    }
     '/admin/notificacoes-teste': {
       id: '/admin/notificacoes-teste'
       path: '/notificacoes-teste'
@@ -2002,6 +2092,13 @@ declare module '@tanstack/react-router' {
       path: '/configuracoes'
       fullPath: '/admin/configuracoes'
       preLoaderRoute: typeof AdminConfiguracoesRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/avisos': {
+      id: '/admin/avisos'
+      path: '/avisos'
+      fullPath: '/admin/avisos'
+      preLoaderRoute: typeof AdminAvisosRouteImport
       parentRoute: typeof AdminRoute
     }
     '/admin/afiliados': {
@@ -2562,10 +2659,12 @@ const AdminUsuariosRouteWithChildren = AdminUsuariosRoute._addFileChildren(
 
 interface AdminRouteChildren {
   AdminAfiliadosRoute: typeof AdminAfiliadosRouteWithChildren
+  AdminAvisosRoute: typeof AdminAvisosRoute
   AdminConfiguracoesRoute: typeof AdminConfiguracoesRoute
   AdminEnvioEmMassaRoute: typeof AdminEnvioEmMassaRoute
   AdminIntegracoesRoute: typeof AdminIntegracoesRoute
   AdminNotificacoesTesteRoute: typeof AdminNotificacoesTesteRoute
+  AdminScriptsRoute: typeof AdminScriptsRoute
   AdminTaxasRoute: typeof AdminTaxasRoute
   AdminTaxasCartaoRoute: typeof AdminTaxasCartaoRoute
   AdminTaxasWhatsappRoute: typeof AdminTaxasWhatsappRoute
@@ -2578,10 +2677,12 @@ interface AdminRouteChildren {
 
 const AdminRouteChildren: AdminRouteChildren = {
   AdminAfiliadosRoute: AdminAfiliadosRouteWithChildren,
+  AdminAvisosRoute: AdminAvisosRoute,
   AdminConfiguracoesRoute: AdminConfiguracoesRoute,
   AdminEnvioEmMassaRoute: AdminEnvioEmMassaRoute,
   AdminIntegracoesRoute: AdminIntegracoesRoute,
   AdminNotificacoesTesteRoute: AdminNotificacoesTesteRoute,
+  AdminScriptsRoute: AdminScriptsRoute,
   AdminTaxasRoute: AdminTaxasRoute,
   AdminTaxasCartaoRoute: AdminTaxasCartaoRoute,
   AdminTaxasWhatsappRoute: AdminTaxasWhatsappRoute,
@@ -2706,6 +2807,7 @@ interface AppRouteChildren {
   AppFluxosRoute: typeof AppFluxosRouteWithChildren
   AppInscritosRoute: typeof AppInscritosRoute
   AppLinksRoute: typeof AppLinksRouteWithChildren
+  AppLovableRoute: typeof AppLovableRoute
   AppMeusFluxosRoute: typeof AppMeusFluxosRouteWithChildren
   AppProdutosRoute: typeof AppProdutosRouteWithChildren
   AppReceberRoute: typeof AppReceberRoute
@@ -2735,6 +2837,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppFluxosRoute: AppFluxosRouteWithChildren,
   AppInscritosRoute: AppInscritosRoute,
   AppLinksRoute: AppLinksRouteWithChildren,
+  AppLovableRoute: AppLovableRoute,
   AppMeusFluxosRoute: AppMeusFluxosRouteWithChildren,
   AppProdutosRoute: AppProdutosRouteWithChildren,
   AppReceberRoute: AppReceberRoute,
@@ -2779,8 +2882,10 @@ const rootRouteChildren: RootRouteChildren = {
   OnboardingRetornoRoute: OnboardingRetornoRoute,
   PaySlugRoute: PaySlugRoute,
   RCodeRoute: RCodeRoute,
+  ScriptsSlugRoute: ScriptsSlugRoute,
   UnsubscribeTokenRoute: UnsubscribeTokenRoute,
   OnboardingIndexRoute: OnboardingIndexRoute,
+  ScriptsIndexRoute: ScriptsIndexRoute,
   ApiAdminRegistrarSchedulesRoute: ApiAdminRegistrarSchedulesRoute,
   ApiCronBoletoRemindersRoute: ApiCronBoletoRemindersRoute,
   ApiCronBroadcastEmailRoute: ApiCronBroadcastEmailRoute,

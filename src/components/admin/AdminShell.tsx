@@ -1,6 +1,6 @@
 import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
-import { LayoutDashboard, Users, Percent, Bell, ShieldCheck, Gift, Coins, Settings, ArrowLeftRight, MessageCircle, Send, Trophy, KeyRound, CreditCard, Download } from 'lucide-react';
+import { LayoutDashboard, Users, Percent, Bell, ShieldCheck, Gift, Coins, Settings, ArrowLeftRight, MessageCircle, Send, Trophy, KeyRound, CreditCard, Download, Megaphone } from 'lucide-react';
 
 const NAV = [
   { to: '/admin', label: 'Visão geral', icon: LayoutDashboard, enabled: true },
@@ -17,6 +17,7 @@ const NAV = [
   { to: '/admin/notificacoes-teste', label: 'Notificações', icon: Bell, enabled: true },
   { to: '/admin/vendedores-destaque', label: 'Vendedores em Destaque', icon: Trophy, enabled: true },
   { to: '/admin/scripts', label: 'Scripts', icon: Download, enabled: true },
+  { to: '/admin/avisos', label: 'Avisos', icon: Megaphone, enabled: true },
   { to: '#', label: 'Auditoria', icon: ShieldCheck, enabled: false },
 ];
 
