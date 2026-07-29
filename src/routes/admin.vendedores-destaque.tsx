@@ -77,7 +77,15 @@ function AdminVendedoresDestaque() {
     }
   };
 
-  const columns: DataTableColumn<(typeof vendedores)[number]>[] = [
+  const rankedVendedores = vendedores.map((v, i) => ({ ...v, rank: i + 1 }));
+
+  const columns: DataTableColumn<(typeof rankedVendedores)[number]>[] = [
+    {
+      id: "rank",
+      header: "#",
+      cell: (v) => <span className="text-sm font-bold text-muted-foreground">{v.rank}º</span>,
+      align: "center",
+    },
     {
       id: "nome",
       header: "Vendedor",
@@ -93,19 +101,16 @@ function AdminVendedoresDestaque() {
           <span className="truncate text-sm font-semibold text-foreground">{v.nomeExibicao}</span>
         </div>
       ),
-      sortValue: (v) => v.nomeExibicao,
     },
     {
       id: "username",
       header: "Username",
       cell: (v) => <span className="text-sm text-muted-foreground">{v.usernameExibicao}</span>,
-      sortValue: (v) => v.usernameExibicao,
     },
     {
       id: "valor",
       header: "Valor",
       cell: (v) => brl(v.valorAtualCents),
-      sortValue: (v) => v.valorAtualCents,
       monetary: true,
     },
     {
@@ -160,10 +165,11 @@ function AdminVendedoresDestaque() {
       )}
 
       <DataTable
-        data={vendedores}
+        data={rankedVendedores}
         columns={columns}
         keyExtractor={(v) => v.id}
         pageSize={0}
+        mobileTitle={(v) => `${v.rank}º ${v.nomeExibicao}`}
         emptyState={<p className="py-6 text-center text-sm text-muted-foreground">Nenhum vendedor cadastrado ainda.</p>}
       />
     </div>
