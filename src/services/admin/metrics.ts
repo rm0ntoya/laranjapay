@@ -153,3 +153,63 @@ export async function obterMetricasAdmin(db: DB, periodo: Periodo): Promise<Admi
     retencaoMediaDias: retencao, usuarios, variacao,
   };
 }
+
+export interface SerieTemporalPonto {
+  data: string; // ISO yyyy-mm-dd
+  entradasCents: number;
+  saidasCents: number;
+  taxasCents: number;
+}
+
+/** Série diária de entradas/saídas/taxas dentro da janela do período — alimenta o TrendChart da Visão geral. */
+export async function obterSerieTemporalAdmin(db: DB, periodo: Periodo): Promise<SerieTemporalPonto[]> {
+  const { atual } = resolveJanelas(periodo);
+  if (!atual.inicio) return [];
+
+  const rows = await db.execute(sql`
+    select
+      to_char(date_trunc('day', created_at), 'YYYY-MM-DD') as dia,
+      coalesce(sum(case when direcao = 'cash_in' then valor_base_cents else 0 end), 0)::bigint as entradas,
+      coalesce(sum(case when direcao = 'cash_out' then valor_base_cents else 0 end), 0)::bigint as saidas,
+      coalesce(sum(taxa_cents), 0)::bigint as taxas
+    from transacoes
+    where estado = 'completed' and created_at >= ${atual.inicio} and created_at < ${atual.fim}
+    group by 1
+    order by 1
+  `);
+
+  return (rows as unknown as { dia: string; entradas: string; saidas: string; taxas: string }[]).map((r) => ({
+    data: r.dia,
+    entradasCents: Number(r.entradas),
+    saidasCents: Number(r.saidas),
+    taxasCents: Number(r.taxas),
+  }));
+}
+
+export interface ReceitaPorCarteira {
+  wallet: string;
+  receitaCents: number;
+  volumeCents: number;
+}
+
+/** Receita de taxas e volume transacionado agrupados por carteira (provider) — alimenta o gráfico de barras por carteira. */
+export async function obterReceitaPorCarteira(db: DB, periodo: Periodo): Promise<ReceitaPorCarteira[]> {
+  const { atual } = resolveJanelas(periodo);
+  const condicaoData = atual.inicio ? sql`and created_at >= ${atual.inicio} and created_at < ${atual.fim}` : sql`and created_at < ${atual.fim}`;
+
+  const rows = await db.execute(sql`
+    select provider as wallet,
+      coalesce(sum(taxa_cents), 0)::bigint as receita,
+      coalesce(sum(valor_base_cents), 0)::bigint as volume
+    from transacoes
+    where estado = 'completed' ${condicaoData}
+    group by provider
+    order by receita desc
+  `);
+
+  return (rows as unknown as { wallet: string; receita: string; volume: string }[]).map((r) => ({
+    wallet: r.wallet,
+    receitaCents: Number(r.receita),
+    volumeCents: Number(r.volume),
+  }));
+}

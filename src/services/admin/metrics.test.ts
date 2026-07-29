@@ -2,7 +2,7 @@ import { describe, it, expect, beforeAll, beforeEach } from 'vitest';
 import { testDb, ensureMigrated, truncateAll } from '@/test/db';
 import { createUser } from '@/test/factories';
 import { transacoes } from '@/db/schema';
-import { obterMetricasAdmin, resolveJanelas } from './metrics';
+import { obterMetricasAdmin, resolveJanelas, obterSerieTemporalAdmin, obterReceitaPorCarteira } from './metrics';
 
 async function tx(userId: string, over: Partial<typeof transacoes.$inferInsert>) {
   await testDb.insert(transacoes).values({
@@ -16,7 +16,18 @@ async function tx(userId: string, over: Partial<typeof transacoes.$inferInsert>)
     idempotencyKey: `k-${Math.random()}`,
     createdAt: over.createdAt ?? new Date(),
     contraparte: 'x',
+    provider: over.provider ?? 'onlyup',
   });
+}
+
+// alias — mesmo helper de inserção usado pelos testes acima, nome que casa com o
+// vocabulário do brief (userId vem dentro de `over` aqui, ao contrário de `tx`).
+async function criarTransacaoTeste(
+  _db: typeof testDb,
+  over: Partial<typeof transacoes.$inferInsert> & { userId: string },
+) {
+  const { userId, ...rest } = over;
+  await tx(userId, rest);
 }
 
 describe('admin/metrics', () => {
@@ -67,5 +78,47 @@ describe('admin/metrics', () => {
     const durAtual = atual.fim.getTime() - atual.inicio!.getTime();
     const durAnt = anterior!.fim.getTime() - anterior!.inicio!.getTime();
     expect(durAtual).toBe(durAnt);
+  });
+});
+
+describe('obterSerieTemporalAdmin', () => {
+  beforeAll(async () => { await ensureMigrated(); });
+  beforeEach(async () => { await truncateAll(); });
+
+  it('retorna um ponto por dia dentro da janela, com entradas/saídas/taxas somadas', async () => {
+    const { user } = await createUser({});
+    await criarTransacaoTeste(testDb, { userId: user.id, direcao: 'cash_in', valorBaseCents: 10000, taxaCents: 500 });
+    await criarTransacaoTeste(testDb, { userId: user.id, direcao: 'cash_out', valorBaseCents: 3000, taxaCents: 100 });
+
+    const serie = await obterSerieTemporalAdmin(testDb, '7d');
+    expect(serie.length).toBeGreaterThan(0);
+    const hoje = serie[serie.length - 1];
+    expect(hoje.entradasCents).toBe(10000);
+    expect(hoje.saidasCents).toBe(3000);
+    expect(hoje.taxasCents).toBe(600);
+  });
+
+  it("período 'total' retorna série vazia sem lançar (sem janela fixa pra agrupar por dia)", async () => {
+    const serie = await obterSerieTemporalAdmin(testDb, 'total');
+    expect(Array.isArray(serie)).toBe(true);
+  });
+});
+
+describe('obterReceitaPorCarteira', () => {
+  beforeAll(async () => { await ensureMigrated(); });
+  beforeEach(async () => { await truncateAll(); });
+
+  it('agrupa receita de taxas e volume por carteira (provider)', async () => {
+    const { user } = await createUser({});
+    await criarTransacaoTeste(testDb, { userId: user.id, direcao: 'cash_in', provider: 'onlyup', valorBaseCents: 10000, taxaCents: 500 });
+    await criarTransacaoTeste(testDb, { userId: user.id, direcao: 'cash_in', provider: 'asaas', valorBaseCents: 20000, taxaCents: 800 });
+
+    const receita = await obterReceitaPorCarteira(testDb, '30d');
+    const onlyup = receita.find((r) => r.wallet === 'onlyup');
+    const asaas = receita.find((r) => r.wallet === 'asaas');
+    expect(onlyup?.receitaCents).toBe(500);
+    expect(onlyup?.volumeCents).toBe(10000);
+    expect(asaas?.receitaCents).toBe(800);
+    expect(asaas?.volumeCents).toBe(20000);
   });
 });
