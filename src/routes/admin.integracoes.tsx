@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { KeyRound, FlaskConical } from 'lucide-react';
+import { PageHeader } from '@/components/ui-pro/PageHeader';
 import { Switch } from '@/components/ui/switch';
 import {
   getProviderCredentialsFn,
@@ -116,17 +117,16 @@ function Integracoes() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold text-foreground">Integrações</h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Credenciais dos provedores externos (Asaas, GGPix, Didit). Um valor salvo aqui tem
-          prioridade sobre a variável de ambiente correspondente — a chave completa nunca é
-          mostrada de volta, só uma versão mascarada.
-        </p>
-      </div>
+      <PageHeader title="Integrações" subtitle="Credenciais e configuração dos provedores externos." />
+      <p className="-mt-4 text-sm text-muted-foreground">
+        Credenciais dos provedores externos (Asaas, GGPix, Didit). Um valor salvo aqui tem
+        prioridade sobre a variável de ambiente correspondente — a chave completa nunca é
+        mostrada de volta, só uma versão mascarada.
+      </p>
 
+      <div className="grid gap-4 sm:grid-cols-2">
       {(Object.keys(PROVIDER_LABELS) as Provider[]).map((provider) => (
-        <div key={provider} className="space-y-3 rounded-2xl border border-border bg-card p-5">
+        <div key={provider} className="space-y-3 rounded-3xl border border-border bg-card p-5">
           <div className="flex items-start justify-between gap-3">
             <div className="flex items-start gap-3">
               <span className="mt-0.5 grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-accent text-lp-orange">
@@ -247,6 +247,7 @@ function Integracoes() {
           </div>
         </div>
       ))}
+      </div>
     </div>
   );
 }
