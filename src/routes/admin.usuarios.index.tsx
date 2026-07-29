@@ -1,9 +1,12 @@
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { useState } from 'react';
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { Search, UserPlus } from 'lucide-react';
 import { listarUsuariosFn, criarUsuarioAprovadoFn } from '@/lib/api/admin-usuarios.functions';
+import { PageHeader } from '@/components/ui-pro/PageHeader';
+import { DataTable, type DataTableColumn } from '@/components/ui-pro/DataTable';
+import { EmptyState } from '@/components/ui-pro/EmptyState';
 
 export const Route = createFileRoute('/admin/usuarios/')({
   head: () => ({ meta: [{ title: 'Admin — Usuários' }] }),
@@ -11,6 +14,8 @@ export const Route = createFileRoute('/admin/usuarios/')({
 });
 
 const brl = (c: number) => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(c / 100);
+
+type Item = Awaited<ReturnType<typeof listarUsuariosFn>>['items'][number];
 
 function CriarUsuarioForm({ onClose, onCreated }: { onClose: () => void; onCreated: () => void }) {
   const [email, setEmail] = useState('');
@@ -37,11 +42,8 @@ function CriarUsuarioForm({ onClose, onCreated }: { onClose: () => void; onCreat
         <input value={password} onChange={(e) => setPassword(e.target.value)} type="text" placeholder="Senha inicial (mín. 8)" className="rounded-lg border border-border bg-background px-3 py-2 text-sm sm:col-span-2" />
       </div>
       <div className="mt-3 flex gap-2">
-        <button
-          disabled={criar.isPending || !email || !cpf || !username || password.length < 8}
-          onClick={() => criar.mutate()}
-          className="rounded-xl bg-gradient-brand px-4 py-2 text-sm font-semibold text-primary-foreground disabled:opacity-50"
-        >
+        <button disabled={criar.isPending || !email || !cpf || !username || password.length < 8} onClick={() => criar.mutate()}
+          className="rounded-xl bg-gradient-brand px-4 py-2 text-sm font-semibold text-primary-foreground disabled:opacity-50">
           {criar.isPending ? 'Criando…' : 'Criar conta'}
         </button>
         <button onClick={onClose} className="rounded-xl border border-border px-4 py-2 text-sm">Cancelar</button>
@@ -54,42 +56,46 @@ function Usuarios() {
   const [q, setQ] = useState('');
   const [criando, setCriando] = useState(false);
   const qc = useQueryClient();
-  const { data } = useQuery({ queryKey: ['admin-usuarios', q], queryFn: () => listarUsuariosFn({ data: { q: q || undefined, limit: 30, offset: 0 } }) });
+  const { data, isLoading } = useQuery({ queryKey: ['admin-usuarios', q], queryFn: () => listarUsuariosFn({ data: { q: q || undefined, limit: 30, offset: 0 } }) });
+
+  const columns: DataTableColumn<Item>[] = [
+    {
+      id: 'usuario', header: 'Usuário',
+      cell: (u) => <div><p className="font-medium text-foreground">{u.fullName ?? u.username ?? u.email}</p><p className="text-xs text-muted-foreground">{u.email}</p></div>,
+    },
+    { id: 'status', header: 'Status', cell: (u) => <span className={u.status === 'active' ? 'text-success' : 'text-destructive'}>{u.status}</span> },
+    { id: 'kyc', header: 'KYC', cell: (u) => u.kycStatus, hideOnMobile: true },
+    { id: 'saldo', header: 'Saldo', cell: (u) => brl(u.saldoDisponivelCents), monetary: true, sortValue: (u) => u.saldoDisponivelCents },
+    { id: 'acao', header: '', cell: (u) => <Link to="/admin/usuarios/$userId" params={{ userId: u.id }} className="text-lp-orange hover:underline">Abrir</Link>, align: 'right' },
+  ];
+
   return (
     <div className="space-y-5">
-      <div className="flex items-center justify-between">
-        <h1 className="text-xl font-bold text-foreground">Usuários</h1>
-        {!criando && (
+      <PageHeader
+        title="Usuários"
+        subtitle={data ? `${data.total} usuário(s)` : undefined}
+        actions={!criando && (
           <button onClick={() => setCriando(true)} className="inline-flex items-center gap-1.5 rounded-xl border border-border px-3 py-2 text-sm font-medium">
             <UserPlus className="h-4 w-4" /> Criar conta
           </button>
         )}
-      </div>
+      >
+        <div className="relative">
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar por nome, email, usuário ou CPF..." className="w-full rounded-xl border border-border bg-background py-2.5 pl-10 pr-3 text-sm" />
+        </div>
+      </PageHeader>
+
       {criando && <CriarUsuarioForm onClose={() => setCriando(false)} onCreated={() => qc.invalidateQueries({ queryKey: ['admin-usuarios'] })} />}
-      <div className="relative">
-        <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar por nome, email, usuário ou CPF..." className="w-full rounded-xl border border-border bg-background py-2.5 pl-10 pr-3 text-sm" />
-      </div>
-      <div className="overflow-hidden rounded-2xl border border-border bg-card">
-        <table className="w-full text-sm">
-          <thead className="border-b border-border text-left text-muted-foreground">
-            <tr><th className="p-3">Usuário</th><th className="p-3">Status</th><th className="p-3">KYC</th><th className="p-3 text-right">Saldo</th><th className="p-3"></th></tr>
-          </thead>
-          <tbody>
-            {(data?.items ?? []).map((u) => (
-              <tr key={u.id} className="border-b border-border/50">
-                <td className="p-3"><p className="font-medium text-foreground">{u.fullName ?? u.username ?? u.email}</p><p className="text-xs text-muted-foreground">{u.email}</p></td>
-                <td className="p-3"><span className={u.status === 'active' ? 'text-emerald-600' : 'text-destructive'}>{u.status}</span></td>
-                <td className="p-3 text-muted-foreground">{u.kycStatus}</td>
-                <td className="p-3 text-right font-medium">{brl(u.saldoDisponivelCents)}</td>
-                <td className="p-3 text-right"><Link to="/admin/usuarios/$userId" params={{ userId: u.id }} className="text-lp-orange hover:underline">Abrir</Link></td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-        {data && data.items.length === 0 && <p className="p-6 text-center text-sm text-muted-foreground">Nenhum usuário.</p>}
-      </div>
-      {data && <p className="text-xs text-muted-foreground">{data.total} usuário(s)</p>}
+
+      <DataTable
+        data={data?.items ?? []}
+        columns={columns}
+        keyExtractor={(u) => u.id}
+        isLoading={isLoading}
+        pageSize={0}
+        emptyState={<EmptyState variant="search" title="Nenhum usuário encontrado" description="Ajuste a busca acima." />}
+      />
     </div>
   );
 }

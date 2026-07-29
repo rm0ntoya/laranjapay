@@ -1,8 +1,8 @@
-import { createFileRoute } from '@tanstack/react-router';
+import { createFileRoute, Link } from '@tanstack/react-router';
 import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
-import { UserSearch } from 'lucide-react';
+import { ArrowLeft, UserSearch } from 'lucide-react';
 import type { WalletId } from '@/lib/payments/types';
 import {
   detalheUsuarioFn, suspenderUsuarioFn, reativarUsuarioFn, ajustarLimiteFn, revisarKycFn, montarDossieFn, creditarSaldoFn,
@@ -11,6 +11,7 @@ import { getUserFeesFn, setUserFeesFn, clearUserFeesFn } from '@/lib/api/admin-t
 import { setPartnerEnabledFn } from '@/lib/api/partner.functions';
 import { listarTransacoesAdminFn, consultarPagadorFn } from '@/lib/api/admin-transacoes.functions';
 import { dossiePdf } from '@/lib/admin/dossie-pdf';
+import { PageHeader } from '@/components/ui-pro/PageHeader';
 
 export const Route = createFileRoute('/admin/usuarios/$userId')({
   head: () => ({ meta: [{ title: 'Admin — Usuário' }] }),
@@ -121,19 +122,29 @@ function DetalheUsuario() {
 
   return (
     <div className="space-y-5">
-      <div>
-        <h1 className="text-xl font-bold text-foreground">{u.fullName ?? u.username ?? u.email}</h1>
-        <p className="text-sm text-muted-foreground">{u.email} · CPF {u.cpf}</p>
-      </div>
+      <PageHeader
+        title={u.fullName ?? u.username ?? u.email}
+        subtitle={`${u.email} · CPF ${u.cpf}`}
+        actions={
+          <>
+            <Link to="/admin/usuarios" className="inline-flex items-center gap-1.5 rounded-xl border border-border px-3 py-2 text-sm font-medium">
+              <ArrowLeft className="h-4 w-4" /> Voltar
+            </Link>
+            {u.status === 'active'
+              ? <button onClick={() => suspender.mutate()} className="rounded-xl border border-destructive px-4 py-2 text-sm font-medium text-destructive">Suspender</button>
+              : <button onClick={() => reativar.mutate()} className="rounded-xl border border-emerald-600 px-4 py-2 text-sm font-medium text-emerald-600">Reativar</button>}
+          </>
+        }
+      />
 
       <div className="grid gap-3 sm:grid-cols-4">
-        <div className="rounded-2xl border border-border bg-card p-4"><p className="text-xs text-muted-foreground">Saldo disponível</p><p className="text-lg font-bold">{brl(u.saldoDisponivelCents)}</p></div>
-        <div className="rounded-2xl border border-border bg-card p-4"><p className="text-xs text-muted-foreground">A liberar</p><p className="text-lg font-bold">{brl(u.saldoALiberarCents)}</p></div>
-        <div className="rounded-2xl border border-border bg-card p-4"><p className="text-xs text-muted-foreground">Status</p><p className="text-lg font-bold">{u.status}</p></div>
-        <div className="rounded-2xl border border-border bg-card p-4"><p className="text-xs text-muted-foreground">KYC</p><p className="text-lg font-bold">{u.kycStatus}</p></div>
+        <div className="rounded-3xl border border-border bg-card p-4"><p className="text-xs text-muted-foreground">Saldo disponível</p><p className="text-lg font-bold">{brl(u.saldoDisponivelCents)}</p></div>
+        <div className="rounded-3xl border border-border bg-card p-4"><p className="text-xs text-muted-foreground">A liberar</p><p className="text-lg font-bold">{brl(u.saldoALiberarCents)}</p></div>
+        <div className="rounded-3xl border border-border bg-card p-4"><p className="text-xs text-muted-foreground">Status</p><p className="text-lg font-bold">{u.status}</p></div>
+        <div className="rounded-3xl border border-border bg-card p-4"><p className="text-xs text-muted-foreground">KYC</p><p className="text-lg font-bold">{u.kycStatus}</p></div>
       </div>
 
-      <div className="rounded-2xl border border-border bg-card p-4">
+      <div className="rounded-3xl border border-border bg-card p-4">
         <div className="flex items-baseline justify-between">
           <p className="text-sm font-semibold text-foreground">Saldo total</p>
           <p className="text-xl font-bold">{brl(u.saldoTotalCents)}</p>
@@ -150,7 +161,7 @@ function DetalheUsuario() {
         </div>
       </div>
 
-      <div className="rounded-2xl border border-border bg-card p-4">
+      <div className="rounded-3xl border border-border bg-card p-4">
         <p className="mb-3 text-sm font-semibold text-foreground">Contato e endereço</p>
         <div className="grid gap-x-6 gap-y-2 text-sm sm:grid-cols-2">
           <div className="flex justify-between"><span className="text-muted-foreground">Email</span><span>{u.email}</span></div>
@@ -166,9 +177,6 @@ function DetalheUsuario() {
       </div>
 
       <div className="flex flex-wrap gap-2">
-        {u.status === 'active'
-          ? <button onClick={() => suspender.mutate()} className="rounded-xl border border-destructive px-4 py-2 text-sm font-medium text-destructive">Suspender</button>
-          : <button onClick={() => reativar.mutate()} className="rounded-xl border border-emerald-600 px-4 py-2 text-sm font-medium text-emerald-600">Reativar</button>}
         <button onClick={() => aprovarKyc.mutate()} className="rounded-xl border border-border px-4 py-2 text-sm">Aprovar KYC</button>
         <button onClick={() => rejeitarKyc.mutate()} className="rounded-xl border border-border px-4 py-2 text-sm">Rejeitar KYC</button>
         <button onClick={() => { const v = prompt('Novo limite diário (R$):', String(u.dailyLimitCents / 100)); if (v) limite.mutate(Math.round(parseFloat(v.replace(',', '.')) * 100)); }} className="rounded-xl border border-border px-4 py-2 text-sm">Ajustar limite ({brl(u.dailyLimitCents)})</button>
@@ -199,7 +207,7 @@ function DetalheUsuario() {
         <button onClick={exportarJson} className="rounded-xl border border-border px-4 py-2 text-sm font-medium">Exportar dossiê (JSON)</button>
       </div>
 
-      <div className="rounded-2xl border border-border bg-card p-4">
+      <div className="rounded-3xl border border-border bg-card p-4">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
           <p className="text-sm font-semibold text-foreground">Taxa especial (override) por carteira</p>
           <div className="flex overflow-hidden rounded-lg border border-border text-xs font-medium">
@@ -216,7 +224,7 @@ function DetalheUsuario() {
         </div>
       </div>
 
-      <div className="rounded-2xl border border-border bg-card">
+      <div className="rounded-3xl border border-border bg-card">
         <div className="border-b border-border p-4">
           <p className="text-sm font-semibold text-foreground">Transações detalhadas</p>
           <p className="text-xs text-muted-foreground">Clique numa linha pra expandir e, se for PIX recebido, consultar quem pagou direto no provedor.</p>
