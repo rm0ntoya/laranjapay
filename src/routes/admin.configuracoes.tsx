@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { createFileRoute } from '@tanstack/react-router';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
@@ -178,7 +178,7 @@ function Configuracoes() {
   const deletableKeys = (tempPixKeys ?? []).filter((k) => k.status !== 'DELETED' && k.status !== 'RETIRED');
   const allSelected = deletableKeys.length > 0 && selectedIds.length === deletableKeys.length;
 
-  const tempPixKeyColumns: DataTableColumn<(typeof deletableKeys)[number]>[] = [
+  const tempPixKeyColumns: DataTableColumn<(typeof deletableKeys)[number]>[] = useMemo(() => [
     {
       id: 'select',
       header: (
@@ -223,7 +223,7 @@ function Configuracoes() {
       sortValue: (k) => new Date(k.createdAt),
       hideOnMobile: true,
     },
-  ];
+  ], [allSelected, deletableKeys, selectedIds]);
 
   const invalidateKeysViews = () => {
     qc.invalidateQueries({ queryKey: ['admin-temp-pix-keys-list'] });
@@ -511,6 +511,7 @@ function Configuracoes() {
             data={deletableKeys}
             columns={tempPixKeyColumns}
             keyExtractor={(k) => k.id}
+            isLoading={keysLoading}
             pageSize={10}
             emptyState={
               <p className="py-6 text-center text-sm text-muted-foreground">Nenhuma chave pra excluir no momento.</p>
