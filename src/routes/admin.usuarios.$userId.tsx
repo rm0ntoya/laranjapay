@@ -132,7 +132,7 @@ function DetalheUsuario() {
             </Link>
             {u.status === 'active'
               ? <button onClick={() => suspender.mutate()} className="rounded-xl border border-destructive px-4 py-2 text-sm font-medium text-destructive">Suspender</button>
-              : <button onClick={() => reativar.mutate()} className="rounded-xl border border-emerald-600 px-4 py-2 text-sm font-medium text-emerald-600">Reativar</button>}
+              : <button onClick={() => reativar.mutate()} className="rounded-xl border border-success px-4 py-2 text-sm font-medium text-success">Reativar</button>}
           </>
         }
       />
@@ -190,7 +190,7 @@ function DetalheUsuario() {
             creditarSaldo.mutate({ wallet, cents: Math.round(parseFloat(v.replace(',', '.')) * 100), motivo });
           }}
           disabled={creditarSaldo.isPending}
-          className="rounded-xl border border-emerald-600 px-4 py-2 text-sm font-medium text-emerald-600 disabled:opacity-60"
+          className="rounded-xl border border-success px-4 py-2 text-sm font-medium text-success disabled:opacity-60"
         >
           Creditar saldo
         </button>
