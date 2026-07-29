@@ -5,6 +5,8 @@ import { toast } from 'sonner';
 import { Trash2, Upload } from 'lucide-react';
 import { listScriptsFn, createScriptFn, updateScriptFn, deleteScriptFn } from '@/lib/api/admin-scripts.functions';
 import { uploadImgbbAssetFn } from '@/lib/api/link-asset.functions';
+import { PageHeader } from '@/components/ui-pro/PageHeader';
+import { DataTable } from '@/components/ui-pro/DataTable';
 
 export const Route = createFileRoute('/admin/scripts')({ component: AdminScripts });
 
@@ -74,10 +76,10 @@ function AdminScripts() {
 
   return (
     <div className="mx-auto max-w-5xl px-4 py-8">
-      <h1 className="mb-6 text-2xl font-bold">Scripts</h1>
+      <PageHeader title="Scripts" subtitle="Downloads oferecidos na página pública /scripts." />
 
       {/* Formulário */}
-      <div className="mb-8 rounded-2xl border border-white/[0.08] bg-black/40 p-6 backdrop-blur-xl">
+      <div className="mb-8 rounded-3xl border border-white/[0.08] bg-black/40 p-6 backdrop-blur-xl">
         <h2 className="mb-4 text-sm font-mono uppercase tracking-[0.14em] text-white/40">
           {form.id ? 'Editar script' : 'Novo script'}
         </h2>
@@ -117,31 +119,56 @@ function AdminScripts() {
       </div>
 
       {/* Lista */}
-      <div className="grid gap-3">
-        {scripts.map((s) => (
-          <div key={s.id} className="flex items-center gap-4 rounded-xl border border-white/[0.08] bg-black/40 p-4">
-            <img src={s.imageUrl} alt="" className="h-14 w-14 rounded-lg object-cover" />
-            <div className="min-w-0 flex-1">
-              <div className="flex items-center gap-2">
+      <DataTable
+        data={scripts}
+        keyExtractor={(s) => s.id}
+        columns={[
+          {
+            id: 'image-title',
+            header: 'Imagem & Título',
+            cell: (s) => (
+              <div className="flex items-center gap-3">
+                <img src={s.imageUrl} alt="" className="h-10 w-10 rounded-lg object-cover" />
                 <span className="font-medium">{s.title}</span>
-                {!s.active && <span className="rounded bg-white/10 px-2 py-0.5 text-[10px] text-white/50">inativo</span>}
               </div>
-              <p className="truncate text-sm text-white/50">{s.shortDescription}</p>
-            </div>
-            <button className="text-sm text-white/60 hover:text-white"
-              onClick={() => setForm({
-                id: s.id, title: s.title, shortDescription: s.shortDescription, description: s.description,
-                imageUrl: s.imageUrl, downloadUrl: s.downloadUrl, active: s.active,
-              })}>
-              Editar
-            </button>
-            <button className="text-red-400 hover:text-red-300"
-              onClick={() => { if (confirm('Excluir este script?')) delMut.mutate(s.id); }}>
-              <Trash2 className="h-4 w-4" />
-            </button>
-          </div>
-        ))}
-      </div>
+            ),
+          },
+          {
+            id: 'description',
+            header: 'Descrição',
+            cell: (s) => <p className="truncate text-sm text-white/70">{s.shortDescription}</p>,
+          },
+          {
+            id: 'status',
+            header: 'Status',
+            cell: (s) => (
+              s.active ? <span className="rounded bg-green-500/20 px-2 py-1 text-[12px] text-green-400">Ativo</span>
+                : <span className="rounded bg-white/10 px-2 py-1 text-[12px] text-white/50">Inativo</span>
+            ),
+          },
+          {
+            id: 'actions',
+            header: 'Ações',
+            cell: (s) => (
+              <div className="flex items-center gap-2">
+                <button
+                  className="text-sm text-white/60 hover:text-white"
+                  onClick={() => setForm({
+                    id: s.id, title: s.title, shortDescription: s.shortDescription, description: s.description,
+                    imageUrl: s.imageUrl, downloadUrl: s.downloadUrl, active: s.active,
+                  })}>
+                  Editar
+                </button>
+                <button
+                  className="text-red-400 hover:text-red-300"
+                  onClick={() => { if (confirm('Excluir este script?')) delMut.mutate(s.id); }}>
+                  <Trash2 className="h-4 w-4" />
+                </button>
+              </div>
+            ),
+          },
+        ]}
+      />
     </div>
   );
 }
