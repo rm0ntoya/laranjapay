@@ -2,6 +2,8 @@ import { createFileRoute } from '@tanstack/react-router';
 import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
+import { PageHeader } from '@/components/ui-pro/PageHeader';
+import { DataTable, type DataTableColumn } from '@/components/ui-pro/DataTable';
 import {
   getTreasuryConfigFn,
   getTreasuryWalletsFn,
@@ -36,6 +38,8 @@ function fmtBRL(cents: number): string {
 const STATUS_LABEL: Record<string, string> = {
   pending: 'Pendente', paid: 'Pago', failed: 'Falhou', canceled: 'Cancelado',
 };
+
+type WithdrawRow = Awaited<ReturnType<typeof listTreasuryWithdrawalsFn>>[number];
 
 function Tesouraria() {
   const qc = useQueryClient();
@@ -77,6 +81,36 @@ function Tesouraria() {
     onError: (e) => toast.error((e as { message?: string })?.message ?? 'Falha'),
   });
 
+  const columns: DataTableColumn<WithdrawRow>[] = [
+    { id: 'data', header: 'Data', cell: (r) => new Date(r.createdAt).toLocaleString('pt-BR'), sortValue: (r) => new Date(r.createdAt) },
+    {
+      id: 'valor',
+      header: 'Valor BRL',
+      cell: (r) => fmtBRL(r.amountBrlCents),
+      sortValue: (r) => r.amountBrlCents,
+      monetary: true,
+    },
+    {
+      id: 'status',
+      header: 'Status',
+      cell: (r) => (
+        <span>
+          {STATUS_LABEL[r.status] ?? r.status}
+          {r.failureReason ? <span className="block text-xs text-red-500">{r.failureReason}</span> : null}
+        </span>
+      ),
+    },
+    {
+      id: 'acao',
+      header: '',
+      cell: (r) => (
+        r.status === 'pending' && r.providerRef ? (
+          <button type="button" onClick={() => refresh.mutate(r.id)} disabled={refresh.isPending} className="rounded-lg border border-border px-2 py-1 text-xs font-medium text-foreground disabled:opacity-60">Atualizar</button>
+        ) : null
+      ),
+    },
+  ];
+
   const disabled = config === null || config?.enabled === false;
   const walletOk = useManual ? manualAddress.trim().length > 0 : walletId.trim().length > 0;
   const amountOk = amountCents > 0
@@ -86,7 +120,7 @@ function Tesouraria() {
 
   return (
     <div className="max-w-2xl space-y-5">
-      <h1 className="text-xl font-bold text-foreground">Tesouraria USDT</h1>
+      <PageHeader title="Tesouraria" subtitle="Saldo em USDT e histórico de saques." />
       <p className="text-sm text-muted-foreground">Converte saldo BRL da plataforma em USDT (BSC) via GGPix.</p>
 
       {disabled && (
@@ -97,7 +131,7 @@ function Tesouraria() {
         </div>
       )}
 
-      <div className="space-y-4 rounded-2xl border border-border bg-card p-5">
+      <div className="rounded-3xl border border-border bg-card p-5 space-y-3">
         <Campo label="Valor (R$)" value={amount} onChange={(v) => { setAmount(v); setConfirmStep(false); }} inputMode="decimal" placeholder="0,00" />
 
         {config && (
@@ -167,46 +201,15 @@ function Tesouraria() {
         )}
       </div>
 
-      <div className="space-y-3 rounded-2xl border border-border bg-card p-5">
+      <div className="space-y-3">
         <p className="text-sm font-semibold text-foreground">Saques recentes</p>
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-sm">
-            <thead className="text-xs text-muted-foreground">
-              <tr>
-                <th className="py-2 pr-3">Data</th>
-                <th className="py-2 pr-3">Status</th>
-                <th className="py-2 pr-3">Valor BRL</th>
-                <th className="py-2 pr-3">USDT est.</th>
-                <th className="py-2 pr-3">USDT real</th>
-                <th className="py-2 pr-3">Tx</th>
-                <th className="py-2 pr-3"></th>
-              </tr>
-            </thead>
-            <tbody>
-              {(rows ?? []).length === 0 ? (
-                <tr><td colSpan={7} className="py-4 text-center text-muted-foreground">Nenhum saque ainda.</td></tr>
-              ) : (rows ?? []).map((r) => (
-                <tr key={r.id} className="border-t border-border">
-                  <td className="py-2 pr-3 text-xs text-muted-foreground">{new Date(r.createdAt).toLocaleString('pt-BR')}</td>
-                  <td className="py-2 pr-3">{STATUS_LABEL[r.status] ?? r.status}{r.failureReason ? <span className="block text-xs text-red-500">{r.failureReason}</span> : null}</td>
-                  <td className="py-2 pr-3">{fmtBRL(r.amountBrlCents)}</td>
-                  <td className="py-2 pr-3">{r.estimatedUsdt ?? '—'}</td>
-                  <td className="py-2 pr-3">{r.actualUsdt ?? '—'}</td>
-                  <td className="py-2 pr-3">
-                    {r.txHash ? (
-                      <a href={`https://bscscan.com/tx/${r.txHash}`} target="_blank" rel="noreferrer" className="text-primary underline">ver</a>
-                    ) : '—'}
-                  </td>
-                  <td className="py-2 pr-3">
-                    {r.status === 'pending' && r.providerRef ? (
-                      <button type="button" onClick={() => refresh.mutate(r.id)} disabled={refresh.isPending} className="rounded-lg border border-border px-2 py-1 text-xs font-medium text-foreground disabled:opacity-60">Atualizar</button>
-                    ) : null}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <DataTable
+          data={rows ?? []}
+          columns={columns}
+          keyExtractor={(r) => r.id}
+          pageSize={0}
+          emptyState={<p className="py-10 text-center text-sm text-muted-foreground">Nenhum saque ainda.</p>}
+        />
       </div>
     </div>
   );
