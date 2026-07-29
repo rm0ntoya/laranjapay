@@ -84,13 +84,6 @@ function Tesouraria() {
   const columns: DataTableColumn<WithdrawRow>[] = [
     { id: 'data', header: 'Data', cell: (r) => new Date(r.createdAt).toLocaleString('pt-BR'), sortValue: (r) => new Date(r.createdAt) },
     {
-      id: 'valor',
-      header: 'Valor BRL',
-      cell: (r) => fmtBRL(r.amountBrlCents),
-      sortValue: (r) => r.amountBrlCents,
-      monetary: true,
-    },
-    {
       id: 'status',
       header: 'Status',
       cell: (r) => (
@@ -98,6 +91,32 @@ function Tesouraria() {
           {STATUS_LABEL[r.status] ?? r.status}
           {r.failureReason ? <span className="block text-xs text-red-500">{r.failureReason}</span> : null}
         </span>
+      ),
+    },
+    {
+      id: 'valor',
+      header: 'Valor BRL',
+      cell: (r) => fmtBRL(r.amountBrlCents),
+      sortValue: (r) => r.amountBrlCents,
+      monetary: true,
+    },
+    {
+      id: 'usdt-est',
+      header: 'USDT est.',
+      cell: (r) => r.estimatedUsdt ?? '—',
+    },
+    {
+      id: 'usdt-real',
+      header: 'USDT real',
+      cell: (r) => r.actualUsdt ?? '—',
+    },
+    {
+      id: 'tx',
+      header: 'Tx',
+      cell: (r) => (
+        r.txHash ? (
+          <a href={`https://bscscan.com/tx/${r.txHash}`} target="_blank" rel="noreferrer" className="text-primary underline">ver</a>
+        ) : '—'
       ),
     },
     {
