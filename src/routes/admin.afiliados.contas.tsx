@@ -2,6 +2,9 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
+import { PageHeader } from "@/components/ui-pro/PageHeader";
+import { DataTable, type DataTableColumn } from "@/components/ui-pro/DataTable";
+import { EmptyState } from "@/components/ui-pro/EmptyState";
 import {
   listarAfiliadosAdminFn,
   listarTransacoesDemoAdminFn,
@@ -19,6 +22,9 @@ export const Route = createFileRoute("/admin/afiliados/contas")({
 });
 
 const brl = (c: number) => new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(c / 100);
+
+type Afiliado = Awaited<ReturnType<typeof listarAfiliadosAdminFn>>[number];
+type Transacao = Awaited<ReturnType<typeof listarTransacoesDemoAdminFn>>[number];
 
 function AdminContasDemo() {
   const qc = useQueryClient();
@@ -82,13 +88,54 @@ function AdminContasDemo() {
 
   const afiliado = afiliados.find((a) => a.id === selecionado);
 
+  const afiliadosColumns: DataTableColumn<Afiliado>[] = [
+    {
+      id: "afiliado",
+      header: "Afiliado",
+      cell: (a) => (
+        <div>
+          <p className="font-medium text-foreground">{a.code}</p>
+          <p className="text-xs text-muted-foreground">{a.userEmail}</p>
+        </div>
+      ),
+    },
+    {
+      id: "demo",
+      header: "Demo",
+      cell: (a) => (
+        <span className={a.canWithdrawDemoBalance ? "text-emerald-600" : "text-muted-foreground"}>
+          {a.canWithdrawDemoBalance ? "Ativo" : "Desativado"}
+        </span>
+      ),
+    },
+  ];
+
+  const transacoesColumns: DataTableColumn<Transacao>[] = [
+    { id: "data", header: "Data", cell: (t) => new Date(t.createdAt).toLocaleString("pt-BR"), sortValue: (t) => new Date(t.createdAt) },
+    { id: "descricao", header: "Descrição", cell: (t) => t.description },
+    {
+      id: "tipo",
+      header: "Tipo",
+      cell: (t) => (
+        <span className={t.type === "entrada" ? "text-emerald-600" : "text-destructive"}>{t.type === "entrada" ? "Entrada" : "Saída"}</span>
+      ),
+    },
+    {
+      id: "valor",
+      header: "Valor",
+      monetary: true,
+      cell: (t) => `${t.type === "saida" ? "-" : "+"}${brl(t.amountCents)}`,
+      sortValue: (t) => t.amountCents,
+    },
+  ];
+
   return (
     <div className="space-y-5">
-      <div className="flex items-center justify-between gap-3">
-        <h1 className="text-xl font-bold text-foreground">Contas demo de afiliados</h1>
-        <Link to="/admin/afiliados" className="text-sm font-medium text-lp-orange hover:underline">← Saques</Link>
-      </div>
-      <p className="text-sm text-muted-foreground">Saldo e extrato cosméticos, separados do ledger real — uso exclusivo para material de divulgação dos afiliados.</p>
+      <PageHeader
+        title="Contas demo de afiliados"
+        subtitle="Saldo e extrato cosméticos, separados do ledger real — uso exclusivo para material de divulgação dos afiliados."
+        actions={<Link to="/admin/afiliados" className="text-sm font-medium text-lp-orange hover:underline">← Saques</Link>}
+      />
 
       <div className="rounded-2xl border border-border bg-card p-5">
         <p className="text-sm font-semibold text-foreground">Criar afiliado</p>
@@ -145,33 +192,14 @@ function AdminContasDemo() {
       </div>
 
       <div className="grid gap-5 lg:grid-cols-[320px_1fr]">
-        <div className="overflow-hidden rounded-2xl border border-border bg-card">
-          <table className="w-full text-sm">
-            <thead className="border-b border-border text-left text-muted-foreground">
-              <tr><th className="p-3">Afiliado</th><th className="p-3">Demo</th></tr>
-            </thead>
-            <tbody>
-              {afiliados.map((a) => (
-                <tr
-                  key={a.id}
-                  onClick={() => setSelecionado(a.id)}
-                  className={`cursor-pointer border-b border-border/50 hover:bg-muted/40 ${selecionado === a.id ? "bg-muted/60" : ""}`}
-                >
-                  <td className="p-3">
-                    <p className="font-medium text-foreground">{a.code}</p>
-                    <p className="text-xs text-muted-foreground">{a.userEmail}</p>
-                  </td>
-                  <td className="p-3">
-                    <span className={a.canWithdrawDemoBalance ? "text-emerald-600" : "text-muted-foreground"}>
-                      {a.canWithdrawDemoBalance ? "Ativo" : "Desativado"}
-                    </span>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          {afiliados.length === 0 && <p className="p-6 text-center text-sm text-muted-foreground">Nenhum afiliado.</p>}
-        </div>
+        <DataTable
+          data={afiliados}
+          columns={afiliadosColumns}
+          keyExtractor={(a) => a.id}
+          onRowClick={(a) => setSelecionado(a.id)}
+          pageSize={0}
+          emptyState={<EmptyState variant="inbox" title="Nenhum afiliado" description="Ainda não há afiliados cadastrados." />}
+        />
 
         <div className="space-y-4">
           {!afiliado ? (
@@ -221,26 +249,13 @@ function AdminContasDemo() {
                 </div>
               </div>
 
-              <div className="overflow-hidden rounded-2xl border border-border bg-card">
-                <table className="w-full text-sm">
-                  <thead className="border-b border-border text-left text-muted-foreground">
-                    <tr><th className="p-3">Data</th><th className="p-3">Descrição</th><th className="p-3">Tipo</th><th className="p-3 text-right">Valor</th></tr>
-                  </thead>
-                  <tbody>
-                    {transacoes.map((t) => (
-                      <tr key={t.id} className="border-b border-border/50">
-                        <td className="p-3 text-muted-foreground">{new Date(t.createdAt).toLocaleString("pt-BR")}</td>
-                        <td className="p-3">{t.description}</td>
-                        <td className="p-3">
-                          <span className={t.type === "entrada" ? "text-emerald-600" : "text-destructive"}>{t.type === "entrada" ? "Entrada" : "Saída"}</span>
-                        </td>
-                        <td className="p-3 text-right font-medium">{t.type === "saida" ? "-" : "+"}{brl(t.amountCents)}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-                {transacoes.length === 0 && <p className="p-6 text-center text-sm text-muted-foreground">Nenhum lançamento demo.</p>}
-              </div>
+              <DataTable
+                data={transacoes}
+                columns={transacoesColumns}
+                keyExtractor={(t) => t.id}
+                pageSize={0}
+                emptyState={<EmptyState variant="default" title="Nenhum lançamento demo" description="Ainda não há movimentações de demonstração para este afiliado." />}
+              />
             </>
           )}
         </div>

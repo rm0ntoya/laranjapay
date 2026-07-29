@@ -2,6 +2,9 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
+import { PageHeader } from "@/components/ui-pro/PageHeader";
+import { DataTable, type DataTableColumn } from "@/components/ui-pro/DataTable";
+import { EmptyState } from "@/components/ui-pro/EmptyState";
 import { listarSaquesAdminFn, aprovarSaqueAdminFn, pagarSaqueAdminFn, recusarSaqueAdminFn } from "@/lib/api/admin-affiliates.functions";
 
 export const Route = createFileRoute("/admin/afiliados/")({
@@ -25,6 +28,8 @@ const STATUS_COLOR: Record<string, string> = {
   pago: "text-emerald-600",
   recusado: "text-destructive",
 };
+
+type Saque = Awaited<ReturnType<typeof listarSaquesAdminFn>>[number];
 
 function AdminAfiliados() {
   const qc = useQueryClient();
@@ -55,89 +60,100 @@ function AdminAfiliados() {
     onError: (e: unknown) => toast.error((e as { message?: string })?.message ?? "Falha ao recusar"),
   });
 
+  const columns: DataTableColumn<Saque>[] = [
+    {
+      id: "afiliado",
+      header: "Afiliado",
+      cell: (s) => (
+        <div>
+          <p className="font-medium text-foreground">{s.affiliateCode}</p>
+          <p className="text-xs text-muted-foreground">{s.userEmail}</p>
+        </div>
+      ),
+    },
+    { id: "valor", header: "Valor", cell: (s) => brl(s.amountCents), monetary: true, sortValue: (s) => s.amountCents },
+    { id: "chave", header: "Chave PIX", cell: (s) => <span className="font-mono text-xs">{s.pixKey}</span> },
+    {
+      id: "status",
+      header: "Status",
+      cell: (s) => <span className={STATUS_COLOR[s.status] ?? ""}>{s.status}</span>,
+    },
+    {
+      id: "data",
+      header: "Solicitado em",
+      cell: (s) => new Date(s.requestedAt).toLocaleString("pt-BR"),
+      sortValue: (s) => new Date(s.requestedAt),
+    },
+    {
+      id: "acoes",
+      header: "",
+      align: "right",
+      hideOnMobile: false,
+      cell: (s) =>
+        recusandoId === s.id ? (
+          <div className="flex items-center justify-end gap-2">
+            <input
+              autoFocus
+              value={reason}
+              onChange={(e) => setReason(e.target.value)}
+              placeholder="Motivo da recusa"
+              className="rounded-lg border border-border bg-background px-2 py-1 text-xs"
+            />
+            <button
+              disabled={!reason.trim() || recusar.isPending}
+              onClick={() => recusar.mutate({ withdrawalId: s.id, reason: reason.trim() })}
+              className="rounded-lg border border-destructive px-2 py-1 text-xs text-destructive"
+            >
+              Confirmar
+            </button>
+            <button onClick={() => { setRecusandoId(null); setReason(""); }} className="rounded-lg border border-border px-2 py-1 text-xs">
+              Cancelar
+            </button>
+          </div>
+        ) : (
+          <div className="flex items-center justify-end gap-2">
+            {s.status === "solicitado" && (
+              <>
+                <button onClick={() => aprovar.mutate(s.id)} disabled={aprovar.isPending} className="rounded-lg border border-emerald-600 px-2 py-1 text-xs text-emerald-600">Aprovar</button>
+                <button onClick={() => setRecusandoId(s.id)} className="rounded-lg border border-destructive px-2 py-1 text-xs text-destructive">Recusar</button>
+              </>
+            )}
+            {s.status === "aprovado" && (
+              <button onClick={() => pagar.mutate(s.id)} disabled={pagar.isPending} className="rounded-lg border border-lp-orange px-2 py-1 text-xs text-lp-orange">Marcar pago</button>
+            )}
+          </div>
+        ),
+    },
+  ];
+
   return (
     <div className="space-y-5">
-      <div className="flex items-center justify-between gap-3">
-        <h1 className="text-xl font-bold text-foreground">Saques de afiliados</h1>
-        <Link to="/admin/afiliados/contas" className="text-sm font-medium text-lp-orange hover:underline">Contas demo →</Link>
-      </div>
+      <PageHeader
+        title="Afiliados"
+        subtitle="Solicitações de saque de comissão."
+        actions={<Link to="/admin/afiliados/contas" className="text-sm font-medium text-lp-orange hover:underline">Contas demo →</Link>}
+      >
+        <div className="flex gap-2">
+          {STATUS_OPTIONS.map((o) => (
+            <button
+              key={o.value}
+              onClick={() => setStatus(o.value)}
+              className={`rounded-xl border px-3 py-1.5 text-sm ${status === o.value ? "border-lp-orange bg-lp-orange/10 text-lp-orange" : "border-border text-muted-foreground"}`}
+            >
+              {o.label}
+            </button>
+          ))}
+        </div>
+      </PageHeader>
 
-      <div className="flex gap-2">
-        {STATUS_OPTIONS.map((o) => (
-          <button
-            key={o.value}
-            onClick={() => setStatus(o.value)}
-            className={`rounded-xl border px-3 py-1.5 text-sm ${status === o.value ? "border-lp-orange bg-lp-orange/10 text-lp-orange" : "border-border text-muted-foreground"}`}
-          >
-            {o.label}
-          </button>
-        ))}
-      </div>
-
-      <div className="overflow-hidden rounded-2xl border border-border bg-card">
-        <table className="w-full text-sm">
-          <thead className="border-b border-border text-left text-muted-foreground">
-            <tr>
-              <th className="p-3">Afiliado</th>
-              <th className="p-3 text-right">Valor</th>
-              <th className="p-3">Chave PIX</th>
-              <th className="p-3">Status</th>
-              <th className="p-3">Solicitado em</th>
-              <th className="p-3"></th>
-            </tr>
-          </thead>
-          <tbody>
-            {saques.map((s) => (
-              <tr key={s.id} className="border-b border-border/50">
-                <td className="p-3">
-                  <p className="font-medium text-foreground">{s.affiliateCode}</p>
-                  <p className="text-xs text-muted-foreground">{s.userEmail}</p>
-                </td>
-                <td className="p-3 text-right font-medium">{brl(s.amountCents)}</td>
-                <td className="p-3 font-mono text-xs">{s.pixKey}</td>
-                <td className="p-3"><span className={STATUS_COLOR[s.status] ?? ""}>{s.status}</span></td>
-                <td className="p-3 text-muted-foreground">{new Date(s.requestedAt).toLocaleString("pt-BR")}</td>
-                <td className="p-3 text-right">
-                  {recusandoId === s.id ? (
-                    <div className="flex items-center justify-end gap-2">
-                      <input
-                        autoFocus
-                        value={reason}
-                        onChange={(e) => setReason(e.target.value)}
-                        placeholder="Motivo da recusa"
-                        className="rounded-lg border border-border bg-background px-2 py-1 text-xs"
-                      />
-                      <button
-                        disabled={!reason.trim() || recusar.isPending}
-                        onClick={() => recusar.mutate({ withdrawalId: s.id, reason: reason.trim() })}
-                        className="rounded-lg border border-destructive px-2 py-1 text-xs text-destructive"
-                      >
-                        Confirmar
-                      </button>
-                      <button onClick={() => { setRecusandoId(null); setReason(""); }} className="rounded-lg border border-border px-2 py-1 text-xs">
-                        Cancelar
-                      </button>
-                    </div>
-                  ) : (
-                    <div className="flex items-center justify-end gap-2">
-                      {s.status === "solicitado" && (
-                        <>
-                          <button onClick={() => aprovar.mutate(s.id)} disabled={aprovar.isPending} className="rounded-lg border border-emerald-600 px-2 py-1 text-xs text-emerald-600">Aprovar</button>
-                          <button onClick={() => setRecusandoId(s.id)} className="rounded-lg border border-destructive px-2 py-1 text-xs text-destructive">Recusar</button>
-                        </>
-                      )}
-                      {s.status === "aprovado" && (
-                        <button onClick={() => pagar.mutate(s.id)} disabled={pagar.isPending} className="rounded-lg border border-lp-orange px-2 py-1 text-xs text-lp-orange">Marcar pago</button>
-                      )}
-                    </div>
-                  )}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-        {!isLoading && saques.length === 0 && <p className="p-6 text-center text-sm text-muted-foreground">Nenhum saque encontrado.</p>}
-      </div>
+      <DataTable
+        data={saques}
+        columns={columns}
+        keyExtractor={(s) => s.id}
+        isLoading={isLoading}
+        pageSize={0}
+        emptyState={<EmptyState variant="inbox" title="Nenhuma solicitação" description="Não há saques de afiliados pendentes neste filtro." />}
+      />
     </div>
   );
 }
