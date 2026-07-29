@@ -4,6 +4,9 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Loader2, Smartphone, Unplug, ImagePlus, Send, Mail } from "lucide-react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { PageHeader } from "@/components/ui-pro/PageHeader";
+import { DataTable, type DataTableColumn } from "@/components/ui-pro/DataTable";
+import type { WhatsappBroadcast, EmailBroadcast } from "@/db/schema/broadcasts";
 import {
   iniciarSessaoBroadcastFn,
   statusSessaoBroadcastFn,
@@ -34,6 +37,72 @@ function statusLabel(status: string): string {
   if (status === "cancelled") return "Cancelado";
   return status;
 }
+
+function formatBroadcastDate(date: Date | string): string {
+  return new Date(date).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" });
+}
+
+const whatsappBroadcastColumns: DataTableColumn<WhatsappBroadcast>[] = [
+  {
+    id: "caption",
+    header: "Mensagem",
+    cell: (row) => <span className="line-clamp-2 max-w-xs">{row.caption}</span>,
+  },
+  {
+    id: "recipients",
+    header: "Destinatários",
+    align: "right",
+    sortValue: (row) => row.totalTargets,
+    cell: (row) => (
+      <span>
+        {row.sentCount + row.failedCount}/{row.totalTargets}
+      </span>
+    ),
+  },
+  {
+    id: "status",
+    header: "Status",
+    sortValue: (row) => row.status,
+    cell: (row) => <span>{statusLabel(row.status)}</span>,
+  },
+  {
+    id: "createdAt",
+    header: "Data",
+    sortValue: (row) => row.createdAt,
+    cell: (row) => <span>{formatBroadcastDate(row.createdAt)}</span>,
+  },
+];
+
+const emailBroadcastColumns: DataTableColumn<EmailBroadcast>[] = [
+  {
+    id: "subject",
+    header: "Assunto",
+    cell: (row) => <span className="line-clamp-2 max-w-xs">{row.subject}</span>,
+  },
+  {
+    id: "recipients",
+    header: "Destinatários",
+    align: "right",
+    sortValue: (row) => row.totalTargets,
+    cell: (row) => (
+      <span>
+        {row.sentCount + row.failedCount}/{row.totalTargets}
+      </span>
+    ),
+  },
+  {
+    id: "status",
+    header: "Status",
+    sortValue: (row) => row.status,
+    cell: (row) => <span>{statusLabel(row.status)}</span>,
+  },
+  {
+    id: "createdAt",
+    header: "Data",
+    sortValue: (row) => row.createdAt,
+    cell: (row) => <span>{formatBroadcastDate(row.createdAt)}</span>,
+  },
+];
 
 /** Limite real do backend (`src/services/link-asset.ts` MAX_BYTES) é 1 MB — fotos de
  *  celular corriqueiramente passam disso, e o upload falhava sem indicar o motivo.
@@ -227,6 +296,18 @@ function NovoDisparoWhatsapp() {
           </div>
         </div>
       )}
+
+      <div className="rounded-xl border border-border p-6">
+        <h2 className="text-sm font-semibold text-foreground">Histórico de disparos</h2>
+        <div className="mt-4">
+          <DataTable
+            data={broadcasts ?? []}
+            columns={whatsappBroadcastColumns}
+            keyExtractor={(row) => row.id}
+            pageSize={10}
+          />
+        </div>
+      </div>
     </div>
   );
 }
@@ -533,6 +614,18 @@ function NovoDisparoEmail() {
           </div>
         </div>
       )}
+
+      <div className="rounded-xl border border-border p-6">
+        <h2 className="text-sm font-semibold text-foreground">Histórico de disparos</h2>
+        <div className="mt-4">
+          <DataTable
+            data={broadcasts ?? []}
+            columns={emailBroadcastColumns}
+            keyExtractor={(row) => row.id}
+            pageSize={10}
+          />
+        </div>
+      </div>
     </div>
   );
 }
@@ -559,13 +652,10 @@ function EmailBroadcastPanel() {
 function EnvioEmMassa() {
   return (
     <div className="mx-auto max-w-3xl space-y-6">
-      <div>
-        <h1 className="text-xl font-bold text-foreground">Envio em Massa</h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Disparos em massa pra todos os usuários da plataforma, por WhatsApp ou Email. O WhatsApp usa um
-          número dedicado (independente do compartilhado e dos BYON) — o Email usa o SMTP já configurado.
-        </p>
-      </div>
+      <PageHeader
+        title="Envio em Massa"
+        subtitle="Campanhas de WhatsApp e Email para a base de usuários."
+      />
 
       <Tabs defaultValue="whatsapp">
         <TabsList>
