@@ -10,6 +10,8 @@ import {
   removerVendedorDestaqueAdminFn,
 } from "@/lib/api/admin-vendedores-destaque.functions";
 import { uploadAssetFn } from "@/lib/api/link-asset.functions";
+import { PageHeader } from "@/components/ui-pro/PageHeader";
+import { DataTable, type DataTableColumn } from "@/components/ui-pro/DataTable";
 
 export const Route = createFileRoute("/admin/vendedores-destaque")({
   head: () => ({ meta: [{ title: "Admin — Vendedores em Destaque" }] }),
@@ -75,18 +77,63 @@ function AdminVendedoresDestaque() {
     }
   };
 
+  const columns: DataTableColumn<(typeof vendedores)[number]>[] = [
+    {
+      id: "nome",
+      header: "Vendedor",
+      cell: (v) => (
+        <div className="flex items-center gap-3">
+          {v.avatarAssetId ? (
+            <img src={`/api/link-asset/${v.avatarAssetId}`} alt="" className="h-9 w-9 rounded-full object-cover" />
+          ) : (
+            <span className="grid h-9 w-9 place-items-center rounded-full bg-gradient-brand text-sm font-bold text-primary-foreground">
+              {v.nomeExibicao[0]?.toUpperCase()}
+            </span>
+          )}
+          <span className="truncate text-sm font-semibold text-foreground">{v.nomeExibicao}</span>
+        </div>
+      ),
+      sortValue: (v) => v.nomeExibicao,
+    },
+    {
+      id: "username",
+      header: "Username",
+      cell: (v) => <span className="text-sm text-muted-foreground">{v.usernameExibicao}</span>,
+      sortValue: (v) => v.usernameExibicao,
+    },
+    {
+      id: "valor",
+      header: "Valor",
+      cell: (v) => brl(v.valorAtualCents),
+      sortValue: (v) => v.valorAtualCents,
+      monetary: true,
+    },
+    {
+      id: "acao",
+      header: "Ação",
+      cell: (v) => (
+        <button
+          onClick={() => remover.mutate(v.id)}
+          aria-label="Remover"
+          className="grid h-9 w-9 place-items-center rounded-lg text-destructive hover:bg-muted"
+        >
+          <Trash2 className="h-4 w-4" />
+        </button>
+      ),
+      align: "right",
+      hideOnMobile: false,
+    },
+  ];
+
   return (
     <div className="max-w-2xl space-y-5">
-      <div>
-        <h1 className="text-xl font-bold text-foreground">Vendedores em Destaque</h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Ranking exibido na home do app pros usuários logados. Máximo de 5 vendedores. Se configurar uma média
-          diária, o valor total sobe sozinho a cada dia que passa desde a última edição.
-        </p>
-      </div>
+      <PageHeader
+        title="Vendedores em Destaque"
+        subtitle="Vitrine de vendedores exibida na home pública. Máximo de 5 vendedores. Se configurar uma média diária, o valor total sobe sozinho a cada dia que passa desde a última edição."
+      />
 
       {vendedores.length < 5 && (
-        <div className="space-y-3 rounded-2xl border border-border bg-card p-5">
+        <div className="space-y-3 rounded-3xl border border-border bg-card p-5">
           <div className="grid grid-cols-2 gap-3">
             <input value={nome} onChange={(e) => setNome(e.target.value)} placeholder="Nome de exibição"
               className="h-11 rounded-xl border border-border bg-background px-3 text-[16px] text-foreground outline-none focus:border-lp-orange-light sm:text-sm" />
@@ -112,29 +159,13 @@ function AdminVendedoresDestaque() {
         </div>
       )}
 
-      <div className="space-y-2">
-        {vendedores.map((v, i) => (
-          <div key={v.id} className="flex items-center gap-3 rounded-2xl border border-border bg-card p-3">
-            <span className="w-6 text-center text-sm font-bold text-muted-foreground">{i + 1}º</span>
-            {v.avatarAssetId ? (
-              <img src={`/api/link-asset/${v.avatarAssetId}`} alt="" className="h-10 w-10 rounded-full object-cover" />
-            ) : (
-              <span className="grid h-10 w-10 place-items-center rounded-full bg-gradient-brand text-sm font-bold text-primary-foreground">
-                {v.nomeExibicao[0]?.toUpperCase()}
-              </span>
-            )}
-            <div className="min-w-0 flex-1">
-              <p className="truncate text-sm font-semibold text-foreground">{v.nomeExibicao}</p>
-              <p className="truncate text-xs text-muted-foreground">{v.usernameExibicao}</p>
-            </div>
-            <p className="text-sm font-bold tabular-nums text-foreground">{brl(v.valorAtualCents)}</p>
-            <button onClick={() => remover.mutate(v.id)} aria-label="Remover" className="grid h-9 w-9 place-items-center rounded-lg text-destructive hover:bg-muted">
-              <Trash2 className="h-4 w-4" />
-            </button>
-          </div>
-        ))}
-        {vendedores.length === 0 && <p className="text-sm text-muted-foreground">Nenhum vendedor cadastrado ainda.</p>}
-      </div>
+      <DataTable
+        data={vendedores}
+        columns={columns}
+        keyExtractor={(v) => v.id}
+        pageSize={0}
+        emptyState={<p className="py-6 text-center text-sm text-muted-foreground">Nenhum vendedor cadastrado ainda.</p>}
+      />
     </div>
   );
 }
