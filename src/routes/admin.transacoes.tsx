@@ -4,6 +4,9 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { X, Search, UserSearch, RotateCcw } from 'lucide-react';
 import { listarTransacoesAdminFn, obterTransacaoAdminFn, consultarPagadorFn, adminRetryEnvioFn } from '@/lib/api/admin-transacoes.functions';
+import { PageHeader } from '@/components/ui-pro/PageHeader';
+import { DataTable, type DataTableColumn } from '@/components/ui-pro/DataTable';
+import { EmptyState } from '@/components/ui-pro/EmptyState';
 
 export const Route = createFileRoute('/admin/transacoes')({
   head: () => ({ meta: [{ title: 'Admin — Transações' }] }),
@@ -21,6 +24,8 @@ const ESTADO_COLOR: Record<string, string> = {
   pending_payment: 'text-warning', processing: 'text-muted-foreground', confirmed: 'text-success',
   completed: 'text-success', failed: 'text-destructive', rejected: 'text-destructive', expired: 'text-muted-foreground',
 };
+
+type TxItem = NonNullable<Awaited<ReturnType<typeof listarTransacoesAdminFn>>>['items'][number];
 
 function Filtros({ f, setF }: { f: Record<string, string>; setF: (f: Record<string, string>) => void }) {
   return (
@@ -135,63 +140,45 @@ function Transacoes() {
     },
   });
 
+  const columns: DataTableColumn<TxItem>[] = [
+    {
+      id: 'usuario', header: 'Usuário',
+      cell: (tx) => <div><p className="font-medium text-foreground">{tx.usuarioNome ?? tx.usuarioEmail}</p><p className="text-xs text-muted-foreground">{tx.usuarioEmail}</p></div>,
+    },
+    { id: 'direcao', header: 'Direção', cell: (tx) => tx.direcao === 'cash_in' ? 'Recebimento' : 'Envio', hideOnMobile: true },
+    { id: 'valor', header: 'Valor', cell: (tx) => brl(tx.valorBaseCents), monetary: true, sortValue: (tx) => tx.valorBaseCents },
+    { id: 'status', header: 'Status', cell: (tx) => <span className={ESTADO_COLOR[tx.estado] ?? ''}>{ESTADO_LABEL[tx.estado] ?? tx.estado}</span> },
+    { id: 'carteira', header: 'Carteira', cell: (tx) => tx.provider, hideOnMobile: true },
+    { id: 'data', header: 'Data', cell: (tx) => fmtDate(tx.createdAt), sortValue: (tx) => new Date(tx.createdAt), hideOnMobile: true },
+    {
+      id: 'acao', header: '', align: 'right',
+      cell: (tx) => tx.direcao === 'cash_out' && (tx.estado === 'failed' || tx.estado === 'rejected') && tx.pixKey ? (
+        <button
+          onClick={(e) => { e.stopPropagation(); if (!retry.isPending) retry.mutate(tx.id); }}
+          disabled={retry.isPending}
+          title={`Reenviar ${brl(tx.valorBaseCents)} para ${tx.contraparte ?? 'destinatário'} (mesma chave PIX)`}
+          className="inline-flex items-center gap-1.5 rounded-lg border border-border px-2.5 py-1.5 text-xs font-semibold text-foreground transition-colors hover:border-lp-orange hover:text-lp-orange disabled:opacity-50"
+        >
+          <RotateCcw className="h-3.5 w-3.5" />
+          {retry.isPending && retry.variables === tx.id ? 'Reenviando…' : 'Tentar novamente'}
+        </button>
+      ) : null,
+    },
+  ];
+
   return (
     <div className="space-y-4">
-      <div>
-        <h1 className="text-xl font-bold text-foreground">Transações</h1>
-        <p className="text-sm text-muted-foreground">Todas as transações do sistema, de todos os usuários.</p>
-      </div>
-
+      <PageHeader title="Transações" subtitle="Todas as transações do sistema, de todos os usuários." />
       <Filtros f={f} setF={(nf) => { setF(nf); setPage(0); }} />
-
-      <div className="overflow-hidden rounded-2xl border border-border bg-card">
-        <table className="w-full text-sm">
-          <thead>
-            <tr className="border-b border-border text-left text-xs uppercase tracking-wide text-muted-foreground">
-              <th className="px-4 py-3">Usuário</th>
-              <th className="px-4 py-3">Direção</th>
-              <th className="px-4 py-3">Valor</th>
-              <th className="px-4 py-3">Status</th>
-              <th className="px-4 py-3">Carteira</th>
-              <th className="px-4 py-3">Data</th>
-              <th className="px-4 py-3" />
-            </tr>
-          </thead>
-          <tbody>
-            {isLoading && <tr><td colSpan={7} className="px-4 py-6 text-center text-muted-foreground">Carregando…</td></tr>}
-            {data?.items.map((tx) => (
-              <tr key={tx.id} onClick={() => setSelected(tx.id)} className="cursor-pointer border-b border-border last:border-0 hover:bg-muted/40">
-                <td className="px-4 py-3">
-                  <p className="font-medium text-foreground">{tx.usuarioNome ?? tx.usuarioEmail}</p>
-                  <p className="text-xs text-muted-foreground">{tx.usuarioEmail}</p>
-                </td>
-                <td className="px-4 py-3">{tx.direcao === 'cash_in' ? 'Recebimento' : 'Envio'}</td>
-                <td className="px-4 py-3 font-medium tabular-nums">{brl(tx.valorBaseCents)}</td>
-                <td className={`px-4 py-3 font-medium ${ESTADO_COLOR[tx.estado] ?? ''}`}>{ESTADO_LABEL[tx.estado] ?? tx.estado}</td>
-                <td className="px-4 py-3 text-muted-foreground">{tx.provider}</td>
-                <td className="px-4 py-3 text-muted-foreground">{fmtDate(tx.createdAt)}</td>
-                <td className="px-4 py-3 text-right">
-                  {tx.direcao === 'cash_out' && (tx.estado === 'failed' || tx.estado === 'rejected') && tx.pixKey && (
-                    <button
-                      onClick={(e) => { e.stopPropagation(); if (!retry.isPending) retry.mutate(tx.id); }}
-                      disabled={retry.isPending}
-                      title={`Reenviar ${brl(tx.valorBaseCents)} para ${tx.contraparte ?? 'destinatário'} (mesma chave PIX)`}
-                      className="inline-flex items-center gap-1.5 rounded-lg border border-border px-2.5 py-1.5 text-xs font-semibold text-foreground transition-colors hover:border-lp-orange hover:text-lp-orange disabled:opacity-50"
-                    >
-                      <RotateCcw className="h-3.5 w-3.5" />
-                      {retry.isPending && retry.variables === tx.id ? 'Reenviando…' : 'Tentar novamente'}
-                    </button>
-                  )}
-                </td>
-              </tr>
-            ))}
-            {!isLoading && data?.items.length === 0 && (
-              <tr><td colSpan={7} className="px-4 py-6 text-center text-muted-foreground">Nenhuma transação encontrada.</td></tr>
-            )}
-          </tbody>
-        </table>
-      </div>
-
+      <DataTable
+        data={data?.items ?? []}
+        columns={columns}
+        keyExtractor={(tx) => tx.id}
+        isLoading={isLoading}
+        pageSize={0}
+        onRowClick={(tx) => setSelected(tx.id)}
+        emptyState={<EmptyState variant="search" title="Nenhuma transação encontrada" description="Ajuste os filtros acima." />}
+      />
       {data && data.total > limit && (
         <div className="flex items-center justify-between text-sm text-muted-foreground">
           <span>{data.total} transações no total</span>
