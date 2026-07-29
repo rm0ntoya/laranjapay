@@ -645,6 +645,13 @@
       "when": 1785000000000,
       "tag": "0093_lovable_accounts",
       "breakpoints": true
+    },
+    {
+      "idx": 94,
+      "version": "7",
+      "when": 1785350000000,
+      "tag": "0094_announcements",
+      "breakpoints": true
     }
   ]
 }

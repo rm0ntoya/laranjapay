@@ -65,3 +65,4 @@ export * from './payment-link-clicks';
 export * from './link-plans';
 export * from './scripts';
 export * from './lovable-accounts';
+export * from './announcements';
