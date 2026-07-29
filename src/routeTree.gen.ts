@@ -67,6 +67,7 @@ import { Route as AdminTaxasWhatsappRouteImport } from './routes/admin.taxas-wha
 import { Route as AdminTaxasCartaoRouteImport } from './routes/admin.taxas-cartao'
 import { Route as AdminTaxasRouteImport } from './routes/admin.taxas'
 import { Route as AdminScriptsRouteImport } from './routes/admin.scripts'
+import { Route as AdminRelatoriosRouteImport } from './routes/admin.relatorios'
 import { Route as AdminNotificacoesTesteRouteImport } from './routes/admin.notificacoes-teste'
 import { Route as AdminIntegracoesRouteImport } from './routes/admin.integracoes'
 import { Route as AdminEnvioEmMassaRouteImport } from './routes/admin.envio-em-massa'
@@ -437,6 +438,11 @@ const AdminTaxasRoute = AdminTaxasRouteImport.update({
 const AdminScriptsRoute = AdminScriptsRouteImport.update({
   id: '/scripts',
   path: '/scripts',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminRelatoriosRoute = AdminRelatoriosRouteImport.update({
+  id: '/relatorios',
+  path: '/relatorios',
   getParentRoute: () => AdminRoute,
 } as any)
 const AdminNotificacoesTesteRoute = AdminNotificacoesTesteRouteImport.update({
@@ -878,6 +884,7 @@ export interface FileRoutesByFullPath {
   '/admin/envio-em-massa': typeof AdminEnvioEmMassaRoute
   '/admin/integracoes': typeof AdminIntegracoesRoute
   '/admin/notificacoes-teste': typeof AdminNotificacoesTesteRoute
+  '/admin/relatorios': typeof AdminRelatoriosRoute
   '/admin/scripts': typeof AdminScriptsRoute
   '/admin/taxas': typeof AdminTaxasRoute
   '/admin/taxas-cartao': typeof AdminTaxasCartaoRoute
@@ -1016,6 +1023,7 @@ export interface FileRoutesByTo {
   '/admin/envio-em-massa': typeof AdminEnvioEmMassaRoute
   '/admin/integracoes': typeof AdminIntegracoesRoute
   '/admin/notificacoes-teste': typeof AdminNotificacoesTesteRoute
+  '/admin/relatorios': typeof AdminRelatoriosRoute
   '/admin/scripts': typeof AdminScriptsRoute
   '/admin/taxas': typeof AdminTaxasRoute
   '/admin/taxas-cartao': typeof AdminTaxasCartaoRoute
@@ -1151,6 +1159,7 @@ export interface FileRoutesById {
   '/admin/envio-em-massa': typeof AdminEnvioEmMassaRoute
   '/admin/integracoes': typeof AdminIntegracoesRoute
   '/admin/notificacoes-teste': typeof AdminNotificacoesTesteRoute
+  '/admin/relatorios': typeof AdminRelatoriosRoute
   '/admin/scripts': typeof AdminScriptsRoute
   '/admin/taxas': typeof AdminTaxasRoute
   '/admin/taxas-cartao': typeof AdminTaxasCartaoRoute
@@ -1294,6 +1303,7 @@ export interface FileRouteTypes {
     | '/admin/envio-em-massa'
     | '/admin/integracoes'
     | '/admin/notificacoes-teste'
+    | '/admin/relatorios'
     | '/admin/scripts'
     | '/admin/taxas'
     | '/admin/taxas-cartao'
@@ -1432,6 +1442,7 @@ export interface FileRouteTypes {
     | '/admin/envio-em-massa'
     | '/admin/integracoes'
     | '/admin/notificacoes-teste'
+    | '/admin/relatorios'
     | '/admin/scripts'
     | '/admin/taxas'
     | '/admin/taxas-cartao'
@@ -1566,6 +1577,7 @@ export interface FileRouteTypes {
     | '/admin/envio-em-massa'
     | '/admin/integracoes'
     | '/admin/notificacoes-teste'
+    | '/admin/relatorios'
     | '/admin/scripts'
     | '/admin/taxas'
     | '/admin/taxas-cartao'
@@ -2171,6 +2183,13 @@ declare module '@tanstack/react-router' {
       path: '/scripts'
       fullPath: '/admin/scripts'
       preLoaderRoute: typeof AdminScriptsRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/relatorios': {
+      id: '/admin/relatorios'
+      path: '/relatorios'
+      fullPath: '/admin/relatorios'
+      preLoaderRoute: typeof AdminRelatoriosRouteImport
       parentRoute: typeof AdminRoute
     }
     '/admin/notificacoes-teste': {
@@ -2779,6 +2798,7 @@ interface AdminRouteChildren {
   AdminEnvioEmMassaRoute: typeof AdminEnvioEmMassaRoute
   AdminIntegracoesRoute: typeof AdminIntegracoesRoute
   AdminNotificacoesTesteRoute: typeof AdminNotificacoesTesteRoute
+  AdminRelatoriosRoute: typeof AdminRelatoriosRoute
   AdminScriptsRoute: typeof AdminScriptsRoute
   AdminTaxasRoute: typeof AdminTaxasRoute
   AdminTaxasCartaoRoute: typeof AdminTaxasCartaoRoute
@@ -2798,6 +2818,7 @@ const AdminRouteChildren: AdminRouteChildren = {
   AdminEnvioEmMassaRoute: AdminEnvioEmMassaRoute,
   AdminIntegracoesRoute: AdminIntegracoesRoute,
   AdminNotificacoesTesteRoute: AdminNotificacoesTesteRoute,
+  AdminRelatoriosRoute: AdminRelatoriosRoute,
   AdminScriptsRoute: AdminScriptsRoute,
   AdminTaxasRoute: AdminTaxasRoute,
   AdminTaxasCartaoRoute: AdminTaxasCartaoRoute,
