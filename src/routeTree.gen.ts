@@ -31,7 +31,10 @@ import { Route as OnboardingRetornoRouteImport } from './routes/onboarding.retor
 import { Route as CobrancaWhatsappIdRouteImport } from './routes/cobranca-whatsapp.$id'
 import { Route as CobrancaEmailIdRouteImport } from './routes/cobranca-email.$id'
 import { Route as BoletoIdRouteImport } from './routes/boleto.$id'
+import { Route as AppValidarDocumentoRouteImport } from './routes/app.validar-documento'
 import { Route as AppTransferirRouteImport } from './routes/app.transferir'
+import { Route as AppSimuladorTaxasRouteImport } from './routes/app.simulador-taxas'
+import { Route as AppSeloRouteImport } from './routes/app.selo'
 import { Route as AppSaqueAutomaticoRouteImport } from './routes/app.saque-automatico'
 import { Route as AppSacarRouteImport } from './routes/app.sacar'
 import { Route as AppRelatoriosRouteImport } from './routes/app.relatorios'
@@ -45,7 +48,9 @@ import { Route as AppFluxosRouteImport } from './routes/app.fluxos'
 import { Route as AppExtratoRouteImport } from './routes/app.extrato'
 import { Route as AppEnviarRouteImport } from './routes/app.enviar'
 import { Route as AppDocsParceiroRouteImport } from './routes/app.docs-parceiro'
+import { Route as AppDiaUtilRouteImport } from './routes/app.dia-util'
 import { Route as AppContatosRouteImport } from './routes/app.contatos'
+import { Route as AppConsultarChaveRouteImport } from './routes/app.consultar-chave'
 import { Route as AppConquistasRouteImport } from './routes/app.conquistas'
 import { Route as AppCobrarWhatsappRouteImport } from './routes/app.cobrar-whatsapp'
 import { Route as AppCobrarEmailRouteImport } from './routes/app.cobrar-email'
@@ -67,6 +72,7 @@ import { Route as AdminIntegracoesRouteImport } from './routes/admin.integracoes
 import { Route as AdminEnvioEmMassaRouteImport } from './routes/admin.envio-em-massa'
 import { Route as AdminConfiguracoesRouteImport } from './routes/admin.configuracoes'
 import { Route as AdminAvisosRouteImport } from './routes/admin.avisos'
+import { Route as AdminAuditoriaRouteImport } from './routes/admin.auditoria'
 import { Route as AdminAfiliadosRouteImport } from './routes/admin.afiliados'
 import { Route as AppProdutosIndexRouteImport } from './routes/app.produtos.index'
 import { Route as AppMeusFluxosIndexRouteImport } from './routes/app.meus-fluxos.index'
@@ -253,9 +259,24 @@ const BoletoIdRoute = BoletoIdRouteImport.update({
   path: '/boleto/$id',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AppValidarDocumentoRoute = AppValidarDocumentoRouteImport.update({
+  id: '/validar-documento',
+  path: '/validar-documento',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppTransferirRoute = AppTransferirRouteImport.update({
   id: '/transferir',
   path: '/transferir',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppSimuladorTaxasRoute = AppSimuladorTaxasRouteImport.update({
+  id: '/simulador-taxas',
+  path: '/simulador-taxas',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppSeloRoute = AppSeloRouteImport.update({
+  id: '/selo',
+  path: '/selo',
   getParentRoute: () => AppRoute,
 } as any)
 const AppSaqueAutomaticoRoute = AppSaqueAutomaticoRouteImport.update({
@@ -323,9 +344,19 @@ const AppDocsParceiroRoute = AppDocsParceiroRouteImport.update({
   path: '/docs-parceiro',
   getParentRoute: () => AppRoute,
 } as any)
+const AppDiaUtilRoute = AppDiaUtilRouteImport.update({
+  id: '/dia-util',
+  path: '/dia-util',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppContatosRoute = AppContatosRouteImport.update({
   id: '/contatos',
   path: '/contatos',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppConsultarChaveRoute = AppConsultarChaveRouteImport.update({
+  id: '/consultar-chave',
+  path: '/consultar-chave',
   getParentRoute: () => AppRoute,
 } as any)
 const AppConquistasRoute = AppConquistasRouteImport.update({
@@ -431,6 +462,11 @@ const AdminConfiguracoesRoute = AdminConfiguracoesRouteImport.update({
 const AdminAvisosRoute = AdminAvisosRouteImport.update({
   id: '/avisos',
   path: '/avisos',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminAuditoriaRoute = AdminAuditoriaRouteImport.update({
+  id: '/auditoria',
+  path: '/auditoria',
   getParentRoute: () => AdminRoute,
 } as any)
 const AdminAfiliadosRoute = AdminAfiliadosRouteImport.update({
@@ -836,6 +872,7 @@ export interface FileRoutesByFullPath {
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/termos': typeof TermosRoute
   '/admin/afiliados': typeof AdminAfiliadosRouteWithChildren
+  '/admin/auditoria': typeof AdminAuditoriaRoute
   '/admin/avisos': typeof AdminAvisosRoute
   '/admin/configuracoes': typeof AdminConfiguracoesRoute
   '/admin/envio-em-massa': typeof AdminEnvioEmMassaRoute
@@ -857,7 +894,9 @@ export interface FileRoutesByFullPath {
   '/app/cobrar-email': typeof AppCobrarEmailRoute
   '/app/cobrar-whatsapp': typeof AppCobrarWhatsappRoute
   '/app/conquistas': typeof AppConquistasRoute
+  '/app/consultar-chave': typeof AppConsultarChaveRoute
   '/app/contatos': typeof AppContatosRoute
+  '/app/dia-util': typeof AppDiaUtilRoute
   '/app/docs-parceiro': typeof AppDocsParceiroRoute
   '/app/enviar': typeof AppEnviarRoute
   '/app/extrato': typeof AppExtratoRouteWithChildren
@@ -871,7 +910,10 @@ export interface FileRoutesByFullPath {
   '/app/relatorios': typeof AppRelatoriosRoute
   '/app/sacar': typeof AppSacarRoute
   '/app/saque-automatico': typeof AppSaqueAutomaticoRoute
+  '/app/selo': typeof AppSeloRoute
+  '/app/simulador-taxas': typeof AppSimuladorTaxasRoute
   '/app/transferir': typeof AppTransferirRoute
+  '/app/validar-documento': typeof AppValidarDocumentoRoute
   '/boleto/$id': typeof BoletoIdRoute
   '/cobranca-email/$id': typeof CobrancaEmailIdRoute
   '/cobranca-whatsapp/$id': typeof CobrancaWhatsappIdRoute
@@ -968,6 +1010,7 @@ export interface FileRoutesByTo {
   '/privacidade': typeof PrivacidadeRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/termos': typeof TermosRoute
+  '/admin/auditoria': typeof AdminAuditoriaRoute
   '/admin/avisos': typeof AdminAvisosRoute
   '/admin/configuracoes': typeof AdminConfiguracoesRoute
   '/admin/envio-em-massa': typeof AdminEnvioEmMassaRoute
@@ -987,7 +1030,9 @@ export interface FileRoutesByTo {
   '/app/cobrar-email': typeof AppCobrarEmailRoute
   '/app/cobrar-whatsapp': typeof AppCobrarWhatsappRoute
   '/app/conquistas': typeof AppConquistasRoute
+  '/app/consultar-chave': typeof AppConsultarChaveRoute
   '/app/contatos': typeof AppContatosRoute
+  '/app/dia-util': typeof AppDiaUtilRoute
   '/app/docs-parceiro': typeof AppDocsParceiroRoute
   '/app/enviar': typeof AppEnviarRoute
   '/app/inscritos': typeof AppInscritosRoute
@@ -996,7 +1041,10 @@ export interface FileRoutesByTo {
   '/app/relatorios': typeof AppRelatoriosRoute
   '/app/sacar': typeof AppSacarRoute
   '/app/saque-automatico': typeof AppSaqueAutomaticoRoute
+  '/app/selo': typeof AppSeloRoute
+  '/app/simulador-taxas': typeof AppSimuladorTaxasRoute
   '/app/transferir': typeof AppTransferirRoute
+  '/app/validar-documento': typeof AppValidarDocumentoRoute
   '/boleto/$id': typeof BoletoIdRoute
   '/cobranca-email/$id': typeof CobrancaEmailIdRoute
   '/cobranca-whatsapp/$id': typeof CobrancaWhatsappIdRoute
@@ -1097,6 +1145,7 @@ export interface FileRoutesById {
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/termos': typeof TermosRoute
   '/admin/afiliados': typeof AdminAfiliadosRouteWithChildren
+  '/admin/auditoria': typeof AdminAuditoriaRoute
   '/admin/avisos': typeof AdminAvisosRoute
   '/admin/configuracoes': typeof AdminConfiguracoesRoute
   '/admin/envio-em-massa': typeof AdminEnvioEmMassaRoute
@@ -1118,7 +1167,9 @@ export interface FileRoutesById {
   '/app/cobrar-email': typeof AppCobrarEmailRoute
   '/app/cobrar-whatsapp': typeof AppCobrarWhatsappRoute
   '/app/conquistas': typeof AppConquistasRoute
+  '/app/consultar-chave': typeof AppConsultarChaveRoute
   '/app/contatos': typeof AppContatosRoute
+  '/app/dia-util': typeof AppDiaUtilRoute
   '/app/docs-parceiro': typeof AppDocsParceiroRoute
   '/app/enviar': typeof AppEnviarRoute
   '/app/extrato': typeof AppExtratoRouteWithChildren
@@ -1132,7 +1183,10 @@ export interface FileRoutesById {
   '/app/relatorios': typeof AppRelatoriosRoute
   '/app/sacar': typeof AppSacarRoute
   '/app/saque-automatico': typeof AppSaqueAutomaticoRoute
+  '/app/selo': typeof AppSeloRoute
+  '/app/simulador-taxas': typeof AppSimuladorTaxasRoute
   '/app/transferir': typeof AppTransferirRoute
+  '/app/validar-documento': typeof AppValidarDocumentoRoute
   '/boleto/$id': typeof BoletoIdRoute
   '/cobranca-email/$id': typeof CobrancaEmailIdRoute
   '/cobranca-whatsapp/$id': typeof CobrancaWhatsappIdRoute
@@ -1234,6 +1288,7 @@ export interface FileRouteTypes {
     | '/sitemap.xml'
     | '/termos'
     | '/admin/afiliados'
+    | '/admin/auditoria'
     | '/admin/avisos'
     | '/admin/configuracoes'
     | '/admin/envio-em-massa'
@@ -1255,7 +1310,9 @@ export interface FileRouteTypes {
     | '/app/cobrar-email'
     | '/app/cobrar-whatsapp'
     | '/app/conquistas'
+    | '/app/consultar-chave'
     | '/app/contatos'
+    | '/app/dia-util'
     | '/app/docs-parceiro'
     | '/app/enviar'
     | '/app/extrato'
@@ -1269,7 +1326,10 @@ export interface FileRouteTypes {
     | '/app/relatorios'
     | '/app/sacar'
     | '/app/saque-automatico'
+    | '/app/selo'
+    | '/app/simulador-taxas'
     | '/app/transferir'
+    | '/app/validar-documento'
     | '/boleto/$id'
     | '/cobranca-email/$id'
     | '/cobranca-whatsapp/$id'
@@ -1366,6 +1426,7 @@ export interface FileRouteTypes {
     | '/privacidade'
     | '/sitemap.xml'
     | '/termos'
+    | '/admin/auditoria'
     | '/admin/avisos'
     | '/admin/configuracoes'
     | '/admin/envio-em-massa'
@@ -1385,7 +1446,9 @@ export interface FileRouteTypes {
     | '/app/cobrar-email'
     | '/app/cobrar-whatsapp'
     | '/app/conquistas'
+    | '/app/consultar-chave'
     | '/app/contatos'
+    | '/app/dia-util'
     | '/app/docs-parceiro'
     | '/app/enviar'
     | '/app/inscritos'
@@ -1394,7 +1457,10 @@ export interface FileRouteTypes {
     | '/app/relatorios'
     | '/app/sacar'
     | '/app/saque-automatico'
+    | '/app/selo'
+    | '/app/simulador-taxas'
     | '/app/transferir'
+    | '/app/validar-documento'
     | '/boleto/$id'
     | '/cobranca-email/$id'
     | '/cobranca-whatsapp/$id'
@@ -1494,6 +1560,7 @@ export interface FileRouteTypes {
     | '/sitemap.xml'
     | '/termos'
     | '/admin/afiliados'
+    | '/admin/auditoria'
     | '/admin/avisos'
     | '/admin/configuracoes'
     | '/admin/envio-em-massa'
@@ -1515,7 +1582,9 @@ export interface FileRouteTypes {
     | '/app/cobrar-email'
     | '/app/cobrar-whatsapp'
     | '/app/conquistas'
+    | '/app/consultar-chave'
     | '/app/contatos'
+    | '/app/dia-util'
     | '/app/docs-parceiro'
     | '/app/enviar'
     | '/app/extrato'
@@ -1529,7 +1598,10 @@ export interface FileRouteTypes {
     | '/app/relatorios'
     | '/app/sacar'
     | '/app/saque-automatico'
+    | '/app/selo'
+    | '/app/simulador-taxas'
     | '/app/transferir'
+    | '/app/validar-documento'
     | '/boleto/$id'
     | '/cobranca-email/$id'
     | '/cobranca-whatsapp/$id'
@@ -1849,11 +1921,32 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof BoletoIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/app/validar-documento': {
+      id: '/app/validar-documento'
+      path: '/validar-documento'
+      fullPath: '/app/validar-documento'
+      preLoaderRoute: typeof AppValidarDocumentoRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/app/transferir': {
       id: '/app/transferir'
       path: '/transferir'
       fullPath: '/app/transferir'
       preLoaderRoute: typeof AppTransferirRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/app/simulador-taxas': {
+      id: '/app/simulador-taxas'
+      path: '/simulador-taxas'
+      fullPath: '/app/simulador-taxas'
+      preLoaderRoute: typeof AppSimuladorTaxasRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/app/selo': {
+      id: '/app/selo'
+      path: '/selo'
+      fullPath: '/app/selo'
+      preLoaderRoute: typeof AppSeloRouteImport
       parentRoute: typeof AppRoute
     }
     '/app/saque-automatico': {
@@ -1947,11 +2040,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppDocsParceiroRouteImport
       parentRoute: typeof AppRoute
     }
+    '/app/dia-util': {
+      id: '/app/dia-util'
+      path: '/dia-util'
+      fullPath: '/app/dia-util'
+      preLoaderRoute: typeof AppDiaUtilRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/app/contatos': {
       id: '/app/contatos'
       path: '/contatos'
       fullPath: '/app/contatos'
       preLoaderRoute: typeof AppContatosRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/app/consultar-chave': {
+      id: '/app/consultar-chave'
+      path: '/consultar-chave'
+      fullPath: '/app/consultar-chave'
+      preLoaderRoute: typeof AppConsultarChaveRouteImport
       parentRoute: typeof AppRoute
     }
     '/app/conquistas': {
@@ -2099,6 +2206,13 @@ declare module '@tanstack/react-router' {
       path: '/avisos'
       fullPath: '/admin/avisos'
       preLoaderRoute: typeof AdminAvisosRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/auditoria': {
+      id: '/admin/auditoria'
+      path: '/auditoria'
+      fullPath: '/admin/auditoria'
+      preLoaderRoute: typeof AdminAuditoriaRouteImport
       parentRoute: typeof AdminRoute
     }
     '/admin/afiliados': {
@@ -2659,6 +2773,7 @@ const AdminUsuariosRouteWithChildren = AdminUsuariosRoute._addFileChildren(
 
 interface AdminRouteChildren {
   AdminAfiliadosRoute: typeof AdminAfiliadosRouteWithChildren
+  AdminAuditoriaRoute: typeof AdminAuditoriaRoute
   AdminAvisosRoute: typeof AdminAvisosRoute
   AdminConfiguracoesRoute: typeof AdminConfiguracoesRoute
   AdminEnvioEmMassaRoute: typeof AdminEnvioEmMassaRoute
@@ -2677,6 +2792,7 @@ interface AdminRouteChildren {
 
 const AdminRouteChildren: AdminRouteChildren = {
   AdminAfiliadosRoute: AdminAfiliadosRouteWithChildren,
+  AdminAuditoriaRoute: AdminAuditoriaRoute,
   AdminAvisosRoute: AdminAvisosRoute,
   AdminConfiguracoesRoute: AdminConfiguracoesRoute,
   AdminEnvioEmMassaRoute: AdminEnvioEmMassaRoute,
@@ -2800,7 +2916,9 @@ interface AppRouteChildren {
   AppCobrarEmailRoute: typeof AppCobrarEmailRoute
   AppCobrarWhatsappRoute: typeof AppCobrarWhatsappRoute
   AppConquistasRoute: typeof AppConquistasRoute
+  AppConsultarChaveRoute: typeof AppConsultarChaveRoute
   AppContatosRoute: typeof AppContatosRoute
+  AppDiaUtilRoute: typeof AppDiaUtilRoute
   AppDocsParceiroRoute: typeof AppDocsParceiroRoute
   AppEnviarRoute: typeof AppEnviarRoute
   AppExtratoRoute: typeof AppExtratoRouteWithChildren
@@ -2814,7 +2932,10 @@ interface AppRouteChildren {
   AppRelatoriosRoute: typeof AppRelatoriosRoute
   AppSacarRoute: typeof AppSacarRoute
   AppSaqueAutomaticoRoute: typeof AppSaqueAutomaticoRoute
+  AppSeloRoute: typeof AppSeloRoute
+  AppSimuladorTaxasRoute: typeof AppSimuladorTaxasRoute
   AppTransferirRoute: typeof AppTransferirRoute
+  AppValidarDocumentoRoute: typeof AppValidarDocumentoRoute
   AppIndexRoute: typeof AppIndexRoute
   AppConfigLembretesRoute: typeof AppConfigLembretesRoute
   AppConfigSegurancaRoute: typeof AppConfigSegurancaRoute
@@ -2830,7 +2951,9 @@ const AppRouteChildren: AppRouteChildren = {
   AppCobrarEmailRoute: AppCobrarEmailRoute,
   AppCobrarWhatsappRoute: AppCobrarWhatsappRoute,
   AppConquistasRoute: AppConquistasRoute,
+  AppConsultarChaveRoute: AppConsultarChaveRoute,
   AppContatosRoute: AppContatosRoute,
+  AppDiaUtilRoute: AppDiaUtilRoute,
   AppDocsParceiroRoute: AppDocsParceiroRoute,
   AppEnviarRoute: AppEnviarRoute,
   AppExtratoRoute: AppExtratoRouteWithChildren,
@@ -2844,7 +2967,10 @@ const AppRouteChildren: AppRouteChildren = {
   AppRelatoriosRoute: AppRelatoriosRoute,
   AppSacarRoute: AppSacarRoute,
   AppSaqueAutomaticoRoute: AppSaqueAutomaticoRoute,
+  AppSeloRoute: AppSeloRoute,
+  AppSimuladorTaxasRoute: AppSimuladorTaxasRoute,
   AppTransferirRoute: AppTransferirRoute,
+  AppValidarDocumentoRoute: AppValidarDocumentoRoute,
   AppIndexRoute: AppIndexRoute,
   AppConfigLembretesRoute: AppConfigLembretesRoute,
   AppConfigSegurancaRoute: AppConfigSegurancaRoute,

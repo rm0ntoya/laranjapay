@@ -652,6 +652,13 @@
       "when": 1785350000000,
       "tag": "0094_announcements",
       "breakpoints": true
+    },
+    {
+      "idx": 95,
+      "version": "7",
+      "when": 1785333276330,
+      "tag": "0095_audit_log_index",
+      "breakpoints": true
     }
   ]
 }
