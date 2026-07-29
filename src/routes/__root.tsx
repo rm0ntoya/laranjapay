@@ -107,7 +107,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
         href: "https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Sora:wght@500;600;700;800&family=Syne:wght@800&family=DM+Sans:wght@400;500&family=Bebas+Neue&family=Jost:wght@300;400;500;600&family=Cormorant+Garamond:wght@400;600&family=Figtree:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;700&display=swap",
       },
       {
-        // Geist / Geist Mono — usada só no painel cinematográfico (/app, /auth,
+        // Geist / Geist Mono — usada só no painel cinematográfico (/app, /admin, /auth,
         // termos/privacidade/docs), via o escopo .lp-cinematic em styles.css.
         rel: "stylesheet",
         href: "https://fonts.googleapis.com/css2?family=Geist:wght@300..700&family=Geist+Mono:wght@300..600&display=swap",
