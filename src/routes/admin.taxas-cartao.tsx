@@ -3,6 +3,7 @@ import { useState, useEffect } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { getCardFeeConfigFn, setCardFeeConfigFn } from '@/lib/api/admin-card-fee.functions';
+import { PageHeader } from '@/components/ui-pro/PageHeader';
 
 export const Route = createFileRoute('/admin/taxas-cartao')({
   head: () => ({ meta: [{ title: 'Admin — Taxas Cartão' }] }),
@@ -53,14 +54,9 @@ function TaxasCartao() {
 
   return (
     <div className="max-w-2xl space-y-8">
-      <div>
-        <h1 className="text-xl font-bold text-foreground">Taxas de Cartão</h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Custo por faixa de parcela (Asaas). O valor cobrado do vendedor é o custo + a margem global.
-        </p>
-      </div>
+      <PageHeader title="Taxas Cartão" subtitle="Custo por faixa de parcela (Asaas). O valor cobrado do vendedor é o custo + a margem global." />
 
-      <section className="space-y-4 rounded-2xl border border-border bg-card p-5">
+      <section className="space-y-4 rounded-3xl border border-border bg-card p-5">
         <p className="text-base font-semibold text-foreground">Custo por faixa (Asaas)</p>
         {data.tiers.map((t) => {
           const p = parseNum(costs[t.id]?.p ?? '0'), f = parseNum(costs[t.id]?.f ?? '0');
@@ -80,7 +76,7 @@ function TaxasCartao() {
         })}
       </section>
 
-      <section className="space-y-4 rounded-2xl border border-border bg-card p-5">
+      <section className="space-y-4 rounded-3xl border border-border bg-card p-5">
         <p className="text-base font-semibold text-foreground">Margem e liquidação</p>
         <p className="text-xs text-muted-foreground">
           A margem soma no percentual (ex: custo 2.99% + margem 3% = 5.99%) e multiplica o valor fixo

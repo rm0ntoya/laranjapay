@@ -3,6 +3,7 @@ import { useState, useEffect } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { getTaxasFn, setTaxaGlobalFn, setWalletFeeConfigFn, getTempPixKeyFeeScheduleFn, setTempPixKeyFeeScheduleFn, getEfiPixKeyFeeScheduleFn, setEfiPixKeyFeeScheduleFn } from '@/lib/api/admin-taxas.functions';
+import { PageHeader } from '@/components/ui-pro/PageHeader';
 import type { FeeConfig, FeeSchedule } from '@/domain/fee/fee-config';
 
 export const Route = createFileRoute('/admin/taxas')({
@@ -45,7 +46,7 @@ function useFeeFields(cfg: FeeConfig | null | undefined) {
 function FeeSection({ title, fields }: { title: string; fields: ReturnType<typeof useFeeFields> }) {
   const { ciP, setCiP, ciF, setCiF, coP, setCoP, coF, setCoF, sciP, setSciP, sciF, setSciF, scoP, setScoP, scoF, setScoF } = fields;
   return (
-    <div className="space-y-4 rounded-2xl border border-border bg-card p-5">
+    <div className="space-y-4 rounded-3xl border border-border bg-card p-5">
       <p className="text-base font-semibold text-foreground">{title}</p>
       <p className="text-sm font-medium text-foreground">Recebimento (cash-in)</p>
       <div className="grid grid-cols-2 gap-3">
@@ -136,7 +137,7 @@ function Taxas() {
 
   return (
     <div className="max-w-lg space-y-8">
-      <h1 className="text-xl font-bold text-foreground">Configuração de Taxas</h1>
+      <PageHeader title="Taxas" subtitle="Configuração global de taxas de entrada/saída por carteira." />
 
       {/* Global */}
       <section className="space-y-4">
@@ -181,7 +182,7 @@ function Taxas() {
       {/* Chave Pix Temporária */}
       <section className="space-y-4">
         <h2 className="text-base font-semibold text-foreground">Taxas — Chave Pix Temporária</h2>
-        <div className="space-y-4 rounded-2xl border border-border bg-card p-5">
+        <div className="space-y-4 rounded-3xl border border-border bg-card p-5">
           <p className="text-base font-semibold text-foreground">Chave Pix Temporária</p>
           <div className="grid grid-cols-2 gap-3">
             <Campo label="Percentual (%)" value={tempPixKeyFields.p} onChange={tempPixKeyFields.setP} />
@@ -197,7 +198,7 @@ function Taxas() {
       {/* Chave Pix Temporária — Efí */}
       <section className="space-y-4">
         <h2 className="text-base font-semibold text-foreground">Taxas — Chave Pix Temporária (Efí)</h2>
-        <div className="space-y-4 rounded-2xl border border-border bg-card p-5">
+        <div className="space-y-4 rounded-3xl border border-border bg-card p-5">
           <p className="text-base font-semibold text-foreground">Chave Pix Temporária (Efí)</p>
           <div className="grid grid-cols-2 gap-3">
             <Campo label="Percentual (%)" value={efiPixKeyFields.p} onChange={efiPixKeyFields.setP} />
