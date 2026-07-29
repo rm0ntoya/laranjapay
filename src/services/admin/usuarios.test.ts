@@ -3,8 +3,11 @@ import { testDb, ensureMigrated, truncateAll } from '@/test/db';
 import { createUser } from '@/test/factories';
 import { users } from '@/db/schema';
 import { eq } from 'drizzle-orm';
-import { listarUsuarios, detalheUsuario, suspenderUsuario, reativarUsuario, ajustarLimiteDiario, revisarKyc, montarDossie } from './usuarios';
-import { DomainError } from '@/lib/errors';
+import {
+  listarUsuarios, detalheUsuario, suspenderUsuario, reativarUsuario, ajustarLimiteDiario, revisarKyc, montarDossie,
+  creditarSaldoManual, debitarSaldoManual, saldoPorCarteira,
+} from './usuarios';
+import { DomainError, InsufficientFundsError } from '@/lib/errors';
 
 vi.mock('@/lib/email/send', () => ({
   sendAccountDeactivatedEmail: vi.fn().mockResolvedValue(undefined),
@@ -70,6 +73,35 @@ describe('admin/usuarios ações', () => {
     await suspenderUsuario(testDb, user.id);
 
     expect(sendAccountDeactivatedEmail).toHaveBeenCalledWith('suspenso@teste.com', 'Suspenso Teste');
+  });
+});
+
+describe('admin/usuarios crédito/débito manual por carteira', () => {
+  beforeAll(async () => { await ensureMigrated(); });
+  beforeEach(async () => { await truncateAll(); });
+
+  it('saldoPorCarteira reflete o saldo real de cada carteira', async () => {
+    const { user } = await createUser({ saldo: 30000, saldoOnlyup: 10000, saldoGgpix: 20000 });
+    const s = await saldoPorCarteira(testDb, user.id);
+    expect(s).toEqual({ onlyup: 10000, ggpix: 20000, asaas: 0, efi: 0 });
+  });
+
+  it('creditarSaldoManual credita a carteira escolhida e some no saldo total', async () => {
+    const { user } = await createUser({ saldo: 0 });
+    await creditarSaldoManual(testDb, user.id, 'asaas', 5000, 'crédito de teste');
+    expect(await saldoPorCarteira(testDb, user.id)).toEqual({ onlyup: 0, ggpix: 0, asaas: 5000, efi: 0 });
+  });
+
+  it('debitarSaldoManual debita a carteira escolhida', async () => {
+    const { user } = await createUser({ saldo: 20000, saldoOnlyup: 20000 });
+    await debitarSaldoManual(testDb, user.id, 'onlyup', 8000, 'correção de crédito indevido');
+    expect(await saldoPorCarteira(testDb, user.id)).toEqual({ onlyup: 12000, ggpix: 0, asaas: 0, efi: 0 });
+  });
+
+  it('debitarSaldoManual nunca deixa a carteira negativa', async () => {
+    const { user } = await createUser({ saldo: 5000, saldoOnlyup: 5000 });
+    await expect(debitarSaldoManual(testDb, user.id, 'onlyup', 9000, 'teste')).rejects.toBeInstanceOf(InsufficientFundsError);
+    expect((await saldoPorCarteira(testDb, user.id)).onlyup).toBe(5000);
   });
 });
 

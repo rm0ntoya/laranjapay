@@ -2,6 +2,7 @@ import { and, desc, eq, ilike, or, sql } from 'drizzle-orm';
 import type { DB } from '@/db/client';
 import { users, contas, kycSessions } from '@/db/schema';
 import { DomainError } from '@/lib/errors';
+import type { WalletId } from '@/lib/payments/types';
 import { listarDispositivos, listarLogins } from './login-events';
 import { listarTransacoes } from '@/services/extrato';
 import { movimentadoPorCarteira } from './transacoes';
@@ -104,7 +105,7 @@ export async function ajustarLimiteDiario(db: DB, userId: string, cents: number)
  *  mesmo caminho de um cash-in real (transacoes + ledger_entries + saldo por carteira),
  *  só que sem provedor de pagamento por trás — fica registrado como tal no motivo. */
 export async function creditarSaldoManual(
-  db: DB, userId: string, wallet: 'onlyup' | 'ggpix', cents: number, motivo: string,
+  db: DB, userId: string, wallet: WalletId, cents: number, motivo: string,
 ): Promise<void> {
   if (!Number.isInteger(cents) || cents <= 0) throw new DomainError('valor inválido', 'INVALID_AMOUNT');
   if (!motivo.trim()) throw new DomainError('motivo é obrigatório', 'MISSING_REQUIRED_FIELD');
@@ -118,6 +119,21 @@ export async function creditarSaldoManual(
     provider: wallet,
     contraparte: `Crédito manual (admin): ${motivo.trim()}`,
   });
+}
+
+/** Débito manual de saldo por suporte/admin (ex.: correção de crédito indevido). Nunca
+ *  deixa a carteira negativa — ver debitManual em services/ledger.ts. */
+export async function debitarSaldoManual(
+  db: DB, userId: string, wallet: WalletId, cents: number, motivo: string,
+): Promise<void> {
+  const { debitManual } = await import('@/services/ledger');
+  await debitManual(db, { userId, wallet, cents, motivo });
+}
+
+/** Saldo de cada carteira do usuário — pro painel admin decidir de onde creditar/debitar. */
+export async function saldoPorCarteira(db: DB, userId: string): Promise<Record<WalletId, number>> {
+  const { getSaldoPorCarteira } = await import('@/services/ledger');
+  return getSaldoPorCarteira(db, userId);
 }
 
 export async function revisarKyc(db: DB, userId: string, decisao: 'approved' | 'rejected'): Promise<void> {

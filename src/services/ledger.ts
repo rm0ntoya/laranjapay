@@ -197,6 +197,53 @@ export async function debitCashOut(
   });
 }
 
+export interface DebitManualArgs {
+  userId: string;
+  wallet: Wallet;
+  cents: number;
+  motivo: string;
+}
+
+/** Débito administrativo direto numa carteira específica — correção manual do admin,
+ *  sem provedor por trás e sem checagem de limite diário de saque (não é uma retirada
+ *  real). Nunca deixa a carteira negativa: UPDATE condicional `saldo_carteira >= cents`,
+ *  atômico, igual ao debitCashOut. Espelha creditCashIn/creditarSaldoManual do lado do
+ *  crédito — mesma transação (`transacoes` + `ledger_entries`), só que direcao 'cash_out'
+ *  e delta negativo. */
+export async function debitManual(db: DB, args: DebitManualArgs): Promise<void> {
+  if (!Number.isInteger(args.cents) || args.cents <= 0) throw new DomainError('valor inválido', 'INVALID_AMOUNT');
+  if (!args.motivo.trim()) throw new DomainError('motivo é obrigatório', 'MISSING_REQUIRED_FIELD');
+
+  await db.transaction(async (tx) => {
+    const [conta] = await tx.select().from(contas).where(eq(contas.userId, args.userId));
+    if (!conta) throw new DomainError('conta não encontrada', 'ACCOUNT_NOT_FOUND');
+
+    const inserted = await tx.insert(transacoes).values({
+      userId: args.userId, direcao: 'cash_out', estado: 'completed',
+      valorBaseCents: args.cents, taxaCents: 0, custoGatewayCents: 0, liquidoCents: -args.cents,
+      provider: args.wallet,
+      contraparte: `Débito manual (admin): ${args.motivo.trim()}`,
+      idempotencyKey: `admin-debit:${args.userId}:${Date.now()}`,
+    }).returning();
+    const txRow = inserted[0];
+
+    const walletFilter = gte(WALLET_BALANCE_COLUMN[args.wallet], args.cents);
+    const updated = await tx.update(contas)
+      .set({
+        saldoDisponivelCents: dsql`${contas.saldoDisponivelCents} - ${args.cents}`,
+        ...walletBalanceDelta(args.wallet, dsql`${WALLET_BALANCE_COLUMN[args.wallet]} - ${args.cents}`),
+        updatedAt: new Date(),
+      })
+      .where(and(eq(contas.userId, args.userId), walletFilter))
+      .returning({ id: contas.id });
+    if (updated.length === 0) throw new InsufficientFundsError(args.wallet);
+
+    await tx.insert(ledgerEntries).values([
+      { contaId: conta.id, transacaoId: txRow.id, categoria: 'bruto', valorCents: -args.cents },
+    ]);
+  });
+}
+
 /** Estorna um cash-out em 'processing': devolve valor+taxa ao saldo (total e da carteira
  *  que originou o débito — lida de transacoes.provider) e marca 'failed'.
  *  Idempotente: só age se a transação ainda estiver 'processing'. */

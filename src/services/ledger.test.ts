@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeAll, beforeEach } from 'vitest';
 import { ensureMigrated, truncateAll, testDb } from '@/test/db';
 import { createUser } from '@/test/factories';
-import { creditCashIn, getSaldo, getSaldoPorCarteira, debitCashOut, reverseCashOut, completeCashOut } from '@/services/ledger';
+import { creditCashIn, getSaldo, getSaldoPorCarteira, debitCashOut, debitManual, reverseCashOut, completeCashOut } from '@/services/ledger';
 import { transacoes, ledgerEntries, transacoes as txTable } from '@/db/schema';
 import { eq, eq as eqx } from 'drizzle-orm';
 import { InsufficientFundsError, DailyLimitExceededError } from '@/lib/errors';
@@ -84,6 +84,43 @@ describe('debitCashOut', () => {
     expect(await getSaldo(testDb, user.id)).toBe(1000000);
     const txs = await testDb.select().from(transacoes).where(eq(transacoes.userId, user.id));
     expect(txs).toHaveLength(0);
+  });
+});
+
+describe('debitManual', () => {
+  beforeAll(async () => { await ensureMigrated(); });
+  beforeEach(async () => { await truncateAll(); });
+
+  it('debits a specific wallet and records a cash_out transaction with the reason', async () => {
+    const { user } = await createUser({ saldo: 50000, saldoOnlyup: 50000 });
+    await debitManual(testDb, { userId: user.id, wallet: 'onlyup', cents: 20000, motivo: 'correção de crédito indevido' });
+
+    expect(await getSaldo(testDb, user.id)).toBe(30000);
+    expect((await getSaldoPorCarteira(testDb, user.id)).onlyup).toBe(30000);
+
+    const [tx] = await testDb.select().from(transacoes).where(eq(transacoes.userId, user.id));
+    expect(tx.direcao).toBe('cash_out');
+    expect(tx.estado).toBe('completed');
+    expect(tx.liquidoCents).toBe(-20000);
+    expect(tx.contraparte).toContain('correção de crédito indevido');
+
+    const entries = await testDb.select().from(ledgerEntries).where(eq(ledgerEntries.transacaoId, tx.id));
+    expect(entries.reduce((s, e) => s + e.valorCents, 0)).toBe(-20000);
+  });
+
+  it('never leaves a wallet negative: rejects debit larger than that wallet balance, even if the user has more in another wallet', async () => {
+    const { user } = await createUser({ saldo: 30000, saldoOnlyup: 10000, saldoGgpix: 20000 });
+    await expect(debitManual(testDb, { userId: user.id, wallet: 'onlyup', cents: 15000, motivo: 'teste overdraft' }))
+      .rejects.toBeInstanceOf(InsufficientFundsError);
+    expect(await getSaldo(testDb, user.id)).toBe(30000);
+    expect((await getSaldoPorCarteira(testDb, user.id)).onlyup).toBe(10000);
+  });
+
+  it('rejects zero/negative amounts and empty reason without touching the balance', async () => {
+    const { user } = await createUser({ saldo: 10000, saldoOnlyup: 10000 });
+    await expect(debitManual(testDb, { userId: user.id, wallet: 'onlyup', cents: 0, motivo: 'x' })).rejects.toThrow();
+    await expect(debitManual(testDb, { userId: user.id, wallet: 'onlyup', cents: 1000, motivo: '  ' })).rejects.toThrow();
+    expect(await getSaldo(testDb, user.id)).toBe(10000);
   });
 });
 

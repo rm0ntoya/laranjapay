@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient, type UseQueryResult, type QueryClient } from "@tanstack/react-query";
-import { Download, Zap, Copy, Check, Trash2, CalendarPlus, Infinity as InfinityIcon, Unlink, RefreshCw, KeyRound, Link2, UserPlus } from "lucide-react";
+import { Download, Zap, Copy, Check, Trash2, CalendarPlus, Infinity as InfinityIcon, Unlink, RefreshCw, KeyRound, Link2, UserPlus, MessageCircle } from "lucide-react";
 import { toast } from "sonner";
 import { PageHeader } from "@/components/ui-pro/PageHeader";
 import { GlassCard } from "@/components/ui-pro/glass/GlassCard";
@@ -61,39 +61,52 @@ function LovablePage() {
       />
 
       {/* Banner / CTA de download */}
-      <div
-        className="relative overflow-hidden rounded-3xl border border-white/[0.08] p-8 md:p-10"
-        style={{ background: "linear-gradient(135deg, #FF6A00 0%, #FF8A1F 100%)" }}
-      >
-        <div
-          className="pointer-events-none absolute inset-0 opacity-40"
-          style={{ background: "radial-gradient(circle at 85% 15%, rgba(5,5,5,0.35), transparent 55%)" }}
+      <div className="relative isolate overflow-hidden rounded-3xl border border-white/[0.08]">
+        <img
+          src="/images/lovable-banner.png"
+          alt="Créditos Infinitos Lovable"
+          className="absolute inset-0 h-full w-full object-cover"
         />
-        <div className="relative z-10 max-w-2xl">
-          <div className="flex items-center gap-2 font-mono text-[11px] font-semibold uppercase tracking-[0.2em] text-[#050505]/70">
+        <div className="absolute inset-0 bg-gradient-to-b from-[#050505]/30 via-[#050505]/70 to-[#050505]" />
+        <div className="relative z-10 max-w-2xl p-8 md:p-10">
+          <div className="flex items-center gap-2 font-mono text-[11px] font-semibold uppercase tracking-[0.2em] text-[#ff8a3d]">
             <Zap className="h-3.5 w-3.5" /> Extensão
           </div>
-          <h2 className="mt-3 text-2xl font-bold tracking-tight text-[#050505] sm:text-3xl">
+          <h2 className="mt-3 text-2xl font-bold tracking-tight text-white sm:text-3xl">
             Créditos Infinitos Lovable
           </h2>
-          <p className="mt-2 max-w-lg text-[15px] leading-relaxed text-[#050505]/80">
+          <p className="mt-2 max-w-lg text-[15px] leading-relaxed text-white/70">
             Instale a extensão, entre com a conta gerada abaixo e desbloqueie créditos infinitos direto no Lovable.
           </p>
-          <div className="mt-6">
+          <div className="mt-6 flex flex-wrap items-center gap-3">
             <Button
               disabled={!extensionUrl}
               onClick={() => extensionUrl && window.open(extensionUrl, "_blank", "noopener")}
-              className="h-11 bg-[#050505] px-5 text-white hover:bg-[#1a1a1a]"
+              className="h-11 bg-gradient-to-r from-[#FF6A00] to-[#FF8A1F] px-5 text-[#050505] hover:opacity-90"
             >
               <Download className="h-4 w-4" />
               Baixar Extensão
             </Button>
-            {!extensionUrl && (
-              <p className="mt-2 text-xs text-[#050505]/65">
-                O link de download ainda não foi configurado pelo administrador.
-              </p>
-            )}
+            <Button
+              variant="outline"
+              onClick={() =>
+                window.open(
+                  `https://wa.me/5511952029464?text=${encodeURIComponent("Olá! Preciso de ajuda com os Créditos Infinitos Lovable.")}`,
+                  "_blank",
+                  "noopener",
+                )
+              }
+              className="h-11 border-white/20 bg-white/[0.06] px-5 text-white hover:bg-white/[0.12]"
+            >
+              <MessageCircle className="h-4 w-4" />
+              Conversar WhatsApp
+            </Button>
           </div>
+          {!extensionUrl && (
+            <p className="mt-3 text-xs text-white/50">
+              O link de download ainda não foi configurado pelo administrador.
+            </p>
+          )}
         </div>
       </div>
 

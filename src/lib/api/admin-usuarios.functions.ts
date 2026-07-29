@@ -62,11 +62,21 @@ export const ajustarLimiteFn = createServerFn({ method: 'POST' })
     return { ok: true as const };
   });
 
+const walletSchema = z.enum(['onlyup', 'ggpix', 'asaas', 'efi']);
+
+export const saldoPorCarteiraFn = createServerFn({ method: 'GET' })
+  .middleware([adminMiddleware]).inputValidator(uid)
+  .handler(async ({ data }) => {
+    const { getDb } = await import('@/lib/server/db.server');
+    const { saldoPorCarteira } = await import('@/services/admin/usuarios');
+    return saldoPorCarteira(getDb(), data.userId);
+  });
+
 export const creditarSaldoFn = createServerFn({ method: 'POST' })
   .middleware([adminMiddleware])
   .inputValidator(z.object({
     userId: z.string().uuid(),
-    wallet: z.enum(['onlyup', 'ggpix']),
+    wallet: walletSchema,
     cents: z.number().int().positive(),
     motivo: z.string().min(3).max(200),
   }))
@@ -75,6 +85,22 @@ export const creditarSaldoFn = createServerFn({ method: 'POST' })
     const { creditarSaldoManual } = await import('@/services/admin/usuarios');
     await creditarSaldoManual(getDb(), data.userId, data.wallet, data.cents, data.motivo);
     await audit(context, `admin.user.credit:${data.wallet}:${data.cents}:${data.motivo}`, data.userId);
+    return { ok: true as const };
+  });
+
+export const debitarSaldoFn = createServerFn({ method: 'POST' })
+  .middleware([adminMiddleware])
+  .inputValidator(z.object({
+    userId: z.string().uuid(),
+    wallet: walletSchema,
+    cents: z.number().int().positive(),
+    motivo: z.string().min(3).max(200),
+  }))
+  .handler(async ({ context, data }) => {
+    const { getDb } = await import('@/lib/server/db.server');
+    const { debitarSaldoManual } = await import('@/services/admin/usuarios');
+    await debitarSaldoManual(getDb(), data.userId, data.wallet, data.cents, data.motivo);
+    await audit(context, `admin.user.debit:${data.wallet}:${data.cents}:${data.motivo}`, data.userId);
     return { ok: true as const };
   });
 
