@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { createFileRoute } from '@tanstack/react-router';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
@@ -6,7 +6,7 @@ import { Trash2, Upload } from 'lucide-react';
 import { listScriptsFn, createScriptFn, updateScriptFn, deleteScriptFn } from '@/lib/api/admin-scripts.functions';
 import { uploadImgbbAssetFn } from '@/lib/api/link-asset.functions';
 import { PageHeader } from '@/components/ui-pro/PageHeader';
-import { DataTable } from '@/components/ui-pro/DataTable';
+import { DataTable, type DataTableColumn } from '@/components/ui-pro/DataTable';
 
 export const Route = createFileRoute('/admin/scripts')({ component: AdminScripts });
 
@@ -20,6 +20,8 @@ type FormState = {
   active: boolean;
 };
 
+type Script = Awaited<ReturnType<typeof listScriptsFn>>[number];
+
 const EMPTY: FormState = {
   id: null, title: '', shortDescription: '', description: '', imageUrl: '', downloadUrl: '', active: true,
 };
@@ -29,7 +31,7 @@ function AdminScripts() {
   const [form, setForm] = useState<FormState>(EMPTY);
   const [uploading, setUploading] = useState(false);
 
-  const { data: scripts = [] } = useQuery({ queryKey: ['admin-scripts'], queryFn: () => listScriptsFn() });
+  const { data: scripts = [], isLoading } = useQuery({ queryKey: ['admin-scripts'], queryFn: () => listScriptsFn() });
 
   const invalidate = () => qc.invalidateQueries({ queryKey: ['admin-scripts'] });
 
@@ -74,6 +76,53 @@ function AdminScripts() {
 
   const canSave = form.title && form.shortDescription && form.description && form.imageUrl && form.downloadUrl;
 
+  const columns: DataTableColumn<Script>[] = useMemo(() => [
+    {
+      id: 'image-title',
+      header: 'Imagem & Título',
+      cell: (s) => (
+        <div className="flex items-center gap-3">
+          <img src={s.imageUrl} alt="" className="h-10 w-10 rounded-lg object-cover" />
+          <span className="font-medium">{s.title}</span>
+        </div>
+      ),
+    },
+    {
+      id: 'description',
+      header: 'Descrição',
+      cell: (s) => <p className="truncate text-sm text-white/70">{s.shortDescription}</p>,
+    },
+    {
+      id: 'status',
+      header: 'Status',
+      cell: (s) => (
+        s.active ? <span className="rounded bg-green-500/20 px-2 py-1 text-[12px] text-green-400">Ativo</span>
+          : <span className="rounded bg-white/10 px-2 py-1 text-[12px] text-white/50">Inativo</span>
+      ),
+    },
+    {
+      id: 'actions',
+      header: 'Ações',
+      cell: (s) => (
+        <div className="flex items-center gap-2">
+          <button
+            className="text-sm text-white/60 hover:text-white"
+            onClick={() => setForm({
+              id: s.id, title: s.title, shortDescription: s.shortDescription, description: s.description,
+              imageUrl: s.imageUrl, downloadUrl: s.downloadUrl, active: s.active,
+            })}>
+            Editar
+          </button>
+          <button
+            className="text-red-400 hover:text-red-300"
+            onClick={() => { if (confirm('Excluir este script?')) delMut.mutate(s.id); }}>
+            <Trash2 className="h-4 w-4" />
+          </button>
+        </div>
+      ),
+    },
+  ], [delMut]);
+
   return (
     <div className="mx-auto max-w-5xl px-4 py-8">
       <PageHeader title="Scripts" subtitle="Downloads oferecidos na página pública /scripts." />
@@ -84,18 +133,18 @@ function AdminScripts() {
           {form.id ? 'Editar script' : 'Novo script'}
         </h2>
         <div className="grid gap-4">
-          <input className="rounded-xl border border-white/10 bg-white/[0.03] px-4 py-2 text-white" placeholder="Título"
+          <input className="rounded-xl border border-border bg-background px-4 py-2 text-foreground" placeholder="Título"
             value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} />
-          <input className="rounded-xl border border-white/10 bg-white/[0.03] px-4 py-2 text-white" placeholder="Descrição curta (card)"
+          <input className="rounded-xl border border-border bg-background px-4 py-2 text-foreground" placeholder="Descrição curta (card)"
             value={form.shortDescription} maxLength={200} onChange={(e) => setForm({ ...form, shortDescription: e.target.value })} />
-          <textarea className="min-h-[120px] rounded-xl border border-white/10 bg-white/[0.03] px-4 py-2 text-white" placeholder="Descrição completa"
+          <textarea className="min-h-[120px] rounded-xl border border-border bg-background px-4 py-2 text-foreground" placeholder="Descrição completa"
             value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} />
-          <input className="rounded-xl border border-white/10 bg-white/[0.03] px-4 py-2 text-white" placeholder="Link de download (URL)"
+          <input className="rounded-xl border border-border bg-background px-4 py-2 text-foreground" placeholder="Link de download (URL)"
             value={form.downloadUrl} onChange={(e) => setForm({ ...form, downloadUrl: e.target.value })} />
 
           <div className="flex items-center gap-4">
             {form.imageUrl && <img src={form.imageUrl} alt="" className="h-16 w-16 rounded-lg object-cover" />}
-            <label className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-white/10 px-4 py-2 text-sm text-white/70 hover:bg-white/5">
+            <label className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-border px-4 py-2 text-sm text-white/70 hover:bg-white/5">
               <Upload className="h-4 w-4" /> {uploading ? 'Enviando...' : 'Imagem'}
               <input type="file" accept="image/*" className="hidden"
                 onChange={(e) => { const f = e.target.files?.[0]; if (f) onPickImage(f); }} />
@@ -110,10 +159,10 @@ function AdminScripts() {
           <div className="flex gap-3">
             <button disabled={!canSave || saveMut.isPending}
               onClick={() => saveMut.mutate(form)}
-              className="rounded-xl bg-[#FF6A00] px-5 py-2 font-semibold text-black disabled:opacity-40">
+              className="rounded-xl bg-gradient-brand px-5 py-2 font-semibold text-primary-foreground disabled:opacity-40">
               {form.id ? 'Salvar' : 'Cadastrar'}
             </button>
-            {form.id && <button onClick={() => setForm(EMPTY)} className="rounded-xl border border-white/10 px-5 py-2 text-white/70">Cancelar</button>}
+            {form.id && <button onClick={() => setForm(EMPTY)} className="rounded-xl border border-border px-5 py-2 text-white/70">Cancelar</button>}
           </div>
         </div>
       </div>
@@ -122,52 +171,8 @@ function AdminScripts() {
       <DataTable
         data={scripts}
         keyExtractor={(s) => s.id}
-        columns={[
-          {
-            id: 'image-title',
-            header: 'Imagem & Título',
-            cell: (s) => (
-              <div className="flex items-center gap-3">
-                <img src={s.imageUrl} alt="" className="h-10 w-10 rounded-lg object-cover" />
-                <span className="font-medium">{s.title}</span>
-              </div>
-            ),
-          },
-          {
-            id: 'description',
-            header: 'Descrição',
-            cell: (s) => <p className="truncate text-sm text-white/70">{s.shortDescription}</p>,
-          },
-          {
-            id: 'status',
-            header: 'Status',
-            cell: (s) => (
-              s.active ? <span className="rounded bg-green-500/20 px-2 py-1 text-[12px] text-green-400">Ativo</span>
-                : <span className="rounded bg-white/10 px-2 py-1 text-[12px] text-white/50">Inativo</span>
-            ),
-          },
-          {
-            id: 'actions',
-            header: 'Ações',
-            cell: (s) => (
-              <div className="flex items-center gap-2">
-                <button
-                  className="text-sm text-white/60 hover:text-white"
-                  onClick={() => setForm({
-                    id: s.id, title: s.title, shortDescription: s.shortDescription, description: s.description,
-                    imageUrl: s.imageUrl, downloadUrl: s.downloadUrl, active: s.active,
-                  })}>
-                  Editar
-                </button>
-                <button
-                  className="text-red-400 hover:text-red-300"
-                  onClick={() => { if (confirm('Excluir este script?')) delMut.mutate(s.id); }}>
-                  <Trash2 className="h-4 w-4" />
-                </button>
-              </div>
-            ),
-          },
-        ]}
+        columns={columns}
+        isLoading={isLoading}
       />
     </div>
   );

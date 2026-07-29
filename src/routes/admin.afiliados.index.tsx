@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { PageHeader } from "@/components/ui-pro/PageHeader";
@@ -23,9 +23,9 @@ const STATUS_OPTIONS = [
 ] as const;
 
 const STATUS_COLOR: Record<string, string> = {
-  solicitado: "text-amber-600",
-  aprovado: "text-blue-600",
-  pago: "text-emerald-600",
+  solicitado: "text-warning",
+  aprovado: "text-blue-600 dark:text-blue-400",
+  pago: "text-success",
   recusado: "text-destructive",
 };
 
@@ -60,7 +60,7 @@ function AdminAfiliados() {
     onError: (e: unknown) => toast.error((e as { message?: string })?.message ?? "Falha ao recusar"),
   });
 
-  const columns: DataTableColumn<Saque>[] = [
+  const columns: DataTableColumn<Saque>[] = useMemo(() => [
     {
       id: "afiliado",
       header: "Afiliado",
@@ -114,7 +114,7 @@ function AdminAfiliados() {
           <div className="flex items-center justify-end gap-2">
             {s.status === "solicitado" && (
               <>
-                <button onClick={() => aprovar.mutate(s.id)} disabled={aprovar.isPending} className="rounded-lg border border-emerald-600 px-2 py-1 text-xs text-emerald-600">Aprovar</button>
+                <button onClick={() => aprovar.mutate(s.id)} disabled={aprovar.isPending} className="rounded-lg border border-success px-2 py-1 text-xs text-success">Aprovar</button>
                 <button onClick={() => setRecusandoId(s.id)} className="rounded-lg border border-destructive px-2 py-1 text-xs text-destructive">Recusar</button>
               </>
             )}
@@ -124,7 +124,7 @@ function AdminAfiliados() {
           </div>
         ),
     },
-  ];
+  ], [recusandoId, reason, aprovar, pagar, recusar]);
 
   return (
     <div className="space-y-5">

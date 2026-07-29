@@ -194,7 +194,7 @@
 }
 
 /*
- * Escopo do painel cinematográfico (/app, /auth, termos/privacidade/docs).
+ * Escopo do painel cinematográfico (/app, /admin, /auth, termos/privacidade/docs).
  * O redesign usa Geist/Geist Mono no lugar de Inter/Sora — sem afetar a
  * landing page e o resto do host, que ficam fora deste seletor.
  */

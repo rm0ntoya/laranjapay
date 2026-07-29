@@ -1,5 +1,5 @@
 import { createFileRoute } from '@tanstack/react-router';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { X, Search, UserSearch, RotateCcw } from 'lucide-react';
@@ -140,7 +140,7 @@ function Transacoes() {
     },
   });
 
-  const columns: DataTableColumn<TxItem>[] = [
+  const columns: DataTableColumn<TxItem>[] = useMemo(() => [
     {
       id: 'usuario', header: 'Usuário',
       cell: (tx) => <div><p className="font-medium text-foreground">{tx.usuarioNome ?? tx.usuarioEmail}</p><p className="text-xs text-muted-foreground">{tx.usuarioEmail}</p></div>,
@@ -164,7 +164,7 @@ function Transacoes() {
         </button>
       ) : null,
     },
-  ];
+  ], [retry]);
 
   return (
     <div className="space-y-4">

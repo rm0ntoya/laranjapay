@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { createFileRoute } from '@tanstack/react-router';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
@@ -20,7 +20,7 @@ function AdminAvisos() {
   const [targetUserId, setTargetUserId] = useState<string | null>(null);
   const [targetLabel, setTargetLabel] = useState('');
 
-  const { data: anuncios = [] } = useQuery({ queryKey: ['admin-anuncios'], queryFn: () => listarAnunciosFn() });
+  const { data: anuncios = [], isLoading } = useQuery({ queryKey: ['admin-anuncios'], queryFn: () => listarAnunciosFn() });
 
   const { data: buscaResultado } = useQuery({
     queryKey: ['admin-usuarios-busca-anuncio', busca],
@@ -48,7 +48,7 @@ function AdminAvisos() {
 
   const canSave = message.trim().length > 0 && (scope === 'global' || !!targetUserId);
 
-  const columns: DataTableColumn<Anuncio>[] = [
+  const columns: DataTableColumn<Anuncio>[] = useMemo(() => [
     {
       id: 'escopo',
       header: 'Escopo',
@@ -90,7 +90,7 @@ function AdminAvisos() {
         ) : null,
       align: 'center',
     },
-  ];
+  ], [desativarMut]);
 
   return (
     <div className="mx-auto max-w-4xl px-4 py-8">
@@ -165,6 +165,7 @@ function AdminAvisos() {
         data={anuncios}
         columns={columns}
         keyExtractor={(a) => a.id}
+        isLoading={isLoading}
         emptyState={<p className="text-sm text-muted-foreground">Nenhum aviso criado ainda.</p>}
       />
     </div>

@@ -17,6 +17,17 @@ const brl = (c: number) => new Intl.NumberFormat('pt-BR', { style: 'currency', c
 
 type Item = Awaited<ReturnType<typeof listarUsuariosFn>>['items'][number];
 
+const columns: DataTableColumn<Item>[] = [
+  {
+    id: 'usuario', header: 'Usuário',
+    cell: (u) => <div><p className="font-medium text-foreground">{u.fullName ?? u.username ?? u.email}</p><p className="text-xs text-muted-foreground">{u.email}</p></div>,
+  },
+  { id: 'status', header: 'Status', cell: (u) => <span className={u.status === 'active' ? 'text-success' : 'text-destructive'}>{u.status}</span> },
+  { id: 'kyc', header: 'KYC', cell: (u) => u.kycStatus, hideOnMobile: true },
+  { id: 'saldo', header: 'Saldo', cell: (u) => brl(u.saldoDisponivelCents), monetary: true, sortValue: (u) => u.saldoDisponivelCents },
+  { id: 'acao', header: '', cell: (u) => <Link to="/admin/usuarios/$userId" params={{ userId: u.id }} className="text-lp-orange hover:underline">Abrir</Link>, align: 'right' },
+];
+
 function CriarUsuarioForm({ onClose, onCreated }: { onClose: () => void; onCreated: () => void }) {
   const [email, setEmail] = useState('');
   const [cpf, setCpf] = useState('');
@@ -57,17 +68,6 @@ function Usuarios() {
   const [criando, setCriando] = useState(false);
   const qc = useQueryClient();
   const { data, isLoading } = useQuery({ queryKey: ['admin-usuarios', q], queryFn: () => listarUsuariosFn({ data: { q: q || undefined, limit: 30, offset: 0 } }) });
-
-  const columns: DataTableColumn<Item>[] = [
-    {
-      id: 'usuario', header: 'Usuário',
-      cell: (u) => <div><p className="font-medium text-foreground">{u.fullName ?? u.username ?? u.email}</p><p className="text-xs text-muted-foreground">{u.email}</p></div>,
-    },
-    { id: 'status', header: 'Status', cell: (u) => <span className={u.status === 'active' ? 'text-success' : 'text-destructive'}>{u.status}</span> },
-    { id: 'kyc', header: 'KYC', cell: (u) => u.kycStatus, hideOnMobile: true },
-    { id: 'saldo', header: 'Saldo', cell: (u) => brl(u.saldoDisponivelCents), monetary: true, sortValue: (u) => u.saldoDisponivelCents },
-    { id: 'acao', header: '', cell: (u) => <Link to="/admin/usuarios/$userId" params={{ userId: u.id }} className="text-lp-orange hover:underline">Abrir</Link>, align: 'right' },
-  ];
 
   return (
     <div className="space-y-5">

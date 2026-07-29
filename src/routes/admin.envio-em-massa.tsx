@@ -146,7 +146,7 @@ function NovoDisparoWhatsapp() {
     queryFn: () => contarDestinatariosBroadcastWhatsappFn(),
   });
 
-  const { data: broadcasts, refetch: refetchBroadcasts } = useQuery({
+  const { data: broadcasts, isLoading: broadcastsLoading, refetch: refetchBroadcasts } = useQuery({
     queryKey: ["broadcast-whatsapp-list"],
     queryFn: () => listarBroadcastsWhatsappFn(),
     refetchInterval: (query) => {
@@ -203,7 +203,7 @@ function NovoDisparoWhatsapp() {
 
   return (
     <div className="mt-6 space-y-6">
-      <div className="rounded-xl border border-border p-6">
+      <div className="rounded-3xl border border-border bg-card p-6">
         <h2 className="text-sm font-semibold text-foreground">Novo disparo</h2>
         <p className="mt-1 text-xs text-muted-foreground">
           Foto + legenda, enviadas aos poucos (em lotes) pra todo usuário com WhatsApp cadastrado.
@@ -265,7 +265,7 @@ function NovoDisparoWhatsapp() {
       </div>
 
       {latestBroadcast && (
-        <div className="rounded-xl border border-border p-6">
+        <div className="rounded-3xl border border-border bg-card p-6">
           <div className="flex items-center justify-between">
             <h2 className="text-sm font-semibold text-foreground">Último disparo</h2>
             <span className="text-xs font-medium text-muted-foreground">{statusLabel(latestBroadcast.status)}</span>
@@ -275,9 +275,9 @@ function NovoDisparoWhatsapp() {
             <span className="text-foreground">
               {latestBroadcast.sentCount + latestBroadcast.failedCount}/{latestBroadcast.totalTargets} processados
             </span>
-            <span className="text-emerald-600">{latestBroadcast.sentCount} enviados</span>
+            <span className="text-success">{latestBroadcast.sentCount} enviados</span>
             {latestBroadcast.failedCount > 0 && (
-              <span className="text-red-600">{latestBroadcast.failedCount} falharam</span>
+              <span className="text-destructive">{latestBroadcast.failedCount} falharam</span>
             )}
           </div>
           <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-muted">
@@ -297,13 +297,14 @@ function NovoDisparoWhatsapp() {
         </div>
       )}
 
-      <div className="rounded-xl border border-border p-6">
+      <div className="rounded-3xl border border-border bg-card p-6">
         <h2 className="text-sm font-semibold text-foreground">Histórico de disparos</h2>
         <div className="mt-4">
           <DataTable
             data={broadcasts ?? []}
             columns={whatsappBroadcastColumns}
             keyExtractor={(row) => row.id}
+            isLoading={broadcastsLoading}
             pageSize={10}
           />
         </div>
@@ -370,7 +371,7 @@ function WhatsappBroadcastTab() {
   }, [connecting]);
 
   return (
-    <div className="rounded-xl border border-border p-6">
+    <div className="rounded-3xl border border-border bg-card p-6">
       {isLoading ? (
         <div className="flex justify-center py-12">
           <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
@@ -460,7 +461,7 @@ function NovoDisparoEmail() {
     queryFn: () => contarDestinatariosBroadcastEmailFn(),
   });
 
-  const { data: broadcasts, refetch: refetchBroadcasts } = useQuery({
+  const { data: broadcasts, isLoading: broadcastsLoading, refetch: refetchBroadcasts } = useQuery({
     queryKey: ["broadcast-email-list"],
     queryFn: () => listarBroadcastsEmailFn(),
     refetchInterval: (query) => {
@@ -522,7 +523,7 @@ function NovoDisparoEmail() {
 
   return (
     <div className="mt-6 space-y-6">
-      <div className="rounded-xl border border-border p-6">
+      <div className="rounded-3xl border border-border bg-card p-6">
         <h2 className="text-sm font-semibold text-foreground">Novo disparo</h2>
         <p className="mt-1 text-xs text-muted-foreground">
           Assunto + HTML/CSS customizado, enviados aos poucos (em lotes) pra todo usuário cadastrado. O
@@ -583,7 +584,7 @@ function NovoDisparoEmail() {
       </div>
 
       {latestBroadcast && (
-        <div className="rounded-xl border border-border p-6">
+        <div className="rounded-3xl border border-border bg-card p-6">
           <div className="flex items-center justify-between">
             <h2 className="text-sm font-semibold text-foreground">Último disparo</h2>
             <span className="text-xs font-medium text-muted-foreground">{statusLabel(latestBroadcast.status)}</span>
@@ -593,9 +594,9 @@ function NovoDisparoEmail() {
             <span className="text-foreground">
               {latestBroadcast.sentCount + latestBroadcast.failedCount}/{latestBroadcast.totalTargets} processados
             </span>
-            <span className="text-emerald-600">{latestBroadcast.sentCount} enviados</span>
+            <span className="text-success">{latestBroadcast.sentCount} enviados</span>
             {latestBroadcast.failedCount > 0 && (
-              <span className="text-red-600">{latestBroadcast.failedCount} falharam</span>
+              <span className="text-destructive">{latestBroadcast.failedCount} falharam</span>
             )}
           </div>
           <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-muted">
@@ -615,13 +616,14 @@ function NovoDisparoEmail() {
         </div>
       )}
 
-      <div className="rounded-xl border border-border p-6">
+      <div className="rounded-3xl border border-border bg-card p-6">
         <h2 className="text-sm font-semibold text-foreground">Histórico de disparos</h2>
         <div className="mt-4">
           <DataTable
             data={broadcasts ?? []}
             columns={emailBroadcastColumns}
             keyExtractor={(row) => row.id}
+            isLoading={broadcastsLoading}
             pageSize={10}
           />
         </div>
@@ -633,7 +635,7 @@ function NovoDisparoEmail() {
 function EmailBroadcastPanel() {
   return (
     <div>
-      <div className="rounded-xl border border-border p-6">
+      <div className="rounded-3xl border border-border bg-card p-6">
         <div className="flex items-center gap-3">
           <div className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-lp-orange-light/20 text-lp-orange">
             <Mail className="h-5 w-5" />

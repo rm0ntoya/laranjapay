@@ -1,5 +1,5 @@
 import { createFileRoute } from '@tanstack/react-router';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { PageHeader } from '@/components/ui-pro/PageHeader';
@@ -45,7 +45,7 @@ function Tesouraria() {
   const qc = useQueryClient();
   const { data: config } = useQuery({ queryKey: ['treasury-config'], queryFn: () => getTreasuryConfigFn() });
   const { data: wallets } = useQuery({ queryKey: ['treasury-wallets'], queryFn: () => getTreasuryWalletsFn() });
-  const { data: rows } = useQuery({ queryKey: ['treasury-list'], queryFn: () => listTreasuryWithdrawalsFn() });
+  const { data: rows, isLoading: rowsLoading } = useQuery({ queryKey: ['treasury-list'], queryFn: () => listTreasuryWithdrawalsFn() });
 
   const [amount, setAmount] = useState('');
   const [walletId, setWalletId] = useState('');
@@ -81,7 +81,7 @@ function Tesouraria() {
     onError: (e) => toast.error((e as { message?: string })?.message ?? 'Falha'),
   });
 
-  const columns: DataTableColumn<WithdrawRow>[] = [
+  const columns: DataTableColumn<WithdrawRow>[] = useMemo(() => [
     { id: 'data', header: 'Data', cell: (r) => new Date(r.createdAt).toLocaleString('pt-BR'), sortValue: (r) => new Date(r.createdAt) },
     {
       id: 'status',
@@ -128,7 +128,7 @@ function Tesouraria() {
         ) : null
       ),
     },
-  ];
+  ], [refresh]);
 
   const disabled = config === null || config?.enabled === false;
   const walletOk = useManual ? manualAddress.trim().length > 0 : walletId.trim().length > 0;
@@ -226,6 +226,7 @@ function Tesouraria() {
           data={rows ?? []}
           columns={columns}
           keyExtractor={(r) => r.id}
+          isLoading={rowsLoading}
           pageSize={0}
           emptyState={<p className="py-10 text-center text-sm text-muted-foreground">Nenhum saque ainda.</p>}
         />

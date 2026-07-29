@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { createFileRoute } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
 import { Download } from 'lucide-react';
-import { BarChart, Bar, XAxis, YAxis, ResponsiveContainer, Tooltip, Cell } from 'recharts';
+import { BarChart, Bar, CartesianGrid, XAxis, YAxis, ResponsiveContainer, Tooltip, Cell } from 'recharts';
 import { PageHeader } from '@/components/ui-pro/PageHeader';
 import { TrendChart, formatTrendDate } from '@/components/ui-pro/TrendChart';
 import { getAdminSeriesFn, getAdminReceitaPorCarteiraFn } from '@/lib/api/admin-metrics-series.functions';
@@ -74,9 +74,15 @@ function AdminRelatorios() {
         <div className="h-64">
           <ResponsiveContainer width="100%" height="100%">
             <BarChart data={receitaChart}>
-              <XAxis dataKey="nome" tick={{ fontSize: 12 }} />
-              <YAxis tickFormatter={(v) => brl(Number(v))} width={80} tick={{ fontSize: 11 }} />
-              <Tooltip formatter={(v) => brl(Number(v))} />
+              <CartesianGrid vertical={false} stroke="var(--border)" strokeDasharray="3 3" />
+              <XAxis dataKey="nome" tickLine={false} axisLine={false} tick={{ fill: 'var(--muted-foreground)', fontSize: 12 }} />
+              <YAxis tickFormatter={(v) => brl(Number(v))} width={80} tickLine={false} axisLine={false} tick={{ fill: 'var(--muted-foreground)', fontSize: 11 }} />
+              <Tooltip
+                formatter={(v) => brl(Number(v))}
+                contentStyle={{ background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 12 }}
+                itemStyle={{ color: 'var(--foreground)' }}
+                labelStyle={{ color: 'var(--muted-foreground)' }}
+              />
               <Bar dataKey="valor" radius={[6, 6, 0, 0]}>
                 {receitaChart.map((c, i) => <Cell key={c.nome} fill={CORES[i % CORES.length]} />)}
               </Bar>

@@ -1,6 +1,6 @@
 // src/routes/admin.vendedores-destaque.tsx
 import { createFileRoute } from "@tanstack/react-router";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Trash2 } from "lucide-react";
@@ -29,7 +29,7 @@ function AdminVendedoresDestaque() {
   const [avatarAssetId, setAvatarAssetId] = useState<string | undefined>(undefined);
   const [uploading, setUploading] = useState(false);
 
-  const { data: vendedores = [] } = useQuery({
+  const { data: vendedores = [], isLoading } = useQuery({
     queryKey: ["admin-vendedores-destaque"],
     queryFn: () => listarVendedoresDestaqueAdminFn(),
   });
@@ -79,7 +79,7 @@ function AdminVendedoresDestaque() {
 
   const rankedVendedores = vendedores.map((v, i) => ({ ...v, rank: i + 1 }));
 
-  const columns: DataTableColumn<(typeof rankedVendedores)[number]>[] = [
+  const columns: DataTableColumn<(typeof rankedVendedores)[number]>[] = useMemo(() => [
     {
       id: "rank",
       header: "#",
@@ -128,7 +128,7 @@ function AdminVendedoresDestaque() {
       align: "right",
       hideOnMobile: false,
     },
-  ];
+  ], [remover]);
 
   return (
     <div className="max-w-2xl space-y-5">
@@ -168,6 +168,7 @@ function AdminVendedoresDestaque() {
         data={rankedVendedores}
         columns={columns}
         keyExtractor={(v) => v.id}
+        isLoading={isLoading}
         pageSize={0}
         mobileTitle={(v) => `${v.rank}º ${v.nomeExibicao}`}
         emptyState={<p className="py-6 text-center text-sm text-muted-foreground">Nenhum vendedor cadastrado ainda.</p>}

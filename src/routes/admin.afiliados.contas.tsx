@@ -26,6 +26,47 @@ const brl = (c: number) => new Intl.NumberFormat("pt-BR", { style: "currency", c
 type Afiliado = Awaited<ReturnType<typeof listarAfiliadosAdminFn>>[number];
 type Transacao = Awaited<ReturnType<typeof listarTransacoesDemoAdminFn>>[number];
 
+const afiliadosColumns: DataTableColumn<Afiliado>[] = [
+  {
+    id: "afiliado",
+    header: "Afiliado",
+    cell: (a) => (
+      <div>
+        <p className="font-medium text-foreground">{a.code}</p>
+        <p className="text-xs text-muted-foreground">{a.userEmail}</p>
+      </div>
+    ),
+  },
+  {
+    id: "demo",
+    header: "Demo",
+    cell: (a) => (
+      <span className={a.canWithdrawDemoBalance ? "text-success" : "text-muted-foreground"}>
+        {a.canWithdrawDemoBalance ? "Ativo" : "Desativado"}
+      </span>
+    ),
+  },
+];
+
+const transacoesColumns: DataTableColumn<Transacao>[] = [
+  { id: "data", header: "Data", cell: (t) => new Date(t.createdAt).toLocaleString("pt-BR"), sortValue: (t) => new Date(t.createdAt) },
+  { id: "descricao", header: "Descrição", cell: (t) => t.description },
+  {
+    id: "tipo",
+    header: "Tipo",
+    cell: (t) => (
+      <span className={t.type === "entrada" ? "text-success" : "text-destructive"}>{t.type === "entrada" ? "Entrada" : "Saída"}</span>
+    ),
+  },
+  {
+    id: "valor",
+    header: "Valor",
+    monetary: true,
+    cell: (t) => `${t.type === "saida" ? "-" : "+"}${brl(t.amountCents)}`,
+    sortValue: (t) => t.amountCents,
+  },
+];
+
 function AdminContasDemo() {
   const qc = useQueryClient();
   const [selecionado, setSelecionado] = useState<string | null>(null);
@@ -33,7 +74,7 @@ function AdminContasDemo() {
   const [busca, setBusca] = useState("");
   const [buscaAtiva, setBuscaAtiva] = useState("");
 
-  const { data: afiliados = [] } = useQuery({ queryKey: ["admin-afiliados"], queryFn: () => listarAfiliadosAdminFn() });
+  const { data: afiliados = [], isLoading: afiliadosLoading } = useQuery({ queryKey: ["admin-afiliados"], queryFn: () => listarAfiliadosAdminFn() });
   const { data: usuariosEncontrados = [], isFetching: buscando } = useQuery({
     queryKey: ["admin-buscar-usuario-afiliado", buscaAtiva],
     queryFn: () => buscarUsuariosParaAfiliadoFn({ data: { q: buscaAtiva } }),
@@ -51,7 +92,7 @@ function AdminContasDemo() {
     },
     onError: (e: unknown) => toast.error((e as { message?: string })?.message ?? "Falha ao criar afiliado"),
   });
-  const { data: transacoes = [] } = useQuery({
+  const { data: transacoes = [], isLoading: transacoesLoading } = useQuery({
     queryKey: ["admin-demo-transacoes", selecionado],
     queryFn: () => listarTransacoesDemoAdminFn({ data: { affiliateId: selecionado! } }),
     enabled: !!selecionado,
@@ -87,47 +128,6 @@ function AdminContasDemo() {
   });
 
   const afiliado = afiliados.find((a) => a.id === selecionado);
-
-  const afiliadosColumns: DataTableColumn<Afiliado>[] = [
-    {
-      id: "afiliado",
-      header: "Afiliado",
-      cell: (a) => (
-        <div>
-          <p className="font-medium text-foreground">{a.code}</p>
-          <p className="text-xs text-muted-foreground">{a.userEmail}</p>
-        </div>
-      ),
-    },
-    {
-      id: "demo",
-      header: "Demo",
-      cell: (a) => (
-        <span className={a.canWithdrawDemoBalance ? "text-emerald-600" : "text-muted-foreground"}>
-          {a.canWithdrawDemoBalance ? "Ativo" : "Desativado"}
-        </span>
-      ),
-    },
-  ];
-
-  const transacoesColumns: DataTableColumn<Transacao>[] = [
-    { id: "data", header: "Data", cell: (t) => new Date(t.createdAt).toLocaleString("pt-BR"), sortValue: (t) => new Date(t.createdAt) },
-    { id: "descricao", header: "Descrição", cell: (t) => t.description },
-    {
-      id: "tipo",
-      header: "Tipo",
-      cell: (t) => (
-        <span className={t.type === "entrada" ? "text-emerald-600" : "text-destructive"}>{t.type === "entrada" ? "Entrada" : "Saída"}</span>
-      ),
-    },
-    {
-      id: "valor",
-      header: "Valor",
-      monetary: true,
-      cell: (t) => `${t.type === "saida" ? "-" : "+"}${brl(t.amountCents)}`,
-      sortValue: (t) => t.amountCents,
-    },
-  ];
 
   return (
     <div className="space-y-5">
@@ -171,7 +171,7 @@ function AdminContasDemo() {
                       <p className="text-xs text-muted-foreground">{u.email}</p>
                     </div>
                     {u.jaEhAfiliado ? (
-                      <span className="rounded-lg border border-emerald-600 px-3 py-1.5 text-xs text-emerald-600">
+                      <span className="rounded-lg border border-success px-3 py-1.5 text-xs text-success">
                         Já é afiliado
                       </span>
                     ) : (
@@ -197,6 +197,7 @@ function AdminContasDemo() {
           columns={afiliadosColumns}
           keyExtractor={(a) => a.id}
           onRowClick={(a) => setSelecionado(a.id)}
+          isLoading={afiliadosLoading}
           pageSize={0}
           emptyState={<EmptyState variant="inbox" title="Nenhum afiliado" description="Ainda não há afiliados cadastrados." />}
         />
@@ -217,7 +218,7 @@ function AdminContasDemo() {
                   <button
                     onClick={() => setAcesso.mutate(!afiliado.canWithdrawDemoBalance)}
                     disabled={setAcesso.isPending}
-                    className={`rounded-xl border px-3 py-1.5 text-sm ${afiliado.canWithdrawDemoBalance ? "border-destructive text-destructive" : "border-emerald-600 text-emerald-600"}`}
+                    className={`rounded-xl border px-3 py-1.5 text-sm ${afiliado.canWithdrawDemoBalance ? "border-destructive text-destructive" : "border-success text-success"}`}
                   >
                     {afiliado.canWithdrawDemoBalance ? "Desativar acesso demo" : "Ativar acesso demo"}
                   </button>
@@ -240,7 +241,7 @@ function AdminContasDemo() {
                   >
                     Aplicar
                   </button>
-                  <button onClick={() => entrada.mutate()} disabled={entrada.isPending} className="rounded-xl border border-emerald-600 px-3 py-2 text-sm text-emerald-600">
+                  <button onClick={() => entrada.mutate()} disabled={entrada.isPending} className="rounded-xl border border-success px-3 py-2 text-sm text-success">
                     + Gerar entrada
                   </button>
                   <button onClick={() => saida.mutate()} disabled={saida.isPending} className="rounded-xl border border-destructive px-3 py-2 text-sm text-destructive">
@@ -253,6 +254,7 @@ function AdminContasDemo() {
                 data={transacoes}
                 columns={transacoesColumns}
                 keyExtractor={(t) => t.id}
+                isLoading={transacoesLoading}
                 pageSize={0}
                 emptyState={<EmptyState variant="default" title="Nenhum lançamento demo" description="Ainda não há movimentações de demonstração para este afiliado." />}
               />
