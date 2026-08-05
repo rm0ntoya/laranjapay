@@ -22,7 +22,7 @@
 - Aritmética da revenda no vídeo: `R$ 97,00` → taxa `R$ 19,40` → recebe `R$ 77,60`. Bate com `Math.ceil((valorCents * feeBps) / 10000)`, `feeBps = 2000`.
 - Dados fictícios fixos usados no vídeo: e-mail `cliente@exemplo.com`, nome `João Silva`, senha `Xk7#mQ2p`, slug `laranja.site/pay/creditos-lovable`.
 - Estilo de código: aspas simples em TS/TSX, `bracketSpacing` do prettier é `true` mas os componentes existentes escrevem `{fps}` sem espaço — siga o arquivo vizinho. `React.FC<Props>` com `type Props = {...}`. Comentários em português explicando o *porquê*, como nos arquivos existentes.
-- Layout estático usa `className` Tailwind (copiando as classes reais do produto); valores animados usam `style` inline. Esse é o padrão do `DesktopWindow`/`ui/` existentes.
+- Estilo: `style` inline é o padrão (é o que os blocos de código deste plano usam e o que `components/Toast.tsx`, `Camera`, `Cursor` já fazem). `className` Tailwind é permitido para forma pura — `rounded-2xl`, `rounded-3xl`, `border border-white/[0.08]`, `flex`, `overflow-hidden` — como em `DesktopWindow.tsx`. O que importa é o resultado visual bater com as classes reais do produto, não o mecanismo. Nunca misturar os dois para a mesma propriedade no mesmo elemento.
 - Cada task termina com `npm run lint` (roda `eslint src && tsc`) verde dentro de `motion-stories/`.
 - Frases de UI copiadas do produto são **literais**, incluindo acentuação e travessões. Nenhuma paráfrase.
 
