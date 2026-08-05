@@ -16,13 +16,25 @@ type InterstitialProps = {
     zoomThroughStart: number;
     dur: number;
   };
+  /**
+   * Tamanho do heading. Default 104 — reduzir quando o texto tiver mais
+   * palavras (ex.: Y10 com 5), pra não estourar a lateral do quadro durante
+   * a fase do zoom-through em que a opacidade ainda está alta.
+   */
+  fontSize?: number;
 };
 
 /**
  * Interstitial de passo. Sai com zoom-through (a tela é atravessada, não
  * cortada) — por isso a cena seguinte entra em corte seco.
  */
-export const Interstitial: React.FC<InterstitialProps> = ({eyebrow, words, etapa, marcos}) => {
+export const Interstitial: React.FC<InterstitialProps> = ({
+  eyebrow,
+  words,
+  etapa,
+  marcos,
+  fontSize = 104,
+}) => {
   const frame = useCurrentFrame();
 
   const eyebrowP = enter(frame, marcos.eyebrowStart, 16);
@@ -34,7 +46,10 @@ export const Interstitial: React.FC<InterstitialProps> = ({eyebrow, words, etapa
     extrapolateLeft: 'clamp',
     extrapolateRight: 'clamp',
   });
+  // Mesmo easing do zoom — sem isso a queda de opacidade era linear ao lado
+  // de uma escala em EASE_INOUT, o que lia como "linear visível".
   const fade = interpolate(frame, [marcos.zoomThroughStart + 8, marcos.dur], [1, 0], {
+    easing: EASE_INOUT,
     extrapolateLeft: 'clamp',
     extrapolateRight: 'clamp',
   });
@@ -64,7 +79,7 @@ export const Interstitial: React.FC<InterstitialProps> = ({eyebrow, words, etapa
         >
           {eyebrow}
         </span>
-        <KineticText words={words} startFrame={marcos.headingStart} fontSize={104} staggerFrames={4} />
+        <KineticText words={words} startFrame={marcos.headingStart} fontSize={fontSize} staggerFrames={4} />
         <div style={{width: 420, height: 4, borderRadius: 999, background: 'rgba(255,255,255,0.1)'}}>
           <div
             style={{
