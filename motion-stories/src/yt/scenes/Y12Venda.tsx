@@ -143,10 +143,10 @@ export const Y12Venda: React.FC = () => {
         <div
           style={{
             position: 'absolute',
-            left: interpolate(envelope, [0, 1], [560, 1700]),
-            top: interpolate(envelope, [0, 1], [620, 180]),
-            transform: `scale(${interpolate(envelope, [0, 1], [1, 0.45])}) rotate(${interpolate(envelope, [0, 1], [-6, 12])}deg)`,
-            opacity: interpolate(envelope, [0, 0.15, 0.85, 1], [0, 1, 1, 0]),
+            left: interpolate(envelope, [0, 1], [560, 1700], {extrapolateLeft: 'clamp', extrapolateRight: 'clamp'}),
+            top: interpolate(envelope, [0, 1], [620, 180], {extrapolateLeft: 'clamp', extrapolateRight: 'clamp'}),
+            transform: `scale(${interpolate(envelope, [0, 1], [1, 0.45], {extrapolateLeft: 'clamp', extrapolateRight: 'clamp'})}) rotate(${interpolate(envelope, [0, 1], [-6, 12], {extrapolateLeft: 'clamp', extrapolateRight: 'clamp'})}deg)`,
+            opacity: interpolate(envelope, [0, 0.15, 0.85, 1], [0, 1, 1, 0], {extrapolateLeft: 'clamp', extrapolateRight: 'clamp'}),
           }}
         >
           <Mail size={72} style={{color: C.brand, filter: 'drop-shadow(0 0 30px rgba(255,106,0,0.7))'}} />
