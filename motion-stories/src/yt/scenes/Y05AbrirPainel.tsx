@@ -4,7 +4,7 @@ import {Camera} from '../../components/Camera';
 import {Caret} from '../../components/Caret';
 import {BrowserChrome} from '../ui/BrowserChrome';
 import {LovablePageUI} from '../ui/LovablePageUI';
-import {ContasCardUI, POI_EMAIL, POI_BOTAO_CRIAR} from '../ui/ContasCardUI';
+import {ContasCardUI, POI_LINHA_CAMPOS_BOUNDS} from '../ui/ContasCardUI';
 import {camTo, toScreen, SCREEN_CENTER, WINDOW_LEFT, WINDOW_TOP} from '../lib/layout';
 import {EASE_INOUT, enter, typewriter} from '../../lib/anim';
 import {TY} from '../lib/timings-yt';
@@ -15,8 +15,9 @@ const URL_COMPLETA = 'laranja.site/app/lovable';
 const POI_BANNER = toScreen(880, 300);
 
 // POI_CARD é o enquadramento final desta cena — e o INICIAL da Y06 (corte
-// invisível, a próxima cena herda zoom 1.5x + este POI). O plano original
-// chutava `toScreen(POI_EMAIL).x + 300`; still no frame 860 mostrou o botão
+// invisível, a próxima cena herda zoom 1.5x + este POI via
+// `Y05_ENQUADRAMENTO_FINAL`, exportado abaixo). O plano original chutava
+// `toScreen(POI_EMAIL).x + 300`; still no frame 860 mostrou o botão
 // "Criar conta" cortado à direita. Uma primeira correção (centro entre
 // POI_EMAIL e POI_BOTAO_CRIAR) piorou: usar o CENTRO dos campos em vez da
 // BORDA deles empurra o alvo pra direita demais — still seguinte mostrou
@@ -24,19 +25,23 @@ const POI_BANNER = toScreen(880, 300);
 // sobrando à direita do botão.
 // O ponto certo é o centro entre a borda ESQUERDA do campo E-mail e a
 // borda DIREITA do botão — as duas pontas reais da linha de campos.
-// EMAIL_W=380 e BOTAO_W=146 são as larguras internas de ContasCardUI.tsx
-// (não exportadas; só os centros dos POIs são). Verificado por still no
-// frame 860 (Step 3): margens ~118px simétricas dos dois lados a zoom~1.48.
-const EMAIL_W = 380;
-const BOTAO_W = 146;
-const rowLeftLocal = {x: POI_EMAIL.x - EMAIL_W / 2, y: POI_EMAIL.y};
-const rowRightLocal = {x: POI_BOTAO_CRIAR.x + BOTAO_W / 2, y: POI_BOTAO_CRIAR.y};
-const rowLeftScreen = toScreen(rowLeftLocal.x, rowLeftLocal.y);
-const rowRightScreen = toScreen(rowRightLocal.x, rowRightLocal.y);
+// `POI_LINHA_CAMPOS_BOUNDS` (exportado por ContasCardUI.tsx) já entrega
+// essas duas pontas prontas, em coordenadas locais — zero números mágicos
+// (EMAIL_W/BOTAO_W) duplicados aqui. Verificado por still no frame 860
+// (Step 3): margens ~118px simétricas dos dois lados a zoom~1.48.
+const rowLeftScreen = toScreen(POI_LINHA_CAMPOS_BOUNDS.left, POI_LINHA_CAMPOS_BOUNDS.cy);
+const rowRightScreen = toScreen(POI_LINHA_CAMPOS_BOUNDS.right, POI_LINHA_CAMPOS_BOUNDS.cy);
 const POI_CARD = {
   x: (rowLeftScreen.x + rowRightScreen.x) / 2,
   y: rowLeftScreen.y,
 };
+
+// Contrato de corte invisível entre Y05 e Y06: o enquadramento final desta
+// cena (zoom + POI) é o inicial da próxima. A Y06 deve IMPORTAR este
+// símbolo e iniciar sua câmera exatamente nesses valores, em vez de
+// re-derivar ou re-chutar — é exatamente o que o finding do review pedia
+// pra evitar a divergência silenciosa entre as duas cenas.
+export const Y05_ENQUADRAMENTO_FINAL = {zoom: 1.5, poi: POI_CARD};
 
 /**
  * Y05 — a janela entra, a URL é digitada, a página carrega e a câmera

@@ -87,6 +87,17 @@ export const POI_NOME = {x: COL_NOME, y: FIELD_CY};
 export const POI_VALIDADE = {x: COL_VALIDADE, y: FIELD_CY};
 export const POI_OPCAO_VITALICIO = {x: COL_VALIDADE, y: FIELD_CY + 51};
 export const POI_BOTAO_CRIAR = {x: COL_BOTAO, y: FIELD_CY};
+// Limites reais da linha de campos (borda esquerda do E-mail à borda
+// direita do botão "Criar conta"), em coordenadas LOCAIS do viewport.
+// Exportado pra quem precisa enquadrar a linha inteira na câmera (ex.:
+// Y05AbrirPainel.tsx) sem reconstruir a geometria a partir de EMAIL_W/
+// BOTAO_W — que não são exportadas e não deveriam precisar ser: a
+// intenção ("onde a linha começa e termina") já vem pronta aqui.
+export const POI_LINHA_CAMPOS_BOUNDS = {
+  left: COL_EMAIL - EMAIL_W / 2,
+  right: COL_BOTAO + BOTAO_W / 2,
+  cy: FIELD_CY,
+};
 // x medido no still (email "cliente@exemplo.com" + senha "Xk7#mQ2p"): o
 // centro da senha cai ~230px depois do início do conteúdo da linha.
 export const POI_SENHA = {x: CARD_LEFT + PAD + REVEAL_PAD + ROW_PAD + 230, y: SENHA_ROW_CY};
