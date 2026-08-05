@@ -4,6 +4,9 @@ import {Placeholder} from './scenes/Placeholder';
 import {Y01Hook} from './scenes/Y01Hook';
 import {Y02Problema} from './scenes/Y02Problema';
 import {Y03Solucao} from './scenes/Y03Solucao';
+import {Y04Passo1} from './scenes/Y04Passo1';
+import {Y08Passo2} from './scenes/Y08Passo2';
+import {Y10Vender} from './scenes/Y10Vender';
 
 export {TOTAL_YT};
 
@@ -22,7 +25,7 @@ export const VideoYT = () => (
       <Y03Solucao />
     </TransitionSeries.Sequence>
     <TransitionSeries.Sequence durationInFrames={TY.y04.dur}>
-      <Placeholder id="Y04" />
+      <Y04Passo1 />
     </TransitionSeries.Sequence>
     <TransitionSeries.Sequence durationInFrames={TY.y05.dur}>
       <Placeholder id="Y05" />
@@ -34,13 +37,13 @@ export const VideoYT = () => (
       <Placeholder id="Y07" />
     </TransitionSeries.Sequence>
     <TransitionSeries.Sequence durationInFrames={TY.y08.dur}>
-      <Placeholder id="Y08" />
+      <Y08Passo2 />
     </TransitionSeries.Sequence>
     <TransitionSeries.Sequence durationInFrames={TY.y09.dur}>
       <Placeholder id="Y09" />
     </TransitionSeries.Sequence>
     <TransitionSeries.Sequence durationInFrames={TY.y10.dur}>
-      <Placeholder id="Y10" />
+      <Y10Vender />
     </TransitionSeries.Sequence>
     <TransitionSeries.Sequence durationInFrames={TY.y11.dur}>
       <Placeholder id="Y11" />
