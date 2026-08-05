@@ -1,6 +1,5 @@
 import {TransitionSeries} from '@remotion/transitions';
 import {TY, TOTAL_YT} from './lib/timings-yt';
-import {Placeholder} from './scenes/Placeholder';
 import {Y01Hook} from './scenes/Y01Hook';
 import {Y02Problema} from './scenes/Y02Problema';
 import {Y03Solucao} from './scenes/Y03Solucao';
@@ -13,6 +12,9 @@ import {Y09Extensao} from './scenes/Y09Extensao';
 import {Y10Vender} from './scenes/Y10Vender';
 import {Y11LinkRevenda} from './scenes/Y11LinkRevenda';
 import {Y12Venda} from './scenes/Y12Venda';
+import {Y13Gerenciar} from './scenes/Y13Gerenciar';
+import {Y14Recap} from './scenes/Y14Recap';
+import {Y15CTA} from './scenes/Y15CTA';
 
 export {TOTAL_YT};
 
@@ -58,13 +60,13 @@ export const VideoYT = () => (
       <Y12Venda />
     </TransitionSeries.Sequence>
     <TransitionSeries.Sequence durationInFrames={TY.y13.dur}>
-      <Placeholder id="Y13" />
+      <Y13Gerenciar />
     </TransitionSeries.Sequence>
     <TransitionSeries.Sequence durationInFrames={TY.y14.dur}>
-      <Placeholder id="Y14" />
+      <Y14Recap />
     </TransitionSeries.Sequence>
     <TransitionSeries.Sequence durationInFrames={TY.y15.dur}>
-      <Placeholder id="Y15" />
+      <Y15CTA />
     </TransitionSeries.Sequence>
   </TransitionSeries>
 );

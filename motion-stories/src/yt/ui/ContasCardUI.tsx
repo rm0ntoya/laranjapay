@@ -105,8 +105,18 @@ export const POI_COPIAR = {x: GLASS_RIGHT - PAD - REVEAL_PAD - ROW_PAD - 14, y: 
 // Linha de ações (+30 dias / Vitalícia / Desvincular / lixeira) do primeiro
 // card da lista: cluster fica encostado na borda direita do row (padding
 // 16) porque o bloco de texto à esquerda tem flex:1. Largura do cluster
-// (~360px) medida no still.
-export const POI_LINHA_ACOES = {x: GLASS_RIGHT - PAD - 16 - 360 / 2, y: FIELD_CY + 218};
+// (~360px) medida no still. O X (FIELD_CY+218 originalmente proposto pro Y,
+// não o X) já batia certo — confirmado por pixel scan na Task 14 (still
+// flat, zoom=1: cluster de 1279 a 1629 local, centro 1454, a 2px da
+// fórmula). O Y estava errado: a estimativa original (FIELD_CY+218) supunha
+// o bloco da senha revelada acima da lista (que empurra a linha ~150px pra
+// baixo — é o caso da Y07Senha, único outro lugar que mostra `contas` com
+// `senha` preenchida). Mas nenhuma cena usava esta constante ainda, e o
+// primeiro consumidor real (Y13Gerenciar) mostra a lista SEM o bloco de
+// senha — mesmo layout da Y06/Y12. Pixel scan no still flat (frame 3380,
+// zoom=1/cam=0) achou a borda do botão em y=767..800 (centro 784 em tela,
+// 656 local) contra os 789 da fórmula antiga: FIELD_CY+85, não FIELD_CY+218.
+export const POI_LINHA_ACOES = {x: GLASS_RIGHT - PAD - 16 - 360 / 2, y: FIELD_CY + 85};
 
 export const ContasCardUI: React.FC<ContasCardUIProps> = ({
   email,
