@@ -20,7 +20,13 @@ describe('calcTaxa', () => {
     expect(calcTaxa(999).taxaCents).toBe(200); // ceil(999*2000/10000) = ceil(199.8)
   });
 
-  it('nunca devolve recebido negativo', () => {
+  it('valor zero é um smoke test de entrada (não exercita o clamp: 0-0=0 já é 0)', () => {
     expect(calcTaxa(0).recebeCents).toBe(0);
+  });
+
+  it('taxa maior que o valor: o clamp (Math.max) impede recebido negativo', () => {
+    // taxaCents = ceil(100*20000/10000) = 200 > valorCents(100). Sem o
+    // Math.max(..., 0) em fee.ts, recebeCents daria -100.
+    expect(calcTaxa(100, 20000).recebeCents).toBe(0);
   });
 });
