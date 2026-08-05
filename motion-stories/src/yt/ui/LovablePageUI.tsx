@@ -5,6 +5,8 @@ import {PrimaryButton, OutlineButton} from './atoms';
 
 type LovablePageUIProps = {
   scrollY?: number;
+  /** true nos ~6 frames do clique em "Baixar Extensão" (Y09). */
+  downloadPressed?: boolean;
   children: ReactNode;
 };
 
@@ -13,7 +15,11 @@ type LovablePageUIProps = {
  * Textos copiados literalmente de src/routes/app.lovable.tsx. `scrollY`
  * translada o conteúdo pra cima (scroll simulado); a cena é quem anima.
  */
-export const LovablePageUI: React.FC<LovablePageUIProps> = ({scrollY = 0, children}) => (
+export const LovablePageUI: React.FC<LovablePageUIProps> = ({
+  scrollY = 0,
+  downloadPressed = false,
+  children,
+}) => (
   <div
     style={{
       position: 'absolute',
@@ -65,7 +71,7 @@ export const LovablePageUI: React.FC<LovablePageUIProps> = ({scrollY = 0, childr
         direto no Lovable.
       </p>
       <div style={{marginTop: 24, display: 'flex', gap: 12}}>
-        <PrimaryButton>
+        <PrimaryButton pressed={downloadPressed}>
           <Download size={16} /> Baixar Extensão
         </PrimaryButton>
         <OutlineButton>
