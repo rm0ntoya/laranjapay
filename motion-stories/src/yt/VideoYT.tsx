@@ -11,6 +11,7 @@ import {Y07Senha} from './scenes/Y07Senha';
 import {Y08Passo2} from './scenes/Y08Passo2';
 import {Y09Extensao} from './scenes/Y09Extensao';
 import {Y10Vender} from './scenes/Y10Vender';
+import {Y11LinkRevenda} from './scenes/Y11LinkRevenda';
 
 export {TOTAL_YT};
 
@@ -50,7 +51,7 @@ export const VideoYT = () => (
       <Y10Vender />
     </TransitionSeries.Sequence>
     <TransitionSeries.Sequence durationInFrames={TY.y11.dur}>
-      <Placeholder id="Y11" />
+      <Y11LinkRevenda />
     </TransitionSeries.Sequence>
     <TransitionSeries.Sequence durationInFrames={TY.y12.dur}>
       <Placeholder id="Y12" />
