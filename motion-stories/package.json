@@ -29,7 +29,8 @@
     "dev": "remotion studio",
     "build": "remotion bundle",
     "upgrade": "remotion upgrade",
-    "lint": "eslint src && tsc"
+    "lint": "eslint src && tsc",
+    "roteiro": "npx tsx scripts/gen-roteiro.ts"
   },
   "sideEffects": [
     "*.css"
