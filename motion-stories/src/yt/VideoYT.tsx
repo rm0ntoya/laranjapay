@@ -1,6 +1,9 @@
 import {TransitionSeries} from '@remotion/transitions';
 import {TY, TOTAL_YT} from './lib/timings-yt';
 import {Placeholder} from './scenes/Placeholder';
+import {Y01Hook} from './scenes/Y01Hook';
+import {Y02Problema} from './scenes/Y02Problema';
+import {Y03Solucao} from './scenes/Y03Solucao';
 
 export {TOTAL_YT};
 
@@ -10,13 +13,13 @@ export {TOTAL_YT};
 export const VideoYT = () => (
   <TransitionSeries>
     <TransitionSeries.Sequence durationInFrames={TY.y01.dur}>
-      <Placeholder id="Y01" />
+      <Y01Hook />
     </TransitionSeries.Sequence>
     <TransitionSeries.Sequence durationInFrames={TY.y02.dur}>
-      <Placeholder id="Y02" />
+      <Y02Problema />
     </TransitionSeries.Sequence>
     <TransitionSeries.Sequence durationInFrames={TY.y03.dur}>
-      <Placeholder id="Y03" />
+      <Y03Solucao />
     </TransitionSeries.Sequence>
     <TransitionSeries.Sequence durationInFrames={TY.y04.dur}>
       <Placeholder id="Y04" />
