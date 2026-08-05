@@ -1,0 +1,58 @@
+import {TransitionSeries} from '@remotion/transitions';
+import {TY, TOTAL_YT} from './lib/timings-yt';
+import {Placeholder} from './scenes/Placeholder';
+
+export {TOTAL_YT};
+
+// Igual à composição vertical: os cortes usam TransitionSeries.Overlay (que
+// NÃO encurta a timeline), então a soma das Sequence continua 4500. Os
+// overlays de LightSweep entram na Task 17, junto com o wiring final.
+export const VideoYT = () => (
+  <TransitionSeries>
+    <TransitionSeries.Sequence durationInFrames={TY.y01.dur}>
+      <Placeholder id="Y01" />
+    </TransitionSeries.Sequence>
+    <TransitionSeries.Sequence durationInFrames={TY.y02.dur}>
+      <Placeholder id="Y02" />
+    </TransitionSeries.Sequence>
+    <TransitionSeries.Sequence durationInFrames={TY.y03.dur}>
+      <Placeholder id="Y03" />
+    </TransitionSeries.Sequence>
+    <TransitionSeries.Sequence durationInFrames={TY.y04.dur}>
+      <Placeholder id="Y04" />
+    </TransitionSeries.Sequence>
+    <TransitionSeries.Sequence durationInFrames={TY.y05.dur}>
+      <Placeholder id="Y05" />
+    </TransitionSeries.Sequence>
+    <TransitionSeries.Sequence durationInFrames={TY.y06.dur}>
+      <Placeholder id="Y06" />
+    </TransitionSeries.Sequence>
+    <TransitionSeries.Sequence durationInFrames={TY.y07.dur}>
+      <Placeholder id="Y07" />
+    </TransitionSeries.Sequence>
+    <TransitionSeries.Sequence durationInFrames={TY.y08.dur}>
+      <Placeholder id="Y08" />
+    </TransitionSeries.Sequence>
+    <TransitionSeries.Sequence durationInFrames={TY.y09.dur}>
+      <Placeholder id="Y09" />
+    </TransitionSeries.Sequence>
+    <TransitionSeries.Sequence durationInFrames={TY.y10.dur}>
+      <Placeholder id="Y10" />
+    </TransitionSeries.Sequence>
+    <TransitionSeries.Sequence durationInFrames={TY.y11.dur}>
+      <Placeholder id="Y11" />
+    </TransitionSeries.Sequence>
+    <TransitionSeries.Sequence durationInFrames={TY.y12.dur}>
+      <Placeholder id="Y12" />
+    </TransitionSeries.Sequence>
+    <TransitionSeries.Sequence durationInFrames={TY.y13.dur}>
+      <Placeholder id="Y13" />
+    </TransitionSeries.Sequence>
+    <TransitionSeries.Sequence durationInFrames={TY.y14.dur}>
+      <Placeholder id="Y14" />
+    </TransitionSeries.Sequence>
+    <TransitionSeries.Sequence durationInFrames={TY.y15.dur}>
+      <Placeholder id="Y15" />
+    </TransitionSeries.Sequence>
+  </TransitionSeries>
+);
