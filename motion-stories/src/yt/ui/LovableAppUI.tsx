@@ -23,7 +23,12 @@ export const LovableAppUI: React.FC<LovableAppUIProps> = ({
   prompt = '',
   resposta = false,
   bloom = 0,
-}) => (
+}) => {
+  // Clampado igual a `desaturado` — sem isso, um `bloom` negativo vira raio
+  // de blur negativo no box-shadow (CSS inválido: o motor descarta a
+  // declaração inteira e o glow some, em vez de degradar).
+  const b = Math.min(1, Math.max(0, bloom));
+  return (
   <div
     style={{
       position: 'absolute',
@@ -56,7 +61,7 @@ export const LovableAppUI: React.FC<LovableAppUIProps> = ({
           borderRadius: 999,
           background: 'rgba(255,255,255,0.05)',
           border: '1px solid rgba(255,255,255,0.08)',
-          boxShadow: bloom > 0 ? `0 0 ${40 * bloom}px rgba(255,106,0,${0.7 * bloom})` : 'none',
+          boxShadow: b > 0 ? `0 0 ${40 * b}px rgba(255,106,0,${0.7 * b})` : 'none',
         }}
       >
         <span style={{fontFamily: fontMono, fontSize: 12, color: 'rgba(255,255,255,0.45)'}}>
@@ -148,4 +153,5 @@ export const LovableAppUI: React.FC<LovableAppUIProps> = ({
       </div>
     ) : null}
   </div>
-);
+  );
+};
