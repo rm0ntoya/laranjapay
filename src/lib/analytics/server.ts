@@ -45,3 +45,24 @@ export async function trackServer(
     console.warn('[analytics] falha no Measurement Protocol', e);
   }
 }
+
+/**
+ * Dispara `primeira_venda` a partir do dado que `processCobrancaWebhook`
+ * devolve. Existe para os três handlers de provedor (OnlyUp, Asaas, GGPix)
+ * compartilharem a mesma chamada em vez de repetirem o bloco.
+ *
+ * Chamar sempre DEPOIS do commit da transação.
+ */
+export async function notificarPrimeiraVenda(
+  primeiraVenda: { clientId: string | null; userId: string; valorCents: number } | undefined,
+): Promise<void> {
+  if (!primeiraVenda) return;
+  await trackServer(primeiraVenda.clientId, {
+    name: 'primeira_venda',
+    params: {
+      user_id: primeiraVenda.userId,
+      value: primeiraVenda.valorCents / 100,
+      currency: 'BRL',
+    },
+  });
+}

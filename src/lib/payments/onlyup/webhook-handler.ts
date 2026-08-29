@@ -49,6 +49,13 @@ export async function handleOnlyUpWebhook(rawBody: string): Promise<Response> {
           contraparte: ev.counterparty?.name ?? undefined,
         });
 
+        // Fora da transação: Measurement Protocol é I/O externo. Se falhar, o
+        // pagamento já está creditado — analytics não derruba dinheiro.
+        {
+          const { notificarPrimeiraVenda } = await import('@/lib/analytics/server');
+          await notificarPrimeiraVenda(r.primeiraVenda);
+        }
+
         if (r.creditedUserId) {
           const { getPix } = await import('@/lib/payments/instance');
           const pix = await getPix();

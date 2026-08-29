@@ -1,4 +1,6 @@
+import { useEffect } from "react";
 import { createFileRoute } from "@tanstack/react-router";
+import { track } from "@/lib/analytics/client";
 import Navbar from "@/landing/sections/Navbar";
 import Hero from "@/landing/sections/Hero";
 import WhatsInside from "@/landing/sections/WhatsInside";
@@ -48,6 +50,21 @@ export const Route = createFileRoute("/")({
 });
 
 function Index() {
+  // Topo do funil. Guarda a origem da visita para que a queda entre landing e
+  // cadastro possa ser lida por campanha, e não só no agregado.
+  useEffect(() => {
+    const q = new URLSearchParams(window.location.search);
+    track({
+      name: "landing_view",
+      params: {
+        utm_source: q.get("utm_source") ?? undefined,
+        utm_medium: q.get("utm_medium") ?? undefined,
+        utm_campaign: q.get("utm_campaign") ?? undefined,
+        ref: q.get("ref") ?? undefined,
+      },
+    });
+  }, []);
+
   return (
     <main className="lp-cinematic min-h-screen bg-[#050505]">
       <Navbar />

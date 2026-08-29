@@ -51,16 +51,16 @@ export async function getGgpix(): Promise<PixProvider & TreasuryProvider> {
 const ONLYUP_ACCOUNTS_HOST = 'accounts.onlyup.com.br';
 const ONLYUP_ACCOUNTS_HOST_HEADER = undefined;
 
-function buildOnlyUp(): PixProvider {
-  const clientId = process.env.ONLYUP_CLIENT_ID;
-  const clientSecret = process.env.ONLYUP_CLIENT_SECRET;
-  const pfxB64 = process.env.ONLYUP_CASHIN_PFX_B64;
-  const pfxPass = process.env.ONLYUP_CASHIN_PFX_PASS;
-  const accountsPfxB64 = process.env.ONLYUP_CASHOUT_PFX_B64;
-  const accountsPfxPass = process.env.ONLYUP_CASHOUT_PFX_PASS;
+async function buildOnlyUp(): Promise<PixProvider> {
+  const clientId = await getCredential(db, 'onlyup', 'CLIENT_ID');
+  const clientSecret = await getCredential(db, 'onlyup', 'CLIENT_SECRET');
+  const pfxB64 = await getCredential(db, 'onlyup', 'CASHIN_PFX_B64');
+  const pfxPass = await getCredential(db, 'onlyup', 'CASHIN_PFX_PASS');
+  const accountsPfxB64 = await getCredential(db, 'onlyup', 'CASHOUT_PFX_B64');
+  const accountsPfxPass = await getCredential(db, 'onlyup', 'CASHOUT_PFX_PASS');
   // Credencial de "API Contas" é dedicada — o client_id de cash-in (API QRCodes) não autentica aqui.
-  const accountsClientId = process.env.ONLYUP_ACCOUNTS_CLIENT_ID;
-  const accountsClientSecret = process.env.ONLYUP_ACCOUNTS_CLIENT_SECRET;
+  const accountsClientId = await getCredential(db, 'onlyup', 'ACCOUNTS_CLIENT_ID');
+  const accountsClientSecret = await getCredential(db, 'onlyup', 'ACCOUNTS_CLIENT_SECRET');
 
   if (!clientId || !clientSecret || !pfxB64) return createMockOnlyUp();
 
@@ -88,7 +88,7 @@ function buildOnlyUp(): PixProvider {
       })
     : auth;
 
-  const pixKey = process.env.ONLYUP_CASHIN_PIX_KEY ?? '';
+  const pixKey = (await getCredential(db, 'onlyup', 'CASHIN_PIX_KEY')) ?? '';
   if (!pixKey) {
     console.warn('[onlyup] ONLYUP_CASHIN_PIX_KEY não definido — cashIn vai falhar');
   }
@@ -111,12 +111,15 @@ function buildOnlyUp(): PixProvider {
   });
 }
 
-// OnlyUp fica fora do escopo de credencial-por-banco (certificado PFX/mTLS — spec §9).
-// Constrói 1x no module load, igual sempre foi; só o wrapper vira async pra manter uma
-// assinatura uniforme com getGgpix/getAsaas em getPixProvider.
-const onlyupInstance: PixProvider = buildOnlyUp();
+let onlyupCache: Cached<PixProvider> | null = null;
+/** Zera o client OnlyUp cacheado. Chamado ao salvar/remover credencial onlyup no admin —
+ *  sem isso a troca só valeria após o TTL de 60s. Igual invalidateAsaasClients/Efi. */
+export function invalidateOnlyUpClient(): void { onlyupCache = null; }
 export async function getOnlyup(): Promise<PixProvider> {
-  return onlyupInstance;
+  if (onlyupCache && onlyupCache.expiresAt > Date.now()) return onlyupCache.value;
+  const value = await buildOnlyUp();
+  onlyupCache = { value, expiresAt: Date.now() + CACHE_TTL_MS };
+  return value;
 }
 
 const ASAAS_DEFAULT_BASE_URL = 'https://api.asaas.com/v3';

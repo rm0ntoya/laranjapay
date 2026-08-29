@@ -5,6 +5,7 @@ import laranjaPayLogo from "@/assets/laranajapay-logo.png";
 import { BrandLoader } from "@/components/ui/brand-loader";
 import { cn } from "@/lib/utils";
 import { kycStatusFn } from "@/lib/api/kyc.functions";
+import { track } from "@/lib/analytics/client";
 
 export const Route = createFileRoute("/onboarding/retorno")({
   head: () => ({ meta: [{ title: "Status da verificação — LaranjaPay" }] }),
@@ -26,6 +27,7 @@ function Retorno() {
         if (cancelled) return;
         if (result.status === "approved") {
           setState("approved");
+          track({ name: "kyc_aprovado", params: { user_id: result.userId } });
           navigate({ to: "/app" });
         }
       } catch {

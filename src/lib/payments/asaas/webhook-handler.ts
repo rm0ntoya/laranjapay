@@ -69,7 +69,17 @@ export async function handleAsaasWebhook(rawBody: string): Promise<Response> {
       if (mapped) {
         try {
           const { processCardWebhook } = await import('@/services/card-checkout');
-          await processCardWebhook(db, { providerEventId, cardCobrancaId, event: mapped });
+          const r = await processCardWebhook(db, { providerEventId, cardCobrancaId, event: mapped });
+          // Avisos ao vendedor, fora da transação e best-effort. Até 2026-08-05 o cartão não
+          // avisava nada: quem vendia só descobria abrindo a tela de vendas.
+          if (r.vendaAprovadaId) {
+            const { avisarVendaCartaoAprovada } = await import('@/services/card-checkout');
+            await avisarVendaCartaoAprovada(db, r.vendaAprovadaId);
+          }
+          if (r.aviso) {
+            const { notificarEPush } = await import('@/services/notificacoes');
+            await notificarEPush(db, r.aviso.userId, r.aviso);
+          }
         } catch (err) {
           if (!isNotFoundLikeError(err)) throw err;
           console.error('[asaas-webhook/card] cobrança de cartão não encontrada (ack mesmo assim)', err);
@@ -136,6 +146,10 @@ export async function handleAsaasWebhook(rawBody: string): Promise<Response> {
         externalId,
         status: 'PAID',
       });
+      {
+        const { notificarPrimeiraVenda } = await import('@/lib/analytics/server');
+        await notificarPrimeiraVenda(r.primeiraVenda);
+      }
       // Paridade com o webhook do ggpix: saque automático + retomadas best-effort.
       if (r.creditedUserId) {
         try {

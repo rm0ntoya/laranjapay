@@ -242,7 +242,15 @@ export interface CobrancaWebhookEvent {
 export async function processCobrancaWebhook(
   db: DB,
   ev: CobrancaWebhookEvent,
-): Promise<{ processed: boolean; creditedUserId?: string }> {
+): Promise<{
+  processed: boolean;
+  creditedUserId?: string;
+  /** Preenchido só quando esta cobrança é a primeira paga do usuário. O
+   *  disparo ao GA4 acontece no chamador, depois do commit — Measurement
+   *  Protocol é I/O externo e não pode segurar a transação. */
+  primeiraVenda?: { clientId: string | null; userId: string; valorCents: number };
+}> {
+  let primeiraVenda: { clientId: string | null; userId: string; valorCents: number } | undefined;
   return db.transaction(async (tx) => {
     const dedupe = await tx
       .insert(webhookEventos)
@@ -279,6 +287,25 @@ export async function processCobrancaWebhook(
       .update(cobrancas)
       .set({ status: "paid", paidAt: new Date(), transacaoId: createdTx.id })
       .where(eq(cobrancas.id, cob.id));
+
+    // "Primeira venda" = esta é a única cobrança paga do usuário. A contagem
+    // roda dentro da transação, logo após o update, para leitura consistente;
+    // o envio ao GA4 fica por conta do chamador, após o commit.
+    const [{ pagas }] = await tx
+      .select({ pagas: sql<number>`count(*)::int` })
+      .from(cobrancas)
+      .where(and(eq(cobrancas.userId, cob.userId), eq(cobrancas.status, "paid")));
+    if (pagas === 1) {
+      const [dono] = await tx
+        .select({ gaClientId: users.gaClientId })
+        .from(users)
+        .where(eq(users.id, cob.userId));
+      primeiraVenda = {
+        clientId: dono?.gaClientId ?? null,
+        userId: cob.userId,
+        valorCents: cob.valorBaseCents,
+      };
+    }
 
     // bookkeeping de link de pagamento (se a cobrança veio de um checkout)
     const [lp] = await tx.select().from(linkPayments).where(eq(linkPayments.cobrancaId, cob.id));
@@ -325,7 +352,7 @@ export async function processCobrancaWebhook(
       }
     }
 
-    return { processed: true, creditedUserId: cob.userId };
+    return { processed: true, creditedUserId: cob.userId, primeiraVenda };
   });
 }
 

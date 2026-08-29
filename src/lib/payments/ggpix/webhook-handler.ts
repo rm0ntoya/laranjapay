@@ -37,6 +37,10 @@ export async function handleGgpixWebhook(rawBody: string): Promise<Response> {
           status: ev.status === 'paid' ? 'PAID' : ev.status,
           contraparte: ev.counterparty?.name ?? undefined,
         });
+        {
+          const { notificarPrimeiraVenda } = await import('@/lib/analytics/server');
+          await notificarPrimeiraVenda(r.primeiraVenda);
+        }
         // saque automático: varre o saldo se a regra do usuário estiver ativa (best-effort).
         if (r.creditedUserId) {
           const { getPix } = await import('@/lib/payments/instance');

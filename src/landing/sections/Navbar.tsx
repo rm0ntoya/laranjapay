@@ -1,4 +1,5 @@
 import { Link } from '@tanstack/react-router'
+import { track } from "@/lib/analytics/client";
 import GlassSurface from '../components/GlassSurface'
 import ClientOnly from '../ClientOnly'
 
@@ -35,6 +36,7 @@ export default function Navbar() {
         <div className="relative z-10 flex items-center gap-3">
           <Link
             to="/auth"
+                onClick={() => track({ name: "cta_cadastro_click", params: { secao: "navbar" } })}
             className="btn-brand rounded-xl px-5 py-2.5 font-mono text-[12.5px] font-medium uppercase tracking-[0.12em] text-white"
           >
             Abrir Conta

@@ -58,8 +58,10 @@ export const kycStatusFn = createServerFn({ method: 'GET' })
     const { assertKycApproved } = await import('@/services/gating');
     try {
       await assertKycApproved(getDb(), context.userId);
-      return { status: 'approved' as const };
+      // userId volta para o cliente poder medir o desfecho do KYC sem uma
+      // chamada extra — é o UUID interno, não PII.
+      return { status: 'approved' as const, userId: context.userId };
     } catch {
-      return { status: 'pending' as const };
+      return { status: 'pending' as const, userId: context.userId };
     }
   });

@@ -1,4 +1,5 @@
 import { Link } from '@tanstack/react-router'
+import { track } from "@/lib/analytics/client";
 import Reveal from '../components/Reveal'
 import ColorBends from '../components/reactbits/ColorBends/ColorBends'
 import ClientOnly from '../ClientOnly'
@@ -49,6 +50,7 @@ export default function FinalCTA() {
             <div className="relative mt-11 flex flex-wrap items-center justify-center gap-4">
               <Link
                 to="/auth"
+                onClick={() => track({ name: "cta_cadastro_click", params: { secao: "final_cta" } })}
                 className="rounded-xl bg-white px-8 py-4 font-mono text-[13px] font-medium uppercase tracking-[0.1em] text-black shadow-[0_20px_60px_-15px_rgba(255,255,255,0.35)] transition-transform hover:-translate-y-0.5"
               >
                 Abrir Conta →
