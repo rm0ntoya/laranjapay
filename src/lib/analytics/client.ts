@@ -1,6 +1,8 @@
 import type { AnalyticsEvent } from './events';
 
 const CONSENT_KEY = 'lp_consent_analytics';
+/** Teto da fila: protege contra vazamento se o visitante nunca decidir. */
+const FILA_MAX = 30;
 const GA_ID = import.meta.env.VITE_GA4_ID as string | undefined;
 
 type DataLayer = { push: (...args: unknown[]) => void };
@@ -27,6 +29,16 @@ const gtag = function () {
   // eslint-disable-next-line prefer-rest-params
   dl()?.push(arguments);
 } as (...args: unknown[]) => void;
+
+/**
+ * Eventos disparados antes de o visitante decidir sobre cookies.
+ *
+ * Sem isso, tudo que acontece entre o carregamento da página e o clique no
+ * banner é perdido — inclusive o `landing_view`, que é o primeiro degrau do
+ * funil e acontece em TODA primeira visita. O funil começaria sempre no
+ * segundo passo, e a taxa de conversão da landing seria impossível de medir.
+ */
+let fila: AnalyticsEvent[] = [];
 
 /**
  * Leitura defensiva: janela anônima e navegadores com site data bloqueado
@@ -56,6 +68,13 @@ export function setConsent(granted: boolean): void {
       ad_user_data: 'denied',
       ad_personalization: 'denied',
     });
+    if (granted) {
+      const pendentes = fila;
+      fila = [];
+      for (const ev of pendentes) gtag('event', ev.name, ev.params);
+    } else {
+      fila = [];
+    }
   } catch (e) {
     console.warn('[analytics] falha ao atualizar consentimento', e);
   }
@@ -96,9 +115,19 @@ export function initAnalytics(): void {
   }
 }
 
-/** Envia um evento do dicionário. No-op sem consentimento. Nunca lança. */
+/**
+ * Envia um evento do dicionário. Nunca lança.
+ *
+ * Três estados, não dois: consentido envia na hora; recusado descarta; ainda
+ * não decidido enfileira, para o evento sair assim que o visitante aceitar.
+ */
 export function track(event: AnalyticsEvent): void {
-  if (getConsent() !== true) return;
+  const consentimento = getConsent();
+  if (consentimento === false) return;
+  if (consentimento === null) {
+    if (fila.length < FILA_MAX) fila.push(event);
+    return;
+  }
   try {
     gtag('event', event.name, event.params);
   } catch (e) {

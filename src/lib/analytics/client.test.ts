@@ -69,6 +69,47 @@ describe('client analytics', () => {
     expect(cmd[2]).toEqual({ passo: 2, motivo: 'cep_nao_encontrado' });
   });
 
+  /**
+   * O caso da primeira visita: a página dispara landing_view antes de o
+   * visitante decidir. Descartar aqui apaga o primeiro degrau do funil de
+   * TODO mundo que chega pela primeira vez — que é a população inteira que o
+   * funil existe para medir.
+   */
+  it('guarda evento disparado antes da decisão e envia no aceite', () => {
+    track({ name: 'landing_view', params: { utm_source: 'newsletter' } });
+    expect(dataLayer()).toHaveLength(0);
+
+    setConsent(true);
+
+    const nomes = dataLayer().map((c) => Array.from(c as ArrayLike<unknown>)[0]);
+    expect(nomes).toEqual(['consent', 'event']);
+    const ev = dataLayer()[1] as unknown as IArguments;
+    expect(ev[1]).toBe('landing_view');
+    expect(ev[2]).toEqual({ utm_source: 'newsletter' });
+  });
+
+  it('descarta a fila quando o visitante recusa', () => {
+    track({ name: 'landing_view', params: {} });
+    setConsent(false);
+    const nomes = dataLayer().map((c) => Array.from(c as ArrayLike<unknown>)[0]);
+    expect(nomes).toEqual(['consent']);
+  });
+
+  it('não envia a fila duas vezes', () => {
+    track({ name: 'landing_view', params: {} });
+    setConsent(true);
+    (globalThis as Record<string, unknown>).dataLayer = [];
+    setConsent(true);
+    const nomes = dataLayer().map((c) => Array.from(c as ArrayLike<unknown>)[0]);
+    expect(nomes).toEqual(['consent']);
+  });
+
+  it('limita a fila para não vazar memória se ninguém decidir', () => {
+    for (let i = 0; i < 100; i++) track({ name: 'cadastro_iniciado', params: {} });
+    setConsent(true);
+    expect(dataLayer().length).toBeLessThanOrEqual(31);
+  });
+
   it('setConsent envia um único comando de consent', () => {
     (globalThis as Record<string, unknown>).dataLayer = [];
     setConsent(true);
