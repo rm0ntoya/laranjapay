@@ -12,6 +12,17 @@ function dl(): DataLayer | null {
 }
 
 /**
+ * Equivalente ao shim oficial `function gtag(){ dataLayer.push(arguments) }`.
+ *
+ * O gtag espera UM item array-like por comando. Empurrar os argumentos soltos
+ * (`push('event', nome, params)`) enfileira três entradas independentes que o
+ * gtag.js ignora em silêncio — o dataLayer cresce e nada é medido.
+ */
+function gtag(...args: unknown[]): void {
+  dl()?.push(args);
+}
+
+/**
  * Leitura defensiva: janela anônima e navegadores com site data bloqueado
  * lançam no acesso ao localStorage. Sem escolha registrada equivale a negado.
  */
@@ -33,7 +44,7 @@ export function setConsent(granted: boolean): void {
     /* sem persistência: vale só para esta sessão */
   }
   try {
-    dl()?.push('consent', 'update', {
+    gtag('consent', 'update', {
       analytics_storage: granted ? 'granted' : 'denied',
       ad_storage: 'denied',
       ad_user_data: 'denied',
@@ -56,15 +67,15 @@ export function initAnalytics(): void {
   g.__lpAnalyticsReady = true;
 
   try {
-    dl()?.push('consent', 'default', {
+    gtag('consent', 'default', {
       analytics_storage: 'denied',
       ad_storage: 'denied',
       ad_user_data: 'denied',
       ad_personalization: 'denied',
       wait_for_update: 500,
     });
-    dl()?.push('js', new Date());
-    dl()?.push('config', GA_ID, { send_page_view: false });
+    gtag('js', new Date());
+    gtag('config', GA_ID, { send_page_view: false });
 
     const s = document.createElement('script');
     s.async = true;
@@ -83,7 +94,7 @@ export function initAnalytics(): void {
 export function track(event: AnalyticsEvent): void {
   if (getConsent() !== true) return;
   try {
-    dl()?.push('event', event.name, event.params);
+    gtag('event', event.name, event.params);
   } catch (e) {
     console.warn('[analytics] falha ao enviar evento', event.name, e);
   }

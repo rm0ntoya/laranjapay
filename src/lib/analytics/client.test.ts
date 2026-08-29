@@ -48,6 +48,35 @@ describe('client analytics', () => {
     expect(dataLayer().length).toBeGreaterThan(0);
   });
 
+  /**
+   * O gtag espera UM item array-like por comando. Empurrar os argumentos
+   * soltos enfileira três entradas que o gtag.js ignora em silêncio — o
+   * dataLayer cresce, o console fica limpo e nada é medido. Foi exatamente
+   * esse bug que passou pela primeira versão do teste, que só checava length.
+   */
+  it('empurra um único comando array-like, no formato do gtag', () => {
+    setConsent(true);
+    (globalThis as Record<string, unknown>).dataLayer = [];
+    track({ name: 'cadastro_passo_erro', params: { passo: 2, motivo: 'cep_nao_encontrado' } });
+
+    expect(dataLayer()).toHaveLength(1);
+    const cmd = dataLayer()[0] as unknown[];
+    expect(Array.isArray(cmd)).toBe(true);
+    expect(cmd[0]).toBe('event');
+    expect(cmd[1]).toBe('cadastro_passo_erro');
+    expect(cmd[2]).toEqual({ passo: 2, motivo: 'cep_nao_encontrado' });
+  });
+
+  it('setConsent envia um único comando de consent', () => {
+    (globalThis as Record<string, unknown>).dataLayer = [];
+    setConsent(true);
+    expect(dataLayer()).toHaveLength(1);
+    const cmd = dataLayer()[0] as unknown[];
+    expect(cmd[0]).toBe('consent');
+    expect(cmd[1]).toBe('update');
+    expect((cmd[2] as { analytics_storage: string }).analytics_storage).toBe('granted');
+  });
+
   it('setConsent(false) persiste a recusa e mantém o no-op', () => {
     setConsent(false);
     expect(getConsent()).toBe(false);
