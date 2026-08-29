@@ -12,15 +12,21 @@ function dl(): DataLayer | null {
 }
 
 /**
- * Equivalente ao shim oficial `function gtag(){ dataLayer.push(arguments) }`.
+ * O shim oficial do Google, ao pé da letra: `dataLayer.push(arguments)`.
  *
- * O gtag espera UM item array-like por comando. Empurrar os argumentos soltos
- * (`push('event', nome, params)`) enfileira três entradas independentes que o
- * gtag.js ignora em silêncio — o dataLayer cresce e nada é medido.
+ * Duas armadilhas moram aqui, e as duas falham em silêncio:
+ *  - `push('event', nome, params)` enfileira TRÊS entradas soltas em vez de um
+ *    comando; o gtag.js descarta.
+ *  - `push([...])` enfileira um array comum. O processador do Google
+ *    diferencia o objeto `arguments` de um array, e um array pode ser lido
+ *    como evento de GTM em vez de comando gtag.
+ *
+ * Por isso a função usa `arguments` de verdade, e não rest args.
  */
-function gtag(...args: unknown[]): void {
-  dl()?.push(args);
-}
+const gtag = function () {
+  // eslint-disable-next-line prefer-rest-params
+  dl()?.push(arguments);
+} as (...args: unknown[]) => void;
 
 /**
  * Leitura defensiva: janela anônima e navegadores com site data bloqueado

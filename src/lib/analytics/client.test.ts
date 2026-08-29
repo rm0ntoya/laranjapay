@@ -60,8 +60,10 @@ describe('client analytics', () => {
     track({ name: 'cadastro_passo_erro', params: { passo: 2, motivo: 'cep_nao_encontrado' } });
 
     expect(dataLayer()).toHaveLength(1);
-    const cmd = dataLayer()[0] as unknown[];
-    expect(Array.isArray(cmd)).toBe(true);
+    const cmd = dataLayer()[0] as unknown as IArguments;
+    // Precisa ser o objeto `arguments`, não um array: o processador do Google
+    // distingue os dois, e um array pode ser lido como evento de GTM.
+    expect(Object.prototype.toString.call(cmd)).toBe('[object Arguments]');
     expect(cmd[0]).toBe('event');
     expect(cmd[1]).toBe('cadastro_passo_erro');
     expect(cmd[2]).toEqual({ passo: 2, motivo: 'cep_nao_encontrado' });
