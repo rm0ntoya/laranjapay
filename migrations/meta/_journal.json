@@ -633,6 +633,20 @@
       "breakpoints": true
     },
     {
+      "idx": 90,
+      "version": "7",
+      "when": 1784349000000,
+      "tag": "0090_dict_user_quota",
+      "breakpoints": true
+    },
+    {
+      "idx": 91,
+      "version": "7",
+      "when": 1784500000000,
+      "tag": "0091_maintenance_mode",
+      "breakpoints": true
+    },
+    {
       "idx": 92,
       "version": "7",
       "when": 1784921155575,
@@ -658,6 +672,34 @@
       "version": "7",
       "when": 1785333276330,
       "tag": "0095_audit_log_index",
+      "breakpoints": true
+    },
+    {
+      "idx": 96,
+      "version": "7",
+      "when": 1785900000000,
+      "tag": "0096_auto_logout",
+      "breakpoints": true
+    },
+    {
+      "idx": 97,
+      "version": "7",
+      "when": 1785950000000,
+      "tag": "0097_saldo_negativo_todas_carteiras",
+      "breakpoints": true
+    },
+    {
+      "idx": 98,
+      "version": "7",
+      "when": 1785970000000,
+      "tag": "0098_cron_runs",
+      "breakpoints": true
+    },
+    {
+      "idx": 99,
+      "version": "7",
+      "when": 1787995000000,
+      "tag": "0099_ga_client_id",
       "breakpoints": true
     }
   ]

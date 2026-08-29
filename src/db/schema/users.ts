@@ -1,4 +1,4 @@
-import { pgTable, uuid, text, timestamp, pgEnum, boolean } from 'drizzle-orm/pg-core';
+import { pgTable, uuid, text, timestamp, pgEnum, boolean, integer } from 'drizzle-orm/pg-core';
 
 export const kycStatus = pgEnum('kyc_status', ['pending', 'in_review', 'approved', 'rejected']);
 export const userStatus = pgEnum('user_status', ['active', 'suspended']);
@@ -26,6 +26,9 @@ export const users = pgTable('users', {
   whatsapp: text('whatsapp'),
   ramoAtuacao: text('ramo_atuacao'),
   site: text('site'),
+  /** client_id do GA4, capturado no cadastro. É o que liga a primeira venda
+   *  (criada no webhook, sem navegador) à visita original da landing. */
+  gaClientId: text('ga_client_id'),
   cep: text('cep'),
   logradouro: text('logradouro'),
   numero: text('numero'),
@@ -53,6 +56,11 @@ export const users = pgTable('users', {
   partnerEnabled: boolean('partner_enabled').notNull().default(false),
   // Rastreio: conta criada via API de parceiro aponta pro user parceiro criador.
   createdByPartnerId: uuid('created_by_partner_id'),
+  // Logout automático por inatividade (migration 0096). Vale SÓ no navegador: no PWA
+  // instalado (`mode: 'app'` na sessão selada) a sessão dura 90 dias deslizantes e estas
+  // colunas são ignoradas. Default 5min = o valor que useIdleTimeout já usava hardcoded.
+  autoLogoutEnabled: boolean('auto_logout_enabled').notNull().default(true),
+  autoLogoutMinutes: integer('auto_logout_minutes').notNull().default(5),
 });
 
 export type User = typeof users.$inferSelect;

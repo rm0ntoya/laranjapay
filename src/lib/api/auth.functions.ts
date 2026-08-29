@@ -14,6 +14,12 @@ export const signupFn = createServerFn({ method: "POST" })
       site: z.string().max(200).optional(),
       aceiteTermos: z.literal(true),
       referralCode: z.string().max(40).optional(),
+      // true = rodando como PWA instalado na tela inicial; sessão de 90 dias em vez do TTL
+      // do navegador. Detectado no cliente por display-mode/navigator.standalone.
+      standalone: z.boolean().optional(),
+      // client_id do GA4 (cookie _ga). Guardado em users para que a primeira
+      // venda, disparada no webhook, se ligue à visita original da landing.
+      gaClientId: z.string().max(64).optional(),
     }),
   )
   .handler(async ({ data }) => {
@@ -28,7 +34,7 @@ export const signupFn = createServerFn({ method: "POST" })
     const { getDb } = await import("@/lib/server/db.server");
     const { signup } = await import("@/services/auth");
     const { setSession } = await import("@/lib/session");
-    const { aceiteTermos, referralCode, ...signupData } = data;
+    const { aceiteTermos, referralCode, standalone, ...signupData } = data;
     const u = await signup(getDb(), signupData);
 
     try {
@@ -57,7 +63,9 @@ export const signupFn = createServerFn({ method: "POST" })
       console.error("[signup] falha ao resolver atribuição de afiliado", String(err));
     }
 
-    await setSession(u.id);
+    // Conta nova nasce com a preferência default (logout automático ligado, 8h), então aqui
+    // basta escolher entre o modo app e o TTL padrão do navegador.
+    await setSession(u.id, standalone ? { mode: "app" } : { mode: "web" });
     try {
       const { requestEmailCode } = await import("@/services/verification");
       const { sendVerificationEmail } = await import("@/lib/email/send");
@@ -74,6 +82,8 @@ export const loginFn = createServerFn({ method: "POST" })
     z.object({
       identifier: z.string().min(1),
       password: z.string(),
+      // ver comentário em signupFn: PWA instalado ganha sessão longa.
+      standalone: z.boolean().optional(),
     }),
   )
   .handler(async ({ data }) => {
@@ -100,7 +110,15 @@ export const loginFn = createServerFn({ method: "POST" })
       console.error('[login] recordLoginEvent falhou', String(err));
     }
     if (!u) return { ok: false as const };
-    await setSession(u.id);
+    if (data.standalone) {
+      await setSession(u.id, { mode: "app" });
+    } else {
+      const { ttlFromPreferencia } = await import("@/lib/session");
+      await setSession(u.id, {
+        mode: "web",
+        ttlSeconds: ttlFromPreferencia(u.autoLogoutEnabled, u.autoLogoutMinutes),
+      });
+    }
 
     // Alerta de login por email (segurança) — geolocalização via ipinfo, best-effort:
     // nunca pode atrasar/quebrar o login se a API externa ou o SMTP falharem.

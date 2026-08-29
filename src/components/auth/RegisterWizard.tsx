@@ -26,11 +26,14 @@ import { Link, useNavigate } from "@tanstack/react-router";
 import { cn } from "@/lib/utils";
 import { ButtonLoadingContent } from "@/components/ui/animated-loader";
 import { setRememberMe } from "@/hooks/useIdleTimeout";
+import { isStandalonePWA } from "@/lib/pwa";
 import { signupFn, avaliarSenhaFn } from "@/lib/api/auth.functions";
 import { salvarEnderecoFn } from "@/lib/api/cadastro.functions";
 import { confirmEmailCodeFn, requestEmailCodeFn } from "@/lib/api/verification.functions";
 import { startKycFn } from "@/lib/api/kyc.functions";
 import { formatWhatsapp } from "@/lib/masks";
+import { track, getGaClientId } from "@/lib/analytics/client";
+import { PASSO_NOMES, motivoSlug } from "@/lib/analytics/events";
 
 /* ------------------------------------------------------------------ */
 /* Masks / helpers                                                     */
@@ -345,8 +348,29 @@ const primaryBtn =
 export default function RegisterWizard({ onLoginClick }: { onLoginClick: () => void }) {
   const navigate = useNavigate();
   const [step, setStep] = useState(1);
+  const [userId, setUserId] = useState<string | null>(null);
   const [focused, setFocused] = useState<string | null>(null);
   const [showPassword, setShowPassword] = useState(false);
+
+  /* A conta nasce já no passo 1, então "abandono de cadastro" tem duas
+     naturezas: perder o visitante antes do passo 1 (anônimo) e perder alguém
+     que já existe em users nos passos 2–5 (recuperável). Os eventos abaixo
+     separam os dois casos. */
+  useEffect(() => {
+    track({ name: "cadastro_iniciado", params: {} });
+  }, []);
+
+  /** Mostra o erro e mede o abandono no passo em que ele ocorreu. */
+  function falhar(passo: number, mensagem: string) {
+    setError(mensagem);
+    track({ name: "cadastro_passo_erro", params: { passo, motivo: motivoSlug(mensagem) } });
+  }
+
+  /** Avança de passo medindo a conclusão do anterior. */
+  function avancar(de: number) {
+    track({ name: "cadastro_passo_concluido", params: { passo: de, passo_nome: PASSO_NOMES[de] } });
+    setStep(de + 1);
+  }
 
   /* Step 1 — Dados */
   const [fullName, setFullName] = useState("");
@@ -433,11 +457,11 @@ export default function RegisterWizard({ onLoginClick }: { onLoginClick: () => v
     e.preventDefault();
     setError(null);
     if (!USERNAME_RE.test(username)) {
-      setError("Usuário deve conter apenas letras, números e _.");
+      falhar(1, "Usuário deve conter apenas letras, números e _.");
       return;
     }
     if (!step1Valid) {
-      setError("Preencha todos os campos obrigatórios corretamente.");
+      falhar(1, "Preencha todos os campos obrigatórios corretamente.");
       return;
     }
     setLoading(true);
@@ -454,15 +478,19 @@ export default function RegisterWizard({ onLoginClick }: { onLoginClick: () => v
           site: site.trim() || undefined,
           aceiteTermos: true,
           referralCode: referralCode.trim() || undefined,
+          standalone: isStandalonePWA(),
+          gaClientId: getGaClientId() ?? undefined,
         },
       });
       if (res.ok) {
+        setUserId(res.userId);
+        track({ name: "conta_criada", params: { user_id: res.userId } });
         setRememberMe(false);
         startCooldown(45);
-        setStep(2);
+        avancar(1);
       }
     } catch (err) {
-      setError(friendlyError(err));
+      falhar(1, friendlyError(err));
     } finally {
       setLoading(false);
     }
@@ -510,7 +538,7 @@ export default function RegisterWizard({ onLoginClick }: { onLoginClick: () => v
     e.preventDefault();
     setError(null);
     if (!step2Valid) {
-      setError("Preencha o endereço completo.");
+      falhar(2, "Preencha o endereço completo.");
       return;
     }
     setLoading(true);
@@ -526,9 +554,9 @@ export default function RegisterWizard({ onLoginClick }: { onLoginClick: () => v
           uf: uf.trim().toUpperCase(),
         },
       });
-      setStep(3);
+      avancar(2);
     } catch (err) {
-      setError(friendlyError(err));
+      falhar(2, friendlyError(err));
     } finally {
       setLoading(false);
     }
@@ -539,7 +567,7 @@ export default function RegisterWizard({ onLoginClick }: { onLoginClick: () => v
     e.preventDefault();
     setError(null);
     if (code.length !== 6) {
-      setError("Digite o código de 6 dígitos.");
+      falhar(3, "Digite o código de 6 dígitos.");
       return;
     }
     setLoading(true);
@@ -547,12 +575,13 @@ export default function RegisterWizard({ onLoginClick }: { onLoginClick: () => v
       const res = await confirmEmailCodeFn({ data: { code } });
       const ok = (res as { ok?: boolean })?.ok ?? true;
       if (ok) {
-        setStep(4);
+        if (userId) track({ name: "email_verificado", params: { user_id: userId } });
+        avancar(3);
       } else {
-        setError("Código inválido ou expirado.");
+        falhar(3, "Código inválido ou expirado.");
       }
     } catch (err) {
-      setError(friendlyError(err));
+      falhar(3, friendlyError(err));
     } finally {
       setLoading(false);
     }
@@ -576,6 +605,7 @@ export default function RegisterWizard({ onLoginClick }: { onLoginClick: () => v
     setError(null);
     setLoading(true);
     try {
+      if (userId) track({ name: "kyc_enviado", params: { user_id: userId } });
       const res = await startKycFn();
       const url = (res as { url?: string; alreadyApproved?: boolean })?.url;
       const alreadyApproved = (res as { alreadyApproved?: boolean })?.alreadyApproved;
@@ -585,7 +615,7 @@ export default function RegisterWizard({ onLoginClick }: { onLoginClick: () => v
       }
       window.location.href = url;
     } catch (err) {
-      setError(friendlyError(err));
+      falhar(4, friendlyError(err));
       setLoading(false);
     }
   }

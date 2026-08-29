@@ -34,6 +34,9 @@ const signupSchema = z.object({
   whatsapp: z.string().max(30).optional(),
   ramoAtuacao: z.string().max(80).optional(),
   site: z.string().max(200).optional(),
+  // client_id do GA4, lido do cookie _ga no navegador. Opcional: quem recusou
+  // cookies ou usa bloqueador simplesmente não manda.
+  gaClientId: z.string().max(64).optional(),
 });
 
 /** Valida CNPJ (14 dígitos) pelos dígitos verificadores. */
@@ -91,6 +94,7 @@ export async function signup(db: DB, input: z.infer<typeof signupSchema>): Promi
           whatsapp: parsed.whatsapp,
           ramoAtuacao: parsed.ramoAtuacao,
           site: parsed.site,
+          gaClientId: parsed.gaClientId,
         }).returning();
         await tx.insert(contas).values({ userId: u.id });
         return u;

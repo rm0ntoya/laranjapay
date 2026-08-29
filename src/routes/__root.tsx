@@ -4,6 +4,7 @@ import {
   Link,
   createRootRouteWithContext,
   useRouter,
+  useRouterState,
   HeadContent,
   Scripts,
 } from "@tanstack/react-router";
@@ -12,6 +13,13 @@ import { useEffect, type ReactNode } from "react";
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 import { Toaster } from "@/components/ui/sonner";
+import { MaintenanceScreen } from "@/components/MaintenanceScreen";
+import { ConsentBanner } from "@/components/ConsentBanner";
+import { getMaintenanceStatusFn } from "@/lib/api/admin-platform.functions";
+
+/** Rotas que continuam acessíveis durante a manutenção — para o admin conseguir
+ *  logar (/auth) e entrar no painel (/admin) para desligar o modo. */
+const MAINTENANCE_ALLOWLIST = ["/auth", "/admin"];
 
 function NotFoundComponent() {
   return (
@@ -74,6 +82,15 @@ function ErrorComponent({ error, reset }: { error: Error; reset: () => void }) {
 }
 
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
+  beforeLoad: async () => {
+    try {
+      const { maintenance, role } = await getMaintenanceStatusFn();
+      return { maintenance, role };
+    } catch {
+      // Nunca derrubar o app por falha ao ler o status — assume fora de manutenção.
+      return { maintenance: false, role: null as "user" | "admin" | null };
+    }
+  },
   head: () => ({
     meta: [
       { charSet: "utf-8" },
@@ -139,13 +156,27 @@ function RootShell({ children }: { children: ReactNode }) {
 }
 
 function RootComponent() {
-  const { queryClient } = Route.useRouteContext();
+  const { queryClient, maintenance, role } = Route.useRouteContext();
+  const pathname = useRouterState({ select: (s) => s.location.pathname });
+
+  const inAllowlist = MAINTENANCE_ALLOWLIST.some(
+    (p) => pathname === p || pathname.startsWith(p + "/"),
+  );
+  const blocked = maintenance && role !== "admin" && !inAllowlist;
 
   return (
     <QueryClientProvider client={queryClient}>
-      {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
-      <Outlet />
+      {blocked ? (
+        <MaintenanceScreen />
+      ) : (
+        // Required: nested routes render here. Removing <Outlet /> breaks all child routes.
+        <Outlet />
+      )}
       <Toaster richColors position="top-right" />
+      {/* Fora do gate de manutenção: o banner precisa existir nos dois estados,
+          senão quem cai na tela de manutenção nunca escolhe e o gtag fica preso
+          em "negado" para sempre. */}
+      <ConsentBanner />
     </QueryClientProvider>
   );
 }
