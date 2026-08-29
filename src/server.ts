@@ -68,7 +68,10 @@ const SECURITY_HEADERS: Record<string, string> = {
           "img-src 'self' data: blob: https:",
           // Google Fonts: o <link> do CSS vem de fonts.googleapis.com
           "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
-          "script-src 'self' 'unsafe-inline'",
+          // googletagmanager.com serve o gtag.js do GA4. Sem esta origem o
+          // navegador bloqueia o script e a medição morre em silêncio: o
+          // dataLayer enfileira os eventos e nada nunca é enviado.
+          "script-src 'self' 'unsafe-inline' https://www.googletagmanager.com",
           "connect-src 'self' https:",
           // Google Fonts: os arquivos .woff2 vêm de fonts.gstatic.com
           "font-src 'self' data: https://fonts.gstatic.com",
