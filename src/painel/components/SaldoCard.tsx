@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import { Eye, EyeOff, ArrowUpRight, ArrowDownRight } from 'lucide-react'
+import { Link } from '@tanstack/react-router'
+import { Eye, EyeOff, ArrowUpRight, ArrowDownRight, Clock } from 'lucide-react'
 import Dither from '../reactbits/Dither/Dither'
 import ClientOnly from '../ClientOnly'
 import { formatBRL } from '../painel-mock'
@@ -55,9 +56,29 @@ export default function SaldoCard() {
         {hidden ? '••• hoje' : `${sinal} ${formatBRL(Math.abs(variacaoDia.valor))} hoje (${sinal}${variacaoDia.pct.toFixed(1)}%)`}
       </p>
 
+      {/* Saldo a liberar sempre visível: some quando é zero esconde o próprio conceito —
+          o vendedor de cartão precisa saber que esse dinheiro existe e por que ainda não
+          está disponível (liquidação na adquirente + prazo de liberação). */}
+      <div className="mt-4 flex items-center gap-3 rounded-2xl border border-white/[0.08] bg-white/[0.04] px-4 py-3">
+        <Clock className="h-4 w-4 shrink-0 text-[#ff8a3d]" />
+        <div className="min-w-0 flex-1">
+          <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-white/45">Saldo a liberar</p>
+          <p className="mt-0.5 text-lg font-semibold tabular-nums">
+            {hidden ? 'R$ •••' : formatBRL(saldoPendenteCartao)}
+          </p>
+        </div>
+        {saldoPendenteCartao > 0 && (
+          <Link
+            to="/app/vendas-cartao"
+            className="shrink-0 rounded-lg border border-white/10 px-2.5 py-1 text-[11px] font-medium text-white/70 transition-colors hover:bg-white/[0.06] hover:text-white"
+          >
+            Ver vendas
+          </Link>
+        )}
+      </div>
       {saldoPendenteCartao > 0 && (
-        <p className="mt-1 text-[13px] tabular-nums text-white/50">
-          + {hidden ? 'R$ •••' : formatBRL(saldoPendenteCartao)} pendente (cartão em liberação)
+        <p className="mt-1.5 text-[12px] text-white/35">
+          Vendas no cartão aprovadas, aguardando liquidação e prazo de liberação.
         </p>
       )}
 

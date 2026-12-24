@@ -16,3 +16,16 @@ next-env.d.ts
 .env*.local
 .playwright-mcp/
 .claude/scheduled_tasks.lock
+
+# Carteiras Bitcoin geradas por tools/btc-wallet: contêm seed BIP39 e chaves privadas
+# em texto plano. Commitar uma dessas é entregar o dinheiro.
+carteira-*.json
+*.pem
+
+# Dados reais de clientes (e-mail e saldo). Nunca versionar.
+banco-emails.json
+emails-gerados.txt
+
+# Projetos auxiliares de terceiros e cache local de grafo (inclui dados de outros projetos)
+Sistemas/
+.graphora/

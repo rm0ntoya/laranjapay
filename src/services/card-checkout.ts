@@ -10,6 +10,7 @@ import {
   linkPayments,
   paymentLinks,
   transacoes,
+  users,
   webhookEventos,
 } from '@/db/schema';
 import { cashInFace, cashInNet, fee } from '@/domain/fee/fee-engine';
@@ -100,6 +101,8 @@ export async function processarCheckoutCartao(
     throw new DomainError('Cartão vencido.', 'INVALID_CARD_EXPIRY');
   }
 
+  // O aviso de venda aprovada mora em criarCardCheckout (logo após o commit), não aqui —
+  // assim vale para qualquer chamador, não só para este wrapper.
   return criarCardCheckout(db, cardClient, customersClient, {
     slug: data.slug,
     planId: data.planId,
@@ -271,6 +274,12 @@ export async function criarCardCheckout(
     if (confirmed) await confirmCardCobranca(tx, row.id);
   });
 
+  // Aprovação SÍNCRONA (caso comum no cartão): a cobrança já nasce 'confirmed' e o
+  // PAYMENT_CONFIRMED que chegar depois não acha mais a transição pending → confirmed. Se o
+  // aviso morasse só no webhook, essas vendas nunca notificariam o vendedor. Fora da
+  // transação e best-effort por dentro: nunca derruba o checkout do comprador.
+  if (confirmed) await avisarVendaCartaoAprovada(db, row.id);
+
   return {
     ok: true,
     cardCobrancaId: row.id,
@@ -310,6 +319,17 @@ export interface CardWebhookEvent {
   event: 'CONFIRMED' | 'RECEIVED' | 'REFUNDED' | 'CHARGEBACK';
 }
 
+/** Aviso a entregar ao vendedor DEPOIS que a transação commitou. Sai daqui como dado em vez
+ *  de ser enviado na hora porque push é I/O externo: dentro da transação ele seguraria a
+ *  linha do banco pelo tempo do FCM/APNs, e um push enviado num commit que depois falhasse
+ *  avisaria de uma venda que não existe. */
+export interface CardAvisoVendedor {
+  userId: string;
+  tipo: string;
+  titulo: string;
+  mensagem: string;
+}
+
 /** Processa eventos Asaas de cartão. Idempotente em DUAS camadas (padrão
  *  processBoletoWebhook): dedupe por providerEventId E efeitos com idempotencyKey
  *  determinística (`cardcob:` crédito, `cardrev:` estorno).
@@ -317,7 +337,14 @@ export interface CardWebhookEvent {
 export async function processCardWebhook(
   db: DB,
   ev: CardWebhookEvent,
-): Promise<{ processed: boolean; creditedUserId?: string }> {
+): Promise<{
+  processed: boolean;
+  creditedUserId?: string;
+  aviso?: CardAvisoVendedor;
+  /** Venda que acabou de ser aprovada — o chamador entrega o aviso com
+   *  `avisarVendaCartaoAprovada` depois do commit. */
+  vendaAprovadaId?: string;
+}> {
   return db.transaction(async (tx) => {
     const dedupe = await tx
       .insert(webhookEventos)
@@ -331,8 +358,12 @@ export async function processCardWebhook(
     if (!cob) throw new NotFoundError('cobrança de cartão não encontrada');
 
     if (ev.event === 'CONFIRMED') {
-      if (cob.status === 'pending') await confirmCardCobranca(tx, cob.id);
-      return { processed: true };
+      // Só sinaliza na transição real pending → confirmed. Quando a Asaas aprova de forma
+      // síncrona no checkout, a cobrança já nasce 'confirmed' e quem avisa é o próprio
+      // fluxo do checkout — aqui o webhook chega depois e não pode avisar de novo.
+      if (cob.status !== 'pending') return { processed: true };
+      await confirmCardCobranca(tx, cob.id);
+      return { processed: true, vendaAprovadaId: cob.id };
     }
 
     if (ev.event === 'RECEIVED') {
@@ -426,21 +457,21 @@ export async function processCardWebhook(
 
     if (cob.status !== 'refunded' && cob.status !== 'chargeback') {
       await tx.update(cardCobrancas).set({ status: newStatus }).where(eq(cardCobrancas.id, cob.id));
-      // Notificação in-app pro vendedor — best-effort, falha não derruba o webhook.
-      try {
-        const { criarNotificacao } = await import('@/services/notificacoes');
-        const { formatBRL } = await import('@/domain/money');
-        await criarNotificacao(tx, cob.userId, {
+      // O aviso sobe para o chamador entregar após o commit (in-app + push). Antes o
+      // criarNotificacao rodava aqui dentro, na transação, e sem push nenhum.
+      const { formatBRL } = await import('@/domain/money');
+      return {
+        processed: true,
+        aviso: {
+          userId: cob.userId,
           tipo: 'card_chargeback',
           titulo: ev.event === 'CHARGEBACK' ? 'Chargeback recebido' : 'Venda no cartão estornada',
           mensagem:
             ev.event === 'CHARGEBACK'
               ? `A venda no cartão de ${formatBRL(cob.valorCents)} (${cob.payerName}) sofreu chargeback e o valor líquido foi debitado do seu saldo.`
               : `A venda no cartão de ${formatBRL(cob.valorCents)} (${cob.payerName}) foi estornada e o valor líquido foi debitado do seu saldo.`,
-        });
-      } catch (e) {
-        console.error('[card-checkout] notificação de chargeback falhou', e);
-      }
+        },
+      };
     }
     return { processed: true };
   });
@@ -449,6 +480,53 @@ export async function processCardWebhook(
 /** Entrega digital do checkout cartão — chamada pelo webhook no CONFIRMED (comprador pagou;
  *  não espera a liquidação D+32). Reusa o mecanismo de entrega do link (payment-link.ts);
  *  no-op se o link não tem entrega ou o pagador não deixou email. */
+/** Avisa o VENDEDOR de que uma venda no cartão foi aprovada: notificação in-app, push
+ *  (nativo + web) e e-mail. O comprador recebe a entrega digital por outro caminho
+ *  (`sendCardDeliveryIfEnabled`) — são destinatários e conteúdos diferentes.
+ *
+ *  Chamada nos DOIS caminhos de aprovação, sempre após o commit:
+ *  - aprovação síncrona da Asaas no checkout (a cobrança já nasce `confirmed`);
+ *  - webhook PAYMENT_CONFIRMED, quando ele é que fez a transição pending → confirmed.
+ *  Como os dois são mutuamente exclusivos por construção, cada venda avisa uma vez só.
+ *
+ *  Best-effort de ponta a ponta: o pagamento já aconteceu, e falha de push/SMTP não pode
+ *  derrubar o checkout do comprador nem o ack do webhook. O e-mail é transacional (mesma
+ *  categoria do alerta de login), então não passa pelo opt-out de comunicados. */
+export async function avisarVendaCartaoAprovada(db: DB, cardCobrancaId: string): Promise<void> {
+  try {
+    const [cob] = await db.select().from(cardCobrancas).where(eq(cardCobrancas.id, cardCobrancaId));
+    if (!cob) return;
+
+    const { formatBRL } = await import('@/domain/money');
+    const { getCardSettings } = await import('@/services/card-fee');
+    const { holdDays } = await getCardSettings(db);
+
+    const { notificarEPush } = await import('@/services/notificacoes');
+    await notificarEPush(db, cob.userId, {
+      tipo: 'card_venda_aprovada',
+      titulo: 'Venda no cartão aprovada',
+      mensagem:
+        `${formatBRL(cob.valorCents)} de ${cob.payerName} — líquido ${formatBRL(cob.liquidoCents)}. ` +
+        `O valor entra no saldo disponível ${holdDays} dia(s) após a liquidação na adquirente.`,
+    });
+
+    const [u] = await db
+      .select({ email: users.email, fullName: users.fullName, username: users.username })
+      .from(users)
+      .where(eq(users.id, cob.userId));
+    if (!u?.email) return;
+    const { sendCardSaleEmail } = await import('@/lib/email/send');
+    await sendCardSaleEmail(u.email, u.fullName ?? u.username ?? u.email.split('@')[0], {
+      valorReais: cob.valorCents / 100,
+      liquidoReais: cob.liquidoCents / 100,
+      payerName: cob.payerName,
+      holdDays,
+    });
+  } catch (e) {
+    console.error('[card-checkout] aviso de venda aprovada falhou', e);
+  }
+}
+
 export async function sendCardDeliveryIfEnabled(db: DB, cardCobrancaId: string): Promise<void> {
   return sendDeliveryForLinkPayment(db, eq(linkPayments.cardCobrancaId, cardCobrancaId));
 }

@@ -350,6 +350,40 @@ export function transferReceivedEmail(name: string, amountReais: number, contrap
   return { subject, html, text };
 }
 
+/** Venda aprovada no cartão. Diferente do PIX, o dinheiro do cartão NÃO fica disponível na
+ *  hora: liquida na adquirente (D+32 sem antecipação) e só depois cumpre o hold. O e-mail
+ *  precisa dizer isso, senão o vendedor procura o valor no saldo e acha que sumiu. */
+export function cardSaleEmail(name: string, args: {
+  valorReais: number;
+  liquidoReais: number;
+  payerName: string;
+  holdDays: number;
+}): EmailContent {
+  const subject = 'Venda aprovada no cartão — LaranjaPay';
+  const appUrl = process.env.APP_URL ?? 'https://www.laranja.site';
+  const brl = (v: number) => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(v);
+  const valorFmt = brl(args.valorReais);
+  const liquidoFmt = brl(args.liquidoReais);
+  const html = contentShell({
+    preheader: `Venda de ${valorFmt} no cartão aprovada.`,
+    title: 'Venda aprovada no cartão!',
+    iconEmoji: '💳',
+    iconColor: '#FF6A00',
+    bodyParagraphs: [
+      `Olá ${name}, sua venda de <strong>${valorFmt}</strong> para ${args.payerName} foi aprovada.`,
+      `Valor líquido: <strong>${liquidoFmt}</strong>.`,
+      `O dinheiro entra no seu saldo disponível ${args.holdDays} dia(s) após a liquidação na adquirente — até lá ele aparece como saldo pendente em Vendas no cartão.`,
+    ],
+    ctaLabel: 'Ver vendas no cartão →',
+    ctaUrl: `${appUrl}/app/vendas-cartao`,
+  });
+  const text =
+    `Venda aprovada no cartão! Olá ${name}, sua venda de ${valorFmt} para ${args.payerName} foi aprovada. ` +
+    `Líquido: ${liquidoFmt}. O valor entra no saldo disponível ${args.holdDays} dia(s) após a liquidação na adquirente. ` +
+    `Veja em: ${appUrl}/app/vendas-cartao`;
+  return { subject, html, text };
+}
+
 export function loginAlertEmail(name: string, opts: {
   ip: string | null;
   country: string | null;

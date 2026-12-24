@@ -8,7 +8,7 @@ import {
   MessageCircle, Package, Workflow, Bot, Receipt, BarChart3, Users, Trophy, Gift,
   Code2, BellRing, Smartphone, ShieldCheck, HelpCircle, Headset, LogOut,
   PanelLeftClose, PanelLeftOpen, Bell, MoreHorizontal, Camera, ChevronDown,
-  Sparkles,
+  Sparkles, Search, BadgeCheck, Calculator, CalendarClock, Download, CreditCard,
 } from 'lucide-react'
 import ManagerDialog from './ManagerDialog'
 import AnnouncementModal from './AnnouncementModal'
@@ -17,6 +17,9 @@ import { listarNotificacoesFn, marcarLidaFn } from '@/lib/api/notificacoes.funct
 import { getAchievementsFn } from '@/lib/api/achievements.functions'
 import { logoutFn } from '@/lib/api/auth.functions'
 import { useIdleTimeout, clearRememberMe } from '@/hooks/useIdleTimeout'
+import { isStandalonePWA } from '@/lib/pwa'
+import { ImpersonationBanner } from '@/components/ImpersonationBanner'
+import { touchSessionFn } from '@/lib/api/session.functions'
 import laranjaPayIcon from '@/assets/laranajapay-icon.png'
 
 type NavItem = { label: string; icon: typeof Home; to?: string }
@@ -36,12 +39,16 @@ const NAV: NavGroup[] = [
     heading: 'Vendas',
     items: [
       { label: 'Link de pagamento', icon: Link2, to: '/app/links' },
+      { label: 'Scripts', icon: Download, to: '/scripts' },
       { label: 'Cobrar por Email', icon: Mail, to: '/app/cobrar-email' },
       { label: 'Cobrar por WhatsApp', icon: MessageCircle, to: '/app/cobrar-whatsapp' },
       { label: 'Produtos', icon: Package, to: '/app/produtos' },
       { label: 'Meus Fluxos', icon: Workflow, to: '/app/meus-fluxos' },
       { label: 'Meus Bots', icon: Bot, to: '/app/bots' },
       { label: 'Extrato', icon: Receipt, to: '/app/extrato' },
+      // Item próprio porque venda no cartão NÃO aparece no Extrato até o saldo ser liberado
+      // (o extrato lê `transacoes`, e cartão só vira transação na liberação pós-liquidação).
+      { label: 'Vendas no cartão', icon: CreditCard, to: '/app/vendas-cartao' },
       { label: 'Relatórios', icon: BarChart3, to: '/app/relatorios' },
       { label: 'Inscritos', icon: Users, to: '/app/inscritos' },
     ],
@@ -52,6 +59,16 @@ const NAV: NavGroup[] = [
       { label: 'Contatos', icon: Users, to: '/app/contatos' },
       { label: 'Conquistas', icon: Trophy, to: '/app/conquistas' },
       { label: 'Afiliados', icon: Gift, to: '/app/afiliados' },
+    ],
+  },
+  {
+    heading: 'Ferramentas',
+    items: [
+      { label: 'Consultar Chave PIX', icon: Search, to: '/app/consultar-chave' },
+      { label: 'Validar CPF/CNPJ', icon: BadgeCheck, to: '/app/validar-documento' },
+      { label: 'Simulador de Taxas', icon: Calculator, to: '/app/simulador-taxas' },
+      { label: 'Calculadora de Dia Útil', icon: CalendarClock, to: '/app/dia-util' },
+      { label: 'Selo LaranjaPay', icon: Sparkles, to: '/app/selo' },
     ],
   },
   {
@@ -90,6 +107,11 @@ const PAGE_TITLES: Record<string, string> = {
   '/app/contatos': 'Contatos',
   '/app/conquistas': 'Conquistas',
   '/app/afiliados': 'Afiliados',
+  '/app/consultar-chave': 'Consultar Chave PIX',
+  '/app/validar-documento': 'Validar CPF/CNPJ',
+  '/app/simulador-taxas': 'Simulador de Taxas',
+  '/app/dia-util': 'Calculadora de Dia Útil',
+  '/app/selo': 'Selo LaranjaPay',
   '/app/lovable': 'Créditos Infinitos Lovable',
   '/app/api': 'API',
   '/app/config/lembretes': 'Lembretes',
@@ -194,13 +216,27 @@ function PainelShellInner({ children }: { children: ReactNode }) {
     navigate({ to: '/auth' })
   }, [navigate])
 
-  useIdleTimeout(handleIdleLogout)
+  // Mesma sessão do AppShell: informa se é PWA instalado e lê a preferência de logout.
+  // A queryKey é compartilhada de propósito — os dois shells falam da mesma sessão.
+  const { data: sessionInfo } = useQuery({
+    queryKey: ['session-info'],
+    queryFn: () => touchSessionFn({ data: { standalone: isStandalonePWA() } }),
+    staleTime: Infinity,
+    retry: false,
+  })
+
+  useIdleTimeout(handleIdleLogout, {
+    mode: sessionInfo?.mode,
+    enabled: sessionInfo?.autoLogout.enabled,
+    minutes: sessionInfo?.autoLogout.minutes,
+  })
 
   const sidebarW = collapsed ? 'lg:w-[4.75rem]' : 'lg:w-64'
   const contentPad = collapsed ? 'lg:pl-[4.75rem]' : 'lg:pl-64'
 
   return (
     <div className="lp-cinematic min-h-dvh overflow-x-hidden bg-[#050505] text-white">
+      <ImpersonationBanner />
       {/* Sidebar desktop */}
       <aside className={`fixed inset-y-0 left-0 z-30 hidden flex-col border-r border-white/[0.06] bg-[#0a0705]/80 backdrop-blur-xl transition-[width] duration-300 lg:flex ${sidebarW}`}>
         <div className={`flex items-center py-5 ${collapsed ? 'justify-center px-2' : 'justify-between pl-5 pr-3'}`}>

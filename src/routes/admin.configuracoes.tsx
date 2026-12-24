@@ -2,8 +2,8 @@ import { useMemo, useState } from 'react';
 import { createFileRoute } from '@tanstack/react-router';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
-import { ShieldCheck, Mail, Wallet, KeyRound, Trash2, Sparkles } from 'lucide-react';
-import { getPlatformSettingsFn, setKycEnabledFn, setWalletSettingsFn, setTempPixKeyEnabledFn, setEfiPixKeyEnabledFn, sendKycFeeAnnouncementFn, setLovableSettingsFn } from '@/lib/api/admin-platform.functions';
+import { ShieldCheck, Mail, Wallet, KeyRound, Trash2, Wrench, Sparkles } from 'lucide-react';
+import { getPlatformSettingsFn, setKycEnabledFn, setWalletSettingsFn, setTempPixKeyEnabledFn, setEfiPixKeyEnabledFn, setMaintenanceModeFn, sendKycFeeAnnouncementFn, setLovableSettingsFn } from '@/lib/api/admin-platform.functions';
 import { getTempPixKeyPoolStatusFn, listTempPixKeysFn, deleteTempPixKeysFn, deleteAllTempPixKeysFn } from '@/lib/api/admin-temp-pix-key.functions';
 import { getEfiPixKeyPoolStatusFn } from '@/lib/api/admin-efi-pix-key.functions';
 import { Switch } from '@/components/ui/switch';
@@ -164,6 +164,17 @@ function Configuracoes() {
     onError: () => toast.error('Não foi possível atualizar a configuração.'),
   });
 
+  const maintenanceToggle = useMutation({
+    mutationFn: (enabled: boolean) => setMaintenanceModeFn({ data: { enabled } }),
+    onSuccess: (_r, enabled) => {
+      qc.setQueryData(['admin-platform-settings'], (old: typeof data) => (old ? { ...old, maintenanceMode: enabled } : old));
+      toast.success(enabled
+        ? 'Modo manutenção ATIVADO — o site inteiro está fora do ar para os usuários.'
+        : 'Modo manutenção desativado — o site voltou ao normal.');
+    },
+    onError: () => toast.error('Não foi possível atualizar o modo manutenção.'),
+  });
+
   const announcement = useMutation({
     mutationFn: () => sendKycFeeAnnouncementFn(),
     onSuccess: (r) => toast.success(`Enviado para ${r.sent} de ${r.total} usuários${r.failed ? ` (${r.failed} falharam)` : ''}.`),
@@ -253,6 +264,27 @@ function Configuracoes() {
   return (
     <div className="mx-auto max-w-2xl space-y-6">
       <PageHeader title="Configurações" subtitle="Parâmetros globais da plataforma." />
+
+      <div className={`flex items-start justify-between gap-4 rounded-3xl border p-5 transition-colors ${data?.maintenanceMode ? 'border-red-500/50 bg-red-500/5' : 'border-border bg-card'}`}>
+        <div className="flex items-start gap-3">
+          <span className={`mt-0.5 grid h-10 w-10 shrink-0 place-items-center rounded-xl ${data?.maintenanceMode ? 'bg-red-500/15 text-red-500' : 'bg-accent text-lp-orange'}`}>
+            <Wrench className="h-5 w-5" />
+          </span>
+          <div>
+            <p className="font-semibold text-foreground">Modo manutenção (global)</p>
+            <p className="mt-1 text-sm text-muted-foreground">
+              Ativado: <strong>qualquer pessoa</strong> que acessar o site vê uma tela de
+              manutenção. Você (admin) continua com acesso normal a <code>/admin</code> e ao
+              login para poder desligar. Use apenas durante manutenções reais.
+            </p>
+          </div>
+        </div>
+        <Switch
+          checked={!!data?.maintenanceMode}
+          disabled={isLoading || maintenanceToggle.isPending}
+          onCheckedChange={(v) => maintenanceToggle.mutate(v)}
+        />
+      </div>
 
       <div className="flex items-start justify-between gap-4 rounded-3xl border border-border bg-card p-5">
         <div className="flex items-start gap-3">

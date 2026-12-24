@@ -1,57 +1,27 @@
 import { createFileRoute } from '@tanstack/react-router';
 import type {} from '@tanstack/react-start';
+import { cronHandler } from '@/lib/server/cron-run';
 
-async function verifyQStashSignature(request: Request): Promise<boolean> {
-  const currentKey = process.env.QSTASH_CURRENT_SIGNING_KEY;
-  const nextKey = process.env.QSTASH_NEXT_SIGNING_KEY;
-
-  if (!currentKey && !nextKey) {
-    // No QStash keys configured — fall back to CRON_SECRET
-    const cronSecret = process.env.CRON_SECRET;
-    if (!cronSecret) return true;
-    return request.headers.get('authorization') === `Bearer ${cronSecret}`;
-  }
-
-  const signature = request.headers.get('upstash-signature');
-  if (!signature) return false;
-
-  const body = await request.text();
-  const url = request.url;
-
-  for (const key of [currentKey, nextKey].filter(Boolean) as string[]) {
-    try {
-      const [header, payload, sig] = signature.split('.');
-      const data = `${header}.${payload}`;
-      const encoder = new TextEncoder();
-      const cryptoKey = await crypto.subtle.importKey(
-        'raw',
-        encoder.encode(key),
-        { name: 'HMAC', hash: 'SHA-256' },
-        false,
-        ['verify'],
-      );
-      const sigBytes = Uint8Array.from(atob(sig.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
-      const valid = await crypto.subtle.verify('HMAC', cryptoKey, sigBytes, encoder.encode(data));
-      if (valid) return true;
-    } catch {
-      // try next key
-    }
-  }
-  return false;
-}
+/** GET e POST no mesmo handler: o disparo manual por curl usa GET, a Lambda usa POST.
+ *  `cronHandler` autoriza, executa e registra a execução em `cron_runs` (ver cron-run.ts) —
+ *  inclusive o try/catch, por isso o corpo aqui pode simplesmente lançar. */
+const handler = cronHandler('deliver-webhooks', async () => {
+  const { getDb } = await import('@/lib/server/db.server');
+  const { deliverPendingWebhooks } = await import('@/services/webhook-delivery');
+  const { limparCronRunsAntigos } = await import('@/services/cron-monitor');
+  const db = getDb();
+  await deliverPendingWebhooks(db);
+  // Retenção do próprio histórico de crons: este é o job diário mais barato para carregá-la.
+  // Sem isso, `temp-pix-key-maintenance` (1/min) sozinho escreve ~43k linhas/mês.
+  const limpeza = await limparCronRunsAntigos(db);
+  return { ok: true as const, cronRunsRemovidos: limpeza.removidos };
+});
 
 export const Route = createFileRoute('/api/cron/deliver-webhooks')({
   server: {
     handlers: {
-      POST: async ({ request }) => {
-        const authorized = await verifyQStashSignature(request.clone());
-        if (!authorized) return new Response('unauthorized', { status: 401 });
-
-        const { getDb } = await import('@/lib/server/db.server');
-        const { deliverPendingWebhooks } = await import('@/services/webhook-delivery');
-        await deliverPendingWebhooks(getDb());
-        return new Response('ok', { status: 200 });
-      },
+      GET: handler,
+      POST: handler,
     },
   },
 });

@@ -30,7 +30,7 @@ export async function truncateAll() {
       treasury_withdrawals, asaas_customers, provider_credentials,
       temporary_pix_key_receipts, temporary_pix_sessions, temporary_pix_keys,
       efi_pix_key_receipts, efi_pix_key_sessions, efi_pix_keys,
-      pix_dict_lookups,
+      pix_dict_lookups, dict_user_daily_quota,
       ledger_entries, transacoes,
       contatos, tickets, notificacoes, security_keys, contas, users,
       user_fees, fee_config,
@@ -42,7 +42,7 @@ export async function truncateAll() {
       mobile_refresh_tokens, login_attempts, verification_attempts,
       user_push_tokens, vendedores_destaque,
       tutorial_progress, tutorial_videos, tutorial_modules,
-      scripts, lovable_accounts
+      scripts, lovable_accounts, cron_runs
     RESTART IDENTITY CASCADE;
   `);
 }

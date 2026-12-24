@@ -18,6 +18,34 @@ export async function criarNotificacao(db: AnyDb, userId: string, input: CriarNo
   return row;
 }
 
+/** Notificação in-app + push nativo + web push, na mesma chamada — o trio que o Pix já
+ *  fazia à mão em cobranca.ts e no webhook-handler.
+ *
+ *  Best-effort por design: é sempre chamada depois de o dinheiro já ter sido movimentado, e
+ *  falha de push (token expirado, VAPID, rede) nunca pode derrubar o webhook ou o cron que a
+ *  invocou. Passe um `db` de verdade, não uma transação: isto faz I/O externo. */
+export async function notificarEPush(
+  db: DB, userId: string, input: CriarNotificacaoInput,
+): Promise<void> {
+  try {
+    await criarNotificacao(db, userId, input);
+  } catch (e) {
+    console.error('[notificarEPush] criarNotificacao falhou', e);
+  }
+  try {
+    const { sendPushToUser } = await import('@/services/push');
+    await sendPushToUser(db, userId, input.titulo, input.mensagem);
+  } catch (e) {
+    console.error('[notificarEPush] push nativo falhou', e);
+  }
+  try {
+    const { sendWebPushToUser } = await import('@/services/web-push');
+    await sendWebPushToUser(db, userId, input.titulo, input.mensagem);
+  } catch (e) {
+    console.error('[notificarEPush] web push falhou', e);
+  }
+}
+
 /** Lista as notificações do usuário, mais recentes primeiro. */
 export async function listarNotificacoes(db: DB, userId: string): Promise<Notificacao[]> {
   return db.select().from(notificacoes).where(eq(notificacoes.userId, userId)).orderBy(desc(notificacoes.createdAt));

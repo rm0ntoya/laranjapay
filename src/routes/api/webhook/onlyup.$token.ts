@@ -15,10 +15,11 @@ function safeEqual(a: string, b: string): boolean {
 /**
  * Webhook da OnlyUp.
  *
- * Dupla defesa:
- *  1) Token no PATH (ONLYUP_WEBHOOK_TOKEN) — embutido na webhookUrl configurada.
- *  2) Header customizado (ONLYUP_WEBHOOK_HEADER_NAME + ONLYUP_WEBHOOK_HEADER_VALUE)
- *     — configurado no painel OnlyUp. Validado se ambas as envs estiverem setadas.
+ * Dupla defesa (lida via provider_credentials, com fallback env var — ver
+ * src/services/provider-credentials.ts):
+ *  1) Token no PATH (onlyup.WEBHOOK_TOKEN) — embutido na webhookUrl configurada.
+ *  2) Header customizado (onlyup.WEBHOOK_HEADER_NAME + onlyup.WEBHOOK_HEADER_VALUE)
+ *     — configurado no painel OnlyUp. Validado se ambos estiverem preenchidos.
  *
  * Autentica e responde 200 para evitar retries da OnlyUp.
  */
@@ -32,13 +33,17 @@ export const Route = createFileRoute("/api/webhook/onlyup/$token")({
             headers: { "Content-Type": "application/json" },
           });
 
-        const expectedToken = process.env.ONLYUP_WEBHOOK_TOKEN;
+        const { getDb } = await import("@/lib/server/db.server");
+        const { getCredential } = await import("@/services/provider-credentials");
+        const db = getDb();
+
+        const expectedToken = await getCredential(db, "onlyup", "WEBHOOK_TOKEN");
         if (!expectedToken || !safeEqual(params.token, expectedToken)) {
           return unauthorized("unauthorized");
         }
 
-        const headerName = process.env.ONLYUP_WEBHOOK_HEADER_NAME;
-        const headerValue = process.env.ONLYUP_WEBHOOK_HEADER_VALUE;
+        const headerName = await getCredential(db, "onlyup", "WEBHOOK_HEADER_NAME");
+        const headerValue = await getCredential(db, "onlyup", "WEBHOOK_HEADER_VALUE");
         if (headerName && headerValue) {
           const allHeaders: Record<string, string> = {};
           request.headers.forEach((v, k) => { allHeaders[k] = v; });

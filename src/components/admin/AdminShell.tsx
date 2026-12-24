@@ -4,7 +4,7 @@ import type { ReactNode } from 'react';
 import {
   LayoutDashboard, Users, Percent, Bell, ShieldCheck, Gift, Coins, Settings,
   ArrowLeftRight, MessageCircle, Send, Trophy, KeyRound, CreditCard, Download,
-  Megaphone, FileBarChart, LogOut, PanelLeftClose, PanelLeftOpen, MoreHorizontal, X,
+  Megaphone, FileBarChart, LogOut, PanelLeftClose, PanelLeftOpen, MoreHorizontal, X, Timer,
 } from 'lucide-react';
 import { logoutFn } from '@/lib/api/auth.functions';
 
@@ -14,6 +14,10 @@ const NAV: NavItem[] = [
   { to: '/admin', label: 'Visão geral', icon: LayoutDashboard, enabled: true },
   { to: '/admin/usuarios', label: 'Usuários', icon: Users, enabled: true },
   { to: '/admin/transacoes', label: 'Transações', icon: ArrowLeftRight, enabled: true },
+  // Separado de Transações porque `card_cobrancas` é uma tabela à parte: uma venda no cartão
+  // só vira linha em `transacoes` (e portanto só aparece em /admin/transacoes) depois que o
+  // cron card-balance-release libera o saldo.
+  { to: '/admin/vendas-cartao', label: 'Vendas no Cartão', icon: CreditCard, enabled: true },
   { to: '/admin/relatorios', label: 'Relatórios', icon: FileBarChart, enabled: true },
   { to: '/admin/afiliados', label: 'Afiliados', icon: Gift, enabled: true },
   { to: '/admin/taxas', label: 'Taxas', icon: Percent, enabled: true },
@@ -21,6 +25,7 @@ const NAV: NavItem[] = [
   { to: '/admin/taxas-cartao', label: 'Taxas Cartão', icon: CreditCard, enabled: true },
   { to: '/admin/envio-em-massa', label: 'Envio em Massa', icon: Send, enabled: true },
   { to: '/admin/tesouraria', label: 'Tesouraria', icon: Coins, enabled: true },
+  { to: '/admin/crons', label: 'Crons', icon: Timer, enabled: true },
   { to: '/admin/configuracoes', label: 'Configurações', icon: Settings, enabled: true },
   { to: '/admin/integracoes', label: 'Integrações', icon: KeyRound, enabled: true },
   { to: '/admin/notificacoes-teste', label: 'Notificações', icon: Bell, enabled: true },

@@ -249,6 +249,292 @@ export const ENDPOINTS: ApiEndpoint[] = [
     responseExample: JSON.stringify({ success: true, message: 'logout realizado', request_id: 'uuid', timestamp: '2026-06-20T00:00:00Z' }, null, 2),
     errors: ['MISSING_REQUIRED_FIELD'],
   },
+  {
+    name: 'transaction_status',
+    method: 'GET',
+    path: '/api/v2/transactions/:id/status',
+    scope: null,
+    summary: 'Consulta o status de uma transação — cobrança (cash-in) OU envio (cash-out) — do próprio usuário. Status unificado: pending | paid | expired | processing | completed | failed.',
+    auth: "Bearer JWT mobile (auth_login). SÓ auth mobile — API app (access_token OAuth) recebe 403 FORBIDDEN. Só retorna transações do próprio usuário; id de terceiro ou inexistente → 404 NOT_FOUND (não vaza existência). paid_at só vem para cobranças (cash-in) já pagas.",
+    requestExample: `curl https://api.laranja.site/api/v2/transactions/TRANSACTION_ID/status \\
+  -H "Authorization: Bearer JWT_MOBILE"`,
+    responseExample: JSON.stringify({ success: true, status: 'paid', paid_at: '2026-06-20T00:05:00Z', request_id: 'uuid', timestamp: '2026-06-20T00:00:00Z' }, null, 2),
+    errors: ['UNAUTHORIZED', 'FORBIDDEN', 'NOT_FOUND'],
+  },
+  {
+    name: 'fees_preview',
+    method: 'POST',
+    path: '/api/v2/fees/preview',
+    scope: null,
+    summary: 'Simula a taxa de uma operação antes de confirmar. Retorna fee, net (quanto o recebedor recebe) e payer_pays (quanto sai/paga). Não movimenta saldo.',
+    auth: 'Bearer JWT mobile (auth_login). SÓ auth mobile — API app recebe 403 FORBIDDEN.',
+    requestBody: {
+      amount: 'number, obrigatório, em reais, positivo',
+      direction: "string, obrigatório, 'cashin' | 'cashout'",
+      wallet: "string, opcional, 'onlyup' | 'ggpix', default 'onlyup'",
+      fee_mode: "string, opcional, só cash-in: 'absorb' (default, taxa sai do valor recebido) | 'pass' (taxa somada ao que o pagador paga, pra você receber o valor cheio). Ignorado em cash-out.",
+    },
+    requestExample: `curl -X POST https://api.laranja.site/api/v2/fees/preview \\
+  -H "Authorization: Bearer JWT_MOBILE" \\
+  -H "Content-Type: application/json" \\
+  -d '{"amount": 100, "direction": "cashin", "wallet": "onlyup", "fee_mode": "absorb"}'`,
+    responseExample: JSON.stringify({ success: true, fee: 2.5, net: 97.5, payer_pays: 100, request_id: 'uuid', timestamp: '2026-06-20T00:00:00Z' }, null, 2),
+    errors: ['UNAUTHORIZED', 'FORBIDDEN', 'MISSING_REQUIRED_FIELD', 'INVALID_AMOUNT', 'INVALID_DIRECTION', 'INVALID_WALLET', 'INVALID_FEE_MODE'],
+  },
+  {
+    name: 'pix_decode',
+    method: 'POST',
+    path: '/api/v2/pix/decode',
+    scope: null,
+    summary: 'Decodifica um PIX copia-e-cola (payload EMV) e retorna dados do recebedor (chave, nome, valor quando presente). Decodificação é feita pela GGPix (chamada real ao provedor).',
+    auth: 'Bearer JWT mobile (auth_login). SÓ auth mobile — API app recebe 403 FORBIDDEN.',
+    requestBody: { emv: 'string, obrigatório, o payload copia-e-cola / QR (EMV)' },
+    requestExample: `curl -X POST https://api.laranja.site/api/v2/pix/decode \\
+  -H "Authorization: Bearer JWT_MOBILE" \\
+  -H "Content-Type: application/json" \\
+  -d '{"emv": "00020126..."}'`,
+    responseExample: JSON.stringify({ success: true, key: 'chave@pix.com', name: 'MARIA SOUZA', amount: 50, request_id: 'uuid', timestamp: '2026-06-20T00:00:00Z' }, null, 2),
+    errors: ['UNAUTHORIZED', 'FORBIDDEN', 'MISSING_REQUIRED_FIELD', 'INVALID_QR_CODE'],
+  },
+  {
+    name: 'cobranca_email',
+    method: 'POST',
+    path: '/api/v2/cobranca/email',
+    scope: null,
+    summary: 'Cria uma cobrança PIX e a envia por email ao destinatário (com lembretes opcionais).',
+    auth: 'Bearer JWT mobile (auth_login). SÓ auth mobile — API app recebe 403 FORBIDDEN. Exige conta verificada (KYC), senão NOT_VERIFIED.',
+    requestBody: {
+      amount: 'number, obrigatório, em reais, positivo',
+      recipient_email: 'string, obrigatório',
+      description: 'string, opcional, máx 140 caracteres',
+      wallet: "string, opcional, 'onlyup' | 'ggpix'",
+      primary_color: 'string, opcional, cor do template do email',
+      accent_color: 'string, opcional, cor de destaque do template',
+      reminders_enabled: 'boolean, opcional, default true — envia lembretes de cobrança não paga',
+    },
+    requestExample: `curl -X POST https://api.laranja.site/api/v2/cobranca/email \\
+  -H "Authorization: Bearer JWT_MOBILE" \\
+  -H "Content-Type: application/json" \\
+  -d '{"amount": 149.90, "recipient_email": "cliente@example.com", "description": "Pedido 123"}'`,
+    responseExample: JSON.stringify({ success: true, id: 'uuid', amount: 149.9, recipient_email: 'cliente@example.com', description: 'Pedido 123', status: 'pending', created_at: '2026-06-20T00:00:00Z', email_sent: true, request_id: 'uuid', timestamp: '2026-06-20T00:00:00Z' }, null, 2),
+    errors: ['UNAUTHORIZED', 'FORBIDDEN', 'NOT_VERIFIED', 'RATE_LIMITED', 'MISSING_REQUIRED_FIELD', 'INVALID_AMOUNT', 'AMOUNT_BELOW_MIN', 'INVALID_EMAIL', 'INVALID_DESCRIPTION', 'INVALID_WALLET', 'INVALID_PAYER_DOCUMENT', 'INVALID_PAYER_NAME'],
+  },
+  {
+    name: 'cobranca_whatsapp',
+    method: 'POST',
+    path: '/api/v2/cobranca/whatsapp',
+    scope: null,
+    summary: 'Cria uma cobrança PIX e a envia por WhatsApp ao destinatário. whatsapp_restricted indica se o número não pôde receber (restrição do WhatsApp).',
+    auth: 'Bearer JWT mobile (auth_login). SÓ auth mobile — API app recebe 403 FORBIDDEN. Exige conta verificada (KYC), senão NOT_VERIFIED.',
+    requestBody: {
+      amount: 'number, obrigatório, em reais, positivo',
+      recipient_phone: 'string, obrigatório, 10-15 caracteres (com DDI/DDD)',
+      description: 'string, opcional, máx 140 caracteres',
+      wallet: "string, opcional, 'onlyup' | 'ggpix'",
+      primary_color: 'string, opcional',
+      accent_color: 'string, opcional',
+      reminders_enabled: 'boolean, opcional, default true',
+    },
+    requestExample: `curl -X POST https://api.laranja.site/api/v2/cobranca/whatsapp \\
+  -H "Authorization: Bearer JWT_MOBILE" \\
+  -H "Content-Type: application/json" \\
+  -d '{"amount": 149.90, "recipient_phone": "5511999999999", "description": "Pedido 123"}'`,
+    responseExample: JSON.stringify({ success: true, id: 'uuid', amount: 149.9, recipient_phone: '5511999999999', description: 'Pedido 123', status: 'pending', created_at: '2026-06-20T00:00:00Z', whatsapp_sent: true, whatsapp_restricted: false, request_id: 'uuid', timestamp: '2026-06-20T00:00:00Z' }, null, 2),
+    errors: ['UNAUTHORIZED', 'FORBIDDEN', 'NOT_VERIFIED', 'RATE_LIMITED', 'MISSING_REQUIRED_FIELD', 'INVALID_AMOUNT', 'AMOUNT_BELOW_MIN', 'INVALID_PHONE', 'INVALID_DESCRIPTION', 'INVALID_WALLET', 'INVALID_PAYER_DOCUMENT', 'INVALID_PAYER_NAME'],
+  },
+  {
+    name: 'cobranca_list',
+    method: 'GET',
+    path: '/api/v2/cobranca/list',
+    scope: null,
+    summary: 'Lista as últimas 50 cobranças enviadas por email e/ou WhatsApp, ordenadas por data (mais recentes primeiro). Filtro opcional por canal.',
+    auth: 'Bearer JWT mobile (auth_login). SÓ auth mobile — API app recebe 403 FORBIDDEN.',
+    requestBody: {
+      channel: "query string, opcional, 'email' | 'whatsapp'. Omitido = ambos os canais.",
+    },
+    requestExample: `curl "https://api.laranja.site/api/v2/cobranca/list?channel=email" \\
+  -H "Authorization: Bearer JWT_MOBILE"`,
+    responseExample: JSON.stringify({ success: true, items: [{ id: 'uuid', channel: 'email', amount: 149.9, description: 'Pedido 123', recipient: 'cliente@example.com', status: 'pending', created_at: '2026-06-20T00:00:00Z', paid_at: null, sent_at: '2026-06-20T00:00:01Z' }], request_id: 'uuid', timestamp: '2026-06-20T00:00:00Z' }, null, 2),
+    errors: ['UNAUTHORIZED', 'FORBIDDEN', 'INVALID_CHANNEL'],
+  },
+  {
+    name: 'partner_accounts_create',
+    method: 'POST',
+    path: '/api/v2/partner/accounts',
+    scope: null,
+    summary: 'Cria uma subconta em nome de uma conta parceira habilitada (white-label) e retorna as credenciais de API dela. Rate limit: 30 contas/hora por dono de parceiro.',
+    auth: 'Bearer access_token (OAuth) de uma conta PARCEIRA habilitada (server-to-server). Auth mobile NÃO é aceita (403). O link de setup é enviado por email ao titular da nova conta — o setup_token nunca é retornado na resposta.',
+    requestBody: {
+      email: 'string, obrigatório',
+      cpf: 'string, obrigatório',
+      full_name: 'string, obrigatório',
+      username: 'string, opcional',
+      whatsapp: 'string, opcional',
+    },
+    requestExample: `curl -X POST https://api.laranja.site/api/v2/partner/accounts \\
+  -H "Authorization: Bearer ACCESS_TOKEN" \\
+  -H "Content-Type: application/json" \\
+  -d '{"email": "novo@example.com", "cpf": "12345678909", "full_name": "Novo Cliente"}'`,
+    responseExample: JSON.stringify({ success: true, account: { id: 'uuid', email: 'novo@example.com', username: 'novo' }, api_credentials: { client_id: 'cid_...', client_secret: 'csec_...', signing_key: 'sk_...' }, cashout_enabled: false, request_id: 'uuid', timestamp: '2026-06-20T00:00:00Z' }, null, 2),
+    errors: ['UNAUTHORIZED', 'FORBIDDEN', 'MISSING_REQUIRED_FIELD', 'PARTNER_NOT_ENABLED', 'INVALID_CPF', 'INVALID_EMAIL', 'INVALID_NAME', 'DUPLICATE_ACCOUNT', 'RATE_LIMITED'],
+  },
+  {
+    name: 'security_pin_status',
+    method: 'GET',
+    path: '/api/v2/security/pin-status',
+    scope: null,
+    summary: 'Informa se o usuário já cadastrou um PIN de segurança (pin_set true/false).',
+    auth: 'Bearer JWT mobile (auth_login). SÓ auth mobile — API app recebe 403 FORBIDDEN.',
+    requestExample: `curl https://api.laranja.site/api/v2/security/pin-status \\
+  -H "Authorization: Bearer JWT_MOBILE"`,
+    responseExample: JSON.stringify({ success: true, pin_set: true, request_id: 'uuid', timestamp: '2026-06-20T00:00:00Z' }, null, 2),
+    errors: ['UNAUTHORIZED', 'FORBIDDEN'],
+  },
+  {
+    name: 'security_pin_set',
+    method: 'POST',
+    path: '/api/v2/security/pin',
+    scope: null,
+    summary: 'Define ou altera o PIN de segurança do usuário. Se já existir PIN, currentPin é exigido pelo serviço para trocar.',
+    auth: 'Bearer JWT mobile (auth_login). SÓ auth mobile — API app recebe 403 FORBIDDEN.',
+    requestBody: {
+      pin: 'string, obrigatório, o novo PIN',
+      currentPin: 'string, opcional/condicional — obrigatório para TROCAR um PIN já existente',
+    },
+    requestExample: `curl -X POST https://api.laranja.site/api/v2/security/pin \\
+  -H "Authorization: Bearer JWT_MOBILE" \\
+  -H "Content-Type: application/json" \\
+  -d '{"pin": "1234", "currentPin": "0000"}'`,
+    responseExample: JSON.stringify({ success: true, message: 'PIN atualizado', request_id: 'uuid', timestamp: '2026-06-20T00:00:00Z' }, null, 2),
+    errors: ['UNAUTHORIZED', 'FORBIDDEN', 'MISSING_REQUIRED_FIELD', 'SECURITY_KEY_LOCKED', 'INVALID_SECURITY_KEY', 'INVALID_KEY_FORMAT', 'WEAK_KEY'],
+  },
+  {
+    name: 'devices_register',
+    method: 'POST',
+    path: '/api/v2/devices',
+    scope: null,
+    summary: 'Registra um token de push (Expo) do dispositivo para receber notificações.',
+    auth: 'Bearer JWT mobile (auth_login). SÓ auth mobile — API app recebe 403 FORBIDDEN.',
+    requestBody: {
+      expo_token: 'string, obrigatório, o Expo push token do dispositivo',
+      device_info: 'string, opcional, descrição do dispositivo',
+    },
+    requestExample: `curl -X POST https://api.laranja.site/api/v2/devices \\
+  -H "Authorization: Bearer JWT_MOBILE" \\
+  -H "Content-Type: application/json" \\
+  -d '{"expo_token": "ExponentPushToken[xxxx]", "device_info": "iPhone 15"}'`,
+    responseExample: JSON.stringify({ success: true, message: 'token registrado', request_id: 'uuid', timestamp: '2026-06-20T00:00:00Z' }, null, 2),
+    errors: ['UNAUTHORIZED', 'FORBIDDEN', 'MISSING_REQUIRED_FIELD'],
+  },
+  {
+    name: 'devices_delete',
+    method: 'DELETE',
+    path: '/api/v2/devices/:token',
+    scope: null,
+    summary: 'Remove um token de push (Expo) registrado do dispositivo. O token vai URL-encoded no path.',
+    auth: 'Bearer JWT mobile (auth_login). SÓ auth mobile — API app recebe 403 FORBIDDEN.',
+    requestExample: `curl -X DELETE "https://api.laranja.site/api/v2/devices/ExponentPushToken%5Bxxxx%5D" \\
+  -H "Authorization: Bearer JWT_MOBILE"`,
+    responseExample: JSON.stringify({ success: true, message: 'token removido', request_id: 'uuid', timestamp: '2026-06-20T00:00:00Z' }, null, 2),
+    errors: ['UNAUTHORIZED', 'FORBIDDEN', 'MISSING_REQUIRED_FIELD'],
+  },
+  {
+    name: 'auth_register',
+    method: 'POST',
+    path: '/api/v2/auth/register',
+    scope: null,
+    summary: 'Cria uma conta pelo app mobile. Retorna 201 com verification_required=true — o e-mail precisa ser verificado (auth_verify_email) antes do login.',
+    auth: 'Nenhuma — endpoint público de cadastro.',
+    requestBody: {
+      email: 'string, obrigatório, email válido',
+      password: 'string, obrigatório',
+      cpf: 'string, obrigatório',
+      fullName: 'string, opcional, máx 140 caracteres',
+    },
+    requestExample: `curl -X POST https://api.laranja.site/api/v2/auth/register \\
+  -H "Content-Type: application/json" \\
+  -d '{"email": "novo@example.com", "password": "Senha-Forte!123", "cpf": "12345678909", "fullName": "Novo Cliente"}'`,
+    responseExample: JSON.stringify({ success: true, user_id: 'uuid', verification_required: true, request_id: 'uuid', timestamp: '2026-06-20T00:00:00Z' }, null, 2),
+    errors: ['MISSING_REQUIRED_FIELD', 'EMAIL_IN_USE', 'CPF_IN_USE', 'CONFLICT', 'WEAK_PASSWORD', 'INVALID_CPF', 'INVALID_USERNAME', 'INVALID_INPUT'],
+  },
+  {
+    name: 'auth_verify_email',
+    method: 'POST',
+    path: '/api/v2/auth/verify-email',
+    scope: null,
+    summary: 'Confirma o e-mail da conta com o código enviado no cadastro. Código inválido → 401 INVALID_CODE.',
+    auth: 'Nenhuma — a credencial é o par email + code.',
+    requestBody: {
+      email: 'string, obrigatório',
+      code: 'string, obrigatório, o código recebido por e-mail',
+    },
+    requestExample: `curl -X POST https://api.laranja.site/api/v2/auth/verify-email \\
+  -H "Content-Type: application/json" \\
+  -d '{"email": "novo@example.com", "code": "123456"}'`,
+    responseExample: JSON.stringify({ success: true, message: 'e-mail verificado', request_id: 'uuid', timestamp: '2026-06-20T00:00:00Z' }, null, 2),
+    errors: ['MISSING_REQUIRED_FIELD', 'INVALID_CODE', 'RATE_LIMITED'],
+  },
+  {
+    name: 'auth_resend_code',
+    method: 'POST',
+    path: '/api/v2/auth/resend-code',
+    scope: null,
+    summary: 'Reenvia o código de verificação de e-mail. Resposta neutra (não revela se a conta existe).',
+    auth: 'Nenhuma.',
+    requestBody: { email: 'string, obrigatório' },
+    requestExample: `curl -X POST https://api.laranja.site/api/v2/auth/resend-code \\
+  -H "Content-Type: application/json" \\
+  -d '{"email": "novo@example.com"}'`,
+    responseExample: JSON.stringify({ success: true, message: 'se a conta existir, um novo código foi enviado', request_id: 'uuid', timestamp: '2026-06-20T00:00:00Z' }, null, 2),
+    errors: ['MISSING_REQUIRED_FIELD'],
+  },
+  {
+    name: 'auth_forgot_password',
+    method: 'POST',
+    path: '/api/v2/auth/forgot-password',
+    scope: null,
+    summary: 'Inicia a recuperação de senha: envia um código de reset por e-mail. Resposta neutra (não revela se a conta existe).',
+    auth: 'Nenhuma.',
+    requestBody: { email: 'string, obrigatório' },
+    requestExample: `curl -X POST https://api.laranja.site/api/v2/auth/forgot-password \\
+  -H "Content-Type: application/json" \\
+  -d '{"email": "fulano@example.com"}'`,
+    responseExample: JSON.stringify({ success: true, message: 'se a conta existir, um código de reset foi enviado', request_id: 'uuid', timestamp: '2026-06-20T00:00:00Z' }, null, 2),
+    errors: ['MISSING_REQUIRED_FIELD'],
+  },
+  {
+    name: 'auth_reset_password',
+    method: 'POST',
+    path: '/api/v2/auth/reset-password',
+    scope: null,
+    summary: 'Redefine a senha usando o código de reset (de auth_forgot_password). Código inválido → 401 INVALID_CODE.',
+    auth: 'Nenhuma — a credencial é o trio email + code + newPassword.',
+    requestBody: {
+      email: 'string, obrigatório',
+      code: 'string, obrigatório, o código de reset recebido por e-mail',
+      newPassword: 'string, obrigatório, mínimo 8 caracteres (senão WEAK_PASSWORD)',
+    },
+    requestExample: `curl -X POST https://api.laranja.site/api/v2/auth/reset-password \\
+  -H "Content-Type: application/json" \\
+  -d '{"email": "fulano@example.com", "code": "123456", "newPassword": "Nova-Senha!123"}'`,
+    responseExample: JSON.stringify({ success: true, message: 'senha alterada', request_id: 'uuid', timestamp: '2026-06-20T00:00:00Z' }, null, 2),
+    errors: ['MISSING_REQUIRED_FIELD', 'WEAK_PASSWORD', 'INVALID_CODE', 'RATE_LIMITED'],
+  },
+  {
+    name: 'auth_delete_account',
+    method: 'POST',
+    path: '/api/v2/auth/delete-account',
+    scope: null,
+    summary: 'Exclui a conta do próprio usuário (app mobile). Exige a senha atual; a conta precisa estar com saldo zerado (senão BALANCE_NOT_ZERO).',
+    auth: 'Bearer JWT mobile (auth_login). SÓ auth mobile — API app recebe 403 FORBIDDEN. O userId vem do JWT verificado, nunca do body.',
+    requestBody: { password: 'string, obrigatório, a senha atual da conta' },
+    requestExample: `curl -X POST https://api.laranja.site/api/v2/auth/delete-account \\
+  -H "Authorization: Bearer JWT_MOBILE" \\
+  -H "Content-Type: application/json" \\
+  -d '{"password": "Senha-Forte!123"}'`,
+    responseExample: JSON.stringify({ success: true, message: 'conta excluída', request_id: 'uuid', timestamp: '2026-06-20T00:00:00Z' }, null, 2),
+    errors: ['UNAUTHORIZED', 'FORBIDDEN', 'MISSING_REQUIRED_FIELD', 'INVALID_CREDENTIALS', 'BALANCE_NOT_ZERO', 'NOT_FOUND'],
+  },
 ];
 
 export function listEndpoints() {

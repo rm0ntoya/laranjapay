@@ -6,7 +6,7 @@ export class DomainError extends Error {
 }
 // Nomes de provedor (onlyup/ggpix/asaas) NUNCA podem chegar ao usuário final — vocabulário
 // público é principal/secundária/terciária (mesmo usado na API v2 e no dashboard).
-const PUBLIC_WALLET_LABEL: Record<string, string> = {
+export const PUBLIC_WALLET_LABEL: Record<string, string> = {
   onlyup: 'principal',
   ggpix: 'secundária',
   asaas: 'terciária',

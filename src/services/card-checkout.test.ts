@@ -19,7 +19,12 @@ import { setCardFeeConfig } from '@/services/card-fee';
 import * as schema from '@/db/schema';
 import type { AsaasCardChargeInput, AsaasCardClient } from '@/lib/payments/asaas/card';
 import type { AsaasCustomersClient } from '@/lib/payments/asaas/customers';
-import { criarCardCheckout, processCardWebhook, sendCardDeliveryIfEnabled } from './card-checkout';
+import {
+  avisarVendaCartaoAprovada,
+  criarCardCheckout,
+  processCardWebhook,
+  sendCardDeliveryIfEnabled,
+} from './card-checkout';
 
 // card_settings/card_fee_tiers são singletons globais (id fixo), sem FK pra `users` —
 // truncateAll() não os limpa (evitar TRUNCATE nessas tabelas quando testes rodam em paralelo
@@ -42,12 +47,14 @@ async function resetCardFeeDefaults() {
 
 vi.mock('@/lib/email/send', () => ({
   sendDeliveryEmail: vi.fn().mockResolvedValue(undefined),
+  sendCardSaleEmail: vi.fn().mockResolvedValue(undefined),
 }));
 
 // import pós-mock: pega a MESMA instância do vi.fn() acima (o factory do vi.mock roda
 // antes deste import ser resolvido — hoisting padrão do vitest).
-import { sendDeliveryEmail } from '@/lib/email/send';
+import { sendDeliveryEmail, sendCardSaleEmail } from '@/lib/email/send';
 const sendDeliveryEmailMock = vi.mocked(sendDeliveryEmail);
+const sendCardSaleEmailMock = vi.mocked(sendCardSaleEmail);
 
 // ── fakes ───────────────────────────────────────────────────────────────────
 
@@ -438,9 +445,10 @@ describe('processCardWebhook — RECEIVED / chargeback / refund', () => {
     const revs = await testDb.select().from(transacoes).where(eq(transacoes.idempotencyKey, `cardrev:${cardCobrancaId}`));
     expect(revs).toHaveLength(0);
 
-    // notificação in-app pro vendedor
-    const notifs = await testDb.select().from(notificacoes).where(eq(notificacoes.userId, user.id));
-    expect(notifs.some((n) => n.tipo === 'card_chargeback')).toBe(true);
+    // O aviso ao vendedor sai como DADO no retorno; quem entrega (in-app + push) é o
+    // webhook-handler, depois do commit — push é I/O externo e não pode rodar na transação.
+    expect(r.aviso).toMatchObject({ userId: user.id, tipo: 'card_chargeback' });
+    expect(r.aviso?.mensagem).toContain('chargeback');
 
     // evento NOVO de estorno não debita de novo
     await processCardWebhook(testDb, { providerEventId: 'evt_cb_2', cardCobrancaId, event: 'REFUNDED' });
@@ -688,5 +696,61 @@ describe('sendCardDeliveryIfEnabled (entrega digital cartão pós-pagamento)', (
     await sendCardDeliveryIfEnabled(testDb, res.cardCobrancaId);
 
     expect(sendDeliveryEmailMock).not.toHaveBeenCalled();
+  });
+});
+
+/** Avisos ao vendedor. Até 2026-08-05 uma venda no cartão não notificava nada: nem in-app,
+ *  nem push, nem e-mail — o vendedor só descobria abrindo /app/vendas-cartao. */
+describe('avisarVendaCartaoAprovada', () => {
+  beforeAll(async () => { await ensureMigrated(); });
+  beforeEach(async () => {
+    await truncateAll();
+    await setWalletSettings(testDb, { asaasEnabled: true });
+    await resetCardFeeDefaults();
+    sendCardSaleEmailMock.mockClear();
+  });
+
+  it('notifica in-app e manda e-mail com o líquido e o pagador', async () => {
+    const { user, cardCobrancaId } = await approvedCheckout();
+    sendCardSaleEmailMock.mockClear(); // o checkout síncrono já avisou; isolamos a chamada explícita
+
+    await avisarVendaCartaoAprovada(testDb, cardCobrancaId);
+
+    const notifs = await testDb.select().from(notificacoes).where(eq(notificacoes.userId, user.id));
+    const n = notifs.find((x) => x.tipo === 'card_venda_aprovada');
+    expect(n).toBeDefined();
+    expect(n!.titulo).toBe('Venda no cartão aprovada');
+
+    expect(sendCardSaleEmailMock).toHaveBeenCalledTimes(1);
+    const [to, , args] = sendCardSaleEmailMock.mock.calls[0];
+    expect(to).toBe(user.email);
+    expect(args.payerName).toBeTruthy();
+    expect(args.liquidoReais).toBeGreaterThan(0);
+  });
+
+  it('cobrança inexistente é no-op silencioso (não derruba webhook nem checkout)', async () => {
+    await expect(
+      avisarVendaCartaoAprovada(testDb, '00000000-0000-0000-0000-000000000000'),
+    ).resolves.toBeUndefined();
+    expect(sendCardSaleEmailMock).not.toHaveBeenCalled();
+  });
+
+  it('aprovação SÍNCRONA no checkout já avisa — sem depender do webhook', async () => {
+    const { user } = await approvedCheckout();
+
+    const notifs = await testDb.select().from(notificacoes).where(eq(notificacoes.userId, user.id));
+    expect(notifs.filter((x) => x.tipo === 'card_venda_aprovada')).toHaveLength(1);
+  });
+
+  it('PAYMENT_CONFIRMED numa venda já confirmada não sinaliza segundo aviso', async () => {
+    const { cardCobrancaId } = await approvedCheckout();
+    // a cobrança já está 'confirmed' (aprovação síncrona) — o webhook chega depois.
+    const r = await processCardWebhook(testDb, {
+      providerEventId: 'evt_conf_dup',
+      cardCobrancaId,
+      event: 'CONFIRMED',
+    });
+    expect(r.processed).toBe(true);
+    expect(r.vendaAprovadaId).toBeUndefined();
   });
 });

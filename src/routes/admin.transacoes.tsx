@@ -4,6 +4,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { X, Search, UserSearch, RotateCcw } from 'lucide-react';
 import { listarTransacoesAdminFn, obterTransacaoAdminFn, consultarPagadorFn, adminRetryEnvioFn } from '@/lib/api/admin-transacoes.functions';
+import { estornarTransacaoFn } from '@/lib/api/admin-estorno.functions';
 import { PageHeader } from '@/components/ui-pro/PageHeader';
 import { DataTable, type DataTableColumn } from '@/components/ui-pro/DataTable';
 import { EmptyState } from '@/components/ui-pro/EmptyState';
@@ -119,6 +120,8 @@ function Transacoes() {
   const [f, setF] = useState<Record<string, string>>({});
   const [page, setPage] = useState(0);
   const [selected, setSelected] = useState<string | null>(null);
+  const [estornoAlvo, setEstornoAlvo] = useState<TxItem | null>(null);
+  const [estornoMotivo, setEstornoMotivo] = useState('');
   const limit = 20;
   const queryClient = useQueryClient();
 
@@ -138,6 +141,19 @@ function Transacoes() {
       toast.error((err as { message?: string })?.message ?? 'Falha ao reenviar.');
       void queryClient.invalidateQueries({ queryKey: ['admin-transacoes'] });
     },
+  });
+
+  const estorno = useMutation({
+    mutationFn: (tx: TxItem) =>
+      estornarTransacaoFn({ data: { transacaoId: tx.id, motivo: estornoMotivo.trim() || undefined } }),
+    onSuccess: (r) => {
+      setEstornoAlvo(null);
+      setEstornoMotivo('');
+      const negativo = r.saldoDepoisCents < 0 ? ` Saldo do usuário ficou negativo: ${brl(r.saldoDepoisCents)}.` : '';
+      toast.success(`Estorno aplicado — ${brl(r.debitadoCents)} debitado.${negativo}`);
+      void queryClient.invalidateQueries({ queryKey: ['admin-transacoes'] });
+    },
+    onError: (err) => toast.error((err as { message?: string })?.message ?? 'Falha ao estornar.'),
   });
 
   const columns: DataTableColumn<TxItem>[] = useMemo(() => [
@@ -162,6 +178,14 @@ function Transacoes() {
           <RotateCcw className="h-3.5 w-3.5" />
           {retry.isPending && retry.variables === tx.id ? 'Reenviando…' : 'Tentar novamente'}
         </button>
+      ) : tx.direcao === 'cash_in' && tx.estado === 'completed' ? (
+        <button
+          onClick={(e) => { e.stopPropagation(); setEstornoAlvo(tx); }}
+          title={`Estornar ${brl(tx.valorBaseCents)} — o comprador contestou no banco`}
+          className="inline-flex items-center gap-1.5 rounded-lg border border-destructive/40 px-2.5 py-1.5 text-xs font-semibold text-destructive transition-colors hover:bg-destructive/10"
+        >
+          Remover saldo
+        </button>
       ) : null,
     },
   ], [retry]);
@@ -185,6 +209,58 @@ function Transacoes() {
           <div className="flex gap-2">
             <button disabled={page === 0} onClick={() => setPage((p) => p - 1)} className="rounded-lg border border-border px-3 py-1.5 disabled:opacity-40">Anterior</button>
             <button disabled={!data.hasMore} onClick={() => setPage((p) => p + 1)} className="rounded-lg border border-border px-3 py-1.5 disabled:opacity-40">Próxima</button>
+          </div>
+        </div>
+      )}
+
+      {estornoAlvo && (
+        <div className="fixed inset-0 z-50 grid place-items-center bg-black/70 p-4" role="dialog" aria-modal="true">
+          <div className="w-full max-w-lg rounded-2xl border border-border bg-card p-6">
+            <h2 className="text-lg font-semibold text-destructive">Remover saldo desta transação</h2>
+            <p className="mt-2 text-sm text-muted-foreground">
+              Use quando o comprador contestou o pagamento no banco. O usuário é notificado de que
+              o comprador solicitou o estorno.
+            </p>
+
+            <dl className="mt-4 space-y-1.5 rounded-xl border border-border bg-background p-3 text-sm">
+              <div className="flex justify-between"><dt className="text-muted-foreground">Usuário</dt><dd>{estornoAlvo.usuarioEmail}</dd></div>
+              <div className="flex justify-between"><dt className="text-muted-foreground">Contraparte</dt><dd>{estornoAlvo.contraparte ?? '—'}</dd></div>
+              <div className="flex justify-between"><dt className="text-muted-foreground">Valor</dt><dd className="tabular-nums">{brl(estornoAlvo.valorBaseCents)}</dd></div>
+              <div className="flex justify-between"><dt className="text-muted-foreground">Carteira</dt><dd>{estornoAlvo.provider}</dd></div>
+            </dl>
+
+            <p className="mt-3 rounded-xl border border-warning/30 bg-warning/10 p-3 text-xs text-warning">
+              É debitado o valor LÍQUIDO que entrou no saldo. Se o usuário já sacou, o saldo dele
+              ficará NEGATIVO.
+            </p>
+
+            <label className="mt-4 block text-sm">
+              <span className="text-muted-foreground">Motivo (opcional, fica no log de auditoria)</span>
+              <input
+                value={estornoMotivo}
+                onChange={(e) => setEstornoMotivo(e.target.value)}
+                maxLength={300}
+                placeholder="Ex.: contestação no emissor, protocolo 12345"
+                className="mt-1 w-full rounded-xl border border-border bg-background px-3 py-2 text-sm"
+              />
+            </label>
+
+            <div className="mt-5 flex justify-end gap-3">
+              <button
+                onClick={() => { setEstornoAlvo(null); setEstornoMotivo(''); }}
+                disabled={estorno.isPending}
+                className="rounded-xl border border-border px-4 py-2 text-sm hover:bg-muted disabled:opacity-50"
+              >
+                Cancelar
+              </button>
+              <button
+                onClick={() => estorno.mutate(estornoAlvo)}
+                disabled={estorno.isPending}
+                className="rounded-xl bg-destructive px-4 py-2 text-sm font-semibold text-destructive-foreground disabled:opacity-50"
+              >
+                {estorno.isPending ? 'Estornando...' : 'Confirmar estorno'}
+              </button>
+            </div>
           </div>
         </div>
       )}

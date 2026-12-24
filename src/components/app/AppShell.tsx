@@ -38,6 +38,9 @@ import { listarNotificacoesFn, marcarLidaFn } from "@/lib/api/notificacoes.funct
 import { logoutFn } from "@/lib/api/auth.functions";
 import { getPartnerStatusFn } from "@/lib/api/partner.functions";
 import { useIdleTimeout, clearRememberMe } from "@/hooks/useIdleTimeout";
+import { isStandalonePWA } from "@/lib/pwa";
+import { ImpersonationBanner } from "@/components/ImpersonationBanner";
+import { touchSessionFn } from "@/lib/api/session.functions";
 import { VerificationBanner } from "@/components/app/VerificationBanner";
 import { WhatsappPromptBanner } from "@/components/app/WhatsappPromptBanner";
 import { TransferProvider, useTransfer } from "@/components/app/TransferModals";
@@ -210,6 +213,16 @@ function Shell({ children }: { children: ReactNode }) {
   });
   const partnerEnabled = partnerStatus?.enabled ?? false;
 
+  // Informa ao servidor se estamos rodando como PWA instalado e recebe de volta o modo da
+  // sessão + a preferência de logout automático. Roda uma vez por carregamento: é o que
+  // migra quem já estava logado antes da feature e corrige quem instalou o app depois.
+  const { data: sessionInfo } = useQuery({
+    queryKey: ["session-info"],
+    queryFn: () => touchSessionFn({ data: { standalone: isStandalonePWA() } }),
+    staleTime: Infinity,
+    retry: false,
+  });
+
   const runAction = (action: NavAction) => (action === "send" ? openSend() : openReceive());
 
   const navGroups: SidebarNavGroup[] = [
@@ -248,13 +261,18 @@ function Shell({ children }: { children: ReactNode }) {
     navigate({ to: "/auth" });
   }, [navigate]);
 
-  useIdleTimeout(handleIdleLogout);
+  useIdleTimeout(handleIdleLogout, {
+    mode: sessionInfo?.mode,
+    enabled: sessionInfo?.autoLogout.enabled,
+    minutes: sessionInfo?.autoLogout.minutes,
+  });
 
   const sidebarW = collapsed ? "lg:w-[4.75rem]" : "lg:w-60";
   const contentPad = collapsed ? "lg:pl-[4.75rem]" : "lg:pl-60";
 
   return (
     <div className="lp-cinematic min-h-dvh bg-background">
+      <ImpersonationBanner />
       {/* Desktop sidebar */}
       <aside
         className={cn(

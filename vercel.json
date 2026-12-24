@@ -1,26 +1,4 @@
 {
-  "crons": [
-    {
-      "path": "/api/cron/deliver-webhooks",
-      "schedule": "0 0 * * *"
-    },
-    {
-      "path": "/api/cron/liberar-comissoes",
-      "schedule": "0 3 * * *"
-    },
-    {
-      "path": "/api/cron/funnel-jobs",
-      "schedule": "0 6 * * *"
-    },
-    {
-      "path": "/api/cron/boleto-reminders",
-      "schedule": "0 9 * * *"
-    },
-    {
-      "path": "/api/cron/card-balance-release",
-      "schedule": "0 4 * * *"
-    }
-  ],
   "redirects": [
     {
       "source": "/",

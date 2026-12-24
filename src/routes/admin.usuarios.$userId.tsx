@@ -2,13 +2,15 @@ import { createFileRoute, Link } from '@tanstack/react-router';
 import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
-import { ArrowLeft, UserSearch } from 'lucide-react';
+import { ArrowLeft, Eye, Minus, Plus, ShieldAlert, UserSearch } from 'lucide-react';
 import type { WalletId } from '@/lib/payments/types';
 import {
-  detalheUsuarioFn, suspenderUsuarioFn, reativarUsuarioFn, ajustarLimiteFn, revisarKycFn, montarDossieFn, creditarSaldoFn,
+  detalheUsuarioFn, suspenderUsuarioFn, reativarUsuarioFn, ajustarLimiteFn, revisarKycFn, montarDossieFn,
+  creditarSaldoFn, debitarSaldoFn, saldoPorCarteiraFn,
 } from '@/lib/api/admin-usuarios.functions';
 import { getUserFeesFn, setUserFeesFn, clearUserFeesFn } from '@/lib/api/admin-taxas.functions';
 import { setPartnerEnabledFn } from '@/lib/api/partner.functions';
+import { impersonarUsuarioFn } from '@/lib/api/admin-impersonate.functions';
 import { listarTransacoesAdminFn, consultarPagadorFn } from '@/lib/api/admin-transacoes.functions';
 import { dossiePdf } from '@/lib/admin/dossie-pdf';
 import { PageHeader } from '@/components/ui-pro/PageHeader';
@@ -29,6 +31,109 @@ const ESTADO_COLOR: Record<string, string> = {
   pending_payment: 'text-warning', processing: 'text-muted-foreground', confirmed: 'text-success',
   completed: 'text-success', failed: 'text-destructive', rejected: 'text-destructive', expired: 'text-muted-foreground',
 };
+
+/** Mesmos nomes públicos usados em app.receber.tsx — o usuário nunca vê o provedor real. */
+const WALLET_LABEL: Record<WalletId, string> = {
+  onlyup: 'PIX Principal', ggpix: 'PIX Plus', asaas: 'PIX Turbo', efi: 'PIX Temporário',
+};
+const WALLETS: WalletId[] = ['onlyup', 'ggpix', 'asaas', 'efi'];
+
+/** Crédito/débito manual por carteira — mostra o saldo real de cada uma (getSaldoPorCarteira,
+ *  a mesma fonte que trava saque por carteira em debitCashOut) pra admin decidir de onde tirar/
+ *  pôr sem precisar adivinhar. Substitui os 3 prompt()/confirm() encadeados que existiam antes:
+ *  sem visibilidade do saldo, sem opção de débito, e MUITO fácil de errar carteira (a escolha
+ *  binária onlyup/ggpix era um confirm() sem rótulo nos botões). */
+function SaldoPorCarteiraCard({ userId, onDone }: { userId: string; onDone: () => void }) {
+  const [wallet, setWallet] = useState<WalletId>('onlyup');
+  const [valor, setValor] = useState('');
+  const [motivo, setMotivo] = useState('');
+
+  const qc = useQueryClient();
+  const { data: saldos, isLoading } = useQuery({
+    queryKey: ['admin-saldo-carteira', userId],
+    queryFn: () => saldoPorCarteiraFn({ data: { userId } }),
+  });
+
+  const cents = Math.round((parseFloat(valor.replace(',', '.')) || 0) * 100);
+  const podeEnviar = cents > 0 && motivo.trim().length >= 3;
+
+  const invalidarTudo = () => {
+    onDone();
+    qc.invalidateQueries({ queryKey: ['admin-saldo-carteira', userId] });
+  };
+
+  const creditar = useMutation({
+    mutationFn: () => creditarSaldoFn({ data: { userId, wallet, cents, motivo: motivo.trim() } }),
+    onSuccess: () => { toast.success(`Creditado ${brl(cents)} em ${WALLET_LABEL[wallet]}`); setValor(''); setMotivo(''); invalidarTudo(); },
+    onError: (e: Error) => toast.error(e.message || 'Não foi possível creditar.'),
+  });
+  const debitar = useMutation({
+    mutationFn: () => debitarSaldoFn({ data: { userId, wallet, cents, motivo: motivo.trim() } }),
+    onSuccess: () => { toast.success(`Debitado ${brl(cents)} de ${WALLET_LABEL[wallet]}`); setValor(''); setMotivo(''); invalidarTudo(); },
+    onError: (e: Error) => toast.error(e.message || 'Não foi possível debitar (saldo insuficiente na carteira?).'),
+  });
+
+  const pending = creditar.isPending || debitar.isPending;
+
+  return (
+    <div className="rounded-2xl border border-border bg-card p-4">
+      <p className="text-sm font-semibold text-foreground">Creditar / debitar saldo por carteira</p>
+      <p className="mt-1 text-xs text-muted-foreground">Ajuste manual. O motivo aparece no extrato do usuário.</p>
+
+      <div className="mt-3 grid gap-2 sm:grid-cols-4">
+        {WALLETS.map((w) => (
+          <button
+            key={w}
+            type="button"
+            onClick={() => setWallet(w)}
+            className={`rounded-xl border px-3 py-2 text-left text-sm transition-colors ${
+              wallet === w ? 'border-lp-orange bg-lp-orange/10' : 'border-border hover:bg-muted/40'
+            }`}
+          >
+            <p className="text-xs text-muted-foreground">{WALLET_LABEL[w]}</p>
+            <p className="font-semibold tabular-nums">{isLoading ? '…' : brl(saldos?.[w] ?? 0)}</p>
+          </button>
+        ))}
+      </div>
+
+      <div className="mt-3 grid gap-2 sm:grid-cols-[160px_1fr]">
+        <input
+          value={valor}
+          onChange={(e) => setValor(e.target.value)}
+          placeholder="Valor (R$)"
+          inputMode="decimal"
+          className="rounded-xl border border-border bg-background px-3 py-2 text-sm outline-none focus:border-lp-orange"
+        />
+        <input
+          value={motivo}
+          onChange={(e) => setMotivo(e.target.value)}
+          placeholder="Motivo (aparece no extrato do usuário)"
+          className="rounded-xl border border-border bg-background px-3 py-2 text-sm outline-none focus:border-lp-orange"
+        />
+      </div>
+
+      <div className="mt-3 flex flex-wrap gap-2">
+        <button
+          onClick={() => creditar.mutate()}
+          disabled={!podeEnviar || pending}
+          className="inline-flex items-center gap-1.5 rounded-xl border border-success px-4 py-2 text-sm font-medium text-success disabled:opacity-50"
+        >
+          <Plus className="h-3.5 w-3.5" /> Creditar {cents > 0 ? brl(cents) : ''} em {WALLET_LABEL[wallet]}
+        </button>
+        <button
+          onClick={() => {
+            if (!confirm(`Confirma debitar ${brl(cents)} de ${WALLET_LABEL[wallet]}?`)) return;
+            debitar.mutate();
+          }}
+          disabled={!podeEnviar || pending}
+          className="inline-flex items-center gap-1.5 rounded-xl border border-destructive px-4 py-2 text-sm font-medium text-destructive disabled:opacity-50"
+        >
+          <Minus className="h-3.5 w-3.5" /> Debitar {cents > 0 ? brl(cents) : ''} de {WALLET_LABEL[wallet]}
+        </button>
+      </div>
+    </div>
+  );
+}
 
 function LinhaTransacao({ tx }: { tx: { id: string; direcao: string; estado: string; valorBaseCents: number; provider: string; contraparte: string | null; providerRef: string | null; createdAt: string | Date } }) {
   const [aberto, setAberto] = useState(false);
@@ -71,6 +176,18 @@ function DetalheUsuario() {
   const { data: u } = useQuery({ queryKey: ['admin-usuario', userId], queryFn: () => detalheUsuarioFn({ data: { userId } }) });
   const inval = () => qc.invalidateQueries({ queryKey: ['admin-usuario', userId] });
 
+  const [confirmarAcesso, setConfirmarAcesso] = useState(false);
+  const impersonar = useMutation({
+    mutationFn: () => impersonarUsuarioFn({ data: { userId } }),
+    onSuccess: () => {
+      // A sessão passou a ser de outro usuário: qualquer cache em memória é da conta errada.
+      // Hard reload em vez de navigate — garante que nada do admin sobreviva na tela.
+      qc.clear();
+      window.location.href = '/app';
+    },
+    onError: (err) => toast.error(err instanceof Error ? err.message : 'Não foi possível acessar a conta.'),
+  });
+
   const suspender = useMutation({ mutationFn: () => suspenderUsuarioFn({ data: { userId } }), onSuccess: () => { toast.success('Suspenso'); inval(); } });
   const reativar = useMutation({ mutationFn: () => reativarUsuarioFn({ data: { userId } }), onSuccess: () => { toast.success('Reativado'); inval(); } });
   const aprovarKyc = useMutation({ mutationFn: () => revisarKycFn({ data: { userId, decisao: 'approved' } }), onSuccess: () => { toast.success('KYC aprovado'); inval(); } });
@@ -83,12 +200,6 @@ function DetalheUsuario() {
     mutationFn: (enabled: boolean) => setPartnerEnabledFn({ data: { userId, enabled } }),
     onSuccess: () => { toast.success('Modo parceiro atualizado'); inval(); },
   });
-  const creditarSaldo = useMutation({
-    mutationFn: (p: { wallet: 'onlyup' | 'ggpix'; cents: number; motivo: string }) => creditarSaldoFn({ data: { userId, ...p } }),
-    onSuccess: () => { toast.success('Saldo creditado'); inval(); },
-    onError: () => toast.error('Não foi possível creditar o saldo.'),
-  });
-
   const [feeWallet, setFeeWallet] = useState<WalletId>('onlyup');
   const { data: uf } = useQuery({ queryKey: ['admin-userfees', userId, feeWallet], queryFn: () => getUserFeesFn({ data: { userId, wallet: feeWallet } }) });
   const salvarFee = useMutation({
@@ -130,6 +241,16 @@ function DetalheUsuario() {
             <Link to="/admin/usuarios" className="inline-flex items-center gap-1.5 rounded-xl border border-border px-3 py-2 text-sm font-medium">
               <ArrowLeft className="h-4 w-4" /> Voltar
             </Link>
+            {u.role !== 'admin' && (
+              <button
+                onClick={() => setConfirmarAcesso(true)}
+                disabled={impersonar.isPending}
+                title="Entrar na conta deste usuário para dar suporte"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-amber-500 px-4 py-2 text-sm font-medium text-amber-500 hover:bg-amber-500/10 disabled:opacity-50"
+              >
+                <Eye className="h-4 w-4" /> Acessar conta
+              </button>
+            )}
             {u.status === 'active'
               ? <button onClick={() => suspender.mutate()} className="rounded-xl border border-destructive px-4 py-2 text-sm font-medium text-destructive">Suspender</button>
               : <button onClick={() => reativar.mutate()} className="rounded-xl border border-success px-4 py-2 text-sm font-medium text-success">Reativar</button>}
@@ -181,26 +302,14 @@ function DetalheUsuario() {
         <button onClick={() => rejeitarKyc.mutate()} className="rounded-xl border border-border px-4 py-2 text-sm">Rejeitar KYC</button>
         <button onClick={() => { const v = prompt('Novo limite diário (R$):', String(u.dailyLimitCents / 100)); if (v) limite.mutate(Math.round(parseFloat(v.replace(',', '.')) * 100)); }} className="rounded-xl border border-border px-4 py-2 text-sm">Ajustar limite ({brl(u.dailyLimitCents)})</button>
         <button
-          onClick={() => {
-            const wallet = confirm('OK = PIX Principal · Cancelar = PIX Plus') ? 'onlyup' : 'ggpix';
-            const v = prompt('Valor a creditar (R$):', '');
-            if (!v) return;
-            const motivo = prompt('Motivo (aparece no extrato do usuário):', 'Crédito de teste');
-            if (!motivo) return;
-            creditarSaldo.mutate({ wallet, cents: Math.round(parseFloat(v.replace(',', '.')) * 100), motivo });
-          }}
-          disabled={creditarSaldo.isPending}
-          className="rounded-xl border border-success px-4 py-2 text-sm font-medium text-success disabled:opacity-60"
-        >
-          Creditar saldo
-        </button>
-        <button
           onClick={() => partner.mutate(!u.partnerEnabled)}
           className={`rounded-xl border px-4 py-2 text-sm ${u.partnerEnabled ? 'border-lp-orange text-lp-orange' : 'border-border'}`}
         >
           {u.partnerEnabled ? 'Desativar modo parceiro' : 'Ativar modo parceiro'}
         </button>
       </div>
+
+      <SaldoPorCarteiraCard userId={userId} onDone={inval} />
 
       <div className="flex flex-wrap gap-2">
         <button onClick={exportarPdf} className="rounded-xl bg-gradient-brand px-4 py-2 text-sm font-semibold text-primary-foreground">Exportar dossiê (PDF)</button>
@@ -241,6 +350,45 @@ function DetalheUsuario() {
           </div>
         )}
       </div>
+
+      {confirmarAcesso && (
+        <div className="fixed inset-0 z-50 grid place-items-center bg-black/70 p-4" role="dialog" aria-modal="true">
+          <div className="w-full max-w-lg rounded-2xl border border-border bg-card p-6">
+            <div className="flex items-center gap-2">
+              <ShieldAlert className="h-5 w-5 text-amber-500" />
+              <h2 className="text-lg font-semibold">Acessar a conta deste usuário</h2>
+            </div>
+            <p className="mt-2 text-sm text-muted-foreground">
+              Você vai navegar no LaranjaPay exatamente como <strong>{u.email}</strong> vê: painel,
+              vendas, saldo e configurações.
+            </p>
+
+            <ul className="mt-4 space-y-1.5 rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-xs text-amber-200">
+              <li>• Qualquer ação feita aqui acontece <strong>de verdade</strong>, em nome dele — inclusive saques e transferências.</li>
+              <li>• A entrada e a saída ficam registradas no log de auditoria com o seu usuário.</li>
+              <li>• Enquanto estiver na conta dele, você não terá acesso às telas de admin.</li>
+              <li>• A sessão de suporte expira sozinha após 1 hora sem uso.</li>
+            </ul>
+
+            <div className="mt-5 flex justify-end gap-3">
+              <button
+                onClick={() => setConfirmarAcesso(false)}
+                disabled={impersonar.isPending}
+                className="rounded-xl border border-border px-4 py-2 text-sm hover:bg-muted disabled:opacity-50"
+              >
+                Cancelar
+              </button>
+              <button
+                onClick={() => impersonar.mutate()}
+                disabled={impersonar.isPending}
+                className="rounded-xl bg-amber-500 px-4 py-2 text-sm font-semibold text-black disabled:opacity-50"
+              >
+                {impersonar.isPending ? 'Entrando...' : 'Entrar na conta'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

@@ -1,7 +1,7 @@
 import { createFileRoute, useRouter } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
-import { KeyRound, Lock, LogOut, Eye, EyeOff, ShieldCheck, ShieldAlert, Smartphone, Copy, Loader2, AlertTriangle, Bell, RefreshCcw } from "lucide-react";
+import { KeyRound, Lock, LogOut, Eye, EyeOff, ShieldCheck, ShieldAlert, Smartphone, Copy, Loader2, AlertTriangle, Bell, RefreshCcw, Clock } from "lucide-react";
 import QRCode from "qrcode";
 import { z } from "zod";
 import { definirPinFn, statusSegurancaFn, atualizarPerfilFn, atualizarComunicadosFn } from "@/lib/api/seguranca.functions";
@@ -9,7 +9,8 @@ import { changePasswordFn } from "@/lib/api/verification.functions";
 import { start2faFn, enable2faFn, disable2faFn, status2faFn } from "@/lib/api/two-factor.functions";
 import { contestarKycFn } from "@/lib/api/kyc.functions";
 import { uploadAssetFn } from "@/lib/api/link-asset.functions";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { getSessionInfoFn, setAutoLogoutFn } from "@/lib/api/session.functions";
 import { formatWhatsapp } from "@/lib/masks";
 import { Switch } from "@/components/ui/switch";
 import { PageHeader } from "@/components/ui-pro/PageHeader";
@@ -98,6 +99,172 @@ function ComunicadosCard({ receberComunicados }: { receberComunicados: boolean }
       </div>
     </section>
   );
+}
+
+const PRESETS_INATIVIDADE = [
+  { label: "5 min", minutes: 5 },
+  { label: "15 min", minutes: 15 },
+  { label: "30 min", minutes: 30 },
+  { label: "1 hora", minutes: 60 },
+  { label: "4 horas", minutes: 240 },
+  { label: "8 horas", minutes: 480 },
+] as const;
+
+const MIN_INATIVIDADE = 5;
+const MAX_INATIVIDADE = 30 * 24 * 60; // 30 dias — mesmo teto validado no servidor
+
+/** Logout automático por inatividade. Vale só no navegador: quando o app está instalado na
+ *  tela inicial (`mode === 'app'`), a sessão dura 90 dias deslizantes e este card explica
+ *  isso em vez de fingir que o ajuste tem efeito ali. */
+function SessaoCard() {
+  const queryClient = useQueryClient();
+  const { data, isLoading } = useQuery({
+    queryKey: ["auto-logout-pref"],
+    queryFn: () => getSessionInfoFn(),
+  });
+
+  const [enabled, setEnabled] = useState<boolean | null>(null);
+  const [minutes, setMinutes] = useState<number | null>(null);
+  const [custom, setCustom] = useState("");
+
+  // Só semeia o estado local uma vez, quando a preferência chega do servidor.
+  useEffect(() => {
+    if (!data) return;
+    setEnabled((atual) => atual ?? data.autoLogout.enabled);
+    setMinutes((atual) => atual ?? data.autoLogout.minutes);
+  }, [data]);
+
+  const mut = useMutation({
+    mutationFn: (pref: { enabled: boolean; minutes: number }) => setAutoLogoutFn({ data: pref }),
+    onSuccess: (_res, pref) => {
+      queryClient.invalidateQueries({ queryKey: ["auto-logout-pref"] });
+      queryClient.invalidateQueries({ queryKey: ["session-info"] });
+      toast.success(
+        pref.enabled ? `Você será desconectado após ${legendaMinutos(pref.minutes)} sem atividade.` : "Logout automático desativado.",
+      );
+    },
+    onError: (err) => {
+      // Reverte para o que está salvo no servidor.
+      setEnabled(data?.autoLogout.enabled ?? true);
+      setMinutes(data?.autoLogout.minutes ?? MIN_INATIVIDADE);
+      toast.error(err instanceof Error && err.message ? err.message : "Não foi possível salvar a preferência.");
+    },
+  });
+
+  const isApp = data?.mode === "app";
+  const valorEnabled = enabled ?? data?.autoLogout.enabled ?? true;
+  const valorMinutes = minutes ?? data?.autoLogout.minutes ?? MIN_INATIVIDADE;
+
+  const salvar = (next: { enabled: boolean; minutes: number }) => {
+    setEnabled(next.enabled);
+    setMinutes(next.minutes);
+    mut.mutate(next);
+  };
+
+  const aplicarCustom = () => {
+    const parsed = Number.parseInt(custom, 10);
+    if (!Number.isFinite(parsed) || parsed < MIN_INATIVIDADE || parsed > MAX_INATIVIDADE) {
+      toast.error(`Informe um valor entre ${MIN_INATIVIDADE} e ${MAX_INATIVIDADE} minutos.`);
+      return;
+    }
+    setCustom("");
+    salvar({ enabled: true, minutes: parsed });
+  };
+
+  return (
+    <section className="rounded-3xl border border-white/[0.08] bg-black/40 p-6 backdrop-blur-xl">
+      <div className="mb-2 flex items-center gap-3">
+        <span className="grid h-10 w-10 place-items-center rounded-xl bg-[#ff6a00]/15 text-[#ff8a3d]"><Clock className="h-5 w-5" /></span>
+        <div className="flex-1">
+          <h2 className="font-mono text-[13px] uppercase tracking-[0.14em] text-white">Sessão</h2>
+          <p className="text-xs text-white/50">
+            {isApp
+              ? "Você está no app instalado: continua conectado até sair manualmente."
+              : "Desconectar automaticamente depois de um tempo sem atividade."}
+          </p>
+        </div>
+        <Switch
+          checked={valorEnabled}
+          disabled={isLoading || mut.isPending}
+          onCheckedChange={(v) => salvar({ enabled: v, minutes: valorMinutes })}
+          aria-label="Logout automático por inatividade"
+        />
+      </div>
+
+      {valorEnabled && (
+        <div className="mt-4 space-y-3">
+          <div className="flex flex-wrap gap-2">
+            {PRESETS_INATIVIDADE.map((p) => (
+              <button
+                key={p.minutes}
+                onClick={() => salvar({ enabled: true, minutes: p.minutes })}
+                disabled={mut.isPending}
+                className={
+                  valorMinutes === p.minutes
+                    ? "rounded-xl bg-gradient-to-r from-[#ff6a00] to-[#ff8a3d] px-3 py-2 text-xs font-semibold text-white disabled:opacity-60"
+                    : "rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2 text-xs text-white/70 hover:bg-white/[0.06] disabled:opacity-60"
+                }
+              >
+                {p.label}
+              </button>
+            ))}
+          </div>
+
+          <div className="flex items-center gap-2">
+            <input
+              type="number"
+              inputMode="numeric"
+              min={MIN_INATIVIDADE}
+              max={MAX_INATIVIDADE}
+              value={custom}
+              onChange={(e) => setCustom(e.target.value)}
+              placeholder="Outro valor (minutos)"
+              className="h-10 flex-1 rounded-xl border border-white/10 bg-white/[0.03] px-3 text-sm text-white outline-none placeholder:text-white/30 focus:border-[#ff6a00]"
+            />
+            <button
+              onClick={aplicarCustom}
+              disabled={mut.isPending || custom.trim() === ""}
+              className="h-10 rounded-xl border border-white/10 px-4 text-sm text-white hover:bg-white/[0.05] disabled:opacity-50"
+            >
+              Aplicar
+            </button>
+          </div>
+
+          <p className="text-xs text-white/40">
+            Atual: <span className="text-white/70">{legendaMinutos(valorMinutes)}</span> sem atividade.
+          </p>
+
+          {valorMinutes > 24 * 60 && (
+            <p className="flex items-start gap-1.5 rounded-xl border border-amber-400/25 bg-amber-400/10 p-3 text-xs text-amber-100/80">
+              <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-300" />
+              Mais de 24 horas conectado é arriscado em aparelho compartilhado — qualquer pessoa com acesso ao
+              dispositivo entra na sua conta sem senha.
+            </p>
+          )}
+        </div>
+      )}
+
+      {!valorEnabled && !isApp && (
+        <p className="mt-4 flex items-start gap-1.5 rounded-xl border border-amber-400/25 bg-amber-400/10 p-3 text-xs text-amber-100/80">
+          <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-300" />
+          Sem logout automático, sua sessão neste navegador segue ativa até você sair manualmente.
+        </p>
+      )}
+    </section>
+  );
+}
+
+function legendaMinutos(m: number): string {
+  if (m < 60) return `${m} min`;
+  if (m % (24 * 60) === 0) {
+    const dias = m / (24 * 60);
+    return dias === 1 ? "1 dia" : `${dias} dias`;
+  }
+  if (m % 60 === 0) {
+    const horas = m / 60;
+    return horas === 1 ? "1 hora" : `${horas} horas`;
+  }
+  return `${Math.floor(m / 60)}h${String(m % 60).padStart(2, "0")}`;
 }
 
 function AlterarSenhaCard() {
@@ -703,6 +870,9 @@ function Seguranca() {
 
           {/* 2FA */}
           <TwoFactorCard />
+
+          {/* Logout automático por inatividade (só navegador) */}
+          <SessaoCard />
 
           {/* Chave de segurança */}
           <section className="rounded-3xl border border-white/[0.08] bg-black/40 p-6 backdrop-blur-xl">

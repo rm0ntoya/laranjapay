@@ -1,0 +1,12 @@
+{
+  "name": "btc-wallet-tool",
+  "private": true,
+  "type": "module",
+  "description": "Gerador/verificador de carteira Bitcoin BIP39+BIP84 — isolado do gateway de proposito",
+  "dependencies": {
+    "bip39": "^3.1.0",
+    "bip32": "^5.0.0",
+    "tiny-secp256k1": "^2.2.3",
+    "bitcoinjs-lib": "^6.1.7"
+  }
+}

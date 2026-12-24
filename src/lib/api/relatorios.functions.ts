@@ -17,7 +17,7 @@ export const getRelatoriosFn = createServerFn({ method: 'GET' })
   .inputValidator(relatoriosInputSchema)
   .handler(async ({ context, data }) => {
     const { getDb } = await import('@/lib/server/db.server');
-    const { obterRelatorio, obterAnalyticsRelatorio } = await import('@/services/relatorios');
+    const { obterRelatorio, obterAnalyticsRelatorio, obterRelatorioCartao } = await import('@/services/relatorios');
     const { centsToReais } = await import('@/adapters/money');
 
     const db = getDb();
@@ -34,9 +34,13 @@ export const getRelatoriosFn = createServerFn({ method: 'GET' })
     const deStr = new Date(new Date(`${ateStr}T00:00:00.000Z`).getTime() - (dias - 1) * DIA_MS)
       .toISOString().slice(0, 10);
 
-    const [resultado, analytics] = await Promise.all([
+    const [resultado, analytics, cartao] = await Promise.all([
       obterRelatorio(db, userId, { de: deStr, ate: ateStr, agrupamento: 'dia' }),
       obterAnalyticsRelatorio(db, userId, { de: deStr, ate: ateStr }),
+      // Cartão vem de `card_cobrancas`, não de `transacoes` — sem esta chamada o relatório
+      // ignora as vendas no cartão até o cron liberar o saldo (D+32), e as recusadas nunca
+      // apareceriam.
+      obterRelatorioCartao(db, userId, { de: deStr, ate: ateStr }),
     ]);
 
     // Série pronta pro TrendChart (ui-pro): "date" em ISO (yyyy-mm-dd), "value" em reais.
@@ -71,6 +75,31 @@ export const getRelatoriosFn = createServerFn({ method: 'GET' })
         cashIn: round2(centsToReais(c.cashInCents)),
         cashOut: round2(centsToReais(c.cashOutCents)),
       })),
+      cartao: {
+        totalTentativas: cartao.totalTentativas,
+        qtdAprovadas: cartao.qtdAprovadas,
+        qtdRecusadas: cartao.qtdRecusadas,
+        qtdEstornadas: cartao.qtdEstornadas,
+        taxaAprovacaoPct: cartao.taxaAprovacaoPct,
+        taxaRecusaPct: cartao.taxaRecusaPct,
+        volumeAprovado: round2(centsToReais(cartao.volumeAprovadoCents)),
+        liquidoAprovado: round2(centsToReais(cartao.liquidoAprovadoCents)),
+        taxas: round2(centsToReais(cartao.taxasCents)),
+        ticketMedio: round2(centsToReais(cartao.ticketMedioCents)),
+        aLiberar: round2(centsToReais(cartao.aLiberarCents)),
+        porStatus: cartao.porStatus.map((s) => ({
+          status: s.status,
+          qtd: s.qtd,
+          valor: round2(centsToReais(s.valorCents)),
+          pctQtd: s.pctQtd,
+        })),
+        porParcelamento: cartao.porParcelamento.map((p) => ({
+          installmentCount: p.installmentCount,
+          qtd: p.qtd,
+          valor: round2(centsToReais(p.valorCents)),
+        })),
+        topMotivosRecusa: cartao.topMotivosRecusa,
+      },
     };
   });
 

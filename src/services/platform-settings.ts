@@ -15,6 +15,18 @@ export async function setKycEnabled(db: DB, enabled: boolean): Promise<void> {
   await db.insert(platformSettings).values(values).onConflictDoUpdate({ target: platformSettings.id, set: values });
 }
 
+/** Sem linha 'global' ainda = manutenção desligada por padrão. */
+export async function isMaintenanceMode(db: DB): Promise<boolean> {
+  const [r] = await db.select({ v: platformSettings.maintenanceMode }).from(platformSettings).where(eq(platformSettings.id, 'global'));
+  return r?.v ?? false;
+}
+
+export async function setMaintenanceMode(db: DB, enabled: boolean): Promise<void> {
+  const values = { id: 'global' as const, maintenanceMode: enabled, updatedAt: new Date() };
+  await db.insert(platformSettings).values(values)
+    .onConflictDoUpdate({ target: platformSettings.id, set: { maintenanceMode: enabled, updatedAt: new Date() } });
+}
+
 export interface WalletSettings {
   onlyupEnabled: boolean;
   ggpixEnabled: boolean;

@@ -43,7 +43,7 @@ describe('MCP server (/mcp)', () => {
     expect(body.result.serverInfo.name).toBe('laranjapay-api-docs');
   });
 
-  it('lista as 6 tools em tools/list', async () => {
+  it('lista as 7 tools em tools/list', async () => {
     await initialize();
     const res = await POST({
       request: mcpRequest(
@@ -59,6 +59,7 @@ describe('MCP server (/mcp)', () => {
       'get_error_codes',
       'get_security_guide',
       'get_wallets',
+      'get_webhooks',
       'list_endpoints',
     ]);
   });
@@ -78,7 +79,7 @@ describe('MCP server (/mcp)', () => {
     expect(tool.description).toContain('auth_logout');
   });
 
-  it('tools/call list_endpoints retorna os 9 endpoints', async () => {
+  it('tools/call list_endpoints retorna os 28 endpoints', async () => {
     await initialize();
     const res = await POST({
       request: mcpRequest(
@@ -88,7 +89,7 @@ describe('MCP server (/mcp)', () => {
     });
     const body = await res.json();
     const parsed = JSON.parse(body.result.content[0].text);
-    expect(parsed).toHaveLength(9);
+    expect(parsed).toHaveLength(28);
   });
 
   it('tools/call get_endpoint com auth_login retorna os dados reais do endpoint novo (Task 5)', async () => {

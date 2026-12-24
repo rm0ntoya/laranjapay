@@ -49,6 +49,9 @@ export interface UsuarioDetalhe extends UsuarioListItem {
   saldoTotalCents: number;
   movimentadoPorCarteira: Record<string, number>;
   partnerEnabled: boolean;
+  /** Usado pela tela de admin para esconder "Acessar conta" quando o alvo é outro admin
+   *  (impersonar admin é bloqueado no servidor — aqui é só não oferecer o botão). */
+  role: 'user' | 'admin';
 }
 
 export async function detalheUsuario(db: DB, userId: string): Promise<UsuarioDetalhe | null> {
@@ -62,7 +65,7 @@ export async function detalheUsuario(db: DB, userId: string): Promise<UsuarioDet
   const saldoALiberarCents = await getSaldoPendenteCartao(db, userId);
   return {
     id: u.id, fullName: u.fullName, email: u.email, username: u.username, cpf: u.cpf,
-    status: u.status, kycStatus: u.kycStatus, createdAt: u.createdAt,
+    status: u.status, kycStatus: u.kycStatus, createdAt: u.createdAt, role: u.role,
     saldoDisponivelCents, saldoALiberarCents,
     saldoTotalCents: saldoDisponivelCents + saldoALiberarCents,
     dailyLimitCents: Number(c?.dailyLimitCents ?? 0),

@@ -1,83 +1,36 @@
-import { createFileRoute } from "@tanstack/react-router";
-import type {} from "@tanstack/react-start";
+import { createFileRoute } from '@tanstack/react-router';
+import type {} from '@tanstack/react-start';
+import { cronHandler } from '@/lib/server/cron-run';
 
-async function verifyQStashSignature(request: Request): Promise<boolean> {
-  const currentKey = process.env.QSTASH_CURRENT_SIGNING_KEY;
-  const nextKey = process.env.QSTASH_NEXT_SIGNING_KEY;
+/** GET e POST no mesmo handler: o disparo manual por curl usa GET, a Lambda usa POST.
+ *  `cronHandler` autoriza, executa e registra a execução em `cron_runs` (ver cron-run.ts). */
+const handler = cronHandler('boleto-reminders', async () => {
+  const { db } = await import('@/db/client');
+  const { findDueBoletoReminders, sendBoletoReminder } = await import('@/services/boleto-reminders');
 
-  if (!currentKey && !nextKey) {
-    // No QStash keys configured — fall back to CRON_SECRET
-    const cronSecret = process.env.CRON_SECRET;
-    if (!cronSecret) return true;
-    return request.headers.get("authorization") === `Bearer ${cronSecret}`;
-  }
-
-  const signature = request.headers.get("upstash-signature");
-  if (!signature) return false;
-
-  const body = await request.text();
-  const url = request.url;
-
-  for (const key of [currentKey, nextKey].filter(Boolean) as string[]) {
+  const due = await findDueBoletoReminders(db, new Date());
+  let sent = 0;
+  let failed = 0;
+  // O try/catch POR ITEM continua: um lembrete que falha não pode abortar a fila inteira.
+  // Já a falha do lote todo sobe para o cronHandler, que registra e devolve 500.
+  for (const item of due) {
     try {
-      const [header, payload, sig] = signature.split(".");
-      const data = `${header}.${payload}`;
-      const encoder = new TextEncoder();
-      const cryptoKey = await crypto.subtle.importKey(
-        "raw",
-        encoder.encode(key),
-        { name: "HMAC", hash: "SHA-256" },
-        false,
-        ["verify"],
-      );
-      const sigBytes = Uint8Array.from(atob(sig.replace(/-/g, "+").replace(/_/g, "/")), (c) =>
-        c.charCodeAt(0),
-      );
-      const valid = await crypto.subtle.verify("HMAC", cryptoKey, sigBytes, encoder.encode(data));
-      if (valid) return true;
-    } catch {
-      // try next key
+      const result = await sendBoletoReminder(db, item.boleto, item.kind);
+      if (result.sent) sent += 1;
+      else failed += 1;
+    } catch (e) {
+      failed += 1;
+      console.error('[cron/boleto-reminders] falha ao enviar lembrete individual:', e);
     }
   }
-  return false;
-}
+  return { ok: true as const, due: due.length, sent, failed };
+});
 
-export const Route = createFileRoute("/api/cron/boleto-reminders")({
+export const Route = createFileRoute('/api/cron/boleto-reminders')({
   server: {
     handlers: {
-      POST: async ({ request }) => {
-        const authorized = await verifyQStashSignature(request.clone());
-        if (!authorized) return new Response("unauthorized", { status: 401 });
-
-        const { db } = await import("@/db/client");
-        const { findDueBoletoReminders, sendBoletoReminder } = await import("@/services/boleto-reminders");
-
-        try {
-          const due = await findDueBoletoReminders(db, new Date());
-          let sent = 0;
-          let failed = 0;
-          for (const item of due) {
-            try {
-              const result = await sendBoletoReminder(db, item.boleto, item.kind);
-              if (result.sent) sent += 1;
-              else failed += 1;
-            } catch (e) {
-              failed += 1;
-              console.error("[cron/boleto-reminders] falha ao enviar lembrete individual:", e);
-            }
-          }
-          return new Response(JSON.stringify({ ok: true, due: due.length, sent, failed }), {
-            status: 200,
-            headers: { "Content-Type": "application/json" },
-          });
-        } catch (e) {
-          console.error("[cron/boleto-reminders] falhou:", e);
-          return new Response(JSON.stringify({ ok: false, error: String(e) }), {
-            status: 500,
-            headers: { "Content-Type": "application/json" },
-          });
-        }
-      },
+      GET: handler,
+      POST: handler,
     },
   },
 });

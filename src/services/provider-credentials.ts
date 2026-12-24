@@ -3,7 +3,7 @@ import type { DB } from '@/db/client';
 import { providerCredentials } from '@/db/schema';
 import { encryptSecret, decryptSecret, maskToken } from '@/lib/crypto/secret-box';
 
-export type Provider = 'asaas' | 'ggpix' | 'didit' | 'imgbb' | 'efi';
+export type Provider = 'asaas' | 'ggpix' | 'didit' | 'imgbb' | 'efi' | 'onlyup';
 
 export const ENV_VAR_MAP: Record<Provider, Record<string, string>> = {
   asaas: {
@@ -36,6 +36,28 @@ export const ENV_VAR_MAP: Record<Provider, Record<string, string>> = {
     WEBHOOK_BEARER_TOKEN: 'GGPIXAPI_WEBHOOK_BEARER_TOKEN',
     WEBHOOK_HMAC_SECRET: 'GGPIXAPI_WEBHOOK_HMAC_SECRET',
     BASE_URL: 'GGPIXAPI_BASE_URL',
+  },
+  // OnlyUp — DUAS credenciais distintas, não intercambiáveis: "API QRCodes" (cash-in,
+  // api.pix.onlyup.com.br) e "API Contas" (cash-out, accounts.onlyup.com.br). Cada uma tem
+  // client_id/secret PRÓPRIOS e certificado mTLS PRÓPRIO (.pfx guardado como base64, mesmo
+  // padrão de efi.CERT_BASE64). O client_id de cash-in NÃO autentica na API de Contas.
+  onlyup: {
+    CLIENT_ID: 'ONLYUP_CLIENT_ID',
+    CLIENT_SECRET: 'ONLYUP_CLIENT_SECRET',
+    CASHIN_PFX_B64: 'ONLYUP_CASHIN_PFX_B64',
+    CASHIN_PFX_PASS: 'ONLYUP_CASHIN_PFX_PASS',
+    // Chave Pix da própria plataforma que RECEBE os cash-ins (cobranças nascem nela).
+    CASHIN_PIX_KEY: 'ONLYUP_CASHIN_PIX_KEY',
+    ACCOUNTS_CLIENT_ID: 'ONLYUP_ACCOUNTS_CLIENT_ID',
+    ACCOUNTS_CLIENT_SECRET: 'ONLYUP_ACCOUNTS_CLIENT_SECRET',
+    CASHOUT_PFX_B64: 'ONLYUP_CASHOUT_PFX_B64',
+    CASHOUT_PFX_PASS: 'ONLYUP_CASHOUT_PFX_PASS',
+    // Token no PATH de /api/webhook/onlyup/:token — mesma defesa do webhook GGPix/Asaas.
+    WEBHOOK_TOKEN: 'ONLYUP_WEBHOOK_TOKEN',
+    // Header customizado configurado no painel da OnlyUp; só é validado se AMBOS estiverem
+    // preenchidos (defesa opcional em cima do token de path).
+    WEBHOOK_HEADER_NAME: 'ONLYUP_WEBHOOK_HEADER_NAME',
+    WEBHOOK_HEADER_VALUE: 'ONLYUP_WEBHOOK_HEADER_VALUE',
   },
   didit: {
     API_KEY: 'DIDIT_API_KEY',
@@ -136,6 +158,9 @@ async function invalidateProviderClients(provider: Provider): Promise<void> {
   } else if (provider === 'efi') {
     const { invalidateEfiClients } = await import('@/lib/payments/instance');
     invalidateEfiClients();
+  } else if (provider === 'onlyup') {
+    const { invalidateOnlyUpClient } = await import('@/lib/payments/instance');
+    invalidateOnlyUpClient();
   }
 }
 

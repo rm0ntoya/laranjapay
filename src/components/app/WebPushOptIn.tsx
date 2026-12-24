@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { BellRing } from "lucide-react";
 import { registerWebPushFn, unregisterWebPushFn } from "@/lib/api/web-push.functions";
+import { isStandalonePWA } from "@/lib/pwa";
 
 function urlBase64ToUint8Array(base64String: string): Uint8Array {
   const padding = "=".repeat((4 - (base64String.length % 4)) % 4);
@@ -21,8 +22,9 @@ export function WebPushOptIn() {
       setState("unsupported");
       return;
     }
-    const isStandalone = window.matchMedia("(display-mode: standalone)").matches;
-    if (!isStandalone) {
+    // isStandalonePWA cobre também o legado `navigator.standalone` do iOS — só com
+    // display-mode, o iPhone instalado caía em "not-installed" e nunca via o botão.
+    if (!isStandalonePWA()) {
       setState("not-installed");
       return;
     }

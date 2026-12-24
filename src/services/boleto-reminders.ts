@@ -30,7 +30,11 @@ export async function findDueBoletoReminders(db: DB, _now: Date): Promise<DueBol
       eq(boletoCobrancas.status, 'pending'),
       isNull(col),
       sql`${boletoCobrancas.payerEmail} IS NOT NULL`,
-      sql`${boletoCobrancas.dueDate} = ((now() AT TIME ZONE 'America/Sao_Paulo')::date + ${offset})`,
+      // `${offset}` vira um parâmetro bindado ($n) e o Postgres não consegue inferir o tipo
+      // em `date + $n` — sem o cast a query inteira falha com
+      // `operator is not unique: date + unknown`, derrubando o cron todo (era o 500 do
+      // /api/cron/boleto-reminders, invisível enquanto nenhum cron rodava em produção).
+      sql`${boletoCobrancas.dueDate} = ((now() AT TIME ZONE 'America/Sao_Paulo')::date + ${offset}::int)`,
     ));
     for (const boleto of rows) out.push({ boleto, kind });
   }

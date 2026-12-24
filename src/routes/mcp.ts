@@ -6,6 +6,7 @@ import { listEndpoints, getEndpoint } from '@/lib/api-docs/endpoints';
 import { getErrorCodes } from '@/lib/api-docs/errors';
 import { getSecurityGuide } from '@/lib/api-docs/security';
 import { getBestPractices } from '@/lib/api-docs/best-practices';
+import { getWebhooksGuide } from '@/lib/api-docs/webhooks';
 
 const WALLETS = [
   {
@@ -95,6 +96,17 @@ function buildServer(): McpServer {
     },
     async () => ({
       content: [{ type: 'text', text: getBestPractices() }],
+    }),
+  );
+
+  server.registerTool(
+    'get_webhooks',
+    {
+      title: 'Get Webhooks (Postback)',
+      description: 'Contrato dos webhooks/postback que a LaranjaPay ENVIA ao seu servidor pra confirmar cash-in/cash-out: eventos (cashin.confirmed, cashout.confirmed, cashout.failed), corpo JSON, headers, verificação da assinatura HMAC-SHA256, retries e idempotência. É o mecanismo oficial de confirmação de depósito server-to-server (a URL é configurada no painel, por app de API).',
+    },
+    async () => ({
+      content: [{ type: 'text', text: getWebhooksGuide() }],
     }),
   );
 

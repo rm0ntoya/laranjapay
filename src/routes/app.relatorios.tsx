@@ -2,7 +2,7 @@ import { createFileRoute, useRouter } from "@tanstack/react-router";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { motion } from "framer-motion";
-import { Hash, Receipt, RefreshCcw, TrendingUp, Wallet } from "lucide-react";
+import { CheckCircle2, Clock, CreditCard, Hash, Receipt, RefreshCcw, TrendingUp, Wallet, XCircle } from "lucide-react";
 import { formatBRL } from "@/lib/mock-data";
 import { getRelatoriosFn, type PeriodoRelatorio } from "@/lib/api/relatorios.functions";
 import { GlassCard } from "@/components/ui-pro/glass/GlassCard";
@@ -152,6 +152,9 @@ function RelatoriosBody({ data }: { data: RelatoriosData }) {
         </GlassCard>
       </div>
 
+      {/* Cartão de crédito — vive em card_cobrancas, fora de `transacoes` */}
+      <CartaoSection cartao={data.cartao} />
+
       {/* Top contrapartes */}
       <GlassCard>
         <p className="mb-4 text-sm font-semibold text-white">Top contrapartes</p>
@@ -277,6 +280,122 @@ function Donut({
           );
         })}
       </ul>
+    </div>
+  );
+}
+
+const CARD_STATUS_LABELS: Record<string, string> = {
+  aprovadas: "Aprovadas (aguardando liquidação)",
+  liquidadas: "Liquidadas (em prazo de liberação)",
+  liberadas: "Liberadas no saldo",
+  recusadas: "Recusadas",
+  estornadas: "Estornadas / chargeback",
+  processando: "Processando",
+};
+
+const CARD_STATUS_COLOR: Record<string, string> = {
+  aprovadas: "text-amber-300",
+  liquidadas: "text-sky-300",
+  liberadas: "text-emerald-300",
+  recusadas: "text-red-300",
+  estornadas: "text-red-400",
+  processando: "text-white/50",
+};
+
+/** Vendas no cartão. Seção própria porque o cartão não passa por `transacoes`: uma venda
+ *  aprovada hoje só vira linha de extrato quando o cron libera o saldo (D+32 sem
+ *  antecipação), e as recusadas nunca viram — mas são justamente elas que explicam
+ *  faturamento perdido. */
+function CartaoSection({ cartao }: { cartao: RelatoriosData["cartao"] }) {
+  if (cartao.totalTentativas === 0) {
+    return (
+      <GlassCard>
+        <p className="mb-1 text-sm font-semibold text-white">Cartão de crédito</p>
+        <BreakdownEmpty text="Nenhuma tentativa de pagamento no cartão neste período." />
+      </GlassCard>
+    );
+  }
+
+  const aprovacaoCor =
+    cartao.taxaAprovacaoPct >= 80 ? "text-emerald-300"
+      : cartao.taxaAprovacaoPct >= 60 ? "text-amber-300"
+        : "text-red-300";
+
+  return (
+    <div className="space-y-6">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <GlassStat
+          label="Aprovação no cartão"
+          value={<span className={aprovacaoCor}>{cartao.taxaAprovacaoPct.toFixed(1)}%</span>}
+          icon={<CreditCard className="h-4 w-4" />}
+          hint={`${cartao.qtdAprovadas} de ${cartao.totalTentativas} tentativas`}
+        />
+        <GlassStat label="Vendas aprovadas" value={String(cartao.qtdAprovadas)} icon={<CheckCircle2 className="h-4 w-4" />} />
+        <GlassStat label="Recusadas" value={`${cartao.qtdRecusadas} (${cartao.taxaRecusaPct.toFixed(1)}%)`} icon={<XCircle className="h-4 w-4" />} />
+        <GlassStat label="A liberar (cartão)" value={formatBRL(cartao.aLiberar)} icon={<Clock className="h-4 w-4" />} />
+      </div>
+
+      <div className="grid gap-6 sm:grid-cols-2">
+        <GlassCard>
+          <p className="text-sm font-semibold text-white">Cartão por status</p>
+          <p className="mt-0.5 text-[13px] text-white/45">
+            {cartao.totalTentativas} tentativa{cartao.totalTentativas === 1 ? "" : "s"} no período
+          </p>
+          <div className="mt-4 space-y-2">
+            {cartao.porStatus.map((s) => (
+              <div key={s.status} className="flex items-center gap-3 rounded-xl border border-white/[0.06] bg-white/[0.03] px-3 py-2.5">
+                <span className={`flex-1 truncate text-[13px] ${CARD_STATUS_COLOR[s.status] ?? "text-white/70"}`}>
+                  {CARD_STATUS_LABELS[s.status] ?? s.status}
+                </span>
+                <span className="shrink-0 text-[13px] tabular-nums text-white/50">{s.qtd}</span>
+                <span className="w-12 shrink-0 text-right text-[13px] tabular-nums text-white/40">{s.pctQtd.toFixed(1)}%</span>
+                <span className="w-24 shrink-0 text-right text-[13px] tabular-nums text-white">{formatBRL(s.valor)}</span>
+              </div>
+            ))}
+          </div>
+
+          <dl className="mt-4 space-y-1.5 border-t border-white/[0.06] pt-3 text-[13px]">
+            <div className="flex justify-between"><dt className="text-white/45">Volume aprovado</dt><dd className="tabular-nums text-white">{formatBRL(cartao.volumeAprovado)}</dd></div>
+            <div className="flex justify-between"><dt className="text-white/45">Líquido (após taxas)</dt><dd className="tabular-nums text-white">{formatBRL(cartao.liquidoAprovado)}</dd></div>
+            <div className="flex justify-between"><dt className="text-white/45">Taxas</dt><dd className="tabular-nums text-white/70">{formatBRL(cartao.taxas)}</dd></div>
+            <div className="flex justify-between"><dt className="text-white/45">Ticket médio</dt><dd className="tabular-nums text-white/70">{formatBRL(cartao.ticketMedio)}</dd></div>
+          </dl>
+        </GlassCard>
+
+        <GlassCard>
+          <p className="text-sm font-semibold text-white">Parcelamento</p>
+          <p className="mt-0.5 text-[13px] text-white/45">Só vendas aprovadas</p>
+          {cartao.porParcelamento.length === 0 ? (
+            <BreakdownEmpty text="Nenhuma venda aprovada no cartão neste período." />
+          ) : (
+            <div className="mt-4 space-y-2">
+              {cartao.porParcelamento.map((p) => (
+                <div key={p.installmentCount} className="flex items-center gap-3 rounded-xl border border-white/[0.06] bg-white/[0.03] px-3 py-2.5">
+                  <span className="flex-1 text-[13px] text-white/70">
+                    {p.installmentCount}x {p.installmentCount === 1 ? "(à vista)" : ""}
+                  </span>
+                  <span className="shrink-0 text-[13px] tabular-nums text-white/50">{p.qtd}</span>
+                  <span className="w-24 shrink-0 text-right text-[13px] tabular-nums text-white">{formatBRL(p.valor)}</span>
+                </div>
+              ))}
+            </div>
+          )}
+
+          {cartao.topMotivosRecusa.length > 0 && (
+            <>
+              <p className="mt-5 text-sm font-semibold text-white">Motivos de recusa</p>
+              <div className="mt-3 space-y-2">
+                {cartao.topMotivosRecusa.map((m) => (
+                  <div key={m.motivo} className="flex items-start gap-3 rounded-xl border border-red-400/15 bg-red-500/5 px-3 py-2.5">
+                    <span className="flex-1 text-[12.5px] text-white/60">{m.motivo}</span>
+                    <span className="shrink-0 text-[13px] tabular-nums text-red-300">{m.qtd}</span>
+                  </div>
+                ))}
+              </div>
+            </>
+          )}
+        </GlassCard>
+      </div>
     </div>
   );
 }

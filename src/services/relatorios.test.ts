@@ -1,8 +1,8 @@
 import { describe, it, expect, beforeAll, beforeEach } from 'vitest';
 import { ensureMigrated, truncateAll, testDb } from '@/test/db';
 import { createUser } from '@/test/factories';
-import { transacoes, ledgerEntries, cobrancas, paymentLinks, apiApps } from '@/db/schema';
-import { obterRelatorio, obterAnalyticsRelatorio } from './relatorios';
+import { transacoes, ledgerEntries, cobrancas, paymentLinks, apiApps, cardCobrancas } from '@/db/schema';
+import { obterRelatorio, obterAnalyticsRelatorio, obterRelatorioCartao } from './relatorios';
 import { DomainError } from '@/lib/errors';
 
 async function inserirTx(
@@ -262,5 +262,157 @@ describe('obterAnalyticsRelatorio', () => {
     const { user } = await createUser();
     await expect(obterAnalyticsRelatorio(testDb, user.id, { de: '2026-06-10', ate: '2026-06-01' }))
       .rejects.toMatchObject({ code: 'INVALID_PERIOD' });
+  });
+});
+
+// --- Cartão ------------------------------------------------------------------------------
+// Vendas no cartão não passam por `transacoes`, então precisam de agregação própria: sem ela
+// o relatório ignora o cartão inteiro até o cron liberar (D+32), e nunca mostra recusadas.
+
+async function inserirVendaCartao(
+  userId: string,
+  overrides: Partial<typeof cardCobrancas.$inferInsert> = {},
+) {
+  const [c] = await testDb.insert(cardCobrancas).values({
+    userId,
+    valorCents: 10000,
+    taxaCents: 500,
+    liquidoCents: 9500,
+    custoGatewayCents: 300,
+    installmentCount: 1,
+    status: 'confirmed',
+    payerName: 'Comprador',
+    payerCpfCnpj: '11144477735',
+    payerEmail: 'c@t.com',
+    asaasPaymentId: `pay_${Math.random().toString(36).slice(2)}`,
+    ...overrides,
+  }).returning();
+  return c;
+}
+
+describe('obterRelatorioCartao', () => {
+  beforeAll(async () => { await ensureMigrated(); });
+  beforeEach(async () => { await truncateAll(); });
+
+  const janela = { de: '2020-01-01', ate: '2099-12-31' };
+
+  it('sem vendas devolve zeros (e não divide por zero na taxa)', async () => {
+    const { user } = await createUser({ saldo: 0 });
+    const r = await obterRelatorioCartao(testDb, user.id, janela);
+
+    expect(r.totalTentativas).toBe(0);
+    expect(r.taxaAprovacaoPct).toBe(0);
+    expect(r.taxaRecusaPct).toBe(0);
+    expect(r.ticketMedioCents).toBe(0);
+    expect(r.porStatus).toEqual([]);
+  });
+
+  it('calcula a taxa de aprovação sobre TODAS as tentativas, incluindo recusadas', async () => {
+    const { user } = await createUser({ saldo: 0 });
+    await inserirVendaCartao(user.id, { status: 'confirmed' });
+    await inserirVendaCartao(user.id, { status: 'received' });
+    await inserirVendaCartao(user.id, { status: 'refused', refusedReason: 'Saldo insuficiente' });
+    await inserirVendaCartao(user.id, { status: 'refused', refusedReason: 'Saldo insuficiente' });
+
+    const r = await obterRelatorioCartao(testDb, user.id, janela);
+
+    expect(r.totalTentativas).toBe(4);
+    expect(r.qtdAprovadas).toBe(2);
+    expect(r.qtdRecusadas).toBe(2);
+    expect(r.taxaAprovacaoPct).toBe(50);
+    expect(r.taxaRecusaPct).toBe(50);
+  });
+
+  it('só soma volume/taxas das aprovadas — recusada não é faturamento', async () => {
+    const { user } = await createUser({ saldo: 0 });
+    await inserirVendaCartao(user.id, { status: 'confirmed', valorCents: 10000, taxaCents: 500, liquidoCents: 9500 });
+    await inserirVendaCartao(user.id, { status: 'refused', valorCents: 99900, taxaCents: 9999, liquidoCents: 89901 });
+
+    const r = await obterRelatorioCartao(testDb, user.id, janela);
+
+    expect(r.volumeAprovadoCents).toBe(10000);
+    expect(r.liquidoAprovadoCents).toBe(9500);
+    expect(r.taxasCents).toBe(500);
+    expect(r.ticketMedioCents).toBe(10000);
+  });
+
+  it('"a liberar" exclui o que o cron já creditou no saldo', async () => {
+    const { user } = await createUser({ saldo: 0 });
+    await inserirVendaCartao(user.id, { status: 'confirmed', liquidoCents: 9500 });
+    await inserirVendaCartao(user.id, { status: 'received', liquidoCents: 8000 });
+    await inserirVendaCartao(user.id, { status: 'received', liquidoCents: 7000, releasedAt: new Date() });
+
+    const r = await obterRelatorioCartao(testDb, user.id, janela);
+
+    expect(r.aLiberarCents).toBe(17500); // 9500 + 8000; a liberada não entra
+    expect(r.porStatus.find((s) => s.status === 'liberadas')?.qtd).toBe(1);
+    expect(r.porStatus.find((s) => s.status === 'liquidadas')?.qtd).toBe(1);
+    expect(r.porStatus.find((s) => s.status === 'aprovadas')?.qtd).toBe(1);
+  });
+
+  it('estorno/chargeback sai das aprovadas', async () => {
+    const { user } = await createUser({ saldo: 0 });
+    await inserirVendaCartao(user.id, { status: 'confirmed' });
+    await inserirVendaCartao(user.id, { status: 'chargeback' });
+    await inserirVendaCartao(user.id, { status: 'refunded' });
+
+    const r = await obterRelatorioCartao(testDb, user.id, janela);
+
+    expect(r.qtdAprovadas).toBe(1);
+    expect(r.qtdEstornadas).toBe(2);
+    expect(r.porStatus.find((s) => s.status === 'estornadas')?.qtd).toBe(2);
+  });
+
+  it('agrupa motivos de recusa, do mais comum ao menos', async () => {
+    const { user } = await createUser({ saldo: 0 });
+    await inserirVendaCartao(user.id, { status: 'refused', refusedReason: 'Cartão sem limite' });
+    await inserirVendaCartao(user.id, { status: 'refused', refusedReason: 'Cartão sem limite' });
+    await inserirVendaCartao(user.id, { status: 'refused', refusedReason: 'Dados inválidos' });
+    await inserirVendaCartao(user.id, { status: 'refused', refusedReason: null });
+
+    const r = await obterRelatorioCartao(testDb, user.id, janela);
+
+    expect(r.topMotivosRecusa[0]).toEqual({ motivo: 'Cartão sem limite', qtd: 2 });
+    expect(r.topMotivosRecusa.map((m) => m.motivo)).toContain('Não informado pela adquirente');
+  });
+
+  it('agrupa por parcelamento, só aprovadas, em ordem crescente', async () => {
+    const { user } = await createUser({ saldo: 0 });
+    await inserirVendaCartao(user.id, { status: 'confirmed', installmentCount: 3 });
+    await inserirVendaCartao(user.id, { status: 'confirmed', installmentCount: 1 });
+    await inserirVendaCartao(user.id, { status: 'confirmed', installmentCount: 1 });
+    await inserirVendaCartao(user.id, { status: 'refused', installmentCount: 12 });
+
+    const r = await obterRelatorioCartao(testDb, user.id, janela);
+
+    expect(r.porParcelamento.map((p) => p.installmentCount)).toEqual([1, 3]);
+    expect(r.porParcelamento[0].qtd).toBe(2);
+  });
+
+  it('não vaza vendas de outro usuário', async () => {
+    const { user: a } = await createUser({ saldo: 0 });
+    const { user: b } = await createUser({ saldo: 0 });
+    await inserirVendaCartao(a.id, { status: 'confirmed' });
+    await inserirVendaCartao(b.id, { status: 'confirmed' });
+    await inserirVendaCartao(b.id, { status: 'refused' });
+
+    const r = await obterRelatorioCartao(testDb, a.id, janela);
+    expect(r.totalTentativas).toBe(1);
+  });
+
+  it('respeita a janela de datas', async () => {
+    const { user } = await createUser({ saldo: 0 });
+    await inserirVendaCartao(user.id, { status: 'confirmed', createdAt: new Date('2024-06-15T12:00:00Z') });
+    await inserirVendaCartao(user.id, { status: 'confirmed', createdAt: new Date('2024-01-01T12:00:00Z') });
+
+    const r = await obterRelatorioCartao(testDb, user.id, { de: '2024-06-01', ate: '2024-06-30' });
+    expect(r.totalTentativas).toBe(1);
+  });
+
+  it('rejeita período invertido', async () => {
+    const { user } = await createUser({ saldo: 0 });
+    await expect(
+      obterRelatorioCartao(testDb, user.id, { de: '2024-06-30', ate: '2024-06-01' }),
+    ).rejects.toThrow(DomainError);
   });
 });

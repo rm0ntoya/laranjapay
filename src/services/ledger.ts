@@ -244,6 +244,63 @@ export async function debitManual(db: DB, args: DebitManualArgs): Promise<void> 
   });
 }
 
+export interface DebitEstornoArgs {
+  userId: string;
+  wallet: Wallet;
+  cents: number;
+  /** Chave determinística — reaplicar o mesmo estorno não debita duas vezes. */
+  idempotencyKey: string;
+  contraparte: string;
+}
+
+/** Débito de ESTORNO: o comprador desfez o pagamento no banco, então o dinheiro sai do
+ *  vendedor mesmo que ele já o tenha sacado — o saldo PODE ficar negativo (as constraints de
+ *  não-negatividade foram removidas na migration 0074). É a diferença essencial para
+ *  `debitManual`, que recusa o débito quando não há saldo: aqui recusar significaria deixar
+ *  o vendedor com dinheiro que não é dele.
+ *
+ *  Idempotente por `idempotencyKey`: um segundo estorno da mesma origem não debita de novo.
+ *  Devolve `false` quando já havia sido aplicado. */
+export async function debitEstorno(
+  db: AnyDb, args: DebitEstornoArgs,
+): Promise<{ debited: boolean }> {
+  if (!Number.isInteger(args.cents) || args.cents <= 0) {
+    throw new DomainError('valor inválido', 'INVALID_AMOUNT');
+  }
+
+  const [conta] = await db.select().from(contas).where(eq(contas.userId, args.userId));
+  if (!conta) throw new DomainError('conta não encontrada', 'ACCOUNT_NOT_FOUND');
+
+  const inserted = await db
+    .insert(transacoes)
+    .values({
+      userId: args.userId, direcao: 'cash_out', estado: 'completed',
+      valorBaseCents: args.cents, taxaCents: 0, custoGatewayCents: 0, liquidoCents: -args.cents,
+      provider: args.wallet,
+      contraparte: args.contraparte,
+      idempotencyKey: args.idempotencyKey,
+    })
+    .onConflictDoNothing({ target: transacoes.idempotencyKey })
+    .returning();
+  if (inserted.length === 0) return { debited: false };
+
+  await db.insert(ledgerEntries).values({
+    contaId: conta.id, transacaoId: inserted[0].id, categoria: 'estorno', valorCents: -args.cents,
+  });
+
+  // Sem filtro de saldo suficiente — de propósito. Ver doc acima.
+  await db
+    .update(contas)
+    .set({
+      saldoDisponivelCents: dsql`${contas.saldoDisponivelCents} - ${args.cents}`,
+      ...walletBalanceDelta(args.wallet, dsql`${WALLET_BALANCE_COLUMN[args.wallet]} - ${args.cents}`),
+      updatedAt: new Date(),
+    })
+    .where(eq(contas.userId, args.userId));
+
+  return { debited: true };
+}
+
 /** Estorna um cash-out em 'processing': devolve valor+taxa ao saldo (total e da carteira
  *  que originou o débito — lida de transacoes.provider) e marca 'failed'.
  *  Idempotente: só age se a transação ainda estiver 'processing'. */

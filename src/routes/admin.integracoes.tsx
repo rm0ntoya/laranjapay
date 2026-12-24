@@ -17,7 +17,7 @@ export const Route = createFileRoute('/admin/integracoes')({
   component: Integracoes,
 });
 
-const PROVIDER_LABELS = { asaas: 'Asaas', ggpix: 'GGPix', didit: 'Didit (KYC)', imgbb: 'ImgBB (upload de imagens)', efi: 'Efí (chave PIX temporária)' } as const;
+const PROVIDER_LABELS = { asaas: 'Asaas', ggpix: 'GGPix', onlyup: 'OnlyUp (Pix — carteira padrão)', didit: 'Didit (KYC)', imgbb: 'ImgBB (upload de imagens)', efi: 'Efí (chave PIX temporária)' } as const;
 type Provider = keyof typeof PROVIDER_LABELS;
 
 const FIELD_LABELS: Record<string, string> = {
@@ -40,7 +40,20 @@ const FIELD_LABELS: Record<string, string> = {
   CERT_BASE64_SANDBOX: 'Certificado .p12 (base64, sandbox)',
   PAYER_KEY: 'Chave Pix pagadora (EVP própria)',
   PAYER_KEY_SANDBOX: 'Chave Pix pagadora (EVP própria, sandbox)',
+  CASHIN_PFX_B64: 'Certificado cash-in .pfx (base64)',
+  CASHIN_PFX_PASS: 'Senha do certificado cash-in',
+  CASHIN_PIX_KEY: 'Chave Pix recebedora (cash-in)',
+  ACCOUNTS_CLIENT_ID: 'Client ID — API Contas (cash-out)',
+  ACCOUNTS_CLIENT_SECRET: 'Client Secret — API Contas (cash-out)',
+  CASHOUT_PFX_B64: 'Certificado cash-out .pfx (base64)',
+  CASHOUT_PFX_PASS: 'Senha do certificado cash-out',
+  WEBHOOK_HEADER_NAME: 'Webhook — nome do header',
+  WEBHOOK_HEADER_VALUE: 'Webhook — valor do header',
 };
+
+/** Certificados mTLS em base64 têm milhares de caracteres — num <input> de uma linha é
+ *  impossível conferir o que foi colado. Mesma razão do CERT_BASE64 da Efí. */
+const MULTILINE_FIELDS = new Set(['CERT_BASE64', 'CERT_BASE64_SANDBOX', 'CASHIN_PFX_B64', 'CASHOUT_PFX_B64']);
 
 function SourceBadge({ source }: { source: 'db' | 'env' | 'none' }) {
   if (source === 'db') {
@@ -119,9 +132,9 @@ function Integracoes() {
     <div className="space-y-6">
       <PageHeader title="Integrações" subtitle="Credenciais e configuração dos provedores externos." />
       <p className="-mt-4 text-sm text-muted-foreground">
-        Credenciais dos provedores externos (Asaas, GGPix, Didit). Um valor salvo aqui tem
-        prioridade sobre a variável de ambiente correspondente — a chave completa nunca é
-        mostrada de volta, só uma versão mascarada.
+        Credenciais dos provedores externos (Asaas, GGPix, OnlyUp, Didit, ImgBB, Efí). Um
+        valor salvo aqui tem prioridade sobre a variável de ambiente correspondente — a chave
+        completa nunca é mostrada de volta, só uma versão mascarada.
       </p>
 
       <div className="grid gap-4 sm:grid-cols-2">
@@ -170,6 +183,18 @@ function Integracoes() {
             </div>
           )}
 
+          {provider === 'onlyup' && (
+            <div className="rounded-xl border border-border bg-background/40 p-4 text-sm text-muted-foreground">
+              <p className="font-semibold text-foreground">Duas credenciais distintas</p>
+              <p className="mt-1">
+                <strong>Cash-in</strong> (API QRCodes) e <strong>cash-out</strong> (API Contas)
+                têm client_id/secret e certificado mTLS próprios — o de cash-in não autentica
+                na API de Contas. Sem Client ID, Client Secret e certificado de cash-in a
+                OnlyUp cai em <strong>modo mock</strong>, sem erro visível.
+              </p>
+            </div>
+          )}
+
           {provider === 'efi' && (
             <div
               className={`flex items-start justify-between gap-3 rounded-xl border p-4 ${
@@ -215,13 +240,23 @@ function Integracoes() {
                     {info.masked ?? 'nenhum valor resolvido (nem banco, nem variável de ambiente)'}
                   </p>
                   <div className="flex flex-wrap items-center gap-2">
-                    <input
-                      type="password"
-                      placeholder="Novo valor..."
-                      value={draftValue}
-                      onChange={(e) => setDrafts((d) => ({ ...d, [draftKey]: e.target.value }))}
-                      className="h-10 min-w-[220px] flex-1 rounded-xl border border-border bg-background px-3 py-2 text-sm text-foreground outline-none focus:border-lp-orange-light focus:ring-2 focus:ring-lp-orange-light/40"
-                    />
+                    {MULTILINE_FIELDS.has(keyName) ? (
+                      <textarea
+                        rows={4}
+                        placeholder="Cole o certificado em base64..."
+                        value={draftValue}
+                        onChange={(e) => setDrafts((d) => ({ ...d, [draftKey]: e.target.value }))}
+                        className="min-w-[220px] flex-1 resize-y break-all rounded-xl border border-border bg-background px-3 py-2 font-mono text-xs text-foreground outline-none focus:border-lp-orange-light focus:ring-2 focus:ring-lp-orange-light/40"
+                      />
+                    ) : (
+                      <input
+                        type="password"
+                        placeholder="Novo valor..."
+                        value={draftValue}
+                        onChange={(e) => setDrafts((d) => ({ ...d, [draftKey]: e.target.value }))}
+                        className="h-10 min-w-[220px] flex-1 rounded-xl border border-border bg-background px-3 py-2 text-sm text-foreground outline-none focus:border-lp-orange-light focus:ring-2 focus:ring-lp-orange-light/40"
+                      />
+                    )}
                     <button
                       type="button"
                       disabled={!draftValue || save.isPending}

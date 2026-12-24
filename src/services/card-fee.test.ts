@@ -54,6 +54,19 @@ describe('card-fee', () => {
     expect((await resolveCardFee(testDb, 99)).charged).toEqual({ percentBps: 299, fixedCents: 49 });
   });
 
+  // Caminho quente e público: previewCardInstallments roda em todo /pay/:slug com cartão.
+  // Com a tabela vazia isso estourava um TypeError opaco ("cannot read chargedPercentBps of
+  // undefined") em vez de dizer que a configuração de taxa não existe.
+  //
+  // Usa um stub em vez de esvaziar `card_fee_tiers` de verdade: a tabela é um singleton global
+  // sem FK pra `users`, compartilhado por todos os workers do vitest rodando contra o mesmo
+  // Postgres — apagá-la aqui derrubaria os testes dos outros arquivos em paralelo (mesmo
+  // motivo pelo qual truncateAll() não a limpa).
+  it('resolveCardFee erra alto (sem chutar taxa) quando card_fee_tiers está vazia', async () => {
+    const dbVazio = { select: () => ({ from: () => ({ where: async () => [] }) }) } as unknown as typeof testDb;
+    await expect(resolveCardFee(dbVazio, 1)).rejects.toMatchObject({ code: 'CARD_FEE_NOT_CONFIGURED' });
+  });
+
   it('setCardFeeConfig recalcula charged = cost + margem e persiste settings', async () => {
     await setCardFeeConfig(testDb, {
       tiers: [

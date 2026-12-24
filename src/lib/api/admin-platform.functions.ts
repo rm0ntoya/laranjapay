@@ -4,7 +4,7 @@ import { adminMiddleware } from './admin.functions';
 
 export const getPlatformSettingsFn = createServerFn({ method: 'GET' }).middleware([adminMiddleware]).handler(async () => {
   const { getDb } = await import('@/lib/server/db.server');
-  const { isKycEnabled, getWalletSettings, isTempPixKeyEnabled, isAsaasSandboxEnabled, isEfiSandboxEnabled, isEfiPixKeyEnabled, getLovableSettings } = await import('@/services/platform-settings');
+  const { isKycEnabled, getWalletSettings, isTempPixKeyEnabled, isAsaasSandboxEnabled, isEfiSandboxEnabled, isEfiPixKeyEnabled, isMaintenanceMode, getLovableSettings } = await import('@/services/platform-settings');
   const db = getDb();
   return {
     kycEnabled: await isKycEnabled(db),
@@ -13,9 +13,45 @@ export const getPlatformSettingsFn = createServerFn({ method: 'GET' }).middlewar
     asaasSandboxEnabled: await isAsaasSandboxEnabled(db),
     efiSandboxEnabled: await isEfiSandboxEnabled(db),
     efiPixKeyEnabled: await isEfiPixKeyEnabled(db),
+    maintenanceMode: await isMaintenanceMode(db),
     lovable: await getLovableSettings(db),
   };
 });
+
+/** PÚBLICO (sem middleware admin): consultado pelo gate global em __root.tsx a cada
+ *  navegação. Retorna se o modo manutenção está ligado e o papel do visitante atual —
+ *  admin bypassa a tela para conseguir desligar o modo. */
+export const getMaintenanceStatusFn = createServerFn({ method: 'GET' }).handler(async () => {
+  const { getDb } = await import('@/lib/server/db.server');
+  const { isMaintenanceMode } = await import('@/services/platform-settings');
+  const { getUserId } = await import('@/lib/session');
+  const { getAdminRole } = await import('@/services/admin/access');
+  const db = getDb();
+  const maintenance = await isMaintenanceMode(db);
+  if (!maintenance) return { maintenance: false, role: null as 'user' | 'admin' | null };
+  const userId = (await getUserId()) ?? null;
+  const role = userId ? await getAdminRole(db, userId) : null;
+  return { maintenance: true, role };
+});
+
+export const setMaintenanceModeFn = createServerFn({ method: 'POST' }).middleware([adminMiddleware])
+  .inputValidator(z.object({ enabled: z.boolean() }))
+  .handler(async ({ context, data }) => {
+    const { getDb } = await import('@/lib/server/db.server');
+    const { setMaintenanceMode } = await import('@/services/platform-settings');
+    const { adminAudit } = await import('@/services/admin/access');
+    const db = getDb();
+    await setMaintenanceMode(db, data.enabled);
+    await adminAudit(db, {
+      actorUserId: context.adminUserId,
+      action: data.enabled ? 'admin.platform.maintenance_enable' : 'admin.platform.maintenance_disable',
+      resource: 'global',
+      ip: context.ip,
+      userAgent: context.userAgent,
+      result: 'success',
+    });
+    return { ok: true as const };
+  });
 
 export const setKycEnabledFn = createServerFn({ method: 'POST' }).middleware([adminMiddleware])
   .inputValidator(z.object({ enabled: z.boolean() }))

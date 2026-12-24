@@ -2,6 +2,7 @@ import { eq, and, lte, gte } from 'drizzle-orm';
 import type { AnyDb } from '@/services/ledger';
 import type { FeeSchedule } from '@/domain/fee/fee-config';
 import { cardSettings, cardFeeTiers, type CardFeeTierRow } from '@/db/schema';
+import { DomainError } from '@/lib/errors';
 
 const DEFAULT_SETTINGS = { marginPercentBps: 0, marginFixedCents: 0, holdDays: 2, minAmountCents: 500 };
 
@@ -61,13 +62,25 @@ export async function setCardFeeConfig(db: AnyDb, args: SetCardFeeArgs): Promise
 }
 
 /** Faixa cujo [min,max] contém installmentCount; fallback à faixa à vista (nunca deixa a
- *  cobrança sem taxa). charged = cobrado do vendedor; cost = nosso custo (custoGateway). */
+ *  cobrança sem taxa). charged = cobrado do vendedor; cost = nosso custo (custoGateway).
+ *
+ *  Se nem a faixa à vista existir, ERRA alto em vez de estourar um `TypeError` opaco lá na
+ *  frente — e jamais chuta uma taxa padrão: `card_fee_tiers` vazia significa configuração
+ *  ausente (seed da migration 0076 não aplicado, ou linhas removidas), e cobrar um valor
+ *  inventado seria pior que recusar. Esse caminho é quente e público: `previewCardInstallments`
+ *  roda em todo `/pay/:slug` com cartão habilitado. */
 export async function resolveCardFee(db: AnyDb, installmentCount: number): Promise<{ charged: FeeSchedule; cost: FeeSchedule }> {
   const [tier] = await db.select().from(cardFeeTiers).where(and(
     lte(cardFeeTiers.minInstallments, installmentCount),
     gte(cardFeeTiers.maxInstallments, installmentCount),
   ));
   const chosen = tier ?? (await db.select().from(cardFeeTiers).where(eq(cardFeeTiers.id, 'a_vista')))[0];
+  if (!chosen) {
+    throw new DomainError(
+      'taxas de cartão não configuradas — rode a migration 0076 ou configure em /admin/taxas-cartao',
+      'CARD_FEE_NOT_CONFIGURED',
+    );
+  }
   return {
     charged: { percentBps: chosen.chargedPercentBps, fixedCents: chosen.chargedFixedCents },
     cost: { percentBps: chosen.costPercentBps, fixedCents: chosen.costFixedCents },

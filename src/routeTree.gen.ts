@@ -31,6 +31,7 @@ import { Route as OnboardingRetornoRouteImport } from './routes/onboarding.retor
 import { Route as CobrancaWhatsappIdRouteImport } from './routes/cobranca-whatsapp.$id'
 import { Route as CobrancaEmailIdRouteImport } from './routes/cobranca-email.$id'
 import { Route as BoletoIdRouteImport } from './routes/boleto.$id'
+import { Route as AppVendasCartaoRouteImport } from './routes/app.vendas-cartao'
 import { Route as AppValidarDocumentoRouteImport } from './routes/app.validar-documento'
 import { Route as AppTransferirRouteImport } from './routes/app.transferir'
 import { Route as AppSimuladorTaxasRouteImport } from './routes/app.simulador-taxas'
@@ -60,6 +61,7 @@ import { Route as AppApiRouteImport } from './routes/app.api'
 import { Route as AppAjudaRouteImport } from './routes/app.ajuda'
 import { Route as AppAfiliadosRouteImport } from './routes/app.afiliados'
 import { Route as AdminVendedoresDestaqueRouteImport } from './routes/admin.vendedores-destaque'
+import { Route as AdminVendasCartaoRouteImport } from './routes/admin.vendas-cartao'
 import { Route as AdminUsuariosRouteImport } from './routes/admin.usuarios'
 import { Route as AdminTransacoesRouteImport } from './routes/admin.transacoes'
 import { Route as AdminTesourariaRouteImport } from './routes/admin.tesouraria'
@@ -71,6 +73,7 @@ import { Route as AdminRelatoriosRouteImport } from './routes/admin.relatorios'
 import { Route as AdminNotificacoesTesteRouteImport } from './routes/admin.notificacoes-teste'
 import { Route as AdminIntegracoesRouteImport } from './routes/admin.integracoes'
 import { Route as AdminEnvioEmMassaRouteImport } from './routes/admin.envio-em-massa'
+import { Route as AdminCronsRouteImport } from './routes/admin.crons'
 import { Route as AdminConfiguracoesRouteImport } from './routes/admin.configuracoes'
 import { Route as AdminAvisosRouteImport } from './routes/admin.avisos'
 import { Route as AdminAuditoriaRouteImport } from './routes/admin.auditoria'
@@ -112,7 +115,6 @@ import { Route as ApiCronCardBalanceReleaseRouteImport } from './routes/api/cron
 import { Route as ApiCronBroadcastWhatsappRouteImport } from './routes/api/cron/broadcast-whatsapp'
 import { Route as ApiCronBroadcastEmailRouteImport } from './routes/api/cron/broadcast-email'
 import { Route as ApiCronBoletoRemindersRouteImport } from './routes/api/cron/boleto-reminders'
-import { Route as ApiAdminRegistrarSchedulesRouteImport } from './routes/api/admin/registrar-schedules'
 import { Route as AdminUsuariosUserIdRouteImport } from './routes/admin.usuarios.$userId'
 import { Route as AdminAfiliadosContasRouteImport } from './routes/admin.afiliados.contas'
 import { Route as ApiV2DevicesIndexRouteImport } from './routes/api/v2/devices/index'
@@ -260,6 +262,11 @@ const BoletoIdRoute = BoletoIdRouteImport.update({
   path: '/boleto/$id',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AppVendasCartaoRoute = AppVendasCartaoRouteImport.update({
+  id: '/vendas-cartao',
+  path: '/vendas-cartao',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppValidarDocumentoRoute = AppValidarDocumentoRouteImport.update({
   id: '/validar-documento',
   path: '/validar-documento',
@@ -405,6 +412,11 @@ const AdminVendedoresDestaqueRoute = AdminVendedoresDestaqueRouteImport.update({
   path: '/vendedores-destaque',
   getParentRoute: () => AdminRoute,
 } as any)
+const AdminVendasCartaoRoute = AdminVendasCartaoRouteImport.update({
+  id: '/vendas-cartao',
+  path: '/vendas-cartao',
+  getParentRoute: () => AdminRoute,
+} as any)
 const AdminUsuariosRoute = AdminUsuariosRouteImport.update({
   id: '/usuarios',
   path: '/usuarios',
@@ -458,6 +470,11 @@ const AdminIntegracoesRoute = AdminIntegracoesRouteImport.update({
 const AdminEnvioEmMassaRoute = AdminEnvioEmMassaRouteImport.update({
   id: '/envio-em-massa',
   path: '/envio-em-massa',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminCronsRoute = AdminCronsRouteImport.update({
+  id: '/crons',
+  path: '/crons',
   getParentRoute: () => AdminRoute,
 } as any)
 const AdminConfiguracoesRoute = AdminConfiguracoesRouteImport.update({
@@ -672,12 +689,6 @@ const ApiCronBoletoRemindersRoute = ApiCronBoletoRemindersRouteImport.update({
   path: '/api/cron/boleto-reminders',
   getParentRoute: () => rootRouteImport,
 } as any)
-const ApiAdminRegistrarSchedulesRoute =
-  ApiAdminRegistrarSchedulesRouteImport.update({
-    id: '/api/admin/registrar-schedules',
-    path: '/api/admin/registrar-schedules',
-    getParentRoute: () => rootRouteImport,
-  } as any)
 const AdminUsuariosUserIdRoute = AdminUsuariosUserIdRouteImport.update({
   id: '/$userId',
   path: '/$userId',
@@ -881,6 +892,7 @@ export interface FileRoutesByFullPath {
   '/admin/auditoria': typeof AdminAuditoriaRoute
   '/admin/avisos': typeof AdminAvisosRoute
   '/admin/configuracoes': typeof AdminConfiguracoesRoute
+  '/admin/crons': typeof AdminCronsRoute
   '/admin/envio-em-massa': typeof AdminEnvioEmMassaRoute
   '/admin/integracoes': typeof AdminIntegracoesRoute
   '/admin/notificacoes-teste': typeof AdminNotificacoesTesteRoute
@@ -892,6 +904,7 @@ export interface FileRoutesByFullPath {
   '/admin/tesouraria': typeof AdminTesourariaRoute
   '/admin/transacoes': typeof AdminTransacoesRoute
   '/admin/usuarios': typeof AdminUsuariosRouteWithChildren
+  '/admin/vendas-cartao': typeof AdminVendasCartaoRoute
   '/admin/vendedores-destaque': typeof AdminVendedoresDestaqueRoute
   '/app/afiliados': typeof AppAfiliadosRoute
   '/app/ajuda': typeof AppAjudaRoute
@@ -921,6 +934,7 @@ export interface FileRoutesByFullPath {
   '/app/simulador-taxas': typeof AppSimuladorTaxasRoute
   '/app/transferir': typeof AppTransferirRoute
   '/app/validar-documento': typeof AppValidarDocumentoRoute
+  '/app/vendas-cartao': typeof AppVendasCartaoRoute
   '/boleto/$id': typeof BoletoIdRoute
   '/cobranca-email/$id': typeof CobrancaEmailIdRoute
   '/cobranca-whatsapp/$id': typeof CobrancaWhatsappIdRoute
@@ -935,7 +949,6 @@ export interface FileRoutesByFullPath {
   '/scripts/': typeof ScriptsIndexRoute
   '/admin/afiliados/contas': typeof AdminAfiliadosContasRoute
   '/admin/usuarios/$userId': typeof AdminUsuariosUserIdRoute
-  '/api/admin/registrar-schedules': typeof ApiAdminRegistrarSchedulesRoute
   '/api/cron/boleto-reminders': typeof ApiCronBoletoRemindersRoute
   '/api/cron/broadcast-email': typeof ApiCronBroadcastEmailRoute
   '/api/cron/broadcast-whatsapp': typeof ApiCronBroadcastWhatsappRoute
@@ -1020,6 +1033,7 @@ export interface FileRoutesByTo {
   '/admin/auditoria': typeof AdminAuditoriaRoute
   '/admin/avisos': typeof AdminAvisosRoute
   '/admin/configuracoes': typeof AdminConfiguracoesRoute
+  '/admin/crons': typeof AdminCronsRoute
   '/admin/envio-em-massa': typeof AdminEnvioEmMassaRoute
   '/admin/integracoes': typeof AdminIntegracoesRoute
   '/admin/notificacoes-teste': typeof AdminNotificacoesTesteRoute
@@ -1030,6 +1044,7 @@ export interface FileRoutesByTo {
   '/admin/taxas-whatsapp': typeof AdminTaxasWhatsappRoute
   '/admin/tesouraria': typeof AdminTesourariaRoute
   '/admin/transacoes': typeof AdminTransacoesRoute
+  '/admin/vendas-cartao': typeof AdminVendasCartaoRoute
   '/admin/vendedores-destaque': typeof AdminVendedoresDestaqueRoute
   '/app/afiliados': typeof AppAfiliadosRoute
   '/app/ajuda': typeof AppAjudaRoute
@@ -1053,6 +1068,7 @@ export interface FileRoutesByTo {
   '/app/simulador-taxas': typeof AppSimuladorTaxasRoute
   '/app/transferir': typeof AppTransferirRoute
   '/app/validar-documento': typeof AppValidarDocumentoRoute
+  '/app/vendas-cartao': typeof AppVendasCartaoRoute
   '/boleto/$id': typeof BoletoIdRoute
   '/cobranca-email/$id': typeof CobrancaEmailIdRoute
   '/cobranca-whatsapp/$id': typeof CobrancaWhatsappIdRoute
@@ -1067,7 +1083,6 @@ export interface FileRoutesByTo {
   '/scripts': typeof ScriptsIndexRoute
   '/admin/afiliados/contas': typeof AdminAfiliadosContasRoute
   '/admin/usuarios/$userId': typeof AdminUsuariosUserIdRoute
-  '/api/admin/registrar-schedules': typeof ApiAdminRegistrarSchedulesRoute
   '/api/cron/boleto-reminders': typeof ApiCronBoletoRemindersRoute
   '/api/cron/broadcast-email': typeof ApiCronBroadcastEmailRoute
   '/api/cron/broadcast-whatsapp': typeof ApiCronBroadcastWhatsappRoute
@@ -1156,6 +1171,7 @@ export interface FileRoutesById {
   '/admin/auditoria': typeof AdminAuditoriaRoute
   '/admin/avisos': typeof AdminAvisosRoute
   '/admin/configuracoes': typeof AdminConfiguracoesRoute
+  '/admin/crons': typeof AdminCronsRoute
   '/admin/envio-em-massa': typeof AdminEnvioEmMassaRoute
   '/admin/integracoes': typeof AdminIntegracoesRoute
   '/admin/notificacoes-teste': typeof AdminNotificacoesTesteRoute
@@ -1167,6 +1183,7 @@ export interface FileRoutesById {
   '/admin/tesouraria': typeof AdminTesourariaRoute
   '/admin/transacoes': typeof AdminTransacoesRoute
   '/admin/usuarios': typeof AdminUsuariosRouteWithChildren
+  '/admin/vendas-cartao': typeof AdminVendasCartaoRoute
   '/admin/vendedores-destaque': typeof AdminVendedoresDestaqueRoute
   '/app/afiliados': typeof AppAfiliadosRoute
   '/app/ajuda': typeof AppAjudaRoute
@@ -1196,6 +1213,7 @@ export interface FileRoutesById {
   '/app/simulador-taxas': typeof AppSimuladorTaxasRoute
   '/app/transferir': typeof AppTransferirRoute
   '/app/validar-documento': typeof AppValidarDocumentoRoute
+  '/app/vendas-cartao': typeof AppVendasCartaoRoute
   '/boleto/$id': typeof BoletoIdRoute
   '/cobranca-email/$id': typeof CobrancaEmailIdRoute
   '/cobranca-whatsapp/$id': typeof CobrancaWhatsappIdRoute
@@ -1210,7 +1228,6 @@ export interface FileRoutesById {
   '/scripts/': typeof ScriptsIndexRoute
   '/admin/afiliados/contas': typeof AdminAfiliadosContasRoute
   '/admin/usuarios/$userId': typeof AdminUsuariosUserIdRoute
-  '/api/admin/registrar-schedules': typeof ApiAdminRegistrarSchedulesRoute
   '/api/cron/boleto-reminders': typeof ApiCronBoletoRemindersRoute
   '/api/cron/broadcast-email': typeof ApiCronBroadcastEmailRoute
   '/api/cron/broadcast-whatsapp': typeof ApiCronBroadcastWhatsappRoute
@@ -1300,6 +1317,7 @@ export interface FileRouteTypes {
     | '/admin/auditoria'
     | '/admin/avisos'
     | '/admin/configuracoes'
+    | '/admin/crons'
     | '/admin/envio-em-massa'
     | '/admin/integracoes'
     | '/admin/notificacoes-teste'
@@ -1311,6 +1329,7 @@ export interface FileRouteTypes {
     | '/admin/tesouraria'
     | '/admin/transacoes'
     | '/admin/usuarios'
+    | '/admin/vendas-cartao'
     | '/admin/vendedores-destaque'
     | '/app/afiliados'
     | '/app/ajuda'
@@ -1340,6 +1359,7 @@ export interface FileRouteTypes {
     | '/app/simulador-taxas'
     | '/app/transferir'
     | '/app/validar-documento'
+    | '/app/vendas-cartao'
     | '/boleto/$id'
     | '/cobranca-email/$id'
     | '/cobranca-whatsapp/$id'
@@ -1354,7 +1374,6 @@ export interface FileRouteTypes {
     | '/scripts/'
     | '/admin/afiliados/contas'
     | '/admin/usuarios/$userId'
-    | '/api/admin/registrar-schedules'
     | '/api/cron/boleto-reminders'
     | '/api/cron/broadcast-email'
     | '/api/cron/broadcast-whatsapp'
@@ -1439,6 +1458,7 @@ export interface FileRouteTypes {
     | '/admin/auditoria'
     | '/admin/avisos'
     | '/admin/configuracoes'
+    | '/admin/crons'
     | '/admin/envio-em-massa'
     | '/admin/integracoes'
     | '/admin/notificacoes-teste'
@@ -1449,6 +1469,7 @@ export interface FileRouteTypes {
     | '/admin/taxas-whatsapp'
     | '/admin/tesouraria'
     | '/admin/transacoes'
+    | '/admin/vendas-cartao'
     | '/admin/vendedores-destaque'
     | '/app/afiliados'
     | '/app/ajuda'
@@ -1472,6 +1493,7 @@ export interface FileRouteTypes {
     | '/app/simulador-taxas'
     | '/app/transferir'
     | '/app/validar-documento'
+    | '/app/vendas-cartao'
     | '/boleto/$id'
     | '/cobranca-email/$id'
     | '/cobranca-whatsapp/$id'
@@ -1486,7 +1508,6 @@ export interface FileRouteTypes {
     | '/scripts'
     | '/admin/afiliados/contas'
     | '/admin/usuarios/$userId'
-    | '/api/admin/registrar-schedules'
     | '/api/cron/boleto-reminders'
     | '/api/cron/broadcast-email'
     | '/api/cron/broadcast-whatsapp'
@@ -1574,6 +1595,7 @@ export interface FileRouteTypes {
     | '/admin/auditoria'
     | '/admin/avisos'
     | '/admin/configuracoes'
+    | '/admin/crons'
     | '/admin/envio-em-massa'
     | '/admin/integracoes'
     | '/admin/notificacoes-teste'
@@ -1585,6 +1607,7 @@ export interface FileRouteTypes {
     | '/admin/tesouraria'
     | '/admin/transacoes'
     | '/admin/usuarios'
+    | '/admin/vendas-cartao'
     | '/admin/vendedores-destaque'
     | '/app/afiliados'
     | '/app/ajuda'
@@ -1614,6 +1637,7 @@ export interface FileRouteTypes {
     | '/app/simulador-taxas'
     | '/app/transferir'
     | '/app/validar-documento'
+    | '/app/vendas-cartao'
     | '/boleto/$id'
     | '/cobranca-email/$id'
     | '/cobranca-whatsapp/$id'
@@ -1628,7 +1652,6 @@ export interface FileRouteTypes {
     | '/scripts/'
     | '/admin/afiliados/contas'
     | '/admin/usuarios/$userId'
-    | '/api/admin/registrar-schedules'
     | '/api/cron/boleto-reminders'
     | '/api/cron/broadcast-email'
     | '/api/cron/broadcast-whatsapp'
@@ -1723,7 +1746,6 @@ export interface RootRouteChildren {
   UnsubscribeTokenRoute: typeof UnsubscribeTokenRoute
   OnboardingIndexRoute: typeof OnboardingIndexRoute
   ScriptsIndexRoute: typeof ScriptsIndexRoute
-  ApiAdminRegistrarSchedulesRoute: typeof ApiAdminRegistrarSchedulesRoute
   ApiCronBoletoRemindersRoute: typeof ApiCronBoletoRemindersRoute
   ApiCronBroadcastEmailRoute: typeof ApiCronBroadcastEmailRoute
   ApiCronBroadcastWhatsappRoute: typeof ApiCronBroadcastWhatsappRoute
@@ -1933,6 +1955,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof BoletoIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/app/vendas-cartao': {
+      id: '/app/vendas-cartao'
+      path: '/vendas-cartao'
+      fullPath: '/app/vendas-cartao'
+      preLoaderRoute: typeof AppVendasCartaoRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/app/validar-documento': {
       id: '/app/validar-documento'
       path: '/validar-documento'
@@ -2136,6 +2165,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminVendedoresDestaqueRouteImport
       parentRoute: typeof AdminRoute
     }
+    '/admin/vendas-cartao': {
+      id: '/admin/vendas-cartao'
+      path: '/vendas-cartao'
+      fullPath: '/admin/vendas-cartao'
+      preLoaderRoute: typeof AdminVendasCartaoRouteImport
+      parentRoute: typeof AdminRoute
+    }
     '/admin/usuarios': {
       id: '/admin/usuarios'
       path: '/usuarios'
@@ -2211,6 +2247,13 @@ declare module '@tanstack/react-router' {
       path: '/envio-em-massa'
       fullPath: '/admin/envio-em-massa'
       preLoaderRoute: typeof AdminEnvioEmMassaRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/crons': {
+      id: '/admin/crons'
+      path: '/crons'
+      fullPath: '/admin/crons'
+      preLoaderRoute: typeof AdminCronsRouteImport
       parentRoute: typeof AdminRoute
     }
     '/admin/configuracoes': {
@@ -2498,13 +2541,6 @@ declare module '@tanstack/react-router' {
       path: '/api/cron/boleto-reminders'
       fullPath: '/api/cron/boleto-reminders'
       preLoaderRoute: typeof ApiCronBoletoRemindersRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/admin/registrar-schedules': {
-      id: '/api/admin/registrar-schedules'
-      path: '/api/admin/registrar-schedules'
-      fullPath: '/api/admin/registrar-schedules'
-      preLoaderRoute: typeof ApiAdminRegistrarSchedulesRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/admin/usuarios/$userId': {
@@ -2795,6 +2831,7 @@ interface AdminRouteChildren {
   AdminAuditoriaRoute: typeof AdminAuditoriaRoute
   AdminAvisosRoute: typeof AdminAvisosRoute
   AdminConfiguracoesRoute: typeof AdminConfiguracoesRoute
+  AdminCronsRoute: typeof AdminCronsRoute
   AdminEnvioEmMassaRoute: typeof AdminEnvioEmMassaRoute
   AdminIntegracoesRoute: typeof AdminIntegracoesRoute
   AdminNotificacoesTesteRoute: typeof AdminNotificacoesTesteRoute
@@ -2806,6 +2843,7 @@ interface AdminRouteChildren {
   AdminTesourariaRoute: typeof AdminTesourariaRoute
   AdminTransacoesRoute: typeof AdminTransacoesRoute
   AdminUsuariosRoute: typeof AdminUsuariosRouteWithChildren
+  AdminVendasCartaoRoute: typeof AdminVendasCartaoRoute
   AdminVendedoresDestaqueRoute: typeof AdminVendedoresDestaqueRoute
   AdminIndexRoute: typeof AdminIndexRoute
 }
@@ -2815,6 +2853,7 @@ const AdminRouteChildren: AdminRouteChildren = {
   AdminAuditoriaRoute: AdminAuditoriaRoute,
   AdminAvisosRoute: AdminAvisosRoute,
   AdminConfiguracoesRoute: AdminConfiguracoesRoute,
+  AdminCronsRoute: AdminCronsRoute,
   AdminEnvioEmMassaRoute: AdminEnvioEmMassaRoute,
   AdminIntegracoesRoute: AdminIntegracoesRoute,
   AdminNotificacoesTesteRoute: AdminNotificacoesTesteRoute,
@@ -2826,6 +2865,7 @@ const AdminRouteChildren: AdminRouteChildren = {
   AdminTesourariaRoute: AdminTesourariaRoute,
   AdminTransacoesRoute: AdminTransacoesRoute,
   AdminUsuariosRoute: AdminUsuariosRouteWithChildren,
+  AdminVendasCartaoRoute: AdminVendasCartaoRoute,
   AdminVendedoresDestaqueRoute: AdminVendedoresDestaqueRoute,
   AdminIndexRoute: AdminIndexRoute,
 }
@@ -2957,6 +2997,7 @@ interface AppRouteChildren {
   AppSimuladorTaxasRoute: typeof AppSimuladorTaxasRoute
   AppTransferirRoute: typeof AppTransferirRoute
   AppValidarDocumentoRoute: typeof AppValidarDocumentoRoute
+  AppVendasCartaoRoute: typeof AppVendasCartaoRoute
   AppIndexRoute: typeof AppIndexRoute
   AppConfigLembretesRoute: typeof AppConfigLembretesRoute
   AppConfigSegurancaRoute: typeof AppConfigSegurancaRoute
@@ -2992,6 +3033,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppSimuladorTaxasRoute: AppSimuladorTaxasRoute,
   AppTransferirRoute: AppTransferirRoute,
   AppValidarDocumentoRoute: AppValidarDocumentoRoute,
+  AppVendasCartaoRoute: AppVendasCartaoRoute,
   AppIndexRoute: AppIndexRoute,
   AppConfigLembretesRoute: AppConfigLembretesRoute,
   AppConfigSegurancaRoute: AppConfigSegurancaRoute,
@@ -3033,7 +3075,6 @@ const rootRouteChildren: RootRouteChildren = {
   UnsubscribeTokenRoute: UnsubscribeTokenRoute,
   OnboardingIndexRoute: OnboardingIndexRoute,
   ScriptsIndexRoute: ScriptsIndexRoute,
-  ApiAdminRegistrarSchedulesRoute: ApiAdminRegistrarSchedulesRoute,
   ApiCronBoletoRemindersRoute: ApiCronBoletoRemindersRoute,
   ApiCronBroadcastEmailRoute: ApiCronBroadcastEmailRoute,
   ApiCronBroadcastWhatsappRoute: ApiCronBroadcastWhatsappRoute,

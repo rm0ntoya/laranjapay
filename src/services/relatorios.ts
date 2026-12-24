@@ -1,6 +1,6 @@
 import { and, asc, eq, gte, inArray, lte } from 'drizzle-orm';
 import type { DB } from '@/db/client';
-import { cobrancas, contas, ledgerEntries, transacoes } from '@/db/schema';
+import { cardCobrancas, cobrancas, contas, ledgerEntries, transacoes } from '@/db/schema';
 import { DomainError } from '@/lib/errors';
 
 export type Agrupamento = 'dia' | 'semana' | 'mes';
@@ -300,4 +300,158 @@ export async function obterAnalyticsRelatorio(
     .slice(0, topN);
 
   return { walletBreakdown, origemBreakdown, topContrapartes };
+}
+
+// --- Analytics de CARTÃO ---------------------------------------------------------------
+// Vendas no cartão NÃO vivem em `transacoes` (ver CLAUDE.md): moram em `card_cobrancas` e só
+// viram linha de extrato quando o cron card-balance-release libera o saldo, o que sem
+// antecipação leva D+32. Consequência: até esta seção existir, o relatório do usuário ignorava
+// completamente o cartão — uma venda aprovada hoje não aparecia em lugar nenhum, e as
+// RECUSADAS nunca apareceriam (elas nunca viram transação).
+
+export type CardStatusRelatorio = 'aprovadas' | 'liquidadas' | 'liberadas' | 'recusadas' | 'estornadas' | 'processando';
+
+export interface CardStatusItem {
+  status: CardStatusRelatorio;
+  qtd: number;
+  valorCents: number;
+  liquidoCents: number;
+  /** Percentual sobre o total de TENTATIVAS do período (0–100, 1 casa). */
+  pctQtd: number;
+}
+
+export interface CardParcelamentoItem {
+  installmentCount: number;
+  qtd: number;
+  valorCents: number;
+}
+
+export interface RelatorioCartao {
+  /** Tentativas de pagamento no período — inclui recusadas. Base dos percentuais. */
+  totalTentativas: number;
+  /** Aprovadas = tudo que o comprador pagou com sucesso (confirmed/received/released). */
+  qtdAprovadas: number;
+  qtdRecusadas: number;
+  qtdEstornadas: number;
+  /** Aprovadas ÷ tentativas × 100. A métrica que responde "quanto do meu cartão passa?". */
+  taxaAprovacaoPct: number;
+  taxaRecusaPct: number;
+  /** Bruto e líquido apenas das aprovadas. */
+  volumeAprovadoCents: number;
+  liquidoAprovadoCents: number;
+  taxasCents: number;
+  ticketMedioCents: number;
+  /** Líquido aprovado que ainda não caiu no saldo (aguardando liquidação + hold). */
+  aLiberarCents: number;
+  porStatus: CardStatusItem[];
+  porParcelamento: CardParcelamentoItem[];
+  /** Motivos de recusa mais comuns — o que dá para acionar para vender mais. */
+  topMotivosRecusa: { motivo: string; qtd: number }[];
+}
+
+/** Mapeia o status cru de `card_cobrancas` para o vocabulário do relatório. `received` é
+ *  "liquidou na adquirente mas ainda em hold"; `released_at` preenchido é "já caiu no saldo". */
+function statusRelatorio(status: string, releasedAt: Date | null): CardStatusRelatorio {
+  if (status === 'refused') return 'recusadas';
+  if (status === 'chargeback' || status === 'refunded') return 'estornadas';
+  if (status === 'pending') return 'processando';
+  if (releasedAt) return 'liberadas';
+  if (status === 'received') return 'liquidadas';
+  return 'aprovadas';
+}
+
+const APROVADAS: CardStatusRelatorio[] = ['aprovadas', 'liquidadas', 'liberadas'];
+
+function pct(parte: number, total: number): number {
+  if (total <= 0) return 0;
+  return Math.round((parte / total) * 1000) / 10;
+}
+
+export async function obterRelatorioCartao(
+  db: DB, userId: string, filtros: AnalyticsFiltros,
+): Promise<RelatorioCartao> {
+  const de = new Date(`${filtros.de}T00:00:00.000Z`);
+  const ate = new Date(`${filtros.ate}T00:00:00.000Z`);
+  if (isNaN(de.getTime())) throw new DomainError('data inicial inválida', 'INVALID_PERIOD');
+  if (isNaN(ate.getTime())) throw new DomainError('data final inválida', 'INVALID_PERIOD');
+  if (de > ate) throw new DomainError('período inválido: data final antes da inicial', 'INVALID_PERIOD');
+
+  const deUtc = new Date(de.getTime() + SP_OFFSET_MS);
+  const ateUtc = new Date(ate.getTime() + SP_OFFSET_MS + DIA_MS - 1);
+
+  const vendas = await db.select({
+    status: cardCobrancas.status,
+    valorCents: cardCobrancas.valorCents,
+    taxaCents: cardCobrancas.taxaCents,
+    liquidoCents: cardCobrancas.liquidoCents,
+    installmentCount: cardCobrancas.installmentCount,
+    refusedReason: cardCobrancas.refusedReason,
+    releasedAt: cardCobrancas.releasedAt,
+  }).from(cardCobrancas).where(and(
+    eq(cardCobrancas.userId, userId),
+    gte(cardCobrancas.createdAt, deUtc),
+    lte(cardCobrancas.createdAt, ateUtc),
+  ));
+
+  const statusMap = new Map<CardStatusRelatorio, { qtd: number; valorCents: number; liquidoCents: number }>();
+  const parcelaMap = new Map<number, { qtd: number; valorCents: number }>();
+  const motivoMap = new Map<string, number>();
+
+  let qtdAprovadas = 0, qtdRecusadas = 0, qtdEstornadas = 0;
+  let volumeAprovadoCents = 0, liquidoAprovadoCents = 0, taxasCents = 0, aLiberarCents = 0;
+
+  for (const v of vendas) {
+    const st = statusRelatorio(v.status, v.releasedAt);
+    const acc = statusMap.get(st) ?? { qtd: 0, valorCents: 0, liquidoCents: 0 };
+    acc.qtd += 1;
+    acc.valorCents += v.valorCents;
+    acc.liquidoCents += v.liquidoCents;
+    statusMap.set(st, acc);
+
+    if (APROVADAS.includes(st)) {
+      qtdAprovadas += 1;
+      volumeAprovadoCents += v.valorCents;
+      liquidoAprovadoCents += v.liquidoCents;
+      taxasCents += v.taxaCents;
+      // "A liberar" = aprovado mas ainda não creditado. `liberadas` já está no saldo.
+      if (st !== 'liberadas') aLiberarCents += v.liquidoCents;
+
+      const p = parcelaMap.get(v.installmentCount) ?? { qtd: 0, valorCents: 0 };
+      p.qtd += 1;
+      p.valorCents += v.valorCents;
+      parcelaMap.set(v.installmentCount, p);
+    } else if (st === 'recusadas') {
+      qtdRecusadas += 1;
+      const motivo = v.refusedReason?.trim() || 'Não informado pela adquirente';
+      motivoMap.set(motivo, (motivoMap.get(motivo) ?? 0) + 1);
+    } else if (st === 'estornadas') {
+      qtdEstornadas += 1;
+    }
+  }
+
+  const totalTentativas = vendas.length;
+
+  return {
+    totalTentativas,
+    qtdAprovadas,
+    qtdRecusadas,
+    qtdEstornadas,
+    taxaAprovacaoPct: pct(qtdAprovadas, totalTentativas),
+    taxaRecusaPct: pct(qtdRecusadas, totalTentativas),
+    volumeAprovadoCents,
+    liquidoAprovadoCents,
+    taxasCents,
+    ticketMedioCents: qtdAprovadas > 0 ? Math.round(volumeAprovadoCents / qtdAprovadas) : 0,
+    aLiberarCents,
+    porStatus: Array.from(statusMap.entries())
+      .map(([status, v]) => ({ status, ...v, pctQtd: pct(v.qtd, totalTentativas) }))
+      .sort((a, b) => b.qtd - a.qtd),
+    porParcelamento: Array.from(parcelaMap.entries())
+      .map(([installmentCount, v]) => ({ installmentCount, ...v }))
+      .sort((a, b) => a.installmentCount - b.installmentCount),
+    topMotivosRecusa: Array.from(motivoMap.entries())
+      .map(([motivo, qtd]) => ({ motivo, qtd }))
+      .sort((a, b) => b.qtd - a.qtd)
+      .slice(0, 5),
+  };
 }

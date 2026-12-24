@@ -1,0 +1,14 @@
+Sistemas/
+motion/
+motion-stories/
+videos/
+.agents/
+.codex/
+a.js
+b.js
+skills-lock.json
+chaves.pem
+banco-emails.json
+emails-gerados.txt
+AWSCLIV2.pkg
+tools/btc-wallet/

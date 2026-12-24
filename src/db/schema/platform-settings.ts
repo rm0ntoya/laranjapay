@@ -3,6 +3,10 @@ import { pgTable, text, boolean, timestamp, integer } from 'drizzle-orm/pg-core'
 export const platformSettings = pgTable('platform_settings', {
   id: text('id').primaryKey().default('global'),
   kycEnabled: boolean('kyc_enabled').notNull().default(false),
+  // Modo manutenção global: quando true, TODA página pública/app mostra a tela de
+  // manutenção. Admins (role='admin') e as rotas /auth e /admin seguem acessíveis
+  // para que o admin consiga entrar e desligar o modo. Ver gate em routes/__root.tsx.
+  maintenanceMode: boolean('maintenance_mode').notNull().default(false),
   // Toggles globais de carteira (spec 2026-07-09-carteira-asaas): desativada some
   // do seletor da dashboard e é recusada com WALLET_DISABLED em toda criação nova.
   walletOnlyupEnabled: boolean('wallet_onlyup_enabled').notNull().default(true),

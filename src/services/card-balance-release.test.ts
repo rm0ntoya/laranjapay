@@ -2,7 +2,7 @@ import { describe, it, expect, beforeAll, beforeEach } from 'vitest';
 import { eq, sql } from 'drizzle-orm';
 import { ensureMigrated, truncateAll, testDb } from '@/test/db';
 import { createUser } from '@/test/factories';
-import { cardCobrancas, contas } from '@/db/schema';
+import { cardCobrancas, contas, notificacoes } from '@/db/schema';
 import { liberarSaldoCartaoVencido, getSaldoPendenteCartao } from './card-balance-release';
 
 async function criarCobrancaRecebida(userId: string, opts: { availableAt: Date; liquido?: number }) {
@@ -68,6 +68,28 @@ describe('card-balance-release', () => {
     expect(await getSaldoPendenteCartao(testDb, user.id)).toBe(8000);
   });
 
+  // A Asaas só emite PAYMENT_RECEIVED na liquidação (D+32 sem antecipação). Enquanto isso a
+  // cobrança fica em `confirmed` — comprador já pagou. Contar só `received` fazia a venda
+  // sumir de todas as telas por um mês (não está no extrato, que só recebe a linha na
+  // liberação, nem no saldo pendente).
+  it('getSaldoPendenteCartao inclui confirmed (pago, ainda liquidando na adquirente)', async () => {
+    const { user } = await createUser({ saldo: 0 });
+    const cob = await criarCobrancaRecebida(user.id, { availableAt: new Date(Date.now() + 60_000), liquido: 7000 });
+    await testDb.update(cardCobrancas)
+      .set({ status: 'confirmed', receivedAt: null, availableAt: null, confirmedAt: new Date() })
+      .where(eq(cardCobrancas.id, cob.id));
+    expect(await getSaldoPendenteCartao(testDb, user.id)).toBe(7000);
+  });
+
+  it('getSaldoPendenteCartao ignora recusada, estornada e chargeback', async () => {
+    const { user } = await createUser({ saldo: 0 });
+    for (const status of ['refused', 'refunded', 'chargeback'] as const) {
+      const cob = await criarCobrancaRecebida(user.id, { availableAt: new Date(Date.now() + 60_000), liquido: 1000 });
+      await testDb.update(cardCobrancas).set({ status }).where(eq(cardCobrancas.id, cob.id));
+    }
+    expect(await getSaldoPendenteCartao(testDb, user.id)).toBe(0);
+  });
+
   // ── regressão: migration 0078 (backfill linhas `received` legadas, pré-feature) ────────────
   //
   // Antes desta feature (hold + liberação por cron), `card_cobrancas.status='received'` já
@@ -107,5 +129,40 @@ describe('card-balance-release', () => {
     const [after] = await testDb.select().from(cardCobrancas).where(eq(cardCobrancas.id, legacy.id));
     expect(after.releasedAt).not.toBeNull();
     expect(after.releasedAt!.getTime()).toBe(after.receivedAt!.getTime());
+  });
+
+  it('notifica o vendedor quando o saldo é liberado', async () => {
+    const { user } = await createUser({ saldo: 0 });
+    await criarCobrancaRecebida(user.id, { availableAt: new Date(Date.now() - 1000) });
+
+    await liberarSaldoCartaoVencido(testDb);
+
+    const notifs = await testDb.select().from(notificacoes).where(eq(notificacoes.userId, user.id));
+    const n = notifs.find((x) => x.tipo === 'card_saldo_liberado');
+    expect(n).toBeDefined();
+    expect(n!.mensagem).toContain('97,00'); // líquido default do helper
+  });
+
+  it('não notifica quando não há nada a liberar', async () => {
+    const { user } = await createUser({ saldo: 0 });
+    // hold ainda não venceu
+    await criarCobrancaRecebida(user.id, { availableAt: new Date(Date.now() + 86_400_000) });
+
+    const r = await liberarSaldoCartaoVencido(testDb);
+    expect(r.liberadas).toBe(0);
+
+    const notifs = await testDb.select().from(notificacoes).where(eq(notificacoes.userId, user.id));
+    expect(notifs.filter((x) => x.tipo === 'card_saldo_liberado')).toHaveLength(0);
+  });
+
+  it('segunda execução do cron não notifica de novo (claim atômico já consumiu a linha)', async () => {
+    const { user } = await createUser({ saldo: 0 });
+    await criarCobrancaRecebida(user.id, { availableAt: new Date(Date.now() - 1000) });
+
+    await liberarSaldoCartaoVencido(testDb);
+    await liberarSaldoCartaoVencido(testDb);
+
+    const notifs = await testDb.select().from(notificacoes).where(eq(notificacoes.userId, user.id));
+    expect(notifs.filter((x) => x.tipo === 'card_saldo_liberado')).toHaveLength(1);
   });
 });

@@ -52,6 +52,15 @@ export async function sendTransferReceivedEmail(
   await deliver(to, transferReceivedEmail(name, amountReais, contraparte));
 }
 
+export async function sendCardSaleEmail(
+  to: string,
+  name: string,
+  args: { valorReais: number; liquidoReais: number; payerName: string; holdDays: number },
+): Promise<void> {
+  const { cardSaleEmail } = await import('./templates');
+  await deliver(to, cardSaleEmail(name, args));
+}
+
 export async function sendAccountDeactivatedEmail(to: string, name: string): Promise<void> {
   const { accountDeactivatedEmail } = await import('./templates');
   await deliver(to, accountDeactivatedEmail(name));

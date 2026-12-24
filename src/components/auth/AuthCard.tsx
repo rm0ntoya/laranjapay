@@ -7,6 +7,7 @@ import { cn } from "@/lib/utils";
 import laranjaPayLogo from "@/assets/laranajapay-logo.png";
 import { ButtonLoadingContent } from "@/components/ui/animated-loader";
 import { setRememberMe } from "@/hooks/useIdleTimeout";
+import { isStandalonePWA } from "@/lib/pwa";
 import { loginFn } from "@/lib/api/auth.functions";
 import { requestPasswordResetFn, confirmPasswordResetFn } from "@/lib/api/verification.functions";
 import RegisterWizard from "@/components/auth/RegisterWizard";
@@ -136,7 +137,9 @@ export default function AuthCard() {
     setIsLoading(true);
 
     try {
-      const res = await loginFn({ data: { identifier: usuario, password: senha } });
+      const res = await loginFn({
+        data: { identifier: usuario, password: senha, standalone: isStandalonePWA() },
+      });
       if (res.ok) {
         setRememberMe(rememberMe);
         navigate({ to: "/app" });
