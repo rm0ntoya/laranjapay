@@ -1,0 +1,538 @@
+# LLM.txt - Guia para a próxima IA: UltraPay / LaranjaPay
+
+Leia este arquivo inteiro antes de alterar qualquer coisa.
+Última verificação contra o código: 23/12/2026.
+Se este guia e o código divergirem, o código vence: confirme e corrija o guia.
+
+
+================================================================================
+0. REGRAS QUE VALEM MAIS QUE QUALQUER TAREFA
+================================================================================
+
+Este sistema movimenta dinheiro real de terceiros. Um erro aqui paga duas vezes,
+some com saldo ou expõe dados de clientes.
+
+ 1. NUNCA altere saldo fora de src/services/ledger.ts.
+ 2. NUNCA rode testes, seeds ou scripts contra o banco de produção. A suíte
+    executa TRUNCATE em quase todas as tabelas.
+ 3. NUNCA faça deploy, migration em produção, troca de credencial, saque, estorno
+    ou envio em massa sem autorização explícita do dono para aquela ação.
+ 4. NUNCA commite segredos ou dados de clientes. Lista na seção 10.
+ 5. NUNCA remova checagem de idempotência, assinatura, dono do recurso, KYC ou
+    limite "para simplificar" ou para fazer um teste passar.
+ 6. NUNCA afirme que algo funciona sem ter executado. Diga o que não verificou.
+ 7. Fale com o dono em português, de forma direta.
+
+
+================================================================================
+1. O QUE É O PROJETO
+================================================================================
+
+Gateway de pagamentos brasileiro. Vendedores recebem por Pix, boleto e cartão;
+o sistema desconta a taxa, guarda o saldo e permite sacar por Pix. Há também:
+links de pagamento, cobranças por e-mail e WhatsApp, bots de venda no Telegram,
+afiliados, API pública, API do app mobile e painel administrativo.
+
+Nomes do mesmo sistema:
+  ultrapay    nome interno (pasta, package.json, cookie de sessão)
+  LaranjaPay  marca pública, única que o cliente deve ver
+  ultracash   projeto na Vercel e instância do banco
+Repositório: github.com/rm0ntoya/laranjapay (privado).
+O repositório rm0ntoya/ultrapay é uma versão antiga. Não use.
+
+Produção: https://www.laranja.site
+API:      https://api.laranja.site/api/v2/...
+
+Identidade visual: laranja #FF6A00 sobre preto #050505. Nunca azul ou verde como
+cor de marca.
+
+Documentos complementares:
+  README.md              visão geral e instalação
+  docs/ARQUITETURA.md    camadas e fluxos
+  docs/API.md            API pública
+  docs/OPERACAO.md       deploy, migrations, crons, diagnóstico
+  infra/README.md        servidores fora da Vercel
+  CLAUDE.md              histórico e motivo das decisões, por feature
+  docs/superpowers/      specs e planos antigos; servem de contexto, podem estar
+                         desatualizados
+
+
+================================================================================
+2. STACK
+================================================================================
+
+  React 19, TypeScript estrito, TanStack Start + TanStack Router (SSR)
+  Tailwind CSS 4, Radix UI
+  PostgreSQL + Drizzle ORM (driver postgres-js)
+  iron-session (cookie), Argon2id via hash-wasm, TOTP
+  Vite + Nitro com preset Vercel
+  Vitest com Postgres real
+  pnpm 10
+
+Não é Next.js. Não crie app/, pages/, "use server" nem API routes do Next.
+O alias @/ aponta para src/.
+vite.config.ts usa @lovable.dev/vite-tanstack-config, que já inclui os plugins de
+React, Tailwind, paths e Nitro. Adicioná-los de novo quebra o build.
+
+
+================================================================================
+3. CONFIGURAÇÃO LOCAL
+================================================================================
+
+Requisitos: Node 22+, pnpm 10, PostgreSQL.
+
+  git clone https://github.com/rm0ntoya/laranjapay.git && cd laranjapay
+  pnpm install --frozen-lockfile
+  createdb ultrapay_dev
+  cp .env.example .env.local
+  # preencha as obrigatórias, abaixo
+  DATABASE_URL='postgres://USUARIO@localhost:5432/ultrapay_dev' npx drizzle-kit migrate
+  npx tsx scripts/create-dev-user.ts     # opcional; grava no banco do .env.local
+  pnpm dev                               # porta padrão 8080
+
+Mínimo para subir:
+  DATABASE_URL
+  APP_URL              http://localhost:8080
+  SESSION_SECRET       openssl rand -hex 32      (mínimo 32 caracteres)
+  APP_ENCRYPTION_KEY   openssl rand -hex 32      (32 bytes em HEX)
+  TOKEN_ENC_KEY        openssl rand -base64 32   (32 bytes em BASE64)
+  MOBILE_JWT_SECRET    openssl rand -hex 32
+  CRON_SECRET          qualquer valor local
+
+Atenção ao formato: APP_ENCRYPTION_KEY é hex e TOKEN_ENC_KEY é base64.
+
+Armadilhas:
+  - "pnpm db:migrate" força SSL e falha em Postgres local. Use drizzle-kit.
+  - "pnpm db:generate" não é confiável: os snapshots em migrations/meta param no
+    0012. Escreva migrations à mão (seção 8.1).
+  - create-dev-user.ts mostra erro no e-mail de boas-vindas. É inofensivo.
+  - Admin local: update users set role = 'admin' where email = '...';
+
+Sem credenciais de provedor:
+  - OnlyUp, GGPix e Asaas caem em um MOCK em memória. O QR Code gerado é falso e
+    o saque fica "processing" para sempre, pois nenhum webhook chega.
+  - Isso também acontece em PRODUÇÃO se a credencial sumir, sem erro visível.
+    QR inválido em produção: suspeite primeiro de credencial ausente.
+  - Efí não tem mock: sem credencial, lança EFI_NOT_CONFIGURED.
+
+
+================================================================================
+4. MAPA DO CÓDIGO
+================================================================================
+
+Fluxo padrão de uma ação da interface:
+  src/routes/app.X.tsx           tela
+   -> src/lib/api/X.functions.ts server function: autentica e valida com zod
+   -> src/services/X.ts          regra de negócio e banco
+   -> src/lib/payments/...       provedor externo, quando houver
+
+PASTAS
+  src/routes/             roteamento por arquivo
+    __root.tsx            raiz, modo manutenção, banner de consentimento
+    index.tsx             página inicial
+    app.*.tsx             painel do vendedor
+    admin.*.tsx           painel administrativo
+    pay.$slug.tsx         checkout público
+    onboarding.*, auth.tsx, configurar-conta.tsx
+    api/v2/**             API pública e do app mobile
+    api/webhook/**        eventos dos provedores
+    api/cron/**           jobs agendados
+    api/telegram/**       webhook dos bots
+    mcp.ts                servidor MCP com a documentação da API
+  src/lib/api/            server functions
+  src/services/           negócio; subpastas admin/, flow/, funnels/
+  src/domain/             funções puras (taxa, dinheiro, CPF, Pix, cupom)
+  src/lib/payments/       adapters por provedor
+  src/db/schema/          tabelas; index.ts exporta todas
+  src/components/         componentes; ui/ contém os primitivos
+  src/painel/             painel do vendedor
+  src/landing/redesign/   página inicial ATUAL
+  migrations/             SQL + meta/_journal.json
+  whatsapp-service/       serviço Node separado, roda em servidor próprio
+  infra/                  proxy, Nginx, systemd, backup
+  scripts/                operação
+
+ARQUIVOS CENTRAIS
+  src/services/ledger.ts                 TODO movimento de saldo
+  src/services/cobranca.ts               cobrança Pix e crédito por webhook
+  src/services/webhook.ts                eventos de pagamento e transferência
+  src/services/envio.ts                  envio de Pix e retentativa do admin
+  src/services/withdraw.ts               saque do vendedor
+  src/services/api-cashin.ts             recebimento pela API
+  src/services/api-cashout.ts            envio pela API
+  src/services/auto-withdrawal.ts        saque automático
+  src/services/card-checkout.ts          cartão
+  src/services/card-balance-release.ts   liberação do saldo de cartão
+  src/services/boleto.ts                 boleto
+  src/services/payment-link.ts           links de pagamento
+  src/services/fee.ts                    resolução de taxas
+  src/domain/fee/fee-engine.ts           cálculo de taxas
+  src/services/provider-credentials.ts   credenciais e ENV_VAR_MAP
+  src/services/platform-settings.ts      chaves liga/desliga globais
+  src/services/gating.ts                 exigência de KYC
+  src/lib/payments/types.ts              interface PixProvider e WalletId
+  src/lib/payments/instance.ts           escolha e cache dos adapters
+  src/lib/session.ts                     cookie e impersonação
+  src/lib/auth-middleware.ts             authMiddleware
+  src/lib/api/admin.functions.ts         adminMiddleware
+  src/services/admin/access.ts           assertAdmin e auditoria
+  src/lib/api-auth.ts                    Bearer, escopo e IP da API
+  src/lib/api-signature.ts               HMAC e cifra da signing_key
+  src/lib/crypto/secret-box.ts           cifra das credenciais
+  src/lib/ssrf-guard.ts                  validação de URL de webhook
+  src/lib/server/cron-run.ts             cronHandler
+  src/lib/errors.ts                      DomainError e derivados
+  src/server.ts                          entrada SSR, cabeçalhos e CSP
+
+CÓDIGO LEGADO
+  src/landing/sections e src/components/landing-v2 são versões anteriores da
+  página inicial. src/landing/components ainda é usado: AuthCard importa
+  GradientBlinds. Procure referências antes de apagar qualquer coisa.
+  siteclonaddo/ e tools/ não fazem parte do gateway.
+
+
+================================================================================
+5. MODELO FINANCEIRO
+================================================================================
+
+5.1 UNIDADES
+  Banco, services e domínio: inteiros em CENTAVOS, com sufixo Cents.
+  API pública e interface: reais. Converta só na borda.
+  Nunca guarde ou some dinheiro em ponto flutuante.
+
+5.2 CARTEIRAS
+  interno   nome na API   nome exibido    uso
+  onlyup    principal     PIX Principal   Pix
+  ggpix     secundaria    PIX Plus        Pix e tesouraria
+  asaas     terciaria     PIX Turbo       Pix, boleto, cartão, chave temporária
+  efi       (não expõe)   temporária      chave temporária
+
+  - Nome de provedor nunca pode aparecer para o usuário final.
+  - Cada carteira só saca o que ela mesma recebeu.
+  - Converta provedor em carteira somente com walletFromProvider().
+  - Padrão da API: cashin usa terciaria, cashout usa principal. A diferença é
+    histórica; mudar quebra integradores.
+
+5.3 TABELAS
+  contas           saldo total, saldo por carteira e limite diário
+  transacoes       extrato; idempotency_key é única
+  ledger_entries   lançamentos assinados: bruto, taxa, estorno
+  webhook_eventos  evita processar o mesmo evento duas vezes
+  card_cobrancas   vendas no cartão, ANTES de virarem transação
+
+5.4 INVARIANTES
+  a) Soma das carteiras = saldo_disponivel_cents. O banco garante com a restrição
+     saldo_wallets_sum_total. Atualize total e carteira no MESMO update.
+  b) Toda alteração de saldo cria transação e lançamentos na mesma transação SQL.
+  c) Toda operação tem idempotency_key determinística e repetir não tem efeito.
+  d) Saque não deixa saldo negativo: UPDATE condicional em debitCashOut.
+  e) Estorno e chargeback PODEM deixar saldo negativo. É intencional.
+  f) Estados só avançam a partir do esperado: completeCashOut e reverseCashOut
+     agem apenas em "processing".
+
+5.5 FUNÇÕES DO LEDGER
+  creditCashIn          credita líquido (bruto menos taxa)
+  debitCashOut          debita valor + taxa, confere limite e saldo
+  completeCashOut       confirma; não mexe no saldo
+  reverseCashOut        devolve valor + taxa
+  setCashOutProviderRef guarda a referência do provedor
+  debitManual           débito do admin; recusa sem saldo
+  debitEstorno          débito de estorno; permite negativo
+
+5.6 TAXAS
+  taxa = arredonda para cima(valor * percentBps / 10000) + fixedCents
+  Prioridade: usuário (campo a campo) > carteira > global > padrão do código.
+  Cartão, WhatsApp, Lovable e chave temporária têm configuração própria.
+  Os campos supplier* são o CUSTO do provedor, não o que o cliente paga.
+
+5.7 ENVIO DE PIX (ordem obrigatória)
+  1. KYC, validação e PIN (ou HMAC, na API)
+  2. debitCashOut
+  3. se duplicate = true, devolver o existente SEM chamar o provedor
+  4. pix.cashOut
+  5. paid -> completeCashOut; pending -> guardar referência e esperar webhook;
+     recusado -> reverseCashOut
+
+  RISCO CONHECIDO: quando a chamada ao provedor lança exceção, o código devolve o
+  saldo. Se a conexão caiu DEPOIS de o provedor aceitar, o Pix pode sair e o saldo
+  também voltar. Os adapters não definem timeout. Uma correção deve consultar o
+  provedor antes de reverter erros ambíguos. Não adicione timeout ou retry
+  automático no envio sem resolver isso: aumenta a chance de pagar em dobro.
+
+5.8 CARTÃO
+  pending -> confirmed -> received -> liberado pelo cron
+  - Não aparece em transacoes nem no extrato até o cron card-balance-release.
+  - Liquidação na Asaas em cerca de 32 dias, mais a retenção configurada.
+  - Relatório de cartão lê card_cobrancas.
+  - A aprovação chega por dois caminhos (síncrono e webhook) e só um pode avisar
+    o vendedor.
+  - Nunca registre número ou CVV em log, banco, erro ou resposta.
+
+
+================================================================================
+6. PROVEDORES E INTEGRAÇÕES
+================================================================================
+
+Credenciais: getCredential() lê provider_credentials no banco (cifrado, editado em
+/admin/integracoes) e depois a variável de ambiente. O BANCO TEM PRIORIDADE: mudar
+só a env pode não ter efeito. Clients ficam em cache por 60 segundos.
+
+OnlyUp
+  - Recebimento e envio usam credenciais E certificados mTLS diferentes.
+  - O envio sai pelo proxy de IP fixo (FIXIE_URL).
+GGPix
+  - Usa o proxy. Webhook com token, Bearer e HMAC.
+Asaas
+  - Usa o proxy. Sandbox ligado/desligado em platform_settings.
+  - Dois webhooks: pagamentos e /api/webhook/asaas-critical. O segundo é síncrono:
+    a Asaas pergunta se aprova cada transferência e espera APPROVED ou REFUSED.
+    Se ele quebrar, os saques são cancelados. Nunca aprove sem validar.
+Efí
+  - Exige mTLS também na entrega do webhook, o que a Vercel não oferece. Por isso
+    passa pelo Nginx em infra/nginx.
+  - Em 23/12/2026 efi-hook.laranja.site não respondia por HTTPS. Verifique antes
+    de ligar a chave temporária da Efí.
+Didit      KYC. Só é exigido se kyc_enabled estiver ligado (padrão: desligado).
+WhatsApp   whatsapp-service, com Baileys. Sessões ficam no servidor.
+Telegram   TELEGRAM_FAKE=1 usa mock.
+E-mail     SMTP via nodemailer.
+
+FIXIE_URL é um nome herdado: hoje aponta para um Squid próprio. Trocar o IP exige
+cadastrar o novo nos provedores ANTES.
+
+
+================================================================================
+7. AUTENTICAÇÃO E SEGURANÇA
+================================================================================
+
+  Site       cookie ultrapay_session, renovado com o uso
+  Mobile     JWT de 15 min + refresh rotativo de 30 dias
+  API        client credentials, token opaco de 1 h, escopos
+  Cashout    token + IP + timestamp (5 min) + nonce + HMAC
+  Cron       Authorization: Bearer CRON_SECRET
+  Webhooks   token na URL e verificação própria de cada provedor
+
+Assinatura do cashout, exatamente assim, COM os pontos:
+  HMAC_SHA256_HEX(signing_key, `${timestamp}.${nonce}.${corpo_bruto}`)
+O guia público em src/lib/api-docs/security.ts omite os pontos e está errado.
+
+Regras:
+  - O userId vem SEMPRE da sessão ou do token, nunca do corpo da requisição.
+  - Filtre por dono em toda consulta. Use getOwnedTransacao para transações.
+  - Recurso alheio e inexistente devem gerar a mesma resposta.
+  - Toda server function de admin usa adminMiddleware e registra auditoria.
+  - Proteger só a rota não basta: a server function é um endpoint público.
+  - Verifique assinatura sobre o corpo BRUTO, antes do JSON.parse.
+  - Compare segredos em tempo constante.
+  - Toda URL informada por usuário passa por assertSafeWebhookUrl.
+  - Durante a impersonação, preserve impersonatorId; perdê-lo prende o admin na
+    conta alheia. As ações feitas nesse modo são reais.
+  - O rate limit é por instância, em memória. Não é proteção global.
+  - Nada de CPF, nome, e-mail ou telefone em logs ou analytics.
+
+
+================================================================================
+8. COMO FAZER ALTERAÇÕES
+================================================================================
+
+ANTES
+  1. git status e git log -5. Pode haver trabalho não commitado do dono:
+     não descarte, não use reset --hard, não use git add -A.
+  2. Leia a seção da feature no CLAUDE.md.
+  3. Leia o service, o teste ao lado (*.test.ts) e quem o chama.
+
+DURANTE
+  - Mudança mínima, no estilo do arquivo. Não reformate: o ESLint acusa milhares
+    de problemas antigos de formatação e --fix criaria um diff gigante.
+  - Nomes de negócio em português, como no resto do código.
+  - Erro esperado: DomainError com código. Não vaze erro bruto ao cliente.
+  - Bug: escreva primeiro um teste que falhe.
+
+8.1 MIGRATION
+  1. Altere src/db/schema/ e exporte em index.ts, se for tabela nova.
+  2. Crie migrations/NNNN_nome.sql com o próximo número, idempotente.
+  3. Acrescente a entrada em migrations/meta/_journal.json. O "when" deve ser
+     MAIOR que o da última: o Drizzle ignora entradas mais antigas que a última
+     aplicada.
+  4. Teste em banco vazio com drizzle-kit migrate.
+  5. Commite schema, .sql e journal juntos.
+  6. Tabela usada em teste: inclua em truncateAll, em src/test/db.ts.
+  Nunca edite migration já aplicada. O deploy NÃO aplica migrations.
+  Existem três .sql fora do journal (0011_api_keys, 0012_api_apps_redesign,
+  0013_api_request_logs). Não os adicione.
+  O schema de contas ainda declara três CHECKs de saldo não negativo que a 0097
+  removeu do banco. Vale o banco; não os recrie.
+
+8.2 SERVER FUNCTION
+  export const minhaFn = createServerFn({ method: 'POST' })
+    .middleware([authMiddleware])
+    .inputValidator(z.object({ ... }))
+    .handler(async ({ context, data }) => {
+      const { getDb } = await import('@/lib/server/db.server');
+      const { meuService } = await import('@/services/meu-service');
+      return meuService(getDb(), context.userId, data);
+    });
+  Importe código de servidor DENTRO do handler; no topo ele pode ir parar no
+  navegador e quebrar o build.
+
+8.3 ROTA
+  - src/routeTree.gen.ts é gerado pelo Vite. Rode pnpm dev ou build; não edite.
+  - Rota-pai precisa de <Outlet/> para a filha aparecer.
+
+8.4 ENDPOINT DA API
+  - Crie em src/routes/api/v2, com teste.
+  - Atualize src/lib/api-docs (alimenta /docs e o MCP) e docs/API.md.
+  - Não mude nome ou formato de campo existente: há integradores em produção.
+
+8.5 CRON
+  - Use cronHandler e exporte GET e POST.
+  - Registre em scripts/aws-crons.sh E em src/services/cron-monitor.ts.
+  - Não use Vercel Cron nem QStash; já falharam aqui (motivos no CLAUDE.md).
+  - Jobs podem rodar em duplicidade: precisam ser idempotentes.
+
+8.6 PROVEDOR OU CARTEIRA NOVA
+  WalletId e walletFromProvider (types.ts), adapter com real e mock, instance.ts,
+  ENV_VAR_MAP, mapas do ledger.ts, coluna em contas, nova restrição de soma,
+  taxas, PUBLIC_WALLET_LABEL, webhook e testes.
+
+8.7 ARMADILHAS JÁ OCORRIDAS
+  - date + ${n} passa local e falha em produção. Use ${n}::int.
+  - Push, e-mail, HTTP e analytics ficam FORA de transação SQL.
+  - O pool tem 3 conexões por instância. Não segure conexão durante I/O externo.
+  - Origem externa nova pode exigir ajuste de CSP em src/server.ts, que só vale em
+    produção. O bloqueio é silencioso.
+  - ProxyAgent do undici quebra no bundle; os adapters usam https-proxy-agent.
+
+
+================================================================================
+9. TESTES E CONCLUSÃO
+================================================================================
+
+Crie um banco exclusivo e o arquivo .env.test:
+  DATABASE_URL_TEST=postgres://USUARIO@localhost:5432/ultrapay_test
+
+  npx vitest run src/services/ledger.test.ts    um arquivo
+  pnpm test                                     tudo, em série, vários minutos
+  npx vitest run --shard=1/4                    em partes; UM BANCO POR PARTE
+  npx tsc --noEmit
+  pnpm build
+
+Referência em 23/12/2026:
+  build         passa
+  testes        1987 de 2019 passam; 32 falhas em 15 arquivos, não investigadas
+  TypeScript    0 erros no código de produção, 24 em arquivos de teste
+  ESLint        cerca de 27,8 mil, quase tudo formatação
+Compare com esses números: não introduza falhas novas nem esconda as antigas.
+
+Mudou dinheiro? Teste também: repetição, concorrência, saldo insuficiente, falha
+do provedor e carteira errada.
+
+Só diga que terminou após rodar testes afetados, tsc e build, e revisar o diff.
+
+
+================================================================================
+10. O QUE NÃO MEXER
+================================================================================
+
+Sem autorização explícita:
+  - src/services/ledger.ts e as restrições de contas
+  - verificação de assinatura, sessão, KYC, PIN e webhook crítico da Asaas
+  - valores padrão de taxa e carteira padrão da API
+  - TOKEN_ENC_KEY e APP_ENCRYPTION_KEY: trocar torna ilegíveis as credenciais e
+    chaves já cifradas
+  - CRON_SECRET: precisa mudar na Vercel e na Lambda, com novo deploy
+  - migrations já existentes
+  - bloco "crons" no vercel.json: foi removido de propósito
+  - DNS, proxy, servidores e lista de IPs dos provedores
+Nunca edite à mão: src/routeTree.gen.ts e pnpm-lock.yaml.
+
+NUNCA COMMITAR
+  .env*, exceto .env.example
+  *.pem, *.key, *.pfx, *.p12
+  carteira-*.json
+  banco-emails.json, emails-gerados.txt
+  auth_sessions/ e auth_info/ do WhatsApp
+  dumps de banco
+Antes de cada commit: git diff --cached --name-only e, se houver, gitleaks.
+
+Os dois ONLYUP_50_*.zip já versionados contêm chaves privadas de produção. Não os
+copie nem distribua. O dono foi orientado a trocar os certificados.
+
+
+================================================================================
+11. PRODUÇÃO
+================================================================================
+
+  Aplicação    Vercel, projeto ultracash
+  Banco        PostgreSQL no AWS RDS, sa-east-1
+  Crons        EventBridge Scheduler -> Lambda -> /api/cron/*
+  Proxy        Squid em EC2, IP fixo
+  WhatsApp     EC2, unit whatsapp-cobranca
+  Backup       diário, para Cloudflare R2 e um repositório privado
+
+Houve preparação para migrar de conta AWS em agosto de 2026. IPs, conta e host do
+banco citados em documentos antigos podem estar vencidos: confirme com o dono.
+O whatsapp-service/README.md cita IP e usuário SSH que o inventário de agosto
+aponta como incorretos.
+
+DEPLOY: "npx vercel deploy --prod --yes", na raiz. Envia a PASTA LOCAL, inclusive
+o que não foi commitado; git push não publica. Portanto:
+  - commite antes de publicar;
+  - confira o .vercelignore: arquivo sensível na pasta pode ser enviado;
+  - aplique antes as migrations que só acrescentam.
+
+Migration em produção:
+  DATABASE_URL='...' npx tsx scripts/run-migration.ts migrations/ARQUIVO.sql
+
+O repositório contém o código completo. NÃO contém, e é preciso obter com o dono:
+  variáveis da Vercel, credenciais e certificados dos provedores, dados do banco,
+  sessões do WhatsApp, acesso a AWS, Vercel e DNS.
+
+
+================================================================================
+12. DIAGNÓSTICO
+================================================================================
+
+  Muitos erros 500 após deploy      migration não aplicada
+  QR Code inválido                  credencial ausente, usando mock
+  Saque preso em "processing"       webhook do provedor não chegou, ou mock
+  Saldo existe mas não saca         está em outra carteira
+  Cartão não aparece no extrato     normal antes da liberação; ver o cron
+  Crons com 401                     CRON_SECRET divergente ou falta deploy
+  Provedor recusa conexão           proxy parado ou IP não liberado
+  Integrador sem aviso              webhook_deliveries e deliver-webhooks
+  Mudança de env sem efeito         valor do banco tem prioridade, ou falta deploy
+  Evento não chega ao GA4           CSP ou consentimento
+
+
+================================================================================
+13. PENDÊNCIAS CONHECIDAS
+================================================================================
+
+  1. deliver-webhooks roda uma vez por dia. O aviso ao integrador pode atrasar até
+     24 h, e as retentativas de segundos ou minutos não têm efeito prático.
+  2. Exemplo de assinatura errado em src/lib/api-docs/security.ts (seção 7).
+  3. Reversão de saque em erro ambíguo de rede (seção 5.7).
+  4. https://api.laranja.site/v2/* responde 404, apesar do rewrite no vercel.json.
+     Use /api/v2/*. Da mesma forma, o MCP só atende em /mcp.
+  5. efi-hook.laranja.site inacessível.
+  6. Certificados OnlyUp expostos no histórico do Git.
+  7. Credencial de provedor ausente ativa mock em produção sem alerta.
+  8. Cashout com token mobile não implementado; responde 403.
+  9. 32 testes falhando e 24 erros de tipo em testes.
+Ao resolver um item, remova-o daqui.
+
+
+================================================================================
+14. CHECKLIST FINAL
+================================================================================
+
+  [ ] Entendi quem chama o que alterei
+  [ ] Dinheiro em centavos, pelo ledger e com idempotência
+  [ ] userId vem da sessão ou do token
+  [ ] Nenhum I/O externo dentro de transação SQL
+  [ ] Migration, journal e schema no mesmo commit
+  [ ] Testes afetados, tsc e build executados
+  [ ] Nenhum segredo ou dado pessoal no diff
+  [ ] Documentação atualizada, inclusive este arquivo
+  [ ] Nada publicado em produção sem autorização

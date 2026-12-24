@@ -4,7 +4,7 @@ Resumo para quem mantém ou integra. A referência completa, com exemplos por en
 
 **URL base:** `https://api.laranja.site`
 
-Os caminhos `/v2/*` são redirecionados internamente para `/api/v2/*`; os dois funcionam.
+Use sempre o caminho completo, `/api/v2/*`. O atalho `/v2/*` está previsto no `vercel.json`, mas respondia 404 em produção em 23/12/2026.
 
 ## Autenticação de integradores
 
@@ -166,7 +166,7 @@ Lista completa em `src/lib/api-docs/errors.ts`.
 
 ## MCP
 
-`/mcp` (ou `mcp.laranja.site`) expõe esta documentação para assistentes de IA. É somente consulta e não movimenta dinheiro.
+`https://mcp.laranja.site/mcp` expõe esta documentação para assistentes de IA. É somente consulta e não movimenta dinheiro.
 
 ## Ao alterar a API
 

@@ -1,0 +1,18 @@
+[Unit]
+Description=WhatsApp Cobranca Service (Baileys)
+After=network.target
+
+[Service]
+Type=simple
+User=ubuntu
+WorkingDirectory=/home/ubuntu/whatsapp-service
+Environment=PORT=3000
+EnvironmentFile=/etc/whatsapp-cobranca.env
+ExecStart=/usr/bin/node index.js
+Restart=always
+RestartSec=5
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

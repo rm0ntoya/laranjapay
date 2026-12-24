@@ -4,7 +4,7 @@ Gateway de pagamentos brasileiro: Pix, boleto e cartão de crédito, com links d
 
 - **Produção:** [laranja.site](https://www.laranja.site)
 - **Documentação da API:** `/docs` no próprio site
-- **MCP com a documentação da API:** `mcp.laranja.site`
+- **MCP com a documentação da API:** `https://mcp.laranja.site/mcp`
 
 > **Sobre os nomes.** `ultrapay` é o nome interno (pasta, `package.json`, cookie de sessão). **LaranjaPay** é a marca que o cliente vê. `ultracash` é o nome do projeto na Vercel. São o mesmo sistema.
 
@@ -12,6 +12,8 @@ Gateway de pagamentos brasileiro: Pix, boleto e cartão de crédito, com links d
 
 | Documento | Conteúdo |
 |---|---|
+| [LLM.txt](LLM.txt) | Guia completo para IAs que forem trabalhar no projeto |
+| [infra/README.md](infra/README.md) | Proxy, Nginx, WhatsApp e backup fora da Vercel |
 | [docs/ARQUITETURA.md](docs/ARQUITETURA.md) | Camadas, ledger, carteiras, taxas, fluxos de Pix, boleto e cartão, segurança |
 | [docs/API.md](docs/API.md) | API pública v2: autenticação, endpoints, assinatura, webhooks |
 | [docs/OPERACAO.md](docs/OPERACAO.md) | Deploy, migrations, crons, monitoramento, diagnóstico |
@@ -96,7 +98,6 @@ pnpm dev
 | `pnpm test` | Suíte completa |
 | `pnpm test:watch` | Testes em modo contínuo |
 | `pnpm lint` | ESLint |
-| `pnpm db:generate` | Gera migration a partir do schema |
 
 Scripts operacionais em `scripts/`:
 
@@ -155,6 +156,7 @@ src/
 migrations/         SQL versionado e índice em meta/_journal.json
 scripts/            Operação e manutenção
 tools/              Ferramentas avulsas, fora do build
+infra/              Configuração dos servidores fora da Vercel
 whatsapp-service/   Serviço Node separado para sessões WhatsApp
 siteclonaddo/       Estudo de front-end independente do gateway
 docs/               Documentação

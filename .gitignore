@@ -21,6 +21,14 @@ next-env.d.ts
 # em texto plano. Commitar uma dessas é entregar o dinheiro.
 carteira-*.json
 *.pem
+*.key
+*.pfx
+*.p12
+*.dump
+
+# Sessões logadas do WhatsApp
+auth_sessions/
+auth_info/
 
 # Dados reais de clientes (e-mail e saldo). Nunca versionar.
 banco-emails.json

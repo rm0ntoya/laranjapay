@@ -33,10 +33,10 @@ DATABASE_URL='...' npx tsx scripts/run-migration.ts migrations/<arquivo>.sql
 
 O arquivo roda em uma transação: aplica tudo ou nada.
 
-Ao criar uma migration:
+Ao criar uma migration (à mão; `pnpm db:generate` não é confiável, pois os snapshots param no 0012):
 
 1. Escreva SQL idempotente (`IF NOT EXISTS`, `ON CONFLICT DO NOTHING`).
-2. Adicione a entrada em `migrations/meta/_journal.json`.
+2. Adicione a entrada em `migrations/meta/_journal.json`, com `when` maior que o da última.
 3. **Commite o `.sql` junto com o índice.** Se o índice citar um arquivo ausente, nenhum banco novo consegue migrar.
 
 Três arquivos (`0011_api_keys`, `0012_api_apps_redesign` e `0013_api_request_logs`) existem fora do índice e não são aplicados pelo Drizzle.
